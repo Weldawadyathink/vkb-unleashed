@@ -60,6 +60,10 @@ Set `VKB_PROFILE_DIR` to an external directory of unmodified .cfg files to inclu
 
 Keep vendor software, private device captures and personal profiles outside version control. Test new binary fields with boundary values, lossless preservation of unrelated bytes and malformed inputs. Record the evidence and device family for new protocol commands. Mark settings derived only from static analysis as experimental.
 
+## Move saved configurations
+
+Use [Transfer library](../docs/PROFILES.md#transfer-a-library) in the profile library for offline migration between computers or between the web and desktop versions. The app verifies the ZIP in a worker. Each import adds the chosen profile and macro copies in one IndexedDB transaction, with new local IDs and no verification privileges.
+
 ## Desktop game profiles
 
 Connect the controller and save a named profile. In **Game profiles**, add the executable's file name, including the extension on Windows. Matching is case-insensitive. Move rules up to give them priority. An optional exit rule runs after all matched games close. Rules are stored per controller, and watching starts only when requested for the current session.

@@ -253,7 +253,7 @@ export function Workspace({ id, initial, visible, attention, pauseGames, updates
         <button className="icon-btn menu" aria-label="Open navigation" onClick={() => showNav(true)}><Menu/></button>
         <h1>{current.name}</h1>
         <HistoryButtons history={activeHistory} step={historyStep}/>
-        <button className="btn" onClick={saveCurrent}><Save/>Save<span className="optional">{macroPage ? ' bank' : ' profile'}</span></button>
+        <button className="btn" aria-label={macroPage ? 'Save bank' : 'Save profile'} onClick={saveCurrent}><Save/>Save<span className="optional">{macroPage ? ' bank' : ' profile'}</span></button>
         {macroPage ? <button className={'btn ' + (bank.different && bank.device ? 'primary' : 'subtle')}
           disabled={!session.transport || gone} onClick={() => bank.show(bank.device && bank.different ? 'write' : 'read')}>
           <Cable/>{bank.device && bank.different ? 'Review' : 'Read'}<span className="optional"> macros</span></button> :

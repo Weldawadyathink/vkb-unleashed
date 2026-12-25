@@ -4,6 +4,8 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { tmpdir } from 'node:os';
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { zipSync } from 'fflate';
 
 const data = await mkdtemp(path.join(tmpdir(), 'vkb-unleashed-smoke-'));
 const binary = { linux: 'VKB Unleashed', darwin: 'VKB Unleashed.app/Contents/MacOS/VKB Unleashed', win32: 'VKB Unleashed.exe' };
@@ -87,6 +89,22 @@ try {
   assert.deepEqual(matches, [[ownName], []]);
   await win.getByRole('button', { name: /try (the )?demo/i }).first().click();
   await win.getByText(/Gladiator EVO R/).first().waitFor({ timeout: 8000 });
+  // Exercise a second worker doing an IndexedDB transaction under vkb://
+  // from an independent fixture, without invoking a native download dialog.
+  const bank = Buffer.alloc(1024, 0xff);
+  const sha = bytes => createHash('sha256').update(bytes).digest('hex');
+  const manifest = Buffer.from(JSON.stringify({ format: 'vkb-unleashed/library/1', created: 1, items: [{
+    name: 'Spare', type: 'macro', device: 'Demo', created: 1, updated: 1, description: '', backup: false,
+    path: 'macros/0001.mcr', sha256: sha(bank),
+  }] }));
+  const archive = zipSync({ 'library.json': manifest, 'library.sha256': Buffer.from(sha(manifest)), 'macros/0001.mcr': bank }, { level: 0 });
+  await win.getByRole('button', { name: 'Profile library', exact: true }).click();
+  await win.getByRole('button', { name: 'Transfer library' }).click();
+  await win.getByRole('button', { name: 'Import', exact: true }).click({ timeout: 6000 });
+  await win.getByLabel('Choose library ZIP').setInputFiles({ name: 'library.zip', mimeType: 'application/zip', buffer: Buffer.from(archive) });
+  await win.getByRole('button', { name: 'Import selected copies' }).click({ timeout: 6000 });
+  await win.getByText(/Added 1 · Renamed 0 · Skipped 0/).waitFor({ timeout: 6000 });
+  await win.getByRole('button', { name: 'Close dialog' }).click();
   await win.getByRole('button', { name: 'Axes', exact: true }).first().click();
   await win.getByRole('heading', { name: 'Axes', exact: true }).first().waitFor();
   await win.getByRole('button', { name: 'Buttons', exact: true }).first().click();

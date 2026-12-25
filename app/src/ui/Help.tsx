@@ -16,7 +16,7 @@ export function Help({ close }: { close: () => void }) {
     <pre>SUBSYSTEM=="usb", ENV{'{DEVTYPE}'}=="usb_device", ATTR{'{idVendor}'}=="231d", TAG+="uaccess"</pre>
     <pre>sudo udevadm control --reload-rules</pre>
     <h3>Profiles and backups</h3>
-    <p>Keep a .cfg copy of the original settings. The library, including automatic recovery copies, stays on this computer. Your browser and the desktop app have separate libraries.</p>
+    <p>Keep a .cfg copy of the original settings. The library, including automatic recovery copies, stays on this computer. Use <b>Profile library → Transfer library</b> to move selected profiles and macro banks between your browser, the desktop app and other computers. Keep this ZIP private.</p>
     <div className="row">
       <a className="btn" href="https://weldawadyathink.github.io/vkb-unleashed/guide/guide.html" rel="noreferrer" target="_blank">Pilot’s guide</a>
       <a className="btn" href={REPO + '/issues'} rel="noreferrer" target="_blank">Report an issue</a>

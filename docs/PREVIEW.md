@@ -1,18 +1,17 @@
 VKB Unleashed is an independent preview for VKB flight controllers. [Try it in your browser](https://weldawadyathink.github.io/vkb-unleashed/) or download a desktop archive below. Both versions support profiles, the control map, assignments, curves, detents, macros, lighting, calibration, diagnostics, T-Link and testing. Desktop adds process-based game profiles and direct PDF export.
 
-### What’s new in 0.4
+### What’s new in 0.5
 
-* Open [multiple controllers](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/PROFILES.md#switch-controllers) and move between them without losing drafts, undo history or active game rules.
-* Choose **App updates** on desktop to check GitHub, download the matching archive and verify its size and SHA-256. Daily checks are optional. [Installation is manual](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/UPDATES.md).
-* Follow guided calibration steps, measure noise across several axes and tune deadzones together. Expanded grip maps include SCG-M and SCG-U.
-* Read an experimental [V20 configuration pair](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/V20.md) or edit it offline. Writing this format to USB is disabled.
+* [Move a library](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/PROFILES.md#transfer-a-library) between browsers, the desktop app and other computers. Select profiles, notes, backups and macro banks. Imported copies stay separate from verified hardware settings.
+* [Replay controller input](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/TESTER.md#replay-a-recording) without a controller. Step through reports, compare button transitions and inspect timing gaps. The tester also imports older CSV recordings and uses less CPU per report.
+* The [firmware tool](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/FIRMWARE.md) recognizes 57 additional 2.22.9 developer images. These are experimental. Normal updates require a readable XT2 configuration for post-restart verification. Firmware files remain separate.
+* **Updating from 0.4?** Choose **App updates → Include preview releases → Check for updates → Download and verify**. [Install the archive manually](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/UPDATES.md) after finishing any controller operations. Versions before 0.4 need a manual download.
 
-### Also included from 0.3
+### Also included
 
-* Try [Z-Link](https://weldawadyathink.github.io/vkb-unleashed/?demo=gunfighter&tab=zlink) to route controls between two VKB devices. T-Link can check the target’s advertised support.
-* Switch between stored XT2 profiles, or use desktop game rules to activate a reviewed slot on the fly. The editor keeps its draft.
-* Assign consecutive buttons by pressing controls in order, configure SEM and STEM switch positions and export [MobiFlight definitions](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/MOBIFLIGHT.md).
-* Edit macro banks directly from the home screen. The profile editor also supports [Classic and XT files](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/FORMATS.md). Older hardware support is experimental.
+* [Use multiple controllers](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/PROFILES.md#switch-controllers) with separate drafts, undo history and desktop game rules. Switch between stored XT2 profiles, or use a game rule to activate a reviewed slot.
+* Follow guided calibration steps, measure noise across several axes and tune deadzones together. Try [Z-Link](https://weldawadyathink.github.io/vkb-unleashed/?demo=gunfighter&tab=zlink) to route controls between two VKB devices.
+* Edit [Classic and XT files](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/FORMATS.md), configure SEM and STEM switch positions and export [MobiFlight definitions](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/MOBIFLIGHT.md). Read experimental [V20 pairs](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/V20.md) and edit copies offline.
 
 ### Choose a download
 

@@ -9,6 +9,17 @@ Choose [the correct USB format](FORMATS.md) for older controllers. The library s
 - Loading settings updates the draft. Review the changes before writing. On a device write, VKB Unleashed checks the same physical unit, verifies the last configuration, saves a recovery file locally and compares the settings after restart. Firmware, controller type and interface checks still apply to imported files.
 - The library retains up to 20 recent automatic configuration backups per unit. [Desktop game rules](../app/README.md#desktop-game-profiles) can use the desktop library or switch between onboard slots. [Macro banks](MACROS.md) are separate files and have their own read, save and write actions.
 
+## Transfer a library
+
+To move local files between a browser, the desktop app and another computer, choose **Profile library → Transfer library**. A library ZIP works offline. It contains saved profiles and macro banks. Use a [controller recovery ZIP](#recovery-archives-and-factory-resets) for a snapshot of the data currently on one controller.
+
+1. In **Export**, choose entries. The default selects named profiles and macro banks. Select any automatic backups you also want. Search filters the list and the **Select matching** and **Deselect matching** actions. Check the total selected count before exporting.
+2. Choose **Export library ZIP**. The app verifies the new archive before requesting a download. Keep the ZIP private. The files can include calibration, hardware details, keyboard actions and notes. The archive contains ordinary `.cfg` and `.mcr` files with a JSON index and SHA-256 checksums. Checksums detect damage. Only use files from sources you trust.
+3. On the destination, choose **Transfer library → Import → Open library ZIP**. Review the names, dates and notes, then choose **Import selected copies**. Existing entries stay in place. The app skips identical copies and numbers conflicting names. Find imported macro banks under **Macros → Macro files**. Automatic backups keep their backup status.
+4. Review keyboard and mouse actions before using any imported data. Importing does not communicate with USB. Game rules, local device identifiers and verified status stay behind. To use automatic writes, verify the settings on the intended controller and save a new named profile from its readback.
+
+A transfer can contain up to 4,096 entries and 24 MiB. Split larger collections into smaller selections. Opening the library ZIP checks all members before offering any for import. A failed save leaves the previous library intact.
+
 ## Switch controllers
 
 Select the controller name at the top of the sidebar. On a narrow screen, open the navigation menu first. Choose **Open another** to return to the home screen, then connect a second controller or open a profile. The list shows each workspace’s number, name, connection, unsaved edits and any desktop game status. Choose a row to resume that workspace. Picking the same connected device again also returns to its workspace.

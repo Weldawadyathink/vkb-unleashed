@@ -23,9 +23,9 @@ export function Settings({ ed, fields, disabled }: { ed: Editable; fields: Setti
     <SettingRow key={def.label + (def.key ?? i)} ed={ed} def={def} disabled={disabled}/>)}</div>;
 }
 
-export function Sections({ names, selected, select, label }: { names: readonly string[]; selected: number; select: (i: number) => void; label: string }) {
+export function Sections({ names, selected, select, label, disabled }: { disabled?: boolean; names: readonly string[]; selected: number; select: (i: number) => void; label: string }) {
   return <div className="seg" role="group" aria-label={label}>{names.map((name, i) =>
-    <button key={name} type="button" className={i === selected ? 'on' : ''} aria-pressed={i === selected} onClick={() => select(i)}>{name}</button>)}</div>;
+    <button key={name} type="button" disabled={disabled} className={i === selected ? 'on' : ''} aria-pressed={i === selected} onClick={() => select(i)}>{name}</button>)}</div>;
 }
 
 export function SettingGroup({ ed, fields, title, caption }: { ed: Editable; fields: Setting[]; title: string; caption?: string }) {

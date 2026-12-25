@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { BookMarked, Check, Download, Folder, Pencil, Save, Trash2 } from 'lucide-react';
 import { BLOCK_SIZE, CLASSIC_SIZE, blockCrcOk, cfgEncrypt, firmwareText, formatName, loadBlockFile, writeRefusal } from '../core/block';
 import { changesByArea, importSettings, PROFILE_PARTS, type ImportMode, type Part } from '../core/draft';
@@ -7,6 +7,8 @@ import type { ControllerBackup } from '../core/backup';
 import { deleteProfile, importRecovery, listProfiles, saveProfile, updateProfile, type Profile } from '../core/library';
 import { download, profileName, slug, type Session } from '../session';
 import { messageOf, Modal, Notice, ProfileFile, Toggle } from './shared';
+
+const LibraryTransfer = lazy(() => import('./LibraryTransfer').then(m => ({ default: m.LibraryTransfer })));
 
 export type LoadProfile = (name: string, block: Uint8Array) => void;
 
@@ -48,6 +50,7 @@ export function Library({ session, block, onClose, load }: {
 }) {
   const [entries, setEntries] = useState<Profile[]>([]);
   const chooseZip = useRef<HTMLInputElement>(null);
+  const [transfer, move] = useState(false);
   const [archive, preview] = useState<ControllerBackup>();
   const [notice, notify] = useState('');
   const [busy, setBusy] = useState(true);
@@ -78,10 +81,18 @@ export function Library({ session, block, onClose, load }: {
     catch (err) { setError(messageOf(err)); }
     finally { setBusy(false); }
   }
-  return <Modal title={archive ? 'Import recovery archive' : from ? 'Compare and load' : editing ? 'Edit profile' : 'Profile library'} onClose={onClose} locked={busy} wide>
+  return <Modal title={transfer ? 'Transfer library' : archive ? 'Import recovery archive' : from ? 'Compare and load' : editing ? 'Edit profile' : 'Profile library'} onClose={onClose} locked={busy} wide>
     {error && <Notice kind="warn">{error}</Notice>}
     {notice && <Notice kind="ok">{notice}</Notice>}
-    {archive ? <>
+    {transfer ? <Suspense fallback={<p>Opening library transfer…</p>}>
+      <LibraryTransfer profiles={entries} lock={setBusy} busy={busy} back={result => {
+        move(false);
+        if (result) {
+          setBusy(true); notify(result); setSearch(''); showBackups(false);
+          window.dispatchEvent(new Event('profiles-changed')); void refresh();
+        }
+      }}/>
+    </Suspense> : archive ? <>
       <h3>{archive.name} {archive.simulated && <span className="pill">Demo</span>}</h3>
       <p className="dim">Firmware {firmwareText(archive.profiles.get(0)!)} · {new Date(archive.created).toLocaleString()}</p>
       {[...archive.profiles.keys()].map(slot => <div className="summary-row" key={slot}>
@@ -110,6 +121,7 @@ export function Library({ session, block, onClose, load }: {
           <div className="seg">{['Profiles', 'Backups'].map((name, i) =>
             <button key={name} className={backups === !!i ? 'on' : ''} onClick={() => showBackups(!!i)}>{name} ({entries.filter(p => (p.kind === 'backup') === !!i).length})</button>)}</div>
           <div className="row">
+            <button className="btn" onClick={() => { notify(''); setError(''); move(true); }} disabled={busy}>Transfer library</button>
             <ProfileFile label="Open from disk" load={open} onError={setError} disabled={busy}/>
             <button className="btn" onClick={() => chooseZip.current?.click()} disabled={busy}>Open recovery ZIP</button>
             <input hidden ref={chooseZip} type="file" accept=".zip" aria-label="Choose recovery ZIP" onChange={event => {

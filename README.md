@@ -8,7 +8,7 @@ An independent web and desktop configurator for VKB flight controllers. Edit a l
 
 1. Choose **Try the demo** to explore a simulated Gladiator EVO, use its arrow to [choose another model](docs/CONTROL-MAPS.md), or **Open a profile** to work with a [Classic, XT or XT2](docs/FORMATS.md) `.cfg` or raw `.bin`.
 2. To connect via USB, use the desktop app or a desktop browser with WebHID on HTTPS or localhost. Close other configuration tools first. For older controllers, choose **USB format** and match your existing backup size. On Linux, see [device permissions](app/README.md#linux-device-permissions).
-3. Save the original as a file before experimenting. Use the [profile library and onboard slots](docs/PROFILES.md) to keep named copies and compare settings. Browser and desktop libraries live separately on your own computer.
+3. Save the original as a file before experimenting. Use the [profile library and onboard slots](docs/PROFILES.md) to keep named copies and compare settings. Browser and desktop libraries are separate. [Transfer selected profiles and macro banks](docs/PROFILES.md#transfer-a-library) with a local ZIP.
 4. Choose **Review** to see a byte-level comparison. Writing replaces the configuration and restarts the device. Pick the same controller again if asked. Wait for verification before unplugging.
 
 For a stick, throttle and pedals, click the controller name in the sidebar and choose **Open another**. [Switch controllers](docs/PROFILES.md#switch-controllers) to edit each one separately without disconnecting the others.

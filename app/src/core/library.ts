@@ -190,3 +190,31 @@ export async function importRecovery(backup: import('./backup').ControllerBackup
   if (bank) jobs.push(tx.objectStore('macros').add(bank));
   await Promise.all([...jobs, tx.done]);
 }
+
+/** All new IDs and records commit together, including on a quota error. A
+ * concurrent import in another tab is visible before the duplicate check. */
+export async function importLibrary(items: import('./libraryTransfer').LibraryItem[]) {
+  const { checkLibraryItem, portableItems, mergePlan } = await import('./libraryTransfer');
+  if (!items.length || items.length > 4096) throw new Error('Choose up to 4,096 items to import.');
+  items.forEach(checkLibraryItem);
+  const tx = (await db()).transaction(['profiles', 'macros'], 'readwrite', { durability: 'strict' });
+  try {
+    const profiles = tx.objectStore('profiles'), banks = tx.objectStore('macros');
+    const [local, macros] = await Promise.all([profiles.getAll(), banks.getAll()]);
+    const plan = mergePlan(portableItems(local, macros), items);
+    const jobs = plan.items.map(item => {
+      const id = hex(crypto.getRandomValues(new Uint8Array(16)), '');
+      const { name, device, updated, file, backup, created, description, productId } = item;
+      // A ZIP cannot grant automatic writes or bind an entry to a physical controller.
+      return item.type === 'profile'
+        ? profiles.add({ id, name, device, updated, file, created, description, productId, verified: false, kind: backup ? 'backup' : 'profile' })
+        : banks.add({ id, name, device, updated, file, backup });
+    });
+    await Promise.all([...jobs, tx.done]);
+    return { added: plan.items.length, renamed: plan.renamed, skipped: plan.skipped };
+  } catch (err) {
+    try { tx.abort(); } catch { /* already aborted */ }
+    await tx.done.catch(() => {});
+    throw err;
+  }
+}
