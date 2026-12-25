@@ -70,14 +70,18 @@ export async function waitForReply(t: Transport, prefix: number[], delay = 10) {
 }
 
 export interface Unit {
-  index: number; type: number; registers: number; leds: number; axes: number; raw: Uint8Array;
+  index: number; type: number; axes: number; buttons: number; encoders: number; raw: Uint8Array;
 }
-/** 24 packed triples as copied in TMainForm::sButton11Click. Preserve the three original bytes too. */
+export const unitTypes = ['None', 'Generic', 'Potentiometer + 3 buttons', 'Encoder + 3 buttons',
+  '8-way switch + 3 buttons', 'Button', 'Toggle', 'LED', '7-segment display'];
+/** Get UNITS copies 72 bytes at payload offset 8. These triples are separate
+ * from the eight-byte records in V20 controller settings (TForm27::UnitSync). */
 export function parseUnits(bytes: Uint8Array): Unit[] {
   if (bytes.length !== 0x50) throw new Error('Incomplete unit list.');
   return Array.from({ length: 24 }, (_, index) => {
-    const raw = bytes.slice(index * 3, index * 3 + 3);
-    return { index, type: raw[0] & 0x3f, registers: (u16(raw, 1) >> 6) & 7, leds: raw[1] & 15, axes: (raw[2] >> 1) & 3, raw };
+    const at = 8 + index * 3;
+    const raw = bytes.slice(at, at + 3);
+    return { index, type: raw[0] & 0x3f, axes: (u16(raw, 1) >> 6) & 7, buttons: raw[1] & 15, encoders: (raw[2] >> 1) & 3, raw };
   }).filter(x => x.type);
 }
 

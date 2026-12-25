@@ -3,7 +3,7 @@ import { Check, Download, Radio, Search } from 'lucide-react';
 import type { Editor } from '../App';
 import { BLOCK_SIZE, blockCrcOk, cfgEncrypt, firmwareText, firmwareWord, typeId } from '../core/block';
 import { hex } from '../core/bytes';
-import { reportSummary, type Unit } from '../core/commands';
+import { reportSummary, unitTypes, type Unit } from '../core/commands';
 import { throttleFamily } from '../core/detents';
 import { foreignSigns } from '../core/identity';
 import { reviewIssues } from '../core/review';
@@ -206,9 +206,9 @@ export function Diagnostics({ session, actions, ed }: Props) {
         </div>
         <p className="dim">Read the connected units and inspect an individual external device slot. Firmware support varies.</p>
         {units && (units.length ? <div className="table-scroll"><table className="lines">
-          <thead><tr><th>Unit</th><th>Type</th><th>Registers</th><th>LEDs</th><th>Axes</th><th>Raw bytes</th></tr></thead>
-          <tbody>{units.map(r => <tr key={r.index}><td>{r.index + 1}</td><td>{r.type}</td><td>{r.registers}</td>
-            <td>{r.leds}</td><td>{r.axes}</td><td><code>{hex(r.raw)}</code></td></tr>)}</tbody>
+          <thead><tr><th>Unit</th><th>Type</th><th>Axes</th><th>Buttons</th><th>Encoders</th><th>Raw bytes</th></tr></thead>
+          <tbody>{units.map(r => <tr key={r.index}><td>{r.index + 1}</td><td>{unitTypes[r.type] ?? ('Type ' + r.type)}</td><td>{r.axes}</td>
+            <td>{r.buttons}</td><td>{r.encoders}</td><td><code>{hex(r.raw)}</code></td></tr>)}</tbody>
         </table></div> : <p>No populated units returned.</p>)}
         <div className="row">
           <NumberField label="Module slot" value={index} min={1} max={8} set={select}/>

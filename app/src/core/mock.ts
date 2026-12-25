@@ -304,7 +304,7 @@ export class MockStick implements Transport {
         this.reply(cmd, addr, rc4(this.macros, this.token.subarray(0, 15)));
       } else if (c === 0x19) {
         const units = new Uint8Array(0x50);
-        units.set([1, 0x82, 0x04, 7, 0x42, 0x02]);
+        units.set([2, 0x43, 0, 3, 3, 2], 8);
         this.reply(cmd, addr, units);
       }
     } else if (cmd & 0x80) {

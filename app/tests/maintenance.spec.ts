@@ -37,7 +37,9 @@ test('inspect service statistics, active memory and unit inventory', async ({ pa
   await page.getByRole('button', { name: 'Compare RAM' }).click();
   await expect(page.getByText('Matches the stored configuration.')).toBeVisible();
   await page.getByRole('button', { name: 'Read units' }).click();
-  await expect(page.getByRole('columnheader', { name: 'Registers' })).toBeVisible();
+  await expect(page.getByRole('columnheader', { name: 'Encoders' })).toBeVisible();
+  await expect(page.getByRole('row', { name: /Potentiometer . 3 buttons/ })).toContainText('02 43 00');
+  await expect(page.getByRole('row', { name: /Encoder . 3 buttons/ })).toContainText('03 03 02');
   await page.getByRole('button', { name: 'Inspect module' }).click();
   await expect(page.getByText(/version 0x1234/)).toBeVisible();
   await page.getByRole('button', { name: 'Read slot' }).click();

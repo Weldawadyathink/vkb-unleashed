@@ -42,11 +42,27 @@ describe('short controller commands', () => {
     expect(sameConfig(await compareRam(s), s.original)).toBe(true);
     await enableStatistics(s);
     expect(t.bus).toBe(true);
-    expect(await getUnits(s)).toMatchObject([{ registers: 2, leds: 2, axes: 2 }, { registers: 1, leds: 2, axes: 1 }]);
+    expect(await getUnits(s)).toMatchObject([
+      { index: 0, type: 2, axes: 1, buttons: 3, encoders: 0 }, { index: 1, type: 3, axes: 0, buttons: 3, encoders: 1 },
+    ]);
     expect(() => parseUnits(new Uint8Array(76))).toThrow();
     expect(await inspectModule(s, 2)).toMatchObject({ slot: 2, buttons: 24, version: 0x1234 });
     expect(t.commands.at(-1)).toEqual({ name: 'units', arg: 0x22 });
     expect(t.writes).toBe(0);
+  });
+  it('skips the full units prefix, preserves gaps and decodes the last packed triple', () => {
+    const data = new Uint8Array(80);
+    data.fill(255, 0, 8);
+    data.set([0xc5, 0xb9, 0xf5], 8 + 5 * 3);
+    data.set([0xff, 0xff, 0xff], 77);
+    const units = parseUnits(data);
+    expect(units).toMatchObject([
+      { index: 5, type: 5, axes: 6, buttons: 9, encoders: 2 },
+      { index: 23, type: 63, axes: 7, buttons: 15, encoders: 3 },
+    ]);
+    data.fill(0);
+    expect([...units[0].raw]).toEqual([0xc5, 0xb9, 0xf5]);
+    expect(parseUnits(data)).toEqual([]);
   });
   it('restores slot zero after successful reads and when a slot is empty', async () => {
     const s = await connectDemo(), t = s.transport as MockStick;

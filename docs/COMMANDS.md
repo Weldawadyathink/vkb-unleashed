@@ -158,7 +158,7 @@ Wire byte is `cmd | 0xC0` for reads and `cmd | 0x80` for writes.
 | `0x06` | `0xC6` | read | `0x400` | 0 | Macros | RC4-decrypt if the encode flag is set | `btnGetMacrosClick` (`0x0041FEF0`) |
 | `0x07` | `0x87` | write | `0x400` | 0 | Macros | RC4-encrypt if the encode flag is set; no status read. The wire byte lacks the `0x20` the block writes carry | `btnSetMacrosClick` (`0x0042011C`) |
 | `0x0D` | `0x8D` | write | `0x400` | 0 | The buffer at `0x00F0E5E8`, its first 9 bytes set from three dwords at `0x00DAB6C5`. Purpose not determined | RC4 with the token; no status check | `sButton6Click` (`0x00439624`) |
-| `0x19` | `0xD9` | read | `0x50` | 0 | Units configuration: the first `0x48` bytes are 24 records of 3 bytes, stored at `0x00F0A5E8` | none | `sButton11Click` (`0x0043A9C0`), after short `0x0019` and 50 ms |
+| `0x19` | `0xD9` | read | `0x50` | 0 | Units configuration with an 8-byte prefix followed by 24 three-byte records | none | `sButton11Click` (`0x0043A9C0`), after short `0x0019` and 50 ms |
 | `0x28` | `0xA8` | write | `0x10` | 0 | A command record for an external device (below) | none; reply must be `5A A5 88 00` with byte 5 equal to the device index | `btnCommand_Ext_DevClick` (`0x0042A110`) |
 | `0x30` | `0xB0` | write, 64 times | `0x800` each | block `0` to `0x3F` | Database image, 128 KiB in all (*inferred*: display data for external devices) | none; `Sleep(10)`, then the status check must return 1, else an "Error" box | `btnWriteDataBaseClick` (`0x0043A080`) |
 
@@ -466,7 +466,13 @@ The later v0.94.52 utility checks for both XT2 and firmware at least `0x2214` in
 
 The guide in `TForm44N` combines device masks from the active bindings. The instructions in `0x004B8BEC`, `0x004B8DA8` and `0x004B8ED4` cover the MCG trigger, MCG mini-stick and SCG A1. [VKB Unleashed's guide](AXES.md) groups the stored bindings for display and keeps the user’s selection authoritative. The 16-bit command is based on static analysis and has only been exercised on simulated hardware.
 
-## 9. Not determined
+## 9. Unit list
+
+The 80-byte long read for command 0x19 includes an eight-byte prefix in the payload, in addition to the HID transfer header. In 0.93.89 the destination at 0x0043AA30 is eight bytes before the 72-byte copy source at 0x0043AA59. In 0.94.52 those instructions are at 0x0043BB00 and 0x0043BB29. The last three-byte unit occupies payload offsets 77–79.
+
+Within each triple, bits 0–5 of the first byte give the unit type. Zero marks an empty position. The low nibble of byte 1 counts buttons, bits 6–8 of the little-endian word at byte 1 count axes, and bits 1–2 of byte 2 count encoders. The labels follow the matching fields in TForm27 and its UnitSync functions at 0x0047FAD4 and 0x0048654C. The software expands the triple into a separate eight-byte record for V20 settings.
+
+## 10. Not determined
 
 - The effect of every short command, and the device's reply to those whose reply handling is
   not listed in §1; none was sent.
