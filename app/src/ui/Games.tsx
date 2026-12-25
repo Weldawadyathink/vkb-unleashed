@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, Gamepad2, Pause, Play, Plus, Trash2 } from 'lucide-react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { ArrowDown, ArrowUp, ArrowRightLeft, Gamepad2, Pause, Pencil, Play, Plus, Trash2 } from 'lucide-react';
 import { forGame, matcher, MAX_RULES, needsReview, ruleName, validateRules, type GameRule, type SlotRule } from '../core/games';
 import { activeRestriction } from '../core/activeSlot';
 import { checkGameSlots, reviewGameSlot, type SlotReview, type VerifiedSlots } from '../gameSlots';
@@ -10,6 +10,8 @@ import { applyToStick, sameConfig, type Session } from '../session';
 import { Diff } from './Changes';
 import { messageOf, Modal, Notice, range, Toggle } from './shared';
 import type { DeviceActions } from './operations';
+
+const RuleTransfer = lazy(() => import('./RuleTransfer').then(m => ({ default: m.RuleTransfer })));
 
 type Options = {
   session: Session; actions: DeviceActions; busy: boolean; changed: boolean; disconnected: boolean;
@@ -26,6 +28,7 @@ export function useGames(options: Options) {
   const unit = window.unleashed && session.unit;
   const [rules, setRules] = useState<GameRule[]>([]);
   const [armed, arm] = useState(false);
+  const [loading, setLoading] = useState(!!unit);
   const [working, setWorking] = useState(false);
   const [error, setError] = useState('');
   const [offer, setOffer] = useState<Offer>();
@@ -37,16 +40,21 @@ export function useGames(options: Options) {
 
   useEffect(() => {
     let valid = true;
-    if (unit) loadRules(unit).then(rows => { if (valid) setRules(rows); })
-      .catch(e => { if (valid) setError(messageOf(e)); });
+    if (!unit) { setLoading(false); return; }
+    setLoading(true);
+    loadRules(unit).then(rows => { if (valid) setRules(rows); })
+      .catch(e => { if (valid) { setRules([]); setError(messageOf(e)); } })
+      .finally(() => { if (valid) setLoading(false); });
     return () => { valid = false; };
   }, [unit]);
 
   const save = async (rows: GameRule[]) => {
-    if (!unit) return;
-    stop(); setWorking(true); setError('');
-    try { await storeRules(unit, rows); setRules(rows); return true; }
-    catch (e) { setError(messageOf(e)); return false; }
+    if (!unit || loading || working) return false;
+    // Update the controlled checkbox in the click event. Detection stays paused
+    // and controls stay locked until the IndexedDB transaction has committed.
+    stop(); setWorking(true); setError(''); setRules(rows);
+    try { await storeRules(unit, rows, rules); return true; }
+    catch (e) { setRules(rules); setError(messageOf(e)); return false; }
     finally { setWorking(false); }
   };
 
@@ -150,17 +158,19 @@ export function useGames(options: Options) {
       </div>
       {changed && <p>Finish or discard current edits to review this profile.</p>}
     </Notice> : null;
-  return { rules, armed, status, working, save, stop, banner, start, review, deviceInfo,
+  return { rules, armed, status, working: working || loading, error, save, stop, banner, start, review, deviceInfo,
     summary: error || status, attention: !!(error || offer) };
 }
 
-type Games = ReturnType<typeof useGames>;
+export type Games = ReturnType<typeof useGames>;
 
 export function GameProfiles({ session, games }: { session: Session; games: Games }) {
   const { rules, armed, working, save } = games;
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [error, setError] = useState('');
-  const [add, setAdd] = useState(false);
+  const [editor, edit] = useState<{ rule?: GameRule }>();
+  const [transfer, showTransfer] = useState(false);
+  const [message, notify] = useState('');
   const [confirm, setConfirm] = useState(false);
   const fetch = () => listProfiles().then(list => setProfiles(list.filter(p => p.kind === 'profile'))).catch(e => setError(messageOf(e)));
   useEffect(() => {
@@ -187,6 +197,7 @@ export function GameProfiles({ session, games }: { session: Session; games: Game
   return <>
     {session.source === 'demo' && <Notice>Demo rules use the simulated controller. The desktop app checks real executable names when you start watching.</Notice>}
     {error && <Notice kind="warn">{error}</Notice>}
+    {message && <Notice kind="ok">{message} <button className="link" onClick={() => notify('')}>Dismiss</button></Notice>}
     <section className="panel">
       <div className="spread">
         <div><h2>Game detection <span className={armed ? 'pill ok' : 'pill'}>{armed ? 'Watching' : 'Paused'}</span></h2>
@@ -204,13 +215,24 @@ export function GameProfiles({ session, games }: { session: Session; games: Game
     </section>
     <section className="panel">
       <div className="spread"><h2>Switching rules</h2>
-        <button className="btn" disabled={working || rules.length >= MAX_RULES} onClick={() => { void fetch(); setAdd(true); }}><Plus/>Add rule</button></div>
+        <div className="row">
+          <button className="btn" disabled={working} onClick={() => {
+            games.stop(); notify(''); showTransfer(true);
+          }}><ArrowRightLeft/>Transfer rules</button>
+          <button className="btn" disabled={working || rules.length >= MAX_RULES} onClick={() => {
+            games.stop(); notify(''); void fetch(); edit({});
+          }}><Plus/>Add rule</button>
+        </div>
+      </div>
       {!rules.length && <div className="empty"><Gamepad2 size={36}/><h3>No games assigned</h3>
         <p>Match a library profile or an onboard slot to an executable like DCS.exe or X-Plane.</p></div>}
       {rules.map((r, i) => <div className="profile-item" key={r.game}>
-        <Toggle label={<span><b>{ruleName(r)}</b><small>{item(r)?.name ?? 'Missing or changed profile · recreate rule'} · {r.slot !== undefined ? 'On the fly' : r.automatic ? 'Automatic write' : 'Review first'}</small></span>}
+        <Toggle label={<span><b>{ruleName(r)}</b><small>{item(r)?.name ?? 'Missing or changed profile · edit rule'} · {r.slot !== undefined ? 'On the fly' : r.automatic ? 'Automatic write' : 'Review first'}</small></span>}
           checked={r.enabled} disabled={working} set={v => void save(rules.map(row => row === r ? { ...row, enabled: v } : row))}/>
         <div className="row">
+          <button className="icon-btn" aria-label={'Edit rule for ' + ruleName(r)} title="Edit rule" disabled={working} onClick={() => {
+            games.stop(); notify(''); void fetch(); edit({ rule: r });
+          }}><Pencil/></button>
           <button className="icon-btn" aria-label={'Raise priority of ' + ruleName(r)} disabled={working || !i} onClick={() => change(i, -1)}><ArrowUp/></button>
           <button className="icon-btn" aria-label={'Lower priority of ' + ruleName(r)} disabled={working || i === rules.length - 1} onClick={() => change(i, 1)}><ArrowDown/></button>
           <button className="icon-btn" aria-label={'Remove ' + ruleName(r)} disabled={working} onClick={() => void save(rules.filter(row => row !== r))}><Trash2/></button>
@@ -219,7 +241,11 @@ export function GameProfiles({ session, games }: { session: Session; games: Game
       {missing && <Notice kind="warn">Update or disable rules with a missing or modified profile.</Notice>}
       <p className="dim">Only exact process names are matched on this computer. No process list is saved or uploaded. Switching controllers keeps detection on. Closing this workspace stops it.</p>
     </section>
-    {add && <AddRule session={session} profiles={profiles} games={games} close={() => setAdd(false)}/>}
+    {editor && <RuleEditor original={editor.rule} session={session} profiles={profiles} games={games} close={() => edit(undefined)}/>}
+    {transfer && <Suspense fallback={<p>Opening game rules…</p>}><RuleTransfer session={session} games={games} close={success => {
+      showTransfer(false);
+      if (success) { notify(success); void fetch(); }
+    }}/></Suspense>}
     {confirm && <Modal title={hasWrite ? 'Enable automatic writes?' : 'Enable onboard switching?'} onClose={() => setConfirm(false)}>
       {hasWrite && <Notice kind="warn">Automatic library rules replace settings and restart the controller when a matching process is detected. This can interrupt a game or wear flash memory.</Notice>}
       {hasSlots && <Notice>Onboard rules use the experimental on-the-fly command. Each slot is checked against your reviewed settings before watching starts. Active axes and bindings may change immediately.</Notice>}
@@ -233,33 +259,42 @@ export function GameProfiles({ session, games }: { session: Session; games: Game
   </>;
 }
 
-function AddRule({ games, profiles, session, close }: { games: Games; profiles: Profile[]; session: Session; close: () => void }) {
-  const [game, setGame] = useState('');
-  const [exit, setExit] = useState(false);
-  const [automatic, setAutomatic] = useState(false);
-  const [id, select] = useState('');
+function RuleEditor({ games, profiles, session, close, original }: {
+  games: Games; profiles: Profile[]; session: Session; close: () => void; original?: GameRule;
+}) {
+  const [game, setGame] = useState(original?.game ?? '');
+  const [exit, setExit] = useState(original?.game === '');
+  const [automatic, setAutomatic] = useState(!!original && original.slot === undefined && original.automatic &&
+    profiles.some(p => p.id === original.profile && p.updated === original.version));
+  const [id, select] = useState(original?.slot !== undefined ? 'slot:' + original.slot : original?.profile ?? '');
+  const enabled = original?.enabled ?? true;
   const [review, viewed] = useState<SlotReview>();
   const profile = profiles.find(p => p.id === id);
   const slots = range(8).filter(n => ((session.capability?.slots ?? 0) & (1 << n)) && !switchRefusal(session, n));
   const slot = slots.find(n => id === 'slot:' + n);
   const name = exit ? '' : game.trim();
   const slotRule: SlotRule | undefined = slot === undefined ? undefined : {
-    game: name, automatic: true, enabled: true, slot, fingerprint: review?.slot === slot ? review.fingerprint : '',
+    game: name, automatic: true, enabled, slot, fingerprint: review?.slot === slot ? review.fingerprint : '',
   };
-  const rule: GameRule = slotRule ?? { game: name, automatic, enabled: true, profile: id, version: profile?.updated ?? 0 };
-  const duplicate = games.rules.some(r => r.game.toLowerCase() === rule.game.toLowerCase());
+  const rule: GameRule = slotRule ?? { game: name, automatic, enabled, profile: id, version: profile?.updated ?? 0 };
+  const duplicate = games.rules.some(r => r !== original && r.game.toLowerCase() === rule.game.toLowerCase());
   let issue = '', next: Uint8Array | undefined;
   if (profile || slotRule?.fingerprint) {
     try { validateRules([rule]); next = profile ? forGame(session, profile, rule) : review?.block; }
     catch (e) { issue = messageOf(e); }
   }
   const disabled = games.working || (!game.trim() && !exit) || duplicate || !next;
-  return <Modal title="Add game rule" onClose={close} locked={games.working}>
+  return <Modal title={original ? 'Edit game rule' : 'Add game rule'} onClose={close} locked={games.working}>
+    {games.error && <Notice kind="warn">{games.error}</Notice>}
+    {original && !enabled && <p>This rule will stay disabled until you enable it in the list.</p>}
+    {original?.slot !== undefined && !slots.includes(original.slot) && <Notice kind="warn">Read onboard profiles first to use slot {original.slot} or choose a different target.</Notice>}
     {!profiles.length && !slots.length ? <p>Save a named profile in the library or use Read onboard profiles first.</p> : <>
       <Toggle label="When all matched games close" checked={exit} set={setExit}/>
       {!exit && <label className="stack">Executable name<input autoFocus value={game} onChange={e => setGame(e.target.value)}
         maxLength={128} placeholder={window.unleashed?.platform === 'win32' ? 'DCS.exe' : 'X-Plane'}/></label>}
-      <label className="stack">Profile<select value={id} onChange={e => { select(e.target.value); viewed(undefined); }}>
+      <label className="stack">Profile<select value={profile || slot !== undefined ? id : ''} onChange={e => {
+        select(e.target.value); viewed(undefined); setAutomatic(false);
+      }}>
         <option value="">Select saved profile</option>
         {!!profiles.length && <optgroup label="Profile library">{profiles.map(p =>
           <option key={p.id} value={p.id}>{p.name} · {p.device}</option>)}</optgroup>}
@@ -279,6 +314,9 @@ function AddRule({ games, profiles, session, close }: { games: Games; profiles: 
         {sameConfig(session.original, next) ? <p>Already active.</p> : <Diff before={session.original} after={next}/>}</>}
     </>}
     <div className="actions"><button className="btn" onClick={close}>Cancel</button>
-      <button className="btn primary" disabled={disabled} onClick={async () => { if (await games.save([...games.rules, rule])) close(); }}>Save rule</button></div>
+      <button className="btn primary" disabled={disabled} onClick={async () => {
+        const rows = original ? games.rules.map(r => r === original ? rule : r) : [...games.rules, rule];
+        if (await games.save(rows)) close();
+      }}>Save rule</button></div>
   </Modal>;
 }

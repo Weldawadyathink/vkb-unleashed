@@ -16,13 +16,16 @@ export type GameRule = LibraryRule | SlotRule;
 export const MAX_RULES = 64;
 export const WRITE_INTERVAL = 120000;
 
+export function validGameName(name: unknown): name is string {
+  return typeof name === 'string' && name.length <= 128 && name === name.trim() &&
+    !/[\\/:\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/.test(name) && !['.', '..'].includes(name);
+}
+
 export function validateRules(rules: GameRule[]) {
   if (!Array.isArray(rules) || rules.length > MAX_RULES) throw new Error('Use up to 64 game rules per controller.');
   const names = new Set<string>();
   for (const r of rules) {
-    if (!r || typeof r.game !== 'string' || r.game.length > 128 || r.game !== r.game.trim() ||
-      /[\\/:\x00-\x1f]/.test(r.game) || ['.', '..'].includes(r.game) ||
-      typeof r.automatic !== 'boolean' || typeof r.enabled !== 'boolean')
+    if (!r || !validGameName(r.game) || typeof r.automatic !== 'boolean' || typeof r.enabled !== 'boolean')
       throw new Error('Use the executable name only, without a path or arguments.');
     if (r.slot === undefined) {
       if (!r.profile || typeof r.profile !== 'string' || !Number.isSafeInteger(r.version) || 'fingerprint' in r)
@@ -56,7 +59,7 @@ export function matcher(rules: GameRule[]) {
 
 export function forGame(session: Session, profile: Profile, rule: GameRule) {
   if (rule.slot !== undefined || !session.unit || profile.kind !== 'profile' || profile.id !== rule.profile || profile.updated !== rule.version)
-    throw new Error('This profile changed. Recreate the rule to review the new version.');
+    throw new Error('This profile changed. Edit the rule to review the new version.');
   const block = loadBlockFile(profile.file);
   const refusal = writeRefusal(session.original, block);
   if (refusal) throw new Error(refusal);

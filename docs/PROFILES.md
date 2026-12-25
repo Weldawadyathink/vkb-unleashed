@@ -20,6 +20,16 @@ To move local files between a browser, the desktop app and another computer, cho
 
 A transfer can contain up to 4,096 entries and 24 MiB. Split larger collections into smaller selections. Opening the library ZIP checks all members before offering any for import. A failed save leaves the previous library intact.
 
+## Transfer game rules
+
+Desktop **Game profiles → Transfer rules** moves the assignments for one controller. The separate JSON file lists game executable names, profile names and file checksums or onboard slot numbers. Keep it private. It contains no profile contents, USB identities, device verification results or instructions to enable automatic writes.
+
+1. On the source, select **Export rules**. Edit or remove rules with missing or modified profiles first. Move any required library profiles with [Transfer library](#transfer-a-library).
+2. On the destination, open the desired controller. If you have onboard rules, use **Read onboard profiles** first. Choose **Transfer rules → Open rules file**. Opening this tool pauses detection.
+3. Select the rules to add. The app checks library files by their SHA-256 digest, including renamed copies. A name alone cannot establish a match. For each slot, choose **Verify slot** on the destination and review the differences. This reads the slot and restores the primary selection. The contents on a different controller can be different.
+4. Choose **Import disabled rules**. Existing rules retain priority. Conflicts, including an existing exit rule, cannot be imported. Review each new rule and check its box when ready. Use **Edit rule** to change executable names between operating systems, switch a target or review a newer version. Editing a disabled rule leaves it disabled.
+5. Library rules start in **Review first** mode. To allow automatic writes, edit the rule and choose a locally verified profile. Onboard rules can change live settings when enabled. Use **Start watching** to arm detection for this session.
+
 ## Switch controllers
 
 Select the controller name at the top of the sidebar. On a narrow screen, open the navigation menu first. Choose **Open another** to return to the home screen, then connect a second controller or open a profile. The list shows each workspace’s number, name, connection, unsaved edits and any desktop game status. Choose a row to resume that workspace. Picking the same connected device again also returns to its workspace.

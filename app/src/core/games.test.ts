@@ -38,6 +38,15 @@ describe('game switching', () => {
     expect(await loadRules('unit-one')).toEqual([one, exit]);
     expect(await loadRules('unit-two')).toEqual([]);
   });
+  it('keeps a concurrent rule edit when another window saves a stale copy', async () => {
+    const unit = 'shared-game-rules';
+    await storeRules(unit, [one], []);
+    const saved = await loadRules(unit);
+    const attempts = await Promise.allSettled([storeRules(unit, [one, two], saved), storeRules(unit, [exit], saved)]);
+    expect(attempts.filter(r => r.status === 'fulfilled')).toHaveLength(1);
+    expect(attempts.filter(r => r.status === 'rejected')).toHaveLength(1);
+    expect(await loadRules(unit)).toEqual([one, two]);
+  });
   it('pins a saved version and requires verified same-unit settings for automatic writes', async () => {
     const s = await connectDemo();
     const p = await saveProfile(s, s.original, 'Verified');

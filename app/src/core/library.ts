@@ -83,7 +83,17 @@ export async function getProfile(id: string) {
 export const deleteProfile = async (id: string) => (await db()).delete('profiles', id);
 
 export const loadRules = async (unit: string) => validateRules((await (await db()).get('rules', unit)) ?? []);
-export const storeRules = async (unit: string, rules: GameRule[]) => (await db()).put('rules', validateRules(rules), unit);
+export async function storeRules(unit: string, rules: GameRule[], previous?: GameRule[]) {
+  const checked = validateRules(rules);
+  const tx = (await db()).transaction('rules', 'readwrite');
+  // Several windows or demo workspaces can share a unit. Avoid replacing a
+  // newer rule set with a stale editor snapshot, including during import.
+  if (previous && JSON.stringify((await tx.store.get(unit)) ?? []) !== JSON.stringify(previous)) {
+    await tx.done;
+    throw new Error('Game rules changed in another workspace. Close and reopen this controller to see the latest rules.');
+  }
+  await Promise.all([tx.store.put(checked, unit), tx.done]);
+}
 
 export type ProfileSource = {
   name: string; productId?: number; unit?: string; original?: Uint8Array; checked?: { ok: boolean };

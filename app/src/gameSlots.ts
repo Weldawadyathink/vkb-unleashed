@@ -29,7 +29,7 @@ export async function checkGameSlots(s: Session, rules: GameRule[], progress: Pr
       verified.set(r.slot, (await reviewGameSlot(s, r.slot)).fingerprint);
     }
     if (verified.get(r.slot) !== r.fingerprint)
-      throw new Error('Slot ' + r.slot + ' changed. Recreate its game rule to review the current profile.');
+      throw new Error('Slot ' + r.slot + ' changed. Edit its game rule to review the current profile.');
   }
 
   // Rebooting, re-reading device info or adopting another baseline invalidates this verification.
