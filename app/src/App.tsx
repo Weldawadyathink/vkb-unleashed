@@ -70,7 +70,7 @@ export function App() {
     const prevent = (e: DragEvent) => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault(); };
     const dropped = (e: DragEvent) => {
       prevent(e);
-      if (opened || modal || !e.dataTransfer?.files.length) return;
+      if (opened || modal || document.querySelector('dialog[open]') || !e.dataTransfer?.files.length) return;
       const f = e.dataTransfer.files[0];
       if (/\.mcr$/i.test(f.name)) { void macros(f); return; }
       void start(() => readProfile(f), (tools, bytes) => tools.openFile(f.name, bytes), 'Opening profile…');

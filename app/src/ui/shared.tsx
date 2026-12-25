@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { AlertTriangle, CheckCircle2, FileUp, Info, X } from 'lucide-react';
 import { readProfile } from '../core/block';
 
@@ -13,7 +13,8 @@ export function Modal({ title, children, onClose, locked = false, wide = false }
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
-  useEffect(() => {
+  // Close while the dialog is still mounted so the browser restores focus to the opener.
+  useLayoutEffect(() => {
     const el = ref.current!;
     el.showModal();
     return () => el.close();

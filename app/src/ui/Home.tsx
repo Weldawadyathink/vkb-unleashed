@@ -3,6 +3,7 @@ import { Activity, ArrowRight, Cable, ChevronDown, ChevronRight, CircleHelp, Dow
 import { BLOCK_SIZE, formatName, profileSizes, type ProfileSize } from '../core/block';
 import { DEMOS, demoKeys, type DemoKey } from '../core/demoCatalog';
 import { browserFit, grantedSticks, webHidAvailable } from '../core/webhid';
+import { Downloads } from './Downloads';
 import { artSize, spot, StickArt } from './StickArt';
 import { hexId, Modal, Notice, ProfileFile, range, REPO } from './shared';
 
@@ -70,6 +71,7 @@ export function Home({ connect, demo, file, library, macros, help, recovery, tes
   const [devices, setDevices] = useState<HIDDevice[]>([]);
   const [choose, showDemos] = useState(false);
   const [format, selectFormat] = useState<ProfileSize>(BLOCK_SIZE);
+  const [downloads, showDownloads] = useState(() => !window.unleashed && new URLSearchParams(location.search).has('downloads'));
   const [formats, showFormats] = useState(false);
   const supported = webHidAvailable();
   useEffect(() => {
@@ -92,7 +94,7 @@ export function Home({ connect, demo, file, library, macros, help, recovery, tes
         <button className="btn ghost" onClick={help}><CircleHelp/>Help</button>
         {window.unleashed
           ? <a className="btn subtle" href={REPO + '/releases'} target="_blank" rel="noreferrer"><Download/>Releases</a>
-          : <a className="btn subtle" href={REPO + '/releases'} target="_blank" rel="noreferrer"><Monitor/>Get desktop app</a>}
+          : <button className="btn subtle" onClick={() => showDownloads(true)}><Monitor/>Get desktop app</button>}
       </nav>
     </div></header>
     <main className="home-main">
@@ -144,6 +146,7 @@ export function Home({ connect, demo, file, library, macros, help, recovery, tes
       <a href={REPO} target="_blank" rel="noreferrer">Source code</a>
       <a href={REPO + '/tree/master/docs'} target="_blank" rel="noreferrer"><FileText size={14}/>Protocol notes</a>
     </footer>
+    {downloads && <Downloads close={() => showDownloads(false)}/>}
     {formats && <Modal title="USB profile format" onClose={() => showFormats(false)}>
       <p>Use XT2 for modern controllers. For older NJoy32 devices, match the size of a .cfg saved by your controller. This choice applies to your next connection.</p>
       {profileSizes.map(size => <button key={size} className={'btn format-choice ' + (format === size ? 'primary' : '')}
