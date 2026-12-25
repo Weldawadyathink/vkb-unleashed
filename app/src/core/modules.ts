@@ -12,6 +12,13 @@ function register(label: string, at: number) {
     { min: 1, max: 16, key: 'reg-' + at });
 }
 
+export function moduleAxisCount(index: number) {
+  const at = moduleBase(index);
+  return computed('Axis count', b => (b[at + 3] >> 5) | (b[at + 5] & 2) << 2, (b, n) => {
+    setBits(b, at + 3, 5, 3, n & 7); setBits(b, at + 5, 1, 1, n >> 3);
+  }, { max: 8, key: 'axes-' + index });
+}
+
 export function moduleSettings(index: number) {
   const at = moduleBase(index);
   return {
@@ -27,9 +34,7 @@ export function moduleSettings(index: number) {
       register('First register', at + 4),
       setting('Register count', at + 4, 4, 5, { max: 16 }),
       flag('Register bindings', at + 7, 2),
-      computed('Axis count', b => (b[at + 3] >> 5) | (b[at + 5] & 2) << 2, (b, n) => {
-        setBits(b, at + 3, 5, 3, n & 7); setBits(b, at + 5, 1, 1, n >> 3);
-      }, { max: 8, key: 'axes-' + index }),
+      moduleAxisCount(index),
       setting('Encoder count', at + 5, 2, 4, { max: 9 }),
       setting('First LED', at + 6, 4, 6),
       setting('LED count', at + 5, 6, 6),
@@ -81,7 +86,7 @@ export function moduleSummary(b: Uint8Array, i: number) {
   const address = b[at + 1] + '.' + b[at];
   const start = 8 * (first - 1) + 1;
   return { ...d, address, bus: ports[d.port - 1] ?? ('Port ' + d.port),
-    first, count, start, end: start + 8 * count - 1, alt: b[at + 3] & 3, axes: moduleSettings(i).resources[3].read(b) };
+    first, count, start, end: start + 8 * count - 1, alt: b[at + 3] & 3, axes: moduleAxisCount(i).read(b) };
 }
 
 export function portWarnings(b: Uint8Array) {

@@ -8,6 +8,7 @@ import { matrixSettings, moduleBase, moduleSettings, moduleSlot, moduleSummary, 
 import { flag } from '../core/settings';
 import { Issues, range } from './shared';
 import { SettingGroup, SettingRow, Settings } from './Settings';
+import { SwitchAxes } from './SwitchAxes';
 
 export function Modules({ ed }: { ed: Editor }) {
   const [index, select] = useState(0);
@@ -33,6 +34,7 @@ export function Modules({ ed }: { ed: Editor }) {
         {current.type !== 0 && <small>{current.count ? 'Lines ' + current.start + '–' + current.end : 'No lines'} · {current.axes} axes · {current.leds} LEDs</small>}
       </div>
       <div className="row">
+        <SwitchAxes ed={ed} index={index}/>
         <button className="icon-btn" disabled={!index} aria-label="Move module left" onClick={() => move(-1)}><ArrowLeft/></button>
         <button className="icon-btn" disabled={index === 7} aria-label="Move module right" onClick={() => move(1)}><ArrowRight/></button>
         <button className="btn" disabled={!edited} onClick={() => ed.edit(d => restoreRange(d, ed.original, at, 16))}><RotateCcw/>Reset slot</button>

@@ -42,3 +42,15 @@ The mapping in [wiring.ts](../app/src/core/wiring.ts) and [stecs.ts](../app/src/
 | `TForm36::FormCreate` and `0x00491718` | On firmware 2.17.8 and later, request module slot 2 with command `19 21`. The reply data at offset 12 after excluding the report ID starts with the little-endian version and contact count, then five packed insert types, or six above `1265` hex. Mismatched nibbles are reported. Older firmware returns eight-byte slots. The app avoids interpreting a ninth byte from an adjacent slot. |
 
 The [Gladiator notes](BLOCK-BUTTONS.md#91-which-control-is-on-which-line) include observed differences between the diagrams and a physical stick.
+
+## Use a switch as an axis
+
+On the [GNX example](https://weldawadyathink.github.io/vkb-unleashed/?demo=gnx), open **SEM switch setup** in the control map. The [STECS Standard example](https://weldawadyathink.github.io/vkb-unleashed/?demo=stecs) has **STEM switch setup**. Both tools also appear in **Device settings → Modules** when you select the relevant module.
+
+1. On the SEM choose a destination for **Flaps**, **Landing gear** or both. On the STEM choose **Up / down**. Use **Buttons** to remove an axis binding. Reversing the landing gear *labels* is a separate display preference.
+2. Choose an unused, independently routed axis. Active destinations and other module bindings are marked. One switch per axis is required. The suggested axis names come from your profile. Check that your desired game controller actually exposes the selected usage, especially above slot 8.
+3. Check the preview. On release, the app keeps the original axis enabled unless you choose to disable and hide it. Shared axes stay enabled. Check shortcuts and all other uses of the axis, including trimmers and Boolean rules.
+4. Choose **Apply to draft**. This edits the module record and enables the assigned logical output. A single Undo restores the whole operation. Calibration, sensor type, response curves and button assignments stay intact. Before writing, inspect the sensor type, usage, visibility and precision on the Axes page. Custom roles remain available through the individual slot controls.
+5. Back up and review the changes. After the controller restarts, follow the calibration procedure for your hardware. Confirm the full movement in Input monitor.
+
+This is experimental. Verify the module’s hardware mode and fitted detents independently. See VKB's [SEM setup](https://www.youtube.com/watch?v=moj2FOYNNe0) and [STEM axis tutorial](https://www.youtube.com/watch?v=GB-pf6dEICM). The app handles the controller configuration. Mechanical changes and the module’s own hardware setup are separate steps.

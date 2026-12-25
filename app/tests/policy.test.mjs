@@ -3,6 +3,13 @@ import assert from 'node:assert/strict';
 import policy from '../electron/policy.cjs';
 const { assetPath, hidOptions, isUnleashed, processNames, validRequest } = policy;
 
+test('opens the definition instructions without allowing arbitrary documentation redirects', () => {
+  const link = 'https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/MOBIFLIGHT.md';
+  assert.ok(policy.LINKS.has(link));
+  assert.ok(!policy.LINKS.has(link + '?q=example'));
+  assert.ok(!policy.LINKS.has(link.replace('master', 'other-branch')));
+});
+
 test('only the local app can load packaged assets', () => {
   assert.equal(assetPath('vkb://unleashed/?demo'), 'index.html');
   assert.equal(assetPath('vkb://unleashed/assets/index-Ab894.js'), 'assets/index-Ab894.js');

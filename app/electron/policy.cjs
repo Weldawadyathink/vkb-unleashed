@@ -5,6 +5,7 @@ const VENDOR = 0x231d;
 const REPO = 'https://github.com/Weldawadyathink/vkb-unleashed';
 const LINKS = new Set([
   REPO, REPO + '/releases', REPO + '/issues', REPO + '/tree/master/docs',
+  REPO + '/blob/master/docs/MOBIFLIGHT.md',
   'https://vkbsimcontrollers.com/pages/downloads', 'https://weldawadyathink.github.io/vkb-unleashed/guide/guide.html',
 ]);
 

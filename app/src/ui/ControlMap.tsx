@@ -10,6 +10,7 @@ import { stecsLayout } from '../core/stecs';
 import { inspectModule } from '../maintenance';
 import type { DeviceActions } from './operations';
 import { DemoPad } from './DemoPad';
+import { SwitchAxes } from './SwitchAxes';
 import { Notice, range, Toggle } from './shared';
 import './control-map.css';
 
@@ -101,8 +102,10 @@ const LineGroup = memo(function LineGroup({ group, ed, held, vertical }: {
   const pressed = new Set(held.split(',').map(Number));
   return <section className="map-group" aria-label={group.name}>
     <div className="spread"><h3>{group.name} {group.slot !== undefined && <small>Slot {group.slot + 1}</small>}</h3>
-      {group.sem && group.slot !== undefined && <Toggle label="Reverse landing gear labels" checked={vertical}
-        set={v => ed.orientSEM(group.slot!, v)}/>}</div>
+      {group.slot !== undefined && <div className="row">
+        {group.sem && <Toggle label="Reverse landing gear labels" checked={vertical} set={v => ed.orientSEM(group.slot!, v)}/>}
+        <SwitchAxes ed={ed} index={group.slot}/>
+      </div>}</div>
     <div>{group.lines.map(r => <button key={r.line} aria-label={'Edit line ' + r.line + ' ' + r.name + ' · ' + r.output}
       onClick={() => ed.go('buttons', r.line - 1)} className={(pressed.has(r.line) ? 'is-held' : '') + (r.changed ? ' is-changed' : '')}>
       <span>{r.line}</span><div><b>{r.name}</b><small>{r.output}</small></div><ChevronRight size={15}/>

@@ -706,3 +706,9 @@ Also unresolved in the sections above: how many LED events this device holds
 `0x31C` and `0x328`; the meaning of the external-device slot bytes per device
 type; the controls behind `0x5EE` and `0x5EF`; the gauge fields' names; and how
 the 1–64 SPI2 spin fits a five-bit field.
+
+### SEM and STEM axis bindings
+
+The switch setup dialog (`TForm31`, `0x00487C44`) selects the current external record. STEM, type 18, has one switch. SEM, type 13, uses slots 1 and 2 for flaps and landing gear. The change handler (`0x0048828C`) uses role 1 for an axis or 0 for buttons and stores the destination in the split slot index. Its axis count spans the highest assigned slot, so a gear-only configuration needs both slots and a zero role for flaps. The helper at `0x00488218` sets the enable and visibility flags.
+
+VKB Unleashed uses explicit destination choices and the normal logical axis tables for both banks. The original wizard’s inferred slot allocation appears ambiguous at the boundary and its upper-bank address calculation differs from the axis editor. The app avoids writing any physical axis fields during this operation. These inferences need physical testing, particularly on firmware with multiple controllers.
