@@ -1,6 +1,7 @@
 // Input-only testing. WebHID top-level collections already flatten all nested report items.
 import { hex } from './bytes';
 import { HAT } from './input';
+import { InputTiming } from './timing';
 
 type Kind = 'axis' | 'button' | 'hat';
 interface Field {
@@ -88,7 +89,11 @@ export function fieldValue(bytes: Uint8Array, field: Pick<Field, 'offset' | 'wid
   if (width < 1 || width > 32 || offset < 0 || offset + width > bytes.length * 8) return undefined;
   let value = 0;
   if (width === 1) value = (bytes[offset >> 3] >> (offset & 7)) & 1;
-  else {
+  else if (width <= 16) {
+    const at = offset >> 3;
+    const word = bytes[at] | (bytes[at + 1] << 8) | (bytes[at + 2] << 16);
+    value = (word >>> (offset & 7)) & ((1 << width) - 1);
+  } else {
     const at = offset >> 3;
     for (let n = at; n * 8 < offset + width; n++) value += bytes[n] * 2 ** ((n - at) * 8);
     value = Math.floor(value / (2 ** (offset & 7))) % (2 ** width);
@@ -126,7 +131,8 @@ class Axis {
 interface Button { name: string; level: number; held: boolean; hits: number; since: number; duration?: number }
 type Change = { seq: number; time: number; label: string; change: string; duration?: number };
 type Source = Pick<Gamepad, 'buttons' | 'axes'>;
-type Reader = { field: Field; write: (n: number, t: number) => void };
+type Reader = { field: Field; write: (n: number, t: number) => void } | PackedButtons;
+type PackedButtons = { at: number; entries: { mask: number; button: Button }[] };
 type Packet = { bytes: Uint8Array; count: number; time: number };
 
 export class Tester {
@@ -134,6 +140,8 @@ export class Tester {
   readonly buttons: Button[] = [];
   readonly hats: string[] = [];
   readonly packets = new Map<number, Packet>();
+  readonly timing = new Map<number, InputTiming>();
+  private timingActive = true;
   private readonly layouts = new Map<number, { length: number; readers: Reader[] }>();
   private readonly events: Change[] = [];
   private readonly times = new Float64Array(SERIES);
@@ -141,7 +149,7 @@ export class Tester {
   private samples = 0;
   private changes = 0;
   private start = 0;
-  private lastRate = 0;
+  private lastRate?: number;
   private windowCount = 0;
   readonly recording: string[] = [];
   capturing = false;
@@ -166,7 +174,17 @@ export class Tester {
           readers.push({ field, write: n => axis.push(n) });
         } else if (field.kind === 'button' && this.buttons.length < 256) {
           const button = this.addButton(field.name);
-          readers.push({ field, write: (n, time) => this.button(button, n > field.low, (n - field.low) / (field.high - field.low), time) });
+          // A 128-button joystick usually changes zero or one bit per report.
+          // Check each packed byte once and visit only the buttons that changed.
+          if (field.width === 1 && field.low === 0 && field.high === 1) {
+            const at = field.offset >> 3;
+            const prior = readers.at(-1);
+            const entry = { mask: 1 << (field.offset & 7), button };
+            if (prior && 'at' in prior && prior.at === at) prior.entries.push(entry);
+            else readers.push({ at, entries: [entry] });
+          } else {
+            readers.push({ field, write: (n, time) => this.button(button, n > field.low, (n - field.low) / (field.high - field.low), time) });
+          }
         } else if (field.kind === 'hat' && this.hats.length < 16) {
           const index = this.hats.push('—') - 1;
           readers.push({ field, write: (n, time) => {
@@ -196,9 +214,21 @@ export class Tester {
     else button.duration = time - button.since;
     this.event(time, button.name, held ? 'Press' : 'Release', button.duration);
   }
-  private tick(time: number) {
-    if (!this.frames++) this.start = this.lastRate = time;
+  /** Don't turn a user pause or a suspended window into a spurious gap. */
+  measure(active: boolean) {
+    this.timingActive = active;
+    this.lastRate = undefined;
+    this.rate = this.windowCount = 0;
+    for (const stream of this.timing.values()) stream.interrupt();
+  }
+  private tick(time: number, id: number) {
+    if (!this.frames++) this.start = time;
     this.last = time;
+    if (!this.timingActive) return;
+    let stream = this.timing.get(id);
+    if (!stream) { stream = new InputTiming(); this.timing.set(id, stream); }
+    stream.push(time);
+    if (this.lastRate === undefined) { this.lastRate = time; return; }
     this.windowCount++;
     if (time - this.lastRate >= 500) {
       this.rate = Math.round(this.windowCount * 1000 / (time - this.lastRate));
@@ -219,22 +249,33 @@ export class Tester {
     const plan = this.layouts.get(id);
     if (!plan) return;
     if (data.length < plan.length || !data.length || data.length > 1024) { this.rejected++; return; }
-    this.tick(time);
+    this.tick(time, id);
     let packet = this.packets.get(id);
+    for (const reader of plan.readers) {
+      if ('field' in reader) {
+        const value = fieldValue(data, reader.field);
+        if (value !== undefined) reader.write(value, time);
+        continue;
+      }
+      const { at, entries } = reader;
+      const changed = (packet?.bytes[at] ?? 0) ^ data[at];
+      if (!changed) continue;
+      for (const { mask, button } of entries) {
+        if (!(changed & mask)) continue;
+        const held = !!(data[at] & mask);
+        this.button(button, held, +held, time);
+      }
+    }
     if (!packet || packet.bytes.length !== data.length) {
       packet = { bytes: data.slice(), time, count: packet?.count ?? 0 };
       this.packets.set(id, packet);
     } else packet.bytes.set(data);
     packet.count++; packet.time = time;
-    for (const { field, write } of plan.readers) {
-      const value = fieldValue(data, field);
-      if (value !== undefined) write(value, time);
-    }
     this.sample(time);
     if (this.capturing) this.record(time, String(id), hex(data));
   }
   gamepad(pad: Source, time: number) {
-    this.tick(time);
+    this.tick(time, -1);
     for (let i = 0; i < this.axes.length; i++) this.axes[i].push(pad.axes[i]);
     for (let i = 0; i < this.buttons.length; i++) {
       const button = pad.buttons[i];

@@ -29,6 +29,17 @@ for (const width of [1440, 390]) test('USB-only inspection, sampling and unplug 
   await invoke(page, 'trigger', false);
   await button('Stop capture').click();
   await button('Pause').click();
+  await button('Timing').click();
+  await expect(page.getByRole('table', { name: 'Interval distribution' })).toBeVisible();
+  await expect(page.getByLabel('Timing report')).toHaveValue('1');
+  await expect(page.getByText('Jitter', { exact: true })).toBeVisible();
+  const intervalFile = page.waitForEvent('download');
+  await button('Export intervals').click();
+  const intervals = await readFile(await (await intervalFile).path(), 'utf8');
+  expect(intervals).toMatch(/^interval,report_id,duration_ms\r\n1,1,\d+\.\d{3}/);
+  expect(intervals).not.toContain('hex_data');
+  await check();
+  if (process.env.VKB_SCREENSHOTS) await page.screenshot({ path: 'test-results/timing-' + width + '.png', fullPage: true });
   await button('Axis plots').click();
   await button('Mark reference').click();
   await page.getByLabel('Choose traces independently').check();
@@ -75,6 +86,10 @@ test('gamepad without WebHID tracks analog levels, handles idle and resets', asy
   await page.evaluate(() => { (window as any).pad.axes[1] = 0.75; });
   await button('Resume').click();
   await expect(page.getByRole('meter', { name: 'Axis 2' })).toHaveAttribute('aria-valuenow', '0.75');
+  await button('Timing').click();
+  await expect(page.getByText('Game input sampling', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('Timing report')).toHaveCount(0);
+  await expect(button('Export intervals')).toBeEnabled();
   await button('Reset test').click();
   await page.evaluate(() => { (window as any).pad.connected = false; });
   await expect(page.locator('.connection')).toHaveText('Disconnected');

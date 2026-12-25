@@ -5,6 +5,7 @@ import { MAX_RECORDS, reportFormats, Tester, type ReportFormat } from '../core/t
 import { BOOT_PIDS, bounded, openHidDevice, VKB_VENDOR_ID, webHidAvailable } from '../core/webhid';
 import { download } from '../session';
 import { Brand } from './Home';
+import { TimingPanel } from './InputTiming';
 import { Sections } from './Settings';
 import { hexId, messageOf, Notice, range, SelectField, Toggle } from './shared';
 import './tester.css';
@@ -109,7 +110,10 @@ export function TesterHome({ close }: { close: () => void }) {
   }, [hasUsb, redraw]);
 
   useEffect(() => {
-    if (!current) return;
+    if (!current || current.paused || current.gone) return;
+    const visibility = () => current.reader.measure(!current.paused && !document.hidden);
+    if (document.hidden) visibility();
+    document.addEventListener('visibilitychange', visibility);
     let frame = 0, last = -Infinity, received = -1, stale = false;
     const draw = (time: number) => {
       if (current.gone) return;
@@ -129,8 +133,11 @@ export function TesterHome({ close }: { close: () => void }) {
       frame = requestAnimationFrame(draw);
     };
     frame = requestAnimationFrame(draw);
-    return () => cancelAnimationFrame(frame);
-  }, [current, redraw]);
+    return () => {
+      document.removeEventListener('visibilitychange', visibility);
+      cancelAnimationFrame(frame);
+    };
+  }, [current, current?.paused, current?.gone, redraw]);
 
   function enter(s?: Active) {
     released(test.current);
@@ -211,7 +218,7 @@ function Running({ session: s, redraw }: { session: Active; redraw: () => void }
   const audio = useRef<AudioContext>();
   const lastPress = useRef(0);
   const t = s.reader;
-  const views = ['Controls', 'Axis plots', 'Event log', ...(s.device ? ['USB reports'] : [])];
+  const views = ['Controls', 'Axis plots', 'Event log', ...(s.device ? ['USB reports'] : []), 'Timing'];
   const idle = performance.now() - t.last > 1200;
   const { recording: saved } = t;
   const misses = t.rejected;
@@ -246,7 +253,7 @@ function Running({ session: s, redraw }: { session: Active; redraw: () => void }
           <small aria-label="Input rate">{!s.paused && !s.gone && !idle ? t.rate : 0} {s.device ? 'reports/s' : 'samples/s'} · {t.frames.toLocaleString()} total</small>
         </div>
         <div className="row">
-          <button className="btn" disabled={s.gone || t.capturing} onClick={() => { s.paused = !s.paused; redraw(); }}>
+          <button className="btn" disabled={s.gone || t.capturing} onClick={() => { s.paused = !s.paused; t.measure(!s.paused && !document.hidden); redraw(); }}>
             {s.paused ? <><Play/>Resume</> : <><Pause/>Pause</>}</button>
           <button className="btn" disabled={s.gone || t.capturing} onClick={() => {
             if (saved.length && !confirm('Clear the capture and all test statistics?')) return;
@@ -277,6 +284,8 @@ function Running({ session: s, redraw }: { session: Active; redraw: () => void }
       {view === 0 && <Controls test={t} reports={() => show(3)}/>}
       {view === 1 && <Plots test={t}/>}
       {view === 2 && <EventLog test={t}/>}
+      {view === views.length - 1 && <TimingPanel test={t}
+        stamp={idle || s.gone || s.paused ? -t.frames - 1 : Math.floor(t.last / 250)}/>}
       {view === 3 && s.device && <Inventory reader={t} formats={s.formats} device={s.device}/>}
     </div>
   </div>;

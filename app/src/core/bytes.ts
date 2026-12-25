@@ -40,8 +40,12 @@ export function rc4(data: Uint8Array, key: Uint8Array): Uint8Array {
   return out;
 }
 
-export const hex = (b: Uint8Array | number[], sep = ' ') =>
-  Array.from(b, (x) => x.toString(16).padStart(2, '0')).join(sep);
+const byteHex = Array.from({ length: 256 }, (_, n) => n.toString(16).padStart(2, '0'));
+export function hex(b: Uint8Array | number[], sep = ' ') {
+  const values = new Array<string>(b.length);
+  for (let i = 0; i < b.length; i++) values[i] = byteHex[b[i]] ?? b[i].toString(16).padStart(2, '0');
+  return values.join(sep);
+}
 
 export function fromHex(s: string): Uint8Array {
   const clean = s.replace(/[^0-9a-f]/gi, '');

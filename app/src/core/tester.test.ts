@@ -89,3 +89,34 @@ describe('standalone input tester', () => {
     expect(t.csv()).toContain('16.000,Gamepad,1 0,0.9');
   });
 });
+
+it('keeps unaligned and signed HID fields equivalent to a bit-by-bit reader at every width', () => {
+  const bytes = Uint8Array.of(0xde, 0x93, 0x5a, 0xef, 0xa4, 0x65, 0x72);
+  for (let width = 1; width <= 32; width++) {
+    for (let offset = 0; offset + width <= bytes.length * 8; offset++) {
+      let expected = 0;
+      for (let bit = 0; bit < width; bit++) {
+        const pos = offset + bit;
+        expected += ((bytes[pos >> 3] >> (pos & 7)) & 1) * 2 ** bit;
+      }
+      const data = bytes.subarray(0, Math.ceil((offset + width) / 8));
+      expect(fieldValue(data, { offset, width, low: 0 })).toBe(expected);
+      const sign = 2 ** (width - 1);
+      expect(fieldValue(data, { offset, width, low: -sign })).toBe(expected >= sign ? expected - sign * 2 : expected);
+    }
+  }
+});
+
+it('tracks bit changes across full reports with padding, repeated states and interleaved hats', () => {
+  const t = new Tester('USB', reportFormats([{ usagePage: 1, usage: 4, inputReports: [{ reportId: 1, items: [
+    { reportSize: 1, reportCount: 2, usages: [0x90001, 0x90002] },
+    { reportSize: 4, reportCount: 1, usages: [0x10039], logicalMinimum: 0, logicalMaximum: 7 },
+    { reportSize: 1, reportCount: 2, usages: [0x90003, 0x90004] },
+  ] }] }]));
+  t.usb(1, Uint8Array.of(0xc3), 1);
+  t.usb(1, Uint8Array.of(0xc3, 99), 2);
+  t.usb(1, Uint8Array.of(0x04), 3);
+  expect(t.buttons.map(b => [b.hits, b.duration, b.level])).toEqual(Array(4).fill([1, 2, 0]));
+  expect(t.recent(5).map(e => e.label)).toEqual(['Button 4', 'Button 3', 'Hat 1', 'Button 2', 'Button 1']);
+  expect(t.packets.get(1)?.bytes).toEqual(Uint8Array.of(4));
+});
