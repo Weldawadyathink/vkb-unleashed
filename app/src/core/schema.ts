@@ -221,8 +221,8 @@ export const LED_EVENT_TYPES = ['External', 'Always', 'SHIFT', 'Fix axis', 'Cali
   'Logical button', 'Axis in centre', 'MaRS fault', 'Calibration fault', 'SubSHIFT', 'Rudder connect', 'BUS error',
   'POV active', 'Mouse active', 'Profile N', 'Cyclic switch', 'P-alternate function', 'V-alternate function',
   'Boolean function', 'Detents set', 'Detents state', 'Trimmer in centre'];
-export const LED_MODES = ['Off', 'Constant', 'Slow blink', 'Fast blink', 'Ultra-fast blink', 'Flash', '6', '7'];
-export const LED_COLOR_MODES = ['Colour 1', 'Colour 2', 'Colour 1 / 2', 'Colour 2 / 1', 'Colour 1 + 2', '5', '6', '7'];
+export const LED_MODES = ['Off', 'Constant', 'Slow blink', 'Fast blink', 'Ultra-fast blink', 'Flash', 'Mode 6', 'Mode 7'];
+export const LED_COLOR_MODES = ['Color 1', 'Color 2', '1 then 2', '2 then 1', 'Mix 1 + 2', 'Pulse color 1', 'Pulse color 2', 'Mode 7'];
 
 export interface LedEvent {
   index: number; at: number; empty: boolean; led: number; type: number; typeName: string;

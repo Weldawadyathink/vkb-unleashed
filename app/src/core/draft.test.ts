@@ -5,6 +5,18 @@ import { blockCrcOk, withFixedCrc } from './block';
 import { physicalAxisBase } from './schema';
 
 describe('edit history', () => {
+  it('separates lighting, curves and global options in shared bytes', () => {
+    const b = demoBlock(), next = b.slice();
+    for (const at of [0xd, 0x10, 0x5e0]) next[at] ^= 255;
+    const lights = importSettings(b, next, ['leds']);
+    expect(lights[0x5e0] ^ b[0x5e0]).toBe(0x78);
+    expect(lights[0x10] ^ b[0x10]).toBe(0x38);
+    const options = importSettings(b, next, ['options']);
+    expect(options[0x5e0] ^ b[0x5e0]).toBe(0x87);
+    expect(options[0x10] ^ b[0x10]).toBe(0xc7);
+    expect(options[0xd]).toBe(b[0xd]);
+    expect(importSettings(b, next, ['axes'])[0xd]).toBe(next[0xd]);
+  });
   it('supports grouped edits, undo, redo and branching without changing the baseline', () => {
     const initial = demoBlock();
     let h = draft(initial);

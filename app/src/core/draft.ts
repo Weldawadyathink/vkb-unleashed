@@ -79,6 +79,15 @@ export function importSettings(current: Uint8Array, incoming: Uint8Array, mode: 
         copy.set(incoming.subarray(r.start, r.end + 1), r.start);
       }
     }
+    // Some settings live outside their main table. Select the fields individually
+    // so a lighting import cannot change FA0 timing (and vice versa).
+    const shared = (part: Part, at: number, mask: number) => {
+      const source = mode.includes(part) ? incoming : current;
+      copy[at] = (copy[at] & ~mask) | (source[at] & mask);
+    };
+    shared('leds', 0x5e0, 0x78);
+    shared('leds', 0x10, 0x38);
+    shared('axes', 0xd, 0xff);
   }
   keepCalibration(current, copy);
   return withFixedCrc(copy);

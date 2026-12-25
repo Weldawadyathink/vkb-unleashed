@@ -56,7 +56,7 @@ type Dialog = 'review' | 'library' | 'save' | 'help' | 'leave';
 export interface Editor {
   block: Uint8Array;
   original: Uint8Array;
-  edit: (mutate: (b: Uint8Array) => void, conf?: Confidence, group?: string) => void;
+  edit: (mutate: (b: Uint8Array) => void, conf?: Confidence, group?: string, onCommit?: () => void) => void;
   controls: Map<number, Control>;
   go: (page: Page, index?: number) => void;
   index?: number;
@@ -141,7 +141,7 @@ function Workspace({ initial, leave }: { initial: Session; leave: () => void }) 
   const [index, setIndex] = useState<number>();
   const [open, show] = useState<Dialog | null>(null);
   const [unlocked, unlock] = useState(session.source !== 'device');
-  const [pending, ask] = useState<Snapshot | null>(null);
+  const [pending, ask] = useState<{ snap: Snapshot; onCommit?: () => void } | null>(null);
   const [notice, notify] = useState('');
   const [error, warn] = useState('');
   const [nav, showNav] = useState(false);
@@ -204,15 +204,15 @@ function Workspace({ initial, leave }: { initial: Session; leave: () => void }) 
   };
   const ed: Editor = {
     block, original: session.original, controls, index, go,
-    edit(mutate, conf = 'verified', group) {
+    edit(mutate, conf = 'verified', group, onCommit) {
       if (active.current || pending) return;
       try {
         const next = block.slice();
         mutate(next);
         if (sameConfig(next, block)) return;
         const snap = { ...present, block: withFixedCrc(next), experimental: present.experimental || conf === 'static' };
-        if (conf === 'static' && !unlocked) ask(snap);
-        else commit(snap, group);
+        if (conf === 'static' && !unlocked) ask({ snap, onCommit });
+        else { commit(snap, group); onCommit?.(); }
       } catch (err) { warn(messageOf(err)); }
     },
   };
@@ -307,7 +307,7 @@ function Workspace({ initial, leave }: { initial: Session; leave: () => void }) 
       <Notice kind="warn">This setting comes from analysis of VKB’s software. Its effect hasn’t been confirmed on a controller. A bad setting can cause loss of input or USB access.</Notice>
       <p>Unlock these edits for this session. Writing still requires a separate review and backup.</p>
       <div className="actions"><button className="btn" onClick={() => ask(null)}>Cancel</button>
-        <button className="btn risky" onClick={() => { unlock(true); commit(pending); ask(null); }}>Unlock and edit</button></div>
+        <button className="btn risky" onClick={() => { unlock(true); commit(pending.snap); pending.onCommit?.(); ask(null); }}>Unlock and edit</button></div>
     </Modal>}
     {dialog}
   </div>;
@@ -316,13 +316,13 @@ function Workspace({ initial, leave }: { initial: Session; leave: () => void }) 
 function PageView({ page, ed, session, actions, changed }: {
   page: Page; ed: Editor; session: Session; actions: DeviceActions; changed: boolean;
 }) {
-  const live = useLive(['stick', 'buttons'].includes(page) ? session : null);
+  const live = useLive(['stick', 'buttons', 'leds'].includes(page) ? session : null);
   switch (page) {
     case 'stick': return chartFits(ed.controls) ? <Chart ed={ed} session={session} live={live}/>
       : <><Overview ed={ed} session={session}/><button className="btn" onClick={() => ed.go('buttons')}>Explore button assignments<ArrowRight/></button></>;
     case 'axes': return <Axes ed={ed}/>;
     case 'buttons': return <Buttons ed={ed} live={live}/>;
-    case 'leds': return <Leds ed={ed}/>;
+    case 'leds': return <Leds ed={ed} live={live} session={session} actions={actions}/>;
     case 'device': return <Device ed={ed} session={session}/>;
     case 'live': return <Live ed={ed} session={session}/>;
     case 'calibrate': return <Calibration session={session} actions={actions} changed={changed}/>;

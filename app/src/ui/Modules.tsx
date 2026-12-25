@@ -17,8 +17,7 @@ export function Modules({ ed }: { ed: Editor }) {
   const edited = record.some((v, i) => v !== ed.original[at + i]);
   const move = (n: number) => {
     const target = index + n;
-    ed.edit(d => swapModules(d, index, target), 'static');
-    select(target);
+    ed.edit(d => swapModules(d, index, target), 'static', undefined, () => select(target));
   };
   return <>
     <div className="module-list">{list.map(m =>

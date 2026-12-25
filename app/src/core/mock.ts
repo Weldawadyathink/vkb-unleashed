@@ -67,6 +67,7 @@ export class MockStick implements Transport {
   private timer?: ReturnType<typeof setInterval>;
   bus = false;
   readonly commands: { name: Short; arg: number }[] = [];
+  readonly lamps = new Map<number, Uint8Array>();
   readonly slots = new Map<number, Uint8Array>();
   slot = 0;
   calibrationMask = 255;
@@ -195,6 +196,11 @@ export class MockStick implements Transport {
     }
     if (data[0] !== 0xa5) return;
     const cmd = data[1], size = data[2] | (data[3] << 8), addr = data[4] | (data[5] << 8);
+    if (cmd === 0x0a) {
+      if (data.length !== FRAME || !data[6] || data[6] > 30) throw new Error('Invalid light test.');
+      for (let i = 7; i < 7 + data[6] * 4; i += 4) this.lamps.set(data[i], data.slice(i + 1, i + 4));
+      return;
+    }
     if (cmd === 0x5a) return this.short(data);
     if ((cmd & 0xc0) === 0xc0) {
       if (this.afterCpuid) {                            // the quirk: the next request gets a stale frame
@@ -243,6 +249,7 @@ export class MockStick implements Transport {
   }
 
   private restart() {
+    this.lamps.clear();
     this.calibrating = false; this.calibrationMask = 255;
     this.slot = 0; this.bus = false;
     const ms = this.opts.restartMs ?? 0;

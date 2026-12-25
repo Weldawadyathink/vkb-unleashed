@@ -13,6 +13,23 @@ export const logicBase = (i: number) => 0x4f0 + boundedIndex(i, LOGIC_COUNT) * 8
 export const logicExtension = (i: number) => 0x6ba + boundedIndex(i, LOGIC_COUNT) * 4;
 export const logicType = (b: Uint8Array, i: number) => getBits(b, logicBase(i) + 5, 6, 5);
 export const hasPulse = (b: Uint8Array) => firmwareWord(b) >= 0x2170;
+const inputCount = (op: number) => op === 1 ? 1 : [2, 3, 4, 8, 9, 12].includes(op) ? 2 : 3;
+
+/** Follow reordered LED records in active Boolean inputs. Other functions reuse the same bytes. */
+export function relinkEvents(b: Uint8Array, from: number, to: number) {
+  for (let i = 0; i < LOGIC_COUNT; i++) {
+    const op = logicType(b, i);
+    if (!op || (op > 13 && op !== 16)) continue;
+    const at = logicBase(i);
+    for (let j = 0; j < inputCount(op); j++) {
+      if (getBits(b, at + 4, 3 * j, 3) !== 7) continue;
+      const id = b[at + j];
+      if (id === from) b[at + j] = to;
+      else if (id > from && id <= to) b[at + j]--;
+      else if (id < from && id >= to) b[at + j]++;
+    }
+  }
+}
 
 export function setLogicType(b: Uint8Array, i: number, n: number) {
   if (!Number.isInteger(n) || !OPERATIONS[n]) throw new Error('Unknown Boolean function.');
@@ -55,7 +72,7 @@ export function logicFields(b: Uint8Array, i: number) {
     fields.push(choice('Waveform', at + 4, 0, 3, ['Constant', 'Square', 'Sine', 'Triangle', 'Saw up', 'Saw down']),
       setting('Generator parameter 1', at, 0, 8), setting('Generator parameter 2', at + 1, 0, 8), setting('Generator parameter 3', at + 2, 0, 8));
   } else {
-    const count = op === 1 ? 1 : [2, 3, 4, 8, 9, 12].includes(op) ? 2 : 3;
+    const count = inputCount(op);
     for (let j = 0; j < count; j++) {
       const layer = getBits(b, at + 4, 3 * j, 3);
       fields.push(computed('Input ' + (j + 1) + ' layer', d => getBits(d, at + 4, j * 3, 3), (d, n) => {
