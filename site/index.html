@@ -13,11 +13,11 @@
 <div class="topbar"><div class="wrap">
   <a class="mark" href="index.html">VKBDevCfg <b>// Explained</b></a>
   <nav>
-    <a class="tool" href="app/">Config tool</a>
+    <a class="tool" href="../">VKB Unleashed</a>
     <a class="here" href="index.html">Debrief</a>
     <a href="guide.html">Pilot's guide</a>
-    <a class="ext" href="https://github.com/brewer-corp/vkbdevcfg-explained/tree/master/docs" target="_blank" rel="noopener">Technical docs</a>
-    <a class="ext" href="https://github.com/brewer-corp/vkbdevcfg-explained" target="_blank" rel="noopener">Source</a>
+    <a class="ext" href="https://github.com/Weldawadyathink/vkb-unleashed/tree/master/docs" target="_blank" rel="noopener">Technical docs</a>
+    <a class="ext" href="https://github.com/Weldawadyathink/vkb-unleashed" target="_blank" rel="noopener">Source</a>
   </nav>
 </div></div>
 
@@ -32,7 +32,7 @@
       putting it back.
     </p>
     <p class="cta">
-      <a class="btn primary" href="app/">Open the config tool</a>
+      <a class="btn primary" href="../">Open the config tool</a>
       <span>Change what your stick's buttons do and how its axes respond, in the browser. Nothing to install, and there is a demo.</span>
     </p>
     <div class="credit">
@@ -762,7 +762,7 @@ file     = <span class="b">file CRC</span> + RC4(plain, key)</code></pre>
     input reports for a few seconds, move on. Pulse widths came out within a millisecond or two
     of the configured values. Most of the button functions are now confirmed, along with the
     logic-gate table itself; the misses are listed in
-    <a href="https://github.com/brewer-corp/vkbdevcfg-explained/blob/master/docs/BLOCK-BUTTONS.md">the button notes</a>.
+    <a href="https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/BLOCK-BUTTONS.md">the button notes</a>.
   </p>
   <p>
     The rig also flushed out a report. At rest the stick sends one kind of input report. Once a
@@ -878,7 +878,7 @@ sudo python3 tools/vkb_hid.py write new.bin <span class="hi">--yes</span></code>
     <div class="tile">
       <h4>Confirm the field map</h4>
       <p>Confirmed on the stick: axes, curves, calibration gains, most button functions, hats, the shift layers and the logic-gate table. Not confirmed: LEDs, the functions that act on axes, and keyboard or media-key output, which never appeared on the wire.</p>
-      <p>Next: the <a href="app/">config tool</a>'s live view, for fields that need someone to press a button or move the stick.</p>
+      <p>Next: the <a href="../">config tool</a>'s live view, for fields that need someone to press a button or move the stick.</p>
     </div>
     <div class="tile">
       <h4>Find out what the stick refuses</h4>
@@ -926,17 +926,17 @@ sudo python3 tools/vkb_hid.py write new.bin <span class="hi">--yes</span></code>
   <p>The full technical record, with addresses, evidence and confidence levels.</p>
 
   <div class="grid">
-    <a class="tile" href="https://github.com/brewer-corp/vkbdevcfg-explained/blob/master/docs/FINDINGS.md"><h4>Findings</h4><p>Everything established, split into observed and inferred. Start here.</p></a>
-    <a class="tile" href="https://github.com/brewer-corp/vkbdevcfg-explained/blob/master/docs/PROTOCOL.md"><h4>Protocol</h4><p>Framing, handshake, read, write, status words, quirks.</p></a>
-    <a class="tile" href="https://github.com/brewer-corp/vkbdevcfg-explained/blob/master/docs/CFG-FILE-FORMAT.md"><h4>.cfg format</h4><p>The profile container and its cipher.</p></a>
-    <a class="tile" href="https://github.com/brewer-corp/vkbdevcfg-explained/blob/master/docs/PARAMETER-BLOCK.md"><h4>Parameter block</h4><p>Region map, and what is verified versus static.</p></a>
-    <a class="tile" href="https://github.com/brewer-corp/vkbdevcfg-explained/blob/master/docs/BLOCK-AXES.md"><h4>Block: axes</h4><p>Logical and physical axis records, curves, calibration.</p></a>
-    <a class="tile" href="https://github.com/brewer-corp/vkbdevcfg-explained/blob/master/docs/BLOCK-BUTTONS.md"><h4>Block: buttons</h4><p>Physical and logical tables, function types, shift.</p></a>
-    <a class="tile" href="https://github.com/brewer-corp/vkbdevcfg-explained/blob/master/docs/BLOCK-GLOBAL.md"><h4>Block: global</h4><p>Header, options, external devices, LED events.</p></a>
-    <a class="tile" href="https://github.com/brewer-corp/vkbdevcfg-explained/blob/master/docs/COMMANDS.md"><h4>Commands</h4><p>Every other command, with a danger rating.</p></a>
-    <a class="tile" href="https://github.com/brewer-corp/vkbdevcfg-explained/blob/master/docs/ENCRYPTION-ANALYSIS.md"><h4>Encryption</h4><p>What the three RC4 layers are for.</p></a>
-    <a class="tile" href="https://github.com/brewer-corp/vkbdevcfg-explained/blob/master/docs/PRIOR-ART.md"><h4>Prior art</h4><p>What was already public: LED control, mostly.</p></a>
-    <a class="tile" href="https://github.com/brewer-corp/vkbdevcfg-explained/tree/master/tools"><h4>Tools</h4><p>The device and profile tools, and the analysis scripts.</p></a>
+    <a class="tile" href="https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/FINDINGS.md"><h4>Findings</h4><p>Everything established, split into observed and inferred. Start here.</p></a>
+    <a class="tile" href="https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/PROTOCOL.md"><h4>Protocol</h4><p>Framing, handshake, read, write, status words, quirks.</p></a>
+    <a class="tile" href="https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/CFG-FILE-FORMAT.md"><h4>.cfg format</h4><p>The profile container and its cipher.</p></a>
+    <a class="tile" href="https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/PARAMETER-BLOCK.md"><h4>Parameter block</h4><p>Region map, and what is verified versus static.</p></a>
+    <a class="tile" href="https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/BLOCK-AXES.md"><h4>Block: axes</h4><p>Logical and physical axis records, curves, calibration.</p></a>
+    <a class="tile" href="https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/BLOCK-BUTTONS.md"><h4>Block: buttons</h4><p>Physical and logical tables, function types, shift.</p></a>
+    <a class="tile" href="https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/BLOCK-GLOBAL.md"><h4>Block: global</h4><p>Header, options, external devices, LED events.</p></a>
+    <a class="tile" href="https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/COMMANDS.md"><h4>Commands</h4><p>Every other command, with a danger rating.</p></a>
+    <a class="tile" href="https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/ENCRYPTION-ANALYSIS.md"><h4>Encryption</h4><p>What the three RC4 layers are for.</p></a>
+    <a class="tile" href="https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/PRIOR-ART.md"><h4>Prior art</h4><p>What was already public: LED control, mostly.</p></a>
+    <a class="tile" href="https://github.com/Weldawadyathink/vkb-unleashed/tree/master/tools"><h4>Tools</h4><p>The device and profile tools, and the analysis scripts.</p></a>
     <a class="tile" href="guide.html"><h4>Pilot's guide</h4><p>What every tab of VKBDevCfg does, in plain language.</p></a>
   </div>
 </section>

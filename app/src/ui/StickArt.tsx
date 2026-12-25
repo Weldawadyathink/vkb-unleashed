@@ -36,7 +36,7 @@ export function StickArt({ hand, mount, children }: { hand: Hand; mount: Mount; 
         </defs>
         <path className="body" d={art.body} />
         <path className="scan" d={art.body} fill="url(#stick-scan)" />
-        {art.reds.map((d) => <path key={d.length} className="red" d={d} />)}
+        {art.reds.map((d, i) => <path key={i} className="red" d={d} />)}
         <path className="lines" d={art.lines} />
         <path className="outline" d={art.body} />
       </g>

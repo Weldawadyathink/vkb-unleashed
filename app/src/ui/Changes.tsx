@@ -1,186 +1,79 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
+import { ArrowRight, CheckCheck, Download, RotateCcw, Usb } from 'lucide-react';
 import type { Editor } from '../App';
-import { DiffRun, readProfile, withFixedCrc, writeRefusal } from '../core/block';
-import { hex } from '../core/bytes';
-import type { Transport } from '../core/protocol';
-import { regionOf } from '../core/schema';
-import { Session, applyToStick, asCfg, backupName, checkStick, download, pickAgain, profileName } from '../session';
+import { cfgEncrypt, writeRefusal } from '../core/block';
+import { changesByArea, type Snapshot } from '../core/draft';
+import { foreignSigns } from '../core/identity';
+import { applyToStick, checkStick, download, pickAgain, profileName, sameConfig, type Session } from '../session';
+import { hexId, Modal, Notice, Toggle } from './shared';
+import type { DeviceActions } from './operations';
 
-/** A profile loaded into the editor that does not look like it was saved from the connected stick. */
-export interface Foreign { name: string; signs: string[] }
-
-const time = (d: Date) => d.toLocaleTimeString();
-
-export function Changes({ session, ed, runs, foreign, focus, onDiscard, onLoad, onApplied, onChecked }: {
-  session: Session; ed: Editor; runs: DiffRun[]; foreign: Foreign | null;
-  /** Which part the drawer was opened for: "profiles" scrolls to them. */
-  focus: null | 'review' | 'profiles';
-  onDiscard: () => void; onLoad: (name: string, b: Uint8Array) => void;
-  /** The stick now holds `stored`: take it as both the stored and the edited configuration. */
-  onApplied: (stored: Uint8Array) => void;
-  /** The session's check record changed. */
-  onChecked: () => void;
-}) {
-  const [step, setStep] = useState('');
-  const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
-  // set while a write is waiting for the user to hand the stick back to the page
-  const [picked, setPicked] = useState<null | ((t: Transport) => void)>(null);
-  const [anyway, setAnyway] = useState(false);
-  const [checking, setChecking] = useState(false);
-  const [drift, setDrift] = useState<{ stored: Uint8Array; runs: DiffRun[] } | null>(null);
-  const file = useRef<HTMLInputElement>(null);
-  const profiles = useRef<HTMLElement>(null);
-  const refusal = writeRefusal(session.original, ed.block);
-  const busy = !!step || checking;
-  const canWrite = session.source !== 'file' && runs.length > 0 && !refusal && !busy && (!foreign || anyway);
-
-  useEffect(() => setAnyway(false), [foreign]);
-  useEffect(() => { if (focus === 'profiles') profiles.current?.scrollIntoView({ block: 'start' }); }, [focus]);
-
-  function backup() {
-    download(backupName(session), asCfg(session.original));
-  }
-
-  async function apply() {
-    setResult(null); setDrift(null);
-    try {
-      const stored = await applyToStick(session, ed.block, setStep, () => new Promise<Transport>((resolve) => setPicked(() => resolve)));
-      onApplied(stored);
-      setResult({ ok: true, text: 'Written, then read back after the stick restarted: it holds this configuration.' });
-    } catch (e) {
-      setResult({ ok: false, text: e instanceof Error ? e.message : String(e) });
-      onChecked();
-    }
-    setStep(''); setPicked(null);
-  }
-
-  async function pick() {
-    try {
-      const t = await pickAgain(session);
-      if (t && picked) { setPicked(null); picked(t); }
-    } catch (e) {
-      setResult({ ok: false, text: e instanceof Error ? e.message : String(e) });
-    }
-  }
-
-  async function check() {
-    setChecking(true); setResult(null);
-    try {
-      const r = await checkStick(session);
-      setDrift(r.drift.length ? { stored: r.stored, runs: r.drift } : null);
-    } catch (e) {
-      setResult({ ok: false, text: `The stick could not be read: ${e instanceof Error ? e.message : String(e)}` });
-    }
-    setChecking(false); onChecked();
-  }
-
-  const c = session.checked;
-  // nothing to review and nothing going on: the drawer is only for the stick and its profiles
-  const quiet = !runs.length && !refusal && !foreign && !step && !picked && !result;
-  return (
-    <>
-      {!quiet && <section className="panel">
-        <h2>{runs.length ? `${runs.reduce((n, r) => n + r.end - r.start + 1, 0)} byte(s) will change` : 'No changes'}</h2>
-        {/* warnings first: a long list of changes must not push them out of sight */}
-        {refusal && <div className="note warn"><b>This cannot be written.</b> {refusal}</div>}
-        {foreign && !refusal && (
-          <div className="note warn">
-            <b>{foreign.name} looks like it came from a different stick.</b>
-            <ul>{foreign.signs.map((s) => <li key={s}>{s}</li>)}</ul>
-            Writing it would make this stick behave like that one, and replace its calibration.
-            <label className="toggle"><input type="checkbox" checked={anyway} onChange={(e) => setAnyway(e.target.checked)} /> Write it to this stick anyway</label>
-          </div>
-        )}
-        {runs.length > 0 && <Runs runs={runs} was={ed.original} now={ed.block} heads={['Now on the stick', 'Will become']} />}
-        <div className="row">
-          <button className="btn primary" disabled={!canWrite} onClick={apply}>
-            {session.source === 'demo' ? 'Write to the demo stick' : 'Write to the stick'}
-          </button>
-          <button className="btn" disabled={!runs.length || busy} onClick={() => { setResult(null); onDiscard(); }}>Discard changes</button>
-          {session.source === 'file' && <span className="dim">Opened from a file — connect a stick to write.</span>}
-        </div>
-        {step && !picked && <p className="busy">{step}</p>}
-        {picked && (
-          <div className="note">
-            <b>Written — one more click.</b> The stick accepted the configuration and restarted. The browser only
-            remembers a stick like this one while it stays connected, so it has to be picked again before the result
-            can be read back and checked.
-            <div className="row"><button className="btn primary" onClick={pick}>Pick the stick again</button></div>
-          </div>
-        )}
-        {result && <div className={`note ${result.ok ? 'ok' : 'warn'}`}>{result.text}</div>}
-        {canWrite && (
-          <p className="dim">
-            Writing replaces the stick’s whole configuration and restarts it for about three seconds.
-            A backup of the current configuration is downloaded first.
-          </p>
-        )}
-      </section>}
-
-      {session.source !== 'file' && (
-        <section className="panel">
-          <h2>On the stick</h2>
-          {c && (
-            <p className={c.ok ? '' : 'dim'}>
-              {c.how === 'read' && `Read at ${time(c.at)}. Nothing has been written from this page since.`}
-              {c.how === 'write' && (c.ok ? `Written and read back at ${time(c.at)}. Every byte matched.` : `Written at ${time(c.at)}, but the read-back did not match.`)}
-              {c.how === 'check' && (c.ok ? `Checked at ${time(c.at)}: the stick still holds exactly what this page last read or wrote.`
-                : `Checked at ${time(c.at)}: the stick no longer holds what this page last read or wrote.`)}
-            </p>
-          )}
-          {drift && (
-            <div className="note warn">
-              <b>{drift.runs.reduce((n, r) => n + r.end - r.start + 1, 0)} byte(s) on the stick have changed</b> since this page last read or
-              wrote it — by another program, or because a write did not last.
-              <Runs runs={drift.runs} was={session.original} now={drift.stored} heads={['This page has', 'On the stick']} />
-              <div className="row">
-                <button className="btn" onClick={() => { const s = drift.stored; setDrift(null); onApplied(s); }}>
-                  Use what is on the stick{runs.length > 0 && ' (drops your changes)'}
-                </button>
-              </div>
-            </div>
-          )}
-          <div className="row">
-            <button className="btn" disabled={busy} onClick={check}>{checking ? 'Reading…' : 'Check the stick now'}</button>
-            <span className="dim">Reads the whole configuration again and compares it. Try it after unplugging the stick and plugging it back in.</span>
-          </div>
-        </section>
-      )}
-
-      <section className="panel" ref={profiles}>
-        <h2>Profiles</h2>
-        <p className="dim">Profiles are ordinary <code>.cfg</code> files, interchangeable with VKBDevCfg. A profile does not record which
-          stick it came from, so the file names here do.</p>
-        <div className="row">
-          <button className="btn" onClick={backup}>Save backup of the stick</button>
-          <button className="btn" onClick={() => download(profileName(session), asCfg(withFixedCrc(ed.block)))}>Save what is on screen</button>
-          <button className="btn" disabled={busy} onClick={() => file.current?.click()}>Load a profile…</button>
-        </div>
-        <input ref={file} type="file" accept=".cfg,.bin" hidden onChange={async (e) => {
-          const f = e.target.files?.[0]; e.target.value = '';
-          if (!f) return;
-          try { onLoad(f.name, await readProfile(f)); setResult({ ok: true, text: `Loaded ${f.name}. Review the changes above before writing.` }); }
-          catch (err) { setResult({ ok: false, text: err instanceof Error ? err.message : String(err) }); }
-        }} />
-      </section>
-    </>
-  );
+export function Diff({ before, after }: { before: Uint8Array; after: Uint8Array }) {
+  const groups = changesByArea(before, after);
+  return <div className="diff-list">
+    {groups.map(g => <details key={g.start}>
+      <summary>{g.name} <code>{g.offsets.length} B</code></summary>
+      <div className="diff-grid">
+        {g.offsets.map(i => <span key={i}><code>0x{hexId(i, 3)}</code> {hexId(before[i], 2)} <ArrowRight size={13}/> <b>{hexId(after[i], 2)}</b></span>)}
+      </div>
+    </details>)}
+  </div>;
 }
 
-function Runs({ runs, was, now, heads }: { runs: DiffRun[]; was: Uint8Array; now: Uint8Array; heads: [string, string] }) {
-  return (
-    <table className="lines">
-      <thead><tr><th>Offset</th><th>Part of</th><th>{heads[0]}</th><th>{heads[1]}</th></tr></thead>
-      <tbody>
-        {runs.map((r) => (
-          <tr key={r.start}>
-            <td className="mono">0x{r.start.toString(16).padStart(3, '0')}{r.end > r.start && `–${r.end.toString(16).padStart(3, '0')}`}</td>
-            <td>{regionOf(r.start).name}</td>
-            <td className="mono dim">{hex(was.subarray(r.start, Math.min(r.end + 1, r.start + 16)))}{r.end - r.start >= 16 && ' …'}</td>
-            <td className="mono">{hex(now.subarray(r.start, Math.min(r.end + 1, r.start + 16)))}{r.end - r.start >= 16 && ' …'}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  );
+export function Changes({ session, ed, snapshot, actions, close, discard, count }: {
+  session: Session; ed: Editor; snapshot: Snapshot; actions: DeviceActions; close: () => void; discard: () => void; count: number;
+}) {
+  const [confirmed, confirm] = useState(false);
+  const [drift, setDrift] = useState<Uint8Array | null>(null);
+  const [checked, setChecked] = useState(false);
+  const refusal = writeRefusal(session.original, ed.block);
+  const file = session.source === 'file';
+  const device = session.source === 'device';
+  const signs = device && count ? foreignSigns(session.original, ed.block) : [];
+  const requiresAck = device && (signs.length > 0 || snapshot.experimental || snapshot.imported);
+  const canWrite = !!count && !file && !refusal && !drift && (!requiresAck || confirmed);
+  const check = (repick: boolean) => actions.run(async () => {
+    const candidate = repick ? await pickAgain(session) : undefined;
+    if (candidate === null) throw new Error('No controller selected.');
+    return checkStick(session, candidate);
+  }, ({ stored }) => {
+    setDrift(sameConfig(stored, session.original) ? null : stored);
+    setChecked(true);
+  });
+
+  return <Modal title={count ? 'Review changes' : 'Controller settings'} onClose={close} wide>
+    {session.source === 'demo' && <Notice>Demo mode. All writes go to the simulated controller.</Notice>}
+    {file && <Notice>This is an offline profile. Save a copy or export your changes.</Notice>}
+    {count > 0 && <>
+      <h3>{count} {count === 1 ? 'byte' : 'bytes'} changed{snapshot.imported && ' · ' + snapshot.imported}</h3>
+      <Diff before={session.original} after={ed.block}/>
+      {refusal && <Notice kind="warn">{refusal}</Notice>}
+      {device && <p>Writing replaces all settings and restarts <b>{session.name}</b>. VKB Unleashed saves and verifies a local backup first, then reads the settings back after restart.</p>}
+      {requiresAck && <Notice kind="warn">
+        {signs.map(s => <p key={s}>{s}</p>)}
+        {snapshot.experimental && <p>Some settings come from the vendor software and have no hardware confirmation. An incorrect value can make the controller unresponsive.</p>}
+        {snapshot.imported && <p>Imported profiles can change the device’s keyboard, mouse or USB interfaces. Only use a profile you trust.</p>}
+        <Toggle checked={confirmed} set={confirm} label="I reviewed the settings and accept these risks."/>
+      </Notice>}
+      <div className="actions">
+        <button className="btn ghost" onClick={discard}><RotateCcw/>Discard changes</button>
+        <button className="btn" onClick={() => download(profileName(session), cfgEncrypt(ed.block))}><Download/>Export .cfg</button>
+        {!file && <button disabled={!canWrite} className="btn primary" onClick={() => actions.run((p, r) => applyToStick(session, ed.block, p, r),
+          block => actions.replace(block, 'Written and verified after restart.'))}><CheckCheck/>{device ? 'Write to controller' : 'Write to demo'}</button>}
+      </div>
+    </>}
+    {!file && <>
+      <h3>Check stored settings</h3>
+      <p className="dim">Compare what’s on the device now with the last read. Edits stay in the workspace.</p>
+      {drift ? <>
+        <Notice kind="warn">Settings have changed outside this workspace. Loading the controller’s copy discards your edits.</Notice>
+        <Diff before={session.original} after={drift}/>
+        <button className="btn" onClick={() => actions.replace(drift, 'Loaded the current controller settings.')}>Load controller settings</button>
+      </> : checked && <Notice kind="ok">The controller matches the last read.</Notice>}
+      <div className="row">
+        <button className="btn" onClick={() => check(false)}>Check now</button>
+        {device && <button className="btn" onClick={() => check(true)}><Usb/>Reconnect</button>}
+      </div>
+    </>}
+  </Modal>;
 }

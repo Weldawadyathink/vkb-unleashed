@@ -27,7 +27,7 @@ interface Library extends DBSchema {
 let connection: Promise<IDBPDatabase<Library>> | undefined;
 function db() {
   if (!connection) {
-    connection = openDB<Library>('vkb-config', 1, {
+    connection = openDB<Library>('vkb-unleashed', 1, {
       upgrade(database) {
         const profiles = database.createObjectStore('profiles', { keyPath: 'id' });
         profiles.createIndex('updated', 'updated');

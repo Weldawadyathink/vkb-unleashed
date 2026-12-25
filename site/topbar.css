@@ -1,5 +1,4 @@
-/* The top bar. One file for the writeup pages and the config tool (app/src/main.tsx imports it), so the bar sits in
-   exactly the same place on every page. Colours and fonts come from each page's own variables, which agree. */
+/* Shared navigation for the two research pages. */
 
 /* a page too short to scroll keeps the scrollbar's room, so the bar does not shift sideways between pages */
 html { scrollbar-gutter: stable; }

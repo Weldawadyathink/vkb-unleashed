@@ -1,11 +1,12 @@
 {
-  "name": "vkb-studio",
+  "name": "vkb-unleashed",
   "private": true,
   "version": "0.2.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build && node scripts/build-assets.mjs",
+    "site": "npm run build && node scripts/site.mjs",
     "preview": "vite preview",
     "test": "vitest run src && node --test tests/*.test.mjs",
     "desktop": "npm run build && electron .",
@@ -42,9 +43,9 @@
   "engines": {
     "node": "^22.12.0 || ^24 || >=26"
   },
-  "productName": "VKB Studio",
+  "productName": "VKB Unleashed",
   "license": "MIT",
   "main": "electron/main.cjs",
-  "author": "VKB Studio contributors",
+  "author": "VKB Unleashed contributors",
   "description": "Independent configurator and diagnostics for VKB controllers"
 }

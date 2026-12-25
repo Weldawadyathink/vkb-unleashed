@@ -7,7 +7,7 @@ const { platform, arch } = process;
 const host = { win32: 'windows', darwin: 'macos', linux: 'linux' }[platform];
 const directory = productName + '-' + platform + '-' + arch;
 await mkdir('artifacts', { recursive: true });
-const output = resolve('artifacts', `VKB-Studio-${version}-${host}-${arch}`);
+const output = resolve('artifacts', `VKB-Unleashed-${version}-${host}-${arch}`);
 const run = (exe, args) => execFileSync(exe, args, { cwd: 'release', stdio: 'inherit' });
 if (platform === 'darwin') {
   run('/usr/bin/ditto', ['-c', '-k', '--keepParent', directory + '/' + productName + '.app', output + '.zip']);

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Editor } from '../App';
-import { Choice, GroupDef, Layer, MINI_CLICK, MINI_STICK, MiniStick, RowDef, SCG_AXES, SCG_CHART, choiceOf, hatIncludes, lineOf, miniStick, miniStickWay, roleOf,
+import { Choice, GroupDef, Layer, MINI_CLICK, MINI_STICK, MiniStick, RowDef, SCG_AXES, SCG_CHART, choiceOf, hatIncludes, miniStick, miniStickWay, roleOf,
   rowSends, setButton, setChoice, setMiniStick, shiftsInUse } from '../core/chart';
 import { stickModel } from '../core/identity';
 import { HID_USAGES, LOGICAL_AXIS, logicalAxisBase, logicalEntry, logicalFunction, physicalEntry, physicalFunction, readField } from '../core/schema';
@@ -9,6 +9,7 @@ import { CurveEditor } from './CurveEditor';
 import { Field } from './Field';
 import type { LiveState } from './Live';
 import { Hand, Mount, StickArt, artSize, spot } from './StickArt';
+import { Modal, Numeric } from './shared';
 
 // Everything is laid out in one coordinate system so the picture, the boxes and the lines between them scale together.
 const VIEW = { w: 1280, h: 792 };
@@ -26,6 +27,15 @@ export function Chart({ session, ed, live }: { session: Session; ed: Editor; liv
   const [hover, setHover] = useState<string | null>(null);
   const [layer, setLayer] = useState<Layer>(0);
   const [follow, setFollow] = useState(true);
+  const [compact, setCompact] = useState(() => matchMedia('(max-width: 1079px)').matches);
+  const [list, showList] = useState(false);
+  const listing = compact || list;
+  useEffect(() => {
+    const query = matchMedia('(max-width: 1079px)');
+    const update = () => setCompact(query.matches);
+    query.addEventListener('change', update);
+    return () => query.removeEventListener('change', update);
+  }, []);
 
   // ?look=left-omni forces a variant, for looking at the drawings without owning all four sticks
   const look = new URLSearchParams(location.search).get('look');
@@ -58,7 +68,8 @@ export function Chart({ session, ed, live }: { session: Session; ed: Editor; liv
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hand, mount]);
 
-  const line = (key: string) => lineOf(ed.controls, key);
+  const byKey = useMemo(() => new Map([...ed.controls].map(([n, c]) => [c.key, n])), [ed.controls]);
+  const line = (key: string) => byKey.get(key) ?? null;
   const wired = (n: number) => ed.controls.has(n);
   const click = line(MINI_CLICK), mode = click === null ? null : miniStick(ed.block, click, wired);
   /** A direction of the mini-stick: no switch, just a position the stick turns into a hat direction or an axis. */
@@ -81,13 +92,13 @@ export function Chart({ session, ed, live }: { session: Session; ed: Editor; liv
   useEffect(() => {
     if (!live) return;
     // not on the first report: whatever is closed when we start watching (the dial rests on a contact) is not a press
-    if (follow && primed.current) {
+    if (follow && primed.current && !(listing && sel)) {
       const fresh = [...live.lines].find((l) => !before.current.has(l) && ed.controls.has(l));
       if (fresh !== undefined) setSel({ kind: 'row', key: ed.controls.get(fresh)!.key });
     }
     before.current = live.lines; primed.current = true;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [live?.lines, follow]);
+  }, [live?.lines, follow, listing, sel]);
 
   const changed = (l: number) => [physicalEntry(l - 1), physicalEntry(l - 1) + 1, logicalEntry(l - 1), logicalEntry(l - 1) + 1].some((o) => ed.block[o] !== ed.original[o]);
   const x0 = (side: 'left' | 'right') => (side === 'left' ? COL.left : COL.right);
@@ -99,6 +110,10 @@ export function Chart({ session, ed, live }: { session: Session; ed: Editor; liv
   return (
     <div className="chartwrap">
       <div className="charttools">
+        {!compact && <div className="seg">
+          <button className={!list ? 'on' : ''} aria-pressed={!list} onClick={() => showList(false)}>Diagram</button>
+          <button className={list ? 'on' : ''} aria-pressed={list} onClick={() => { setSel(null); showList(true); }}>List</button>
+        </div>}
         <span className="seg">
           {LAYERS.map((name, i) => (
             <button key={name} className={layer === i ? 'on' : ''} disabled={(i === 1 && !shifts.shift1) || (i === 2 && !shifts.shift2)}
@@ -111,6 +126,33 @@ export function Chart({ session, ed, live }: { session: Session; ed: Editor; liv
           {!live && session.source === 'device' ? ' Waiting for the stick’s reports…' : ''}</span>
       </div>
       <div className="chart">
+        {listing ? <>
+          <div className="control-list">
+            {[...SCG_CHART.inner, ...SCG_CHART.outer].map(group => <section key={group.id}>
+              <h3>{group.title}</h3>
+              {group.rows.map(row => {
+                const l = line(row.key)!;
+                const sends = rowSends(ed.block, l, layer);
+                const name = stickWay(group, row) ? miniStickWay(row.label, mode, sends.text) : sends.text;
+                return <button key={row.key} onClick={() => setSel({ kind: 'row', key: row.key })}
+                  className={lit(row.key) ? 'pressed' : ''} aria-label={group.title + ' ' + row.label + ', ' + name}>
+                  <span>{row.label}{changed(l) ? ' •' : ''}</span><b>{name}</b>
+                </button>;
+              })}
+            </section>)}
+            <section><h3>Axes</h3>{SCG_AXES.map(a => {
+              const base = logicalAxisBase(a.slot);
+              const on = !!readField(ed.block, base, f('en'));
+              return <button key={a.slot} onClick={() => setSel({ kind: 'axis', slot: a.slot })}>
+                <span>{a.label}</span><b>{on ? live?.axes[a.slot] ?? HID_USAGES[readField(ed.block, base, f('usage'))] : 'Off'}</b>
+              </button>;
+            })}</section>
+          </div>
+          {sel && <Modal title={sel.kind === 'row' ? 'Button assignment' : 'Axis settings'} onClose={() => setSel(null)}>
+            {sel.kind === 'row' ? rowPanel() : axisPanel(sel.slot)}
+            <div className="actions"><button className="btn primary" onClick={() => setSel(null)}>Done</button></div>
+          </Modal>}
+        </> : <>
         <svg viewBox={`0 0 ${VIEW.w} ${VIEW.h}`} role="img" aria-label="The stick and what each of its controls sends">
           <g transform={`translate(${origin[0]} ${origin[1]}) scale(${scale})`}>
             <StickArt hand={hand} mount={mount} />
@@ -167,6 +209,7 @@ export function Chart({ session, ed, live }: { session: Session; ed: Editor; liv
               : 'Click a control to see what it sends and change it.'}</p>
           )}
         </div>
+        </>}
       </div>
     </div>
   );
@@ -224,8 +267,8 @@ export function Chart({ session, ed, live }: { session: Session; ed: Editor; liv
                 {layer === 0 && <option value="shift2">the SHIFT2 key</option>}
                 <option value="none">nothing</option>
               </select>
-              {choice === 'button' && <input type="number" min={1} max={127} value={out.button ?? ''} aria-label="Button number"
-                onChange={(e) => e.target.value !== '' && ed.edit((b) => setButton(b, ed.original, l, layer, Math.max(1, Math.min(127, +e.target.value))))} />}
+              {choice === 'button' && <Numeric min={1} max={127} value={out.button ?? 1} label="Button number"
+                set={n => ed.edit(b => setButton(b, ed.original, l, layer, n), 'verified', 'line-' + l + '-' + layer)} />}
             </span></label>
         )}
         {(choice === 'shift1' || choice === 'shift2') && (
@@ -243,7 +286,7 @@ export function Chart({ session, ed, live }: { session: Session; ed: Editor; liv
 
   function axisPanel(slot: number) {
     const base = logicalAxisBase(slot), on = !!readField(ed.block, base, f('en'));
-    const sensor = Math.min(7, readField(ed.block, base, f('src')) - 1);
+    const sensor = readField(ed.block, base, f('src')) - 1;
     const max = (1 << readField(ed.original, base, f('prec'))) - 1 || 4095;
     const v = live?.axes[slot], axis = SCG_AXES.find((a) => a.slot === slot);
     return (
@@ -255,7 +298,7 @@ export function Chart({ session, ed, live }: { session: Session; ed: Editor; liv
             {['en', 'inv', 'dzlo', 'dzhi', 'rel'].map((k) => <Field key={k} ed={ed} base={base} def={f(k)} />)}
             {axis?.note && <p className="dim small">{axis.note}</p>}
           </div>
-          <CurveEditor ed={ed} n={sensor} />
+          {sensor >= 0 && sensor < 8 && <CurveEditor ed={ed} n={sensor} />}
         </div>
       </>
     );

@@ -4,11 +4,11 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { tmpdir } from 'node:os';
 
-const data = await mkdtemp(path.join(tmpdir(), 'vkb-studio-smoke-'));
-const binary = { linux: 'VKB Studio', darwin: 'VKB Studio.app/Contents/MacOS/VKB Studio', win32: 'VKB Studio.exe' };
-const executablePath = process.env.STUDIO_PACKAGED
-  ? path.resolve('release', 'VKB Studio-' + process.platform + '-' + process.arch, binary[process.platform])
-  : process.env.STUDIO_EXE;
+const data = await mkdtemp(path.join(tmpdir(), 'vkb-unleashed-smoke-'));
+const binary = { linux: 'VKB Unleashed', darwin: 'VKB Unleashed.app/Contents/MacOS/VKB Unleashed', win32: 'VKB Unleashed.exe' };
+const executablePath = process.env.UNLEASHED_PACKAGED
+  ? path.resolve('release', 'VKB Unleashed-' + process.platform + '-' + process.arch, binary[process.platform])
+  : process.env.UNLEASHED_EXE;
 const args = ['--user-data-dir=' + data];
 if (!executablePath) args.push('.');
 const instance = await electron.launch({ executablePath, args, timeout: 30000 });
@@ -20,11 +20,11 @@ try {
   await win.locator('h1').first().waitFor({ timeout: 10000 });
   const details = await win.evaluate(async () => ({
     secure: isSecureContext, url: location.href, hid: !!navigator.hid, node: typeof window.require,
-    platform: window.studio?.platform,
-    matches: await window.studio?.running(['nothing-running-vkb-test']),
+    platform: window.unleashed?.platform,
+    matches: await window.unleashed?.running(['nothing-running-vkb-test']),
     blocked: await fetch('/electron/main.cjs').then(r => r.status),
   }));
-  assert.deepEqual(details, { secure: true, url: 'vkb://studio/', hid: true, node: 'undefined', platform: process.platform, matches: [], blocked: 404 });
+  assert.deepEqual(details, { secure: true, url: 'vkb://unleashed/', hid: true, node: 'undefined', platform: process.platform, matches: [], blocked: 404 });
   await win.getByRole('button', { name: /try (the )?demo/i }).first().click();
   await win.getByText(/Gladiator EVO R/).first().waitFor({ timeout: 8000 });
   await win.getByRole('button', { name: 'Axes', exact: true }).first().click();

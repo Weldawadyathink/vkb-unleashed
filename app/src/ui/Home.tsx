@@ -1,0 +1,129 @@
+import { useEffect, useState } from 'react';
+import { ArrowRight, BookOpen, Cable, ChevronRight, CircleHelp, Download, FileText, FolderOpen, Gamepad2, Monitor, Play, Usb } from 'lucide-react';
+import { browserFit, webHidAvailable } from '../core/webhid';
+import { grantedSticks } from '../session';
+import { artSize, spot, StickArt } from './StickArt';
+import { hexId, Notice, ProfileFile, range, REPO } from './shared';
+
+export function Brand() {
+  return <span className="brand"><img alt="" src="./mark.svg"/><span>VKB <strong>Unleashed</strong></span></span>;
+}
+
+function Blueprint() {
+  const [hand, mount] = ['right', 'standard'] as const;
+  const { w, h } = artSize(hand, mount);
+  const scale = 408 / h, x = 300 - w * scale / 2, y = 23;
+  const tags = [
+    { key: 'a1', label: 'A1', text: 'MINI-STICK', end: 480, top: 79, left: false },
+    { key: 'trigger', label: '01', text: 'TRIGGER', end: 116, top: 183, left: true },
+    { key: 'en', label: 'EN2', text: 'ENCODER', end: 478, top: 331, left: false },
+  ];
+
+  return <svg viewBox="0 0 600 462" className="blueprint" aria-hidden="true">
+    <defs>
+      <radialGradient id="artlight"><stop stopColor="#15494c" stopOpacity=".65"/><stop offset="1" stopColor="#102532" stopOpacity="0"/></radialGradient>
+      <pattern width="29" height="29" patternUnits="userSpaceOnUse" id="bpgrid">
+        <path d="M29 0H0V29" fill="none" stroke="#7298ad" strokeOpacity=".18"/>
+      </pattern>
+      <radialGradient id="fade"><stop offset=".55" stopColor="white"/><stop offset="1"/></radialGradient>
+      <mask id="gridmask"><rect width="600" height="462" fill="url(#fade)"/></mask>
+    </defs>
+    <rect width="600" height="462" fill="url(#artlight)"/>
+    <rect width="600" height="462" fill="url(#bpgrid)" mask="url(#gridmask)"/>
+    <g transform="translate(300 225)" fill="none" stroke="#639297" opacity=".48">
+      <circle r="180" strokeDasharray="4 6" />
+      <circle r="148" opacity=".45" />
+      {range(120).map(i => <path key={i} d={i % 10 ? 'M0 -186v4' : 'M0 -193v14'} transform={`rotate(${i * 3})`} />)}
+      <path d="M-220 0h440M0 -210v420" strokeDasharray="12 5 2 5"/>
+    </g>
+    <g transform={`translate(${x} ${y}) scale(${scale})`}><StickArt hand={hand} mount={mount}/></g>
+    {tags.map(t => {
+      const pos = spot(t.key, hand, mount);
+      const ax = x + pos[0] * scale, ay = y + pos[1] * scale;
+      const tx = t.end + (t.left ? -4 : 4);
+      return <g key={t.key} className="bp-tag">
+        <path d={`M${ax} ${ay}L${t.end + (t.left ? 28 : -28)} ${t.top}H${t.end}`}/>
+        <circle cx={ax} cy={ay} r="6.5" /><circle cx={ax} cy={ay} r="2.6" fill="currentColor"/>
+        <text x={tx} y={t.top - 2} textAnchor={t.left ? 'end' : 'start'}>{t.label}</text>
+        <text x={tx} y={t.top + 14} textAnchor={t.left ? 'end' : 'start'} className="bp-label">{t.text}</text>
+      </g>;
+    })}
+  </svg>;
+}
+
+export interface HomeProps {
+  connect: (device?: HIDDevice) => void;
+  demo: () => void;
+  file: (name: string, block: Uint8Array) => void;
+  library: () => void;
+  help: () => void;
+  error: string;
+  setError: (message: string) => void;
+  busy: string;
+}
+
+export function Home({ connect, demo, file, library, help, busy, error, setError }: HomeProps) {
+  const [devices, setDevices] = useState<HIDDevice[]>([]);
+  const supported = webHidAvailable();
+  useEffect(() => {
+    if (!supported) return;
+    let current = true;
+    const refresh = () => grantedSticks().then(list => { if (current) setDevices(list); }).catch(() => {});
+    void refresh();
+    navigator.hid.addEventListener('connect', refresh);
+    navigator.hid.addEventListener('disconnect', refresh);
+    return () => {
+      current = false;
+      navigator.hid.removeEventListener('connect', refresh);
+      navigator.hid.removeEventListener('disconnect', refresh);
+    };
+  }, [supported]);
+  return <div className="home">
+    <header className="home-nav"><div>
+      <Brand/>
+      <nav>
+        <button className="btn ghost" onClick={help}><CircleHelp/>Help</button>
+        {window.unleashed
+          ? <a className="btn subtle" href={REPO + '/releases'} target="_blank" rel="noreferrer"><Download/>Releases</a>
+          : <a className="btn subtle" href={REPO + '/releases'} target="_blank" rel="noreferrer"><Monitor/>Get desktop app</a>}
+      </nav>
+    </div></header>
+    <main className="home-main">
+      <div className="hero">
+        <div className="hero-copy">
+          <div className="eyebrow"><span/>Flight controls</div>
+          <h1>Set up your<br/>VKB controller<span>.</span></h1>
+          <p>Map buttons, tune response curves and test inputs. Review your changes before writing them to your device.</p>
+          <div className="hero-actions">
+            <button className="btn primary" onClick={() => connect()} disabled={!supported || !!busy}><Usb/>{busy || 'Connect controller'}</button>
+            <button className="btn subtle" onClick={demo} disabled={!!busy}><Play size={16}/> Try the demo</button>
+          </div>
+          {supported && <p className="usb-hint"><Cable/> Connect via USB. Reading leaves your settings intact.</p>}
+          {!supported && <Notice kind="warn">{browserFit() === 'not-chromium' ? 'USB access needs the desktop app or desktop Chrome or Edge.' :
+            'WebHID is unavailable. Use the desktop app or open this site over HTTPS in desktop Chrome or Edge.'} You can still open files and try the demo.</Notice>}
+          {error && <Notice kind="warn">{error} <button className="link" onClick={help}>Connection help</button></Notice>}
+        </div>
+        <div className="home-art"><Blueprint/></div>
+      </div>
+      {!!devices.length && <section className="known"><h2>Available controllers</h2>
+        <div className="row">{devices.map((device, i) =>
+          <button className="btn" key={i} onClick={() => connect(device)} disabled={!!busy}>
+            <Gamepad2/>{device.productName.trim()} <code>{hexId(device.productId)}</code><ArrowRight/></button>)}</div>
+      </section>}
+      <div className="home-tools">
+        <ProfileFile className="tool-action" label={<><span><b>Open a profile</b><small>Edit a .cfg or .bin file offline</small></span><ChevronRight/></>}
+          load={file} disabled={!!busy} onError={setError}/>
+        <button className="tool-action" onClick={library} disabled={!!busy}>
+          <FolderOpen/><span><b>Profile library</b><small>Saved setups and backups</small></span><ChevronRight/>
+        </button>
+        <button className="tool-action" onClick={help}>
+          <BookOpen/><span><b>Getting started</b><small>USB setup and device support</small></span><ChevronRight/>
+        </button>
+      </div>
+    </main>
+    <footer><span>Independent software for VKB devices</span>
+      <a href={REPO} target="_blank" rel="noreferrer">Source code</a>
+      <a href={REPO + '/tree/master/docs'} target="_blank" rel="noreferrer"><FileText size={14}/>Protocol notes</a>
+    </footer>
+  </div>;
+}

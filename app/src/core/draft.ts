@@ -1,0 +1,79 @@
+import { withFixedCrc, writeRefusal } from './block';
+import { physicalAxisBase, REGIONS } from './schema';
+
+export interface Snapshot {
+  block: Uint8Array;
+  imported?: string;
+  experimental?: boolean;
+}
+
+export interface History {
+  past: Snapshot[];
+  present: Snapshot;
+  future: Snapshot[];
+}
+
+export const draft = (block: Uint8Array): History => ({ past: [], present: { block: block.slice() }, future: [] });
+export const undo = ({ past, present, future }: History): History => past.length
+  ? { past: past.slice(0, -1), present: past.at(-1)!, future: [present, ...future] }
+  : { past, present, future };
+export const redo = ({ past, present, future }: History): History => future.length
+  ? { past: [...past, present], present: future[0], future: future.slice(1) }
+  : { past, present, future };
+
+export function push(history: History, next: Snapshot, coalesce = false): History {
+  const { past, present } = history;
+  if (present.block.every((v, i) => next.block[i] === v)) return history;
+  return { past: coalesce && past.length ? past : [...past.slice(-99), present], present: next, future: [] };
+}
+
+export const PROFILE_PARTS = {
+  buttons: 'Button assignments and logic',
+  axes: 'Axes and response curves',
+  options: 'Global settings, hats and mouse',
+  leds: 'Lighting',
+  ext: 'Modules and grips',
+  detents: 'Detents',
+} as const;
+
+export type Part = keyof typeof PROFILE_PARTS;
+export type ImportMode = 'full' | 'preserve' | Part[];
+
+/** Preserve the measured gains, bias, sensor geometry, scale, calibration flags and per-axis auto options. */
+function keepCalibration(from: Uint8Array, to: Uint8Array) {
+  const copy = (offset: number, mask: number) => { to[offset] = (from[offset] & mask) | (to[offset] & ~mask); };
+  copy(0xb, 1);
+  copy(0xc, 0xff);
+  for (let i = 0; i < 16; i++) {
+    const at = physicalAxisBase(i);
+    copy(at, 3);
+    copy(at + 1, 0xf);
+    copy(at + 3, 7);
+    to.set(from.subarray(at + 4, at + 7), at + 4);
+    copy(at + 7, 0x1f);
+  }
+}
+
+export function importSettings(current: Uint8Array, incoming: Uint8Array, mode: ImportMode) {
+  const refusal = writeRefusal(current, incoming);
+  if (refusal) throw new Error(refusal);
+  if (mode === 'full') return incoming.slice();
+  const copy = mode === 'preserve' ? incoming.slice() : current.slice();
+  if (Array.isArray(mode)) {
+    for (const r of REGIONS) {
+      if (mode.some(p => p === r.group) || (r.start === 0x900 && mode.includes('buttons'))) {
+        copy.set(incoming.subarray(r.start, r.end + 1), r.start);
+      }
+    }
+  }
+  keepCalibration(current, copy);
+  return withFixedCrc(copy);
+}
+
+export function changesByArea(before: Uint8Array, after: Uint8Array) {
+  return REGIONS.map(({ name, start, end }) => {
+    const offsets: number[] = [];
+    for (let i = Math.max(start, 8); i <= end; i++) if (before[i] !== after[i]) offsets.push(i);
+    return { name, start, offsets };
+  }).filter(group => group.offsets.length);
+}

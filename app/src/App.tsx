@@ -1,250 +1,295 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { diffBlocks, readProfile } from './core/block';
-import { browserFit, webHidAvailable } from './core/webhid';
-import { Control, wiring } from './core/wiring';
-import { Session, connectDemo, connectDevice, grantedSticks, openFile } from './session';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Activity, ArrowLeft, ArrowRight, Blocks, Cable, Check, CircleHelp, Cpu, FolderOpen, Gamepad2, Joystick, Lightbulb, Menu, Redo2, Save, SlidersHorizontal, Undo2, X } from 'lucide-react';
+import { firmwareText, readProfile, withFixedCrc } from './core/block';
+import { changesByArea, draft, push, redo, undo, type History, type Snapshot } from './core/draft';
+import { type Control, wiring } from './core/wiring';
+import { type Session, connectDemo, connectDevice, openFile, sameConfig } from './session';
 import { LateWrite, Overview } from './ui/Overview';
 import { Axes } from './ui/Axes';
 import { Buttons } from './ui/Buttons';
 import { Leds } from './ui/Leds';
 import { BlockMap } from './ui/BlockMap';
-import { Changes, Foreign } from './ui/Changes';
-import { foreignSigns } from './core/identity';
+import { Changes } from './ui/Changes';
 import { Live, useLive } from './ui/Live';
 import { Chart } from './ui/Chart';
 import { chartFits } from './core/chart';
 import type { Confidence } from './core/schema';
+import { Brand, Home } from './ui/Home';
+import { Library, SaveProfile } from './ui/Profiles';
+import { useOperation, type DeviceActions } from './ui/operations';
+import { messageOf, Modal, Notice, REPO } from './ui/shared';
+import { WebHidTransport } from './core/webhid';
 
-// The chart is the app; the rest are the same settings as tables, for what the chart does not cover.
-const TABS = ['Stick', 'Axes', 'Buttons', 'LEDs', 'Live', 'Block'] as const;
-type Tab = (typeof TABS)[number];
+const PAGES = [
+  { id: 'stick', name: 'Control map', icon: Joystick, group: 'Configure' },
+  { id: 'axes', name: 'Axes', icon: SlidersHorizontal },
+  { id: 'buttons', name: 'Buttons', icon: Gamepad2 },
+  { id: 'leds', name: 'Lighting', icon: Lightbulb },
+  { id: 'device', name: 'Device settings', icon: Cpu },
+  { id: 'live', name: 'Input monitor', icon: Activity, group: 'Tools' },
+  { id: 'block', name: 'Block map', icon: Blocks },
+] as const;
+export type Page = (typeof PAGES)[number]['id'];
+type Dialog = 'review' | 'library' | 'save' | 'help' | 'leave';
 
-/** ?tab=axes opens on that tab (used by tests and for deep links). */
-function initialTab(): Tab {
-  const t = new URLSearchParams(location.search).get('tab');
-  return (t && TABS.find((x) => x.toLowerCase().startsWith(t.toLowerCase()))) || 'Stick';
-}
-
-/** Passed to every editor: the working block and a way to change it. */
 export interface Editor {
   block: Uint8Array;
   original: Uint8Array;
-  /** Change the working block. A change to an unverified field (`static`) asks first, once per page load. */
-  edit: (mutate: (b: Uint8Array) => void, conf?: Confidence) => void;
-  /** The vendor's name for the control on each line (1-based), where it has one. */
+  edit: (mutate: (b: Uint8Array) => void, conf?: Confidence, group?: string) => void;
   controls: Map<number, Control>;
+  go: (page: Page, index?: number) => void;
+  index?: number;
+}
+
+function Help({ close }: { close: () => void }) {
+  return <Modal title="Getting started" onClose={close} wide>
+    <h3>Connect a controller</h3>
+    <p>Plug it directly into USB. Close other configuration utilities, then select <b>Connect controller</b> and choose your device. On the web, use Chrome or Edge on a desktop computer over HTTPS or localhost.</p>
+    <p>VKB Unleashed reads the device first. Edits stay local until you review and write them. After a restart you may need to choose the same unit again.</p>
+    <h3>Hardware coverage</h3>
+    <p>Configuration uses the 4,096-byte NJoy32 XT2 format. The original project tested Gladiator EVO R and Omni L on firmware 2.20.C. Other XT2 devices can use the tables when their configuration passes the checks. Experimental settings require confirmation on real hardware.</p>
+    <h3>Linux USB access</h3>
+    <p>On a desktop with systemd-logind, add this line to <code>/etc/udev/rules.d/70-vkb.rules</code> with administrator access. Reload the rules, then reconnect the device.</p>
+    <pre>SUBSYSTEM=="hidraw", ATTRS{'{idVendor}'}=="231d", TAG+="uaccess"</pre>
+    <pre>sudo udevadm control --reload-rules</pre>
+    <h3>Profiles and backups</h3>
+    <p>Keep a .cfg copy of the original settings. The library, including automatic recovery copies, stays on this computer. Your browser and the desktop app have separate libraries.</p>
+    <div className="row">
+      <a className="btn" href="https://weldawadyathink.github.io/vkb-unleashed/guide/guide.html" rel="noreferrer" target="_blank">Pilot’s guide</a>
+      <a className="btn" href={REPO + '/issues'} rel="noreferrer" target="_blank">Report an issue</a>
+    </div>
+  </Modal>;
 }
 
 export function App() {
   const [session, setSession] = useState<Session | null>(null);
-  const [block, setBlock] = useState<Uint8Array | null>(null);
-  const [tab, setTab] = useState<Tab>('Stick');
-  // ?experimental skips the question, for tests
-  const [unlocked, setUnlocked] = useState(() => new URLSearchParams(location.search).has('experimental'));
-  const [asking, setAsking] = useState<null | ((b: Uint8Array) => void)>(null);
+  const [modal, show] = useState<'library' | 'help' | null>(null);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
-  const [known, setKnown] = useState<HIDDevice[]>([]);
-  const [foreign, setForeign] = useState<Foreign | null>(null);
-  const [drawer, setDrawer] = useState<null | 'review' | 'profiles'>(() => (new URLSearchParams(location.search).has('review') ? 'review' : null));
-  const fileInput = useRef<HTMLInputElement>(null);
+  const starting = useRef(false);
 
-  useEffect(() => { grantedSticks().then(setKnown).catch(() => {}); }, []);
-
-  async function start(make: () => Promise<Session | null>, what: string) {
-    setError(''); setBusy(what);
+  async function start(make: () => Promise<Session | null>, message: string) {
+    if (starting.current) return;
+    starting.current = true;
+    setError(''); setBusy(message);
     try {
       const s = await make();
-      if (s) { setSession(s); setBlock(new Uint8Array(s.original)); setForeign(null); setTab(initialTab()); }
-    } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
-    setBusy('');
+      if (s) { show(null); setSession(s); }
+    } catch (e) { setError(messageOf(e)); }
+    finally { setBusy(''); starting.current = false; }
   }
 
-  // Test hook: ?auto connects to a stick this page was already granted, ?demo opens the demo.
+  const demo = () => start(() => connectDemo(new URLSearchParams(location.search).has('forget')), 'Opening demo…');
+  const file = (name: string, data: Uint8Array) => start(async () => openFile(name, data), 'Opening profile…');
+  useEffect(() => { if (new URLSearchParams(location.search).has('demo')) void demo(); }, []);
+
   useEffect(() => {
-    const q = new URLSearchParams(location.search);
-    if (q.has('demo')) start(() => connectDemo(q.has('forget')), 'Opening the demo…');
-    else if (q.has('auto')) grantedSticks().then((d) => d[0] && start(() => connectDevice(d[0]), 'Reading the stick…'));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    // Prevent an accidental drop from navigating away with a controller open.
+    const prevent = (e: DragEvent) => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault(); };
+    const dropped = (e: DragEvent) => {
+      prevent(e);
+      if (session || modal || !e.dataTransfer?.files.length) return;
+      const f = e.dataTransfer.files[0];
+      void start(async () => openFile(f.name, await readProfile(f)), 'Opening profile…');
+    };
+    window.addEventListener('dragover', prevent); window.addEventListener('drop', dropped);
+    return () => { window.removeEventListener('dragover', prevent); window.removeEventListener('drop', dropped); };
+  }, [session, modal]);
 
-  const live = useLive(session);
-  const changes = useMemo(() => (session && block ? diffBlocks(session.original, block) : []), [session, block]);
-  const changedBytes = changes.reduce((n, r) => n + r.end - r.start + 1, 0);
+  if (session) return <Workspace initial={session} leave={() => setSession(null)}/>;
+  return <>
+    <Home connect={device => start(() => connectDevice(device), 'Reading device…')} demo={demo} file={file}
+      library={() => show('library')} help={() => show('help')} busy={busy} error={error} setError={setError}/>
+    {modal === 'library' && <Library onClose={() => show(null)} load={file}/>}
+    {modal === 'help' && <Help close={() => show(null)}/>}
+  </>;
+}
 
-  if (!session || !block) {
-    const fit = browserFit();
-    return (
-      <div className="shell">
-        <Top />
-        <main className="connect">
-          <p className="eyebrow">An open configuration tool for VKB sticks</p>
-          <h1>Connect <span>a stick</span></h1>
-          <p className="lede">
-            Reads the whole configuration straight from the stick, lets you change it, and writes it back.
-            Nothing to install, and no vendor software involved. Reading never changes anything.
-          </p>
-          {fit === 'not-chromium' && (
-            <div className="note warn"><b>Use Chrome, or a browser built on it: Edge, Opera, Vivaldi or Brave.</b> This one does not
-              look like any of them. The tool talks to the stick through WebHID, which Firefox and Safari do not have, and neither
-              does any browser on an iPhone or iPad. Opening a profile and the demo still work here.</div>
-          )}
-          {fit === 'no-webhid' && (
-            <div className="note warn"><b>This browser is built on Chrome, but WebHID is missing or switched off.</b> Chrome on
-              Android has none, and some browsers turn it off. Use Chrome or Edge on a computer to connect a stick. Opening a
-              profile and the demo still work here.</div>
-          )}
-          {error && <div className="note warn"><b>That did not work.</b> {error}</div>}
-          <div className="choices">
-            <button className="choice primary" disabled={!webHidAvailable() || !!busy}
-              onClick={() => start(() => connectDevice(), 'Reading the stick…')}>
-              <b>Connect over USB</b>
-              <span>{fit === 'ok' ? 'Pick your stick from the browser’s list.' : webHidAvailable() ? 'Untried in this browser: see above.' : 'Not in this browser: see above.'}</span>
-            </button>
-            {known.map((d) => (
-              <button key={d.productId} className="choice" disabled={!!busy}
-                onClick={() => start(() => connectDevice(d), 'Reading the stick…')}>
-                <b>Reconnect</b><span>{d.productName.trim()}</span>
-              </button>
-            ))}
-            <button className="choice" disabled={!!busy} onClick={() => fileInput.current?.click()}>
-              <b>Open a profile</b><span>A <code>.cfg</code> saved by VKBDevCfg or by this tool. No stick needed.</span>
-            </button>
-            <button className="choice" disabled={!!busy} onClick={() => start(() => connectDemo(), 'Opening the demo…')}>
-              <b>Try the demo</b><span>A simulated Gladiator EVO. Safe to break.</span>
-            </button>
-          </div>
-          <input ref={fileInput} type="file" accept=".cfg,.bin" hidden onChange={async (e) => {
-            const f = e.target.files?.[0]; e.target.value = '';
-            if (f) start(async () => openFile(f.name, await readProfile(f)), 'Opening…');
-          }} />
-          {busy && <p className="busy">{busy}</p>}
-          <p className="fine">
-            Used on two sticks so far, a Gladiator EVO R and a Gladiator Omni L, both on firmware 2.20.C. On Linux the browser needs
-            permission to the device (a udev rule). <a href="../">How this works, and how we know.</a>
-          </p>
-        </main>
-      </div>
-    );
-  }
+function Workspace({ initial, leave }: { initial: Session; leave: () => void }) {
+  const [session, setSession] = useState(initial);
+  const refresh = useCallback(() => setSession(s => ({ ...s })), []);
+  const { run, dialog, busy, active } = useOperation(session, refresh);
+  const [history, setHistory] = useState(() => draft(initial.original));
+  const { present } = history;
+  const { block } = present;
+  const controls = useMemo(() => wiring(block, session.productId), [block, session.productId]);
+  const [page, setPage] = useState<Page>(() => {
+    const t = new URLSearchParams(location.search).get('tab')?.toLowerCase();
+    return PAGES.find(p => p.id === t)?.id ?? (chartFits(controls) ? 'stick' : 'device');
+  });
+  const [index, setIndex] = useState<number>();
+  const [open, show] = useState<Dialog | null>(null);
+  const [unlocked, unlock] = useState(session.source !== 'device');
+  const [pending, ask] = useState<Snapshot | null>(null);
+  const [notice, notify] = useState('');
+  const [error, warn] = useState('');
+  const [nav, showNav] = useState(false);
+  const [saved, markSaved] = useState(session.original);
+  const [gone, setGone] = useState(false);
+  const lastGroup = useRef({ key: '', at: 0 });
+  const count = useMemo(() => changesByArea(session.original, block).reduce((n, g) => n + g.offsets.length, 0), [session.original, block]);
+  const dirty = count > 0 && !sameConfig(saved, block);
+  const current = PAGES.find(p => p.id === page)!;
+  const close = () => show(null);
 
-  const change = (mutate: (b: Uint8Array) => void) => { const next = new Uint8Array(block); mutate(next); setBlock(next); };
-  const editor: Editor = {
-    block, original: session.original, controls: wiring(block, session.productId),
-    edit: (mutate, conf = 'verified') => (conf === 'verified' || unlocked ? change(mutate) : setAsking(() => mutate)),
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => notify(''), 5000);
+    return () => clearTimeout(timer);
+  }, [notice]);
+
+  useEffect(() => {
+    if (!dirty && !busy) return;
+    const handler = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = true; };
+    window.addEventListener('beforeunload', handler);
+    return () => window.removeEventListener('beforeunload', handler);
+  }, [dirty, busy]);
+
+  useEffect(() => {
+    const t = session.transport;
+    if (!(t instanceof WebHidTransport)) return;
+    setGone(!t.device.opened);
+    const unplug = (e: HIDConnectionEvent) => { if (t.device === e.device) setGone(true); };
+    navigator.hid.addEventListener('disconnect', unplug);
+    return () => navigator.hid.removeEventListener('disconnect', unplug);
+  }, [session.transport]);
+
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') showNav(false);
+      if (open || pending || dialog || !(e.metaKey || e.ctrlKey) || e.altKey) return;
+      const k = e.key.toLowerCase();
+      if (k === 's') { e.preventDefault(); show('save'); return; }
+      if (e.target instanceof HTMLElement && e.target.matches('input,textarea,[contenteditable]')) return;
+      if (k === 'z' || k === 'y') {
+        e.preventDefault(); lastGroup.current.key = '';
+        setHistory(k === 'y' || e.shiftKey ? redo : undo);
+      }
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, [open, pending, dialog]);
+
+  const commit = (next: Snapshot, group?: string) => {
+    const time = performance.now();
+    const merge = !!group && lastGroup.current.key === group && time - lastGroup.current.at < 600;
+    lastGroup.current = { key: group || '', at: time };
+    setHistory(h => push(h, next, merge)); warn(''); notify('');
   };
-  const discard = () => { setBlock(new Uint8Array(session.original)); setForeign(null); };
+  const go = (target: Page, n?: number) => {
+    if (active.current) return;
+    setPage(target); setIndex(n); showNav(false); lastGroup.current.key = '';
+    window.scrollTo({ top: 0 });
+  };
+  const ed: Editor = {
+    block, original: session.original, controls, index, go,
+    edit(mutate, conf = 'verified', group) {
+      if (active.current || pending) return;
+      try {
+        const next = block.slice();
+        mutate(next);
+        if (sameConfig(next, block)) return;
+        const snap = { ...present, block: withFixedCrc(next), experimental: present.experimental || conf === 'static' };
+        if (conf === 'static' && !unlocked) ask(snap);
+        else commit(snap, group);
+      } catch (err) { warn(messageOf(err)); }
+    },
+  };
 
-  const charted = chartFits(editor.controls);
+  const actions: DeviceActions = {
+    run, notify,
+    replace(stored, message) {
+      session.original = stored;
+      setSession({ ...session });
+      setHistory(draft(stored)); markSaved(stored); lastGroup.current.key = '';
+      close(); notify(message); warn('');
+    },
+  };
+  const disconnect = async () => {
+    if (active.current) return;
+    await session.transport?.close().catch(() => {});
+    leave();
+  };
+  const leaveLabel = session.source === 'device' ? 'Disconnect' : 'Close workspace';
+  const status = gone ? 'Disconnected' : session.source === 'device' ? 'Connected' : session.source === 'demo' ? 'Demo' : 'Offline file';
+  const historyStep = (action: (h: History) => History) => { lastGroup.current.key = ''; setHistory(action); };
 
-  return (
-    <div className="shell">
-      <Top />
-      <nav className="tabs">
-        {TABS.map((t) => (
-          <button key={t} className={t === tab ? 'on' : ''} onClick={() => setTab(t)}>
-            {t}
-          </button>
-        ))}
-      </nav>
-      <main className={`page ${tab === 'Stick' ? 'wide' : ''}`}>
-        {tab === 'Stick' && <>
-          <LateWrite session={session} />
-          {charted
-            ? <Chart session={session} ed={editor} live={live} />
-            : <p className="intro">There is no drawing for this hardware yet: the chart covers a Gladiator EVO with an SCG grip.
-                Everything is still editable on the other tabs.</p>}
-          <Overview session={session} ed={editor} />
-        </>}
-        {tab === 'Axes' && <Axes ed={editor} />}
-        {tab === 'Buttons' && <Buttons ed={editor} live={live} />}
-        {tab === 'Live' && <Live ed={editor} live={live} />}
-        {tab === 'LEDs' && <Leds ed={editor} />}
-        {tab === 'Block' && <BlockMap ed={editor} />}
-      </main>
-      {/* Review, write, check and profiles live in a drawer over whichever tab is open. It stays mounted while closed:
-          a write in progress keeps its state. */}
-      <aside className={`drawer ${drawer ? 'open' : ''}`} aria-hidden={!drawer}>
-        <div className="drawerhead">
-          <b>{changedBytes && drawer !== 'profiles' ? 'Review and write' : 'Profiles'}</b>
-          <button className="btn ghost" onClick={() => setDrawer(null)}>Close</button>
-        </div>
-        <Changes session={session} ed={editor} runs={changes} foreign={foreign} focus={drawer}
-          onDiscard={discard}
-          onLoad={(name, b) => {
-            // Sticks of one family share a type id, so a profile from the other hand's stick loads without complaint.
-            const signs = session.source === 'file' ? [] : foreignSigns(session.original, b);
-            setBlock(b); setForeign(signs.length ? { name, signs } : null);
-          }}
-          onApplied={(stored) => { session.original = stored; setSession({ ...session }); setBlock(new Uint8Array(stored)); setForeign(null); }}
-          onChecked={() => setSession({ ...session })} />
-      </aside>
-      {/* what is connected, and what has changed: everything about the stick sits down here, the site's bar on top */}
-      <footer className={`applybar ${changedBytes ? 'dirty' : ''}`}>
-        <span className="row">
-          <span className={`src src-${session.source}`}>{session.source === 'device' ? 'Connected' : session.source === 'demo' ? 'Demo' : 'File'}</span>
-          <span className="devname">{session.name}</span>
-          <span>
-            {changedBytes ? <><b>{changedBytes} byte{changedBytes > 1 ? 's' : ''} changed</b> — nothing is sent until you write.</>
-              : session.source === 'file' ? 'Opened from a file.'
-              : session.checked?.how === 'write' ? `Written and read back at ${session.checked.at.toLocaleTimeString()}.`
-              : 'The stick holds what is on screen.'}
-          </span>
-          {foreign && <em className="pill warn">from another stick</em>}
-        </span>
-        <span className="row">
-          <button className="btn ghost" onClick={() => { session.transport?.close(); setSession(null); setBlock(null); setDrawer(null); }}>
-            {session.source === 'device' ? 'Disconnect' : 'Close'}</button>
-          <button className="btn" onClick={() => setDrawer(drawer === 'profiles' ? null : 'profiles')}>Profiles</button>
-          {changedBytes > 0 && <button className="btn ghost" onClick={discard}>Discard</button>}
-          {changedBytes > 0 && <button className="btn primary" onClick={() => setDrawer(drawer === 'review' ? null : 'review')}>Review &amp; write</button>}
-        </span>
-      </footer>
-      {asking && <Unverified onCancel={() => setAsking(null)} onAccept={() => { setUnlocked(true); change(asking); setAsking(null); }} />}
-    </div>
-  );
-}
-
-const REPO = 'https://github.com/brewer-corp/vkbdevcfg-explained';
-
-/** The site's own bar, so the tool is one page of the site rather than a dead end. */
-function Top() {
-  return (
-    <header className="topbar"><div className="wrap">
-      <a className="mark" href="../">VKBDevCfg <b>// Explained</b></a>
-      <nav>
-        <a className="tool here" href="./">Config tool</a>
-        <a href="../">Debrief</a>
-        <a href="../guide.html">Pilot's guide</a>
-        <a className="ext" href={`${REPO}/tree/master/docs`} target="_blank" rel="noopener">Technical docs</a>
-        <a className="ext" href={REPO} target="_blank" rel="noopener">Source</a>
-      </nav>
-    </div></header>
-  );
-}
-
-/** Asked before the first change to a field whose meaning was only read out of the vendor's program. */
-function Unverified({ onCancel, onAccept }: { onCancel: () => void; onAccept: () => void }) {
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') onCancel(); };
-    addEventListener('keydown', key);
-    return () => removeEventListener('keydown', key);
-  }, [onCancel]);
-  return (
-    <div className="scrim" onClick={onCancel}>
-      <div className="danger" role="alertdialog" aria-modal="true" aria-labelledby="danger-title" onClick={(e) => e.stopPropagation()}>
-        <h2 id="danger-title">Unverified setting</h2>
-        <p><b>Nobody has changed this setting on a real stick and watched what happens.</b> What it means was worked out from
-          VKB’s own program, and that reading could be wrong.</p>
-        <p>The stick does not check what it is given. A wrong value can make it misbehave or stop responding, and at worst
-          leave it unusable. This tool cannot undo that for you, and nobody here will be able to either.</p>
-        <p>A backup of the stick is saved before every write, but a backup only helps while the stick still accepts one.</p>
-        <div className="row">
-          <button className="btn" autoFocus onClick={onCancel}>Leave it alone</button>
-          <button className="btn risky" onClick={onAccept}>I accept the risk: unlock unverified settings</button>
-        </div>
-        <p className="dim">They stay unlocked until this page is reloaded.</p>
+  return <div className="unleashed">
+    {nav && <button className="nav-cover" aria-label="Close navigation" onClick={() => showNav(false)}/>}
+    <aside className={'sidebar ' + (nav ? 'visible' : '')}>
+      <Brand/>
+      <div className="device-card">
+        <div className={'connection src-' + (gone ? 'gone' : session.source)}><i/>{status}</div>
+        <b title={session.name}>{session.name}</b><small>Firmware {firmwareText(session.original)}</small>
       </div>
+      <nav aria-label="Controller tools">
+        {PAGES.map(p => <div key={p.id}>
+          {'group' in p && <h4>{p.group}</h4>}
+          <button aria-current={page === p.id ? 'page' : undefined} onClick={() => go(p.id)}><p.icon/>{p.name}</button>
+        </div>)}
+        <button onClick={() => { showNav(false); show('library'); }}><FolderOpen/>Profile library</button>
+      </nav>
+      <div className="side-end">
+        <button onClick={() => { showNav(false); show('help'); }}><CircleHelp/>Help</button>
+        <button onClick={() => dirty ? show('leave') : void disconnect()}><ArrowLeft/>{leaveLabel}</button>
+      </div>
+    </aside>
+    <div className="work-area">
+      <header className="workspace-bar">
+        <button className="icon-btn menu" aria-label="Open navigation" onClick={() => showNav(true)}><Menu/></button>
+        <h1>{current.name}</h1>
+        <div className="history">
+          <button className="icon-btn" title="Undo (Ctrl/⌘ Z)" aria-label="Undo" disabled={!history.past.length} onClick={() => historyStep(undo)}><Undo2/></button>
+          <button className="icon-btn" title="Redo (Ctrl/⌘ Shift Z)" aria-label="Redo" disabled={!history.future.length} onClick={() => historyStep(redo)}><Redo2/></button>
+        </div>
+        <button className="btn" onClick={() => show('save')}><Save/>Save<span className="optional"> profile</span></button>
+        <button className={'btn ' + (count ? 'primary' : 'subtle')} onClick={() => show('review')} disabled={!count && session.source === 'file'}>
+          {count ? <>Review<span className="count">{count} B</span></> : <><Cable/>Check<span className="optional"> device</span></>}
+        </button>
+      </header>
+      <main className="work-page">
+        {gone && <Notice kind="warn">USB disconnected. You can still save edits. <button className="link" onClick={() => show('review')}>Reconnect</button></Notice>}
+        <LateWrite session={session}/>
+        {session.checked?.ok === false && !gone && <Notice kind="warn">The controller settings need verification. <button className="link" onClick={() => show('review')}>Check now</button></Notice>}
+        {error && <Notice kind="warn">{error} <button className="link" onClick={() => warn('')}>Dismiss</button></Notice>}
+        <PageView page={page} ed={ed} session={session}/>
+      </main>
     </div>
-  );
+    {notice && <div className="toast" role="status"><Check/>{notice}<button className="icon-btn" aria-label="Dismiss notification" onClick={() => notify('')}><X/></button></div>}
+    {open === 'help' && <Help close={close}/>}
+    {open === 'library' && <Library session={session} block={block} onClose={close} load={(name, data) => {
+      commit({ block: data, imported: name, experimental: present.experimental }); close();
+      notify('Loaded “' + name + '” into the editor.');
+    }}/>}
+    {open === 'save' && <SaveProfile session={session} block={block} onClose={close} onSaved={msg => { markSaved(block); notify(msg); close(); }}/>}
+    {open === 'review' && <Changes session={session} ed={ed} snapshot={present} actions={actions} count={count} close={close}
+      discard={() => { commit({ block: session.original.slice() }); close(); notify('Changes discarded. Undo to restore.'); }}/>}
+    {open === 'leave' && <Modal title="Unsaved changes" onClose={close}>
+      <p>Closing the workspace will discard your edits. Save them as a profile to use later.</p>
+      <div className="actions"><button className="btn" onClick={close}>Keep editing</button>
+        <button className="btn risky" onClick={disconnect}>Discard and close</button>
+        <button className="btn primary" onClick={() => show('save')}>Save profile</button></div>
+    </Modal>}
+    {pending && <Modal title="Experimental setting" onClose={() => ask(null)}>
+      <Notice kind="warn">This setting comes from analysis of VKB’s software. Its effect hasn’t been confirmed on a controller. A bad setting can cause loss of input or USB access.</Notice>
+      <p>Unlock these edits for this session. Writing still requires a separate review and backup.</p>
+      <div className="actions"><button className="btn" onClick={() => ask(null)}>Cancel</button>
+        <button className="btn risky" onClick={() => { unlock(true); commit(pending); ask(null); }}>Unlock and edit</button></div>
+    </Modal>}
+    {dialog}
+  </div>;
+}
+
+function PageView({ page, ed, session }: { page: Page; ed: Editor; session: Session }) {
+  const live = useLive(['stick', 'buttons', 'live'].includes(page) ? session : null);
+  switch (page) {
+    case 'stick': return chartFits(ed.controls) ? <Chart ed={ed} session={session} live={live}/>
+      : <><Overview ed={ed} session={session}/><button className="btn" onClick={() => ed.go('buttons')}>Explore button assignments<ArrowRight/></button></>;
+    case 'axes': return <Axes ed={ed}/>;
+    case 'buttons': return <Buttons ed={ed} live={live}/>;
+    case 'leds': return <Leds ed={ed}/>;
+    case 'device': return <Overview ed={ed} session={session}/>;
+    case 'live': return <Live ed={ed} live={live}/>;
+    case 'block': return <BlockMap ed={ed}/>;
+  }
 }

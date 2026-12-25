@@ -1,0 +1,140 @@
+import { useEffect, useMemo, useState } from 'react';
+import { BookMarked, Check, Download, Folder, Pencil, Save, Trash2 } from 'lucide-react';
+import { blockCrcOk, cfgEncrypt, firmwareText, loadBlockFile, writeRefusal } from '../core/block';
+import { changesByArea, importSettings, PROFILE_PARTS, type ImportMode, type Part } from '../core/draft';
+import { foreignSigns } from '../core/identity';
+import { deleteProfile, listProfiles, saveProfile, updateProfile, type Profile } from '../core/library';
+import { download, profileName, slug, type Session } from '../session';
+import { messageOf, Modal, Notice, ProfileFile, Toggle } from './shared';
+
+export type LoadProfile = (name: string, block: Uint8Array) => void;
+
+export function SaveProfile({ session, block, onClose, onSaved }: {
+  session: Session; block: Uint8Array; onClose: () => void; onSaved: (msg: string) => void;
+}) {
+  const [name, setName] = useState(session.name.replace(/\.(cfg|bin)$/i, ''));
+  const [notes, setNotes] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  return <Modal title="Save profile" onClose={onClose} locked={busy}>
+    <form onSubmit={async e => {
+      e.preventDefault();
+      setBusy(true);
+      try {
+        await saveProfile(session, block, name, notes);
+        onSaved('Saved “' + name + '” to the local library.');
+      } catch (err) { setError(messageOf(err)); }
+      finally { setBusy(false); }
+    }}>
+      <label className="stack">Profile name<input autoFocus value={name} maxLength={120} required onChange={e => setName(e.target.value)}/></label>
+      <label className="stack">Notes<textarea rows={3} maxLength={2000} value={notes} placeholder="Game, aircraft or setup details" onChange={e => setNotes(e.target.value)}/></label>
+      <p className="dim">Includes the current edits, even if you haven’t written them. The local library stays in this {window.unleashed ? 'app' : 'browser'}. Export a .cfg for use elsewhere.</p>
+      {error && <Notice kind="warn">{error}</Notice>}
+      <div className="actions">
+        <button className="btn" type="button" disabled={busy} onClick={() => {
+          download(name.trim() ? slug(name) + '.cfg' : profileName(session), cfgEncrypt(block)); onSaved('Profile export requested.');
+        }}><Download/>Export .cfg</button>
+        <button className="btn primary" disabled={busy || !name.trim()}><Save/> Save to library</button>
+      </div>
+    </form>
+  </Modal>;
+}
+
+export function Library({ session, block, onClose, load }: {
+  session?: Session; block?: Uint8Array; onClose: () => void; load: LoadProfile;
+}) {
+  const [entries, setEntries] = useState<Profile[]>([]);
+  const [busy, setBusy] = useState(true);
+  const [error, setError] = useState('');
+  const [search, setSearch] = useState('');
+  const [backups, showBackups] = useState(false);
+  const [editing, edit] = useState<Profile | null>(null);
+  const [from, select] = useState<{ name: string; block: Uint8Array } | null>(null);
+
+  const refresh = () => listProfiles().then(setEntries).catch(e => setError(messageOf(e))).finally(() => setBusy(false));
+  useEffect(() => { void refresh(); }, []);
+  const filtered = entries.filter(p => (p.kind === 'backup') === backups &&
+    (p.name + ' ' + p.description + ' ' + p.device).toLowerCase().includes(search.toLowerCase().trim()));
+  const open: LoadProfile = (name, data) => {
+    if (!block || !session) load(name, data);
+    else select({ name, block: data });
+  };
+  async function change(job: () => Promise<unknown>) {
+    setBusy(true); setError('');
+    try { await job(); edit(null); await refresh(); }
+    catch (e) { setError(messageOf(e)); }
+    finally { setBusy(false); }
+  }
+
+  return <Modal title={from ? 'Compare and load' : editing ? 'Edit profile' : 'Profile library'} onClose={onClose} locked={busy} wide>
+    {error && <Notice kind="warn">{error}</Notice>}
+    {from && session && block ? <Compare session={session} current={block} incoming={from} load={load} cancel={() => select(null)}/> :
+      editing ? <>
+        <label className="stack">Name<input maxLength={120} value={editing.name} onChange={e => edit({ ...editing, name: e.target.value })}/></label>
+        <label className="stack">Notes<textarea rows={3} maxLength={2000} value={editing.description} onChange={e => edit({ ...editing, description: e.target.value })}/></label>
+        <div className="actions">
+          <button className="btn" onClick={() => edit(null)} disabled={busy}>Cancel</button>
+          {block && <button className="btn" disabled={busy || !!writeRefusal(loadBlockFile(editing.file), block)}
+            onClick={() => { if (confirm('Replace the saved settings in this profile with the current edits?')) void change(() => updateProfile(editing.id, editing.name, editing.description, block)); }}>Replace with current settings</button>}
+          <button className="btn primary" disabled={busy} onClick={() => change(() => updateProfile(editing.id, editing.name, editing.description))}>Save details</button>
+        </div>
+      </> : <>
+        <div className="spread">
+          <div className="seg">{['Profiles', 'Backups'].map((name, i) =>
+            <button key={name} className={backups === !!i ? 'on' : ''} onClick={() => showBackups(!!i)}>{name} ({entries.filter(p => (p.kind === 'backup') === !!i).length})</button>)}</div>
+          <ProfileFile label="Open from disk" load={open} onError={setError} disabled={busy}/>
+        </div>
+        <input className="search" placeholder="Filter by name, device or notes" aria-label="Search profiles" value={search} onChange={e => setSearch(e.target.value)}/>
+        {busy ? <p>Reading library…</p> : filtered.length === 0
+          ? <div className="empty"><Folder/><h3>{search ? 'No matching items' : backups ? 'No backups yet' : 'No profiles yet'}</h3>
+            <p>{search ? 'Try a different search.' : backups ? 'A recovery copy is saved before each configuration write.' : 'Open a file, try the demo or connect over USB. Then use Save profile to keep a copy here.'}</p></div>
+          : filtered.map(p => <article className="profile-item" key={p.id}>
+            <div><b>{p.name}</b><small>{p.device} · {new Date(p.updated).toLocaleString()}</small>
+              {p.description && <p>{p.description}</p>}</div>
+            <div className="row">
+              {p.kind === 'profile' && <button className="icon-btn" aria-label={'Edit ' + p.name} title="Edit details" onClick={() => {
+                try { loadBlockFile(p.file); edit(p); } catch (err) { setError(messageOf(err)); }
+              }}><Pencil/></button>}
+              <button className="icon-btn" title="Export" aria-label={'Export ' + p.name} onClick={() => download(slug(p.name) + '.cfg', p.file)}><Download/></button>
+              <button className="icon-btn" title="Delete" aria-label={'Delete ' + p.name} onClick={() => {
+                if (confirm('Permanently delete “' + p.name + '” from the library?')) void change(() => deleteProfile(p.id));
+              }}><Trash2/></button>
+              <button className="btn" onClick={() => { try { open(p.name, loadBlockFile(p.file)); } catch (err) { setError(messageOf(err)); } }}>{session ? 'Compare' : 'Open'}</button>
+            </div>
+          </article>)}
+        <p className="dim small">Stored only in this {window.unleashed ? 'app' : 'browser'}. Keep an exported .cfg before clearing local data. The latest 20 automatic backups are kept for each controller.</p>
+      </>}
+  </Modal>;
+}
+
+export function Compare({ session, current, incoming, load, cancel }: {
+  session: Session; current: Uint8Array; incoming: { name: string; block: Uint8Array }; load: LoadProfile; cancel: () => void;
+}) {
+  const [mode, setMode] = useState<ImportMode>('preserve');
+  const refusal = writeRefusal(current, incoming.block);
+  const merged = useMemo(() => refusal ? null : importSettings(current, incoming.block, mode), [current, incoming, mode, refusal]);
+  const changes = merged && changesByArea(current, merged);
+  const signs = merged ? foreignSigns(session.original, merged) : [];
+  return <>
+    <h3><BookMarked size={18}/> {incoming.name}</h3>
+    <p className="dim">Firmware {firmwareText(incoming.block)} · {blockCrcOk(incoming.block) ? 'Checksum valid' : 'Invalid checksum'}</p>
+    {refusal ? <Notice kind="warn">{refusal} Open the file from the start screen to edit it separately.</Notice> :
+      <>
+        <div className="seg">{(['preserve', 'full', 'select'] as const).map((m, i) =>
+          <button key={m} className={(m === 'select' ? Array.isArray(mode) : mode === m) ? 'on' : ''} onClick={() => setMode(m === 'select' ? ['buttons'] : m)}>
+            {['Keep calibration', 'Entire profile', 'Select sections'][i]}
+          </button>)}</div>
+        {Array.isArray(mode) && <div className="part-list">
+          {(Object.keys(PROFILE_PARTS) as Part[]).map(key =>
+            <Toggle key={key} label={PROFILE_PARTS[key]} checked={mode.includes(key)} set={on => setMode(on ? [...mode, key] : mode.filter(v => v !== key))}/>)}
+        </div>}
+        <p>{mode === 'full' ? 'Includes the saved calibration and module settings.' : 'Retains your measured sensor gains, bias and calibration flags.'} Review the differences before loading.</p>
+        {signs.map(s => <Notice kind="warn" key={s}>{s}</Notice>)}
+        {changes && changes.length > 0 ? changes.map(g => <div key={g.start} className="summary-row"><span>{g.name}</span><b>{g.offsets.length} B</b></div>) :
+          <Notice>No differences in the selected settings.</Notice>}
+      </>}
+    <div className="actions"><button className="btn" onClick={cancel}>Back</button>
+      <button className="btn primary" disabled={!merged || !changes?.length} onClick={() => merged && load(incoming.name, merged)}><Check/>Load into editor</button>
+    </div>
+  </>;
+}

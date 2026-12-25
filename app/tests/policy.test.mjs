@@ -1,18 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import policy from '../electron/policy.cjs';
-const { assetPath, hidOptions, isStudio, processNames, validRequest } = policy;
+const { assetPath, hidOptions, isUnleashed, processNames, validRequest } = policy;
 
 test('only the local app can load packaged assets', () => {
-  assert.equal(assetPath('vkb://studio/?demo'), 'index.html');
-  assert.equal(assetPath('vkb://studio/assets/index-Ab894.js'), 'assets/index-Ab894.js');
-  for (const url of ['vkb://studio/../main.cjs', 'vkb://studio/assets/%2e%2e%2felectron/main.cjs',
-    'file:///etc/passwd', 'https://studio/', 'vkb://studio.evil/', 'vkb://studio/@fs/home', 'vkb://studio/assets/..%5Cx.js']) {
+  assert.equal(assetPath('vkb://unleashed/?demo'), 'index.html');
+  assert.equal(assetPath('vkb://unleashed/assets/index-Ab894.js'), 'assets/index-Ab894.js');
+  for (const url of ['vkb://unleashed/../main.cjs', 'vkb://unleashed/assets/%2e%2e%2felectron/main.cjs',
+    'file:///etc/passwd', 'https://unleashed/', 'vkb://unleashed.evil/', 'vkb://unleashed/@fs/home', 'vkb://unleashed/assets/..%5Cx.js']) {
     assert.equal(assetPath(url), undefined);
   }
-  assert.equal(isStudio('vkb://user@studio/'), false);
-  assert.equal(isStudio('vkb://studio:1337/'), false);
-  assert.equal(isStudio('vkb://studio'), true);
+  assert.equal(isUnleashed('vkb://user@unleashed/'), false);
+  assert.equal(isUnleashed('vkb://unleashed:1337/'), false);
+  assert.equal(isUnleashed('vkb://unleashed'), true);
 });
 
 test('native picker filters other USB vendors and duplicate interfaces', () => {

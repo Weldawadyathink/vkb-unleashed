@@ -17,9 +17,9 @@ const { name, productName, version, main, license, author, description } = manif
 await writeFile(path.join(dir, 'package.json'), JSON.stringify({ name, productName, version, main, license, author, description }));
 const [out] = await packager({
   dir, platform, arch, out: 'release', overwrite: true, asar: true, prune: false,
-  appBundleId: 'io.github.weldawadyathink.vkbstudio',
+  appBundleId: 'io.github.weldawadyathink.vkbunleashed',
   electronVersion: manifest.devDependencies.electron, name: productName,
-  icon: path.resolve('build/icon'), executableName: 'VKB Studio', appVersion: version,
+  icon: path.resolve('build/icon'), executableName: 'VKB Unleashed', appVersion: version,
   win32metadata: { ProductName: productName, FileDescription: 'VKB controller configuration and diagnostics' },
 });
 if (platform === 'darwin' && process.platform === 'darwin') {

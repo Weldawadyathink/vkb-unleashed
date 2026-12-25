@@ -5,10 +5,10 @@ const path = require('node:path');
 const { readFile } = require('node:fs/promises');
 const { execFile } = require('node:child_process');
 const { promisify } = require('node:util');
-const { HOME, VENDOR, LINKS, isStudio, assetPath, hidOptions, processNames, validRequest } = require('./policy.cjs');
+const { HOME, VENDOR, LINKS, isUnleashed, assetPath, hidOptions, processNames, validRequest } = require('./policy.cjs');
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'vkb', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
-app.setName('VKB Studio');
+app.setName('VKB Unleashed');
 
 const root = path.join(__dirname, '..', 'dist');
 const mime = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.svg': 'image/svg+xml',
@@ -30,19 +30,19 @@ async function serve({ url, method }) {
 
 let mainWindow;
 function trusted(frame) {
-  return !!frame && !frame.isDestroyed() && frame === mainWindow?.webContents.mainFrame && isStudio(frame.url);
+  return !!frame && !frame.isDestroyed() && frame === mainWindow?.webContents.mainFrame && isUnleashed(frame.url);
 }
 
 function configureDevices(ses) {
   // Remember the selected product only in this window. The renderer verifies the physical UID after a reboot.
   const granted = new Set();
   ses.setPermissionCheckHandler((contents, permission, origin, details) =>
-    permission === 'hid' && contents === mainWindow?.webContents && isStudio(details.securityOrigin || origin));
+    permission === 'hid' && contents === mainWindow?.webContents && isUnleashed(details.securityOrigin || origin));
   ses.setPermissionRequestHandler((contents, permission, callback, details) => {
-    callback(permission === 'hid' && contents === mainWindow?.webContents && isStudio(details.requestingUrl));
+    callback(permission === 'hid' && contents === mainWindow?.webContents && isUnleashed(details.requestingUrl));
   });
   ses.setDevicePermissionHandler(({ deviceType, device, origin }) =>
-    deviceType === 'hid' && isStudio(origin) && device.vendorId === VENDOR && granted.has(device.productId));
+    deviceType === 'hid' && isUnleashed(origin) && device.vendorId === VENDOR && granted.has(device.productId));
   ses.on('hid-device-revoked', (_event, { device }) => granted.delete(device.productId));
   ses.on('select-hid-device', async (event, details, callback) => {
     event.preventDefault();
@@ -102,7 +102,7 @@ function createWindow() {
     return { action: 'deny' };
   });
   win.webContents.on('will-prevent-unload', event => {
-    if (dialog.showMessageBoxSync(win, { type: 'warning', message: 'Close VKB Studio?',
+    if (dialog.showMessageBoxSync(win, { type: 'warning', message: 'Close VKB Unleashed?',
       detail: 'There are unsaved changes or a device operation in progress. Closing during a transfer can interrupt it.',
       buttons: ['Keep open', 'Close anyway'], defaultId: 0, cancelId: 0 }) === 1) event.preventDefault();
   });

@@ -1,0 +1,109 @@
+.curve svg { width: 100%; aspect-ratio: 1; max-height: 230px; background: #000; display: block; touch-action: none; }
+.curve .frame { fill: none; stroke: var(--line-2); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.curve .grid { stroke: var(--line); stroke-width: 1; fill: none; vector-effect: non-scaling-stroke; }
+.curve .straight { stroke: var(--fg-faint); stroke-width: 1; stroke-dasharray: 2 4; fill: none; vector-effect: non-scaling-stroke; }
+.curve .was { stroke: var(--fg-faint); stroke-width: 1.2; fill: none; vector-effect: non-scaling-stroke; }
+.curve .now { stroke: var(--accent); stroke-width: 2; fill: none; vector-effect: non-scaling-stroke; }
+.curve .dot { fill: var(--bg); stroke: var(--accent-2); stroke-width: 1.5; vector-effect: non-scaling-stroke; cursor: ns-resize; }
+.curve .dot:hover { fill: var(--accent-2); }
+.curve input[type=range] { flex: 1; max-width: 190px; accent-color: var(--accent); }
+.curve select { min-width: 150px; }
+.curve .ifield { flex-wrap: wrap; }
+
+.swatch { display: inline-block; width: 22px; height: 14px; border: 1px solid var(--fg-faint); margin-right: 5px; vertical-align: middle; }
+
+/* raw block */
+.legend { display: flex; flex-wrap: wrap; gap: 4px 6px; margin-bottom: 10px; }
+.legend span { font-size: 11.5px; padding: 2px 8px; color: #000; text-transform: capitalize; }
+.where { font-family: var(--mono); font-size: 13px; min-height: 22px; margin-bottom: 6px; color: var(--fg-dim); }
+.hexdump { font-family: var(--mono); font-size: 11.5px; line-height: 1.5; background: #000; border: 1px solid var(--line-2); padding: 10px; overflow-x: auto; }
+.hexrow { white-space: nowrap; }
+.hexrow .off { color: var(--accent-2); margin-right: 10px; }
+.byte { display: inline-block; width: 19px; text-align: center; margin-right: 1px; color: #000; opacity: .82; }
+.byte.hl { opacity: 1; }
+.byte.chg { outline: 2px solid #fff; outline-offset: -1px; opacity: 1; position: relative; z-index: 1; }
+.g-header { background: #ffd9a8; } .g-options { background: #f4aa7c; } .g-axes { background: var(--accent); } .g-buttons { background: var(--accent-2); }
+.g-ext { background: #a584ff; } .g-leds { background: var(--ok); } .g-detents { background: var(--warn); }
+.g-unknown { background: #455462; color: var(--fg) !important; } .g-unused { background: #151f2a; color: var(--fg-faint) !important; }
+
+/* live input */
+.panel h2 small { font-family: var(--sans); letter-spacing: 0; text-transform: none; font-size: 14.5px; }
+.bar { display: grid; grid-template-columns: 150px 1fr 60px; gap: 12px; align-items: center; padding: 4px 0; font-size: 13.5px; }
+.bar.off { opacity: .4; }
+.bar .track { height: 12px; background: #000; border: 1px solid var(--line-2); position: relative; }
+.bar .track i { display: block; height: 100%; background: var(--accent); }
+.bar .hat { font-size: 20px; color: var(--accent); }
+.btngrid { display: grid; grid-template-columns: repeat(16, 1fr); gap: 3px; }
+.btngrid span { text-align: center; font: 12px var(--mono); padding: 5px 0; border: 1px solid var(--line); color: var(--fg-faint); }
+.btngrid span.mapped { border-color: var(--line-2); color: var(--fg-dim); }
+.btngrid span.on { background: var(--accent); border-color: var(--accent); color: #000; box-shadow: 0 0 10px rgba(93,227,203,.6); }
+.btngrid span.on.line { background: var(--accent-2); border-color: var(--accent-2); box-shadow: 0 0 10px rgba(47,180,255,.6); }
+
+.charttools { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; margin: 0 0 8px; font-size: 13px; }
+.chart svg { display: block; width: 100%; height: auto; user-select: none; }
+
+/* the annotation layer (leader lines, markers) is in the second colour, so it does not read as part of the drawing */
+.chart .leader { fill: none; stroke: var(--accent-2); stroke-width: 1; opacity: .3; pointer-events: none; }
+.chart .leader.on { stroke-width: 1.6; opacity: 1; }
+.chart .leader.live { stroke: var(--accent-hot); stroke-width: 2; opacity: 1; }
+.chart .spot { fill: rgba(8,18,28,.55); stroke: var(--accent-2); stroke-width: 1.4; cursor: pointer; }
+.chart .spot.on { fill: var(--accent-2); }
+.chart .spot.live { fill: var(--accent); stroke: var(--accent-hot); filter: drop-shadow(0 0 6px rgba(93,227,203,.9)); }
+
+.chart rect.title { fill: var(--line); }
+/* a box lights with its circle: blue while selected or pointed at, orange while pressed */
+.chart .box .frame { fill: none; stroke: none; pointer-events: none; }
+.chart .box.on .frame { fill: rgba(47,180,255,.06); stroke: var(--accent-2); stroke-width: 1.2; }
+.chart .box.on rect.title { fill: rgba(47,180,255,.72); }
+.chart .box.live .frame { fill: rgba(93,227,203,.07); stroke: var(--accent); stroke-width: 1.2; }
+.chart .box.live rect.title { fill: var(--accent); }
+.chart .box.on text.title, .chart .box.live text.title { fill: #000; }
+.chart text.title { fill: var(--accent); font-family: var(--sans); font-size: 12.2px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+.chart .row { cursor: pointer; }
+.chart .row rect { fill: var(--bg-2); stroke: var(--line); stroke-width: 1; }
+.chart .row:hover rect { fill: var(--bg-3); stroke: var(--line-2); }
+.chart .row text { fill: var(--fg); font-family: var(--sans); font-size: 14.5px; }
+.chart .row .glyph { fill: var(--accent-2); font-family: var(--mono); font-size: 12px; }
+.chart .row .glyph.ring { fill: none; stroke: var(--accent-2); stroke-width: 1.4; }
+.chart .row.live .glyph { fill: #000; }
+.chart .row.live .glyph.ring { fill: none; stroke: #000; }
+.chart .row .value { fill: var(--fg-dim); font-family: var(--mono); font-size: 12px; }
+.chart .row.same text.name { fill: var(--fg-faint); }
+.chart .row.sel rect { stroke: var(--accent-2); stroke-width: 2; fill: rgba(47,180,255,.10); }
+.chart .row.live rect { fill: var(--accent); stroke: var(--accent-hot); }
+.chart .row.live text { fill: #000; }
+.chart .row .dirty { fill: var(--warn); }
+.chart .row.axis.off { opacity: .4; }
+.chart .row .track { fill: #000; stroke: var(--line-2); }
+.chart { position: relative; margin: 0 auto; max-width: 1370px; }
+.charttools { gap: 12px; margin-bottom: 20px; }
+.chart .inspector { position: absolute; bottom: 1%; left: 30.4%; width: 39.2%; padding: 16px; background: #101b27fc; border-radius: 12px; border: 1px solid var(--line-2); max-height: 76%; overflow: auto; font-size: 13px; }
+.chart h3 { font-size: 15px; margin-bottom: 10px; }
+.chart h3 span { color: var(--fg-dim); margin-left: 5px; }
+.chart .inspector .btn { margin-top: 8px; margin-right: 6px; }
+.chart .inspector .ifield { flex-wrap: wrap; }
+.chart .inspector select { min-width: 0; max-width: 100%; }
+.chart .icols { display: grid; grid-template-columns: minmax(0,1fr); gap: 10px; }
+@media(max-width: 1140px) {
+  .chart .inspector { position: relative; bottom: auto; width: 100%; left: auto; margin-top: 14px; }
+  .chart .icols { grid-template-columns: 1fr 1fr; }
+}
+@media(max-width: 640px) {
+  .chart .icols { grid-template-columns: 1fr; }
+  .btngrid { grid-template-columns: repeat(8,1fr); }
+  .bar { grid-template-columns: 102px 1fr 42px; }
+}
+
+.control-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr)); align-items: start; gap: 16px; }
+.control-list section { border: 1px solid var(--line); border-radius: 12px; background: var(--bg-2); overflow: hidden; }
+.control-list h3 { padding: 14px 15px; color: var(--accent); font-size: 13px; margin: 0; }
+.control-list button { display: flex; justify-content: space-between; text-align: left; align-items: center; width: 100%; gap: 12px; background: transparent; border: none; border-top: 1px solid var(--line); color: var(--fg-dim); min-height: 45px; padding: 12px 15px; font-size: 13px; }
+.control-list button b { color: var(--fg); font-weight: 500; text-align: right; }
+.control-list button span:first-letter { text-transform: uppercase; }
+.control-list button:hover, .control-list button:focus-visible, .control-list button.pressed { background: #53e2cc1a; color: var(--accent); }
+.control-list button.pressed b { color: var(--accent); }
+.chart .modal-body :is(.ifield, .sends) { flex-wrap: wrap; }
+.chart .modal-body .ifield { margin-block: 8px; }
+.chart .modal-body select { max-width: 100%; }
+.chart .modal-body p { margin-top: 10px; }
+.chart .inspector .sends { flex-wrap: wrap; }

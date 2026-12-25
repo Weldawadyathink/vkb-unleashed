@@ -1,22 +1,22 @@
 'use strict';
 
-const HOME = 'vkb://studio/';
+const HOME = 'vkb://unleashed/';
 const VENDOR = 0x231d;
-const REPO = 'https://github.com/Weldawadyathink/vkbdevcfg';
+const REPO = 'https://github.com/Weldawadyathink/vkb-unleashed';
 const LINKS = new Set([
   REPO, REPO + '/releases', REPO + '/issues', REPO + '/tree/master/docs',
-  'https://vkbsimcontrollers.com/pages/downloads', 'https://weldawadyathink.github.io/vkbdevcfg/guide/',
+  'https://vkbsimcontrollers.com/pages/downloads', 'https://weldawadyathink.github.io/vkb-unleashed/guide/guide.html',
 ]);
 
-function isStudio(url) {
+function isUnleashed(url) {
   try {
     const u = new URL(url);
-    return u.protocol === 'vkb:' && u.host === 'studio' && !u.username && !u.password;
+    return u.protocol === 'vkb:' && u.host === 'unleashed' && !u.username && !u.password;
   } catch { return false; }
 }
 
 function assetPath(url) {
-  if (!isStudio(url)) return;
+  if (!isUnleashed(url)) return;
   const path = new URL(url).pathname;
   if (path === '/' || path === '/index.html') return 'index.html';
   if (path === '/mark.svg' || path === '/licenses.txt') return path.slice(1);
@@ -52,4 +52,4 @@ function validRequest(request) {
       !/[\\/:\x00-\x1f]/.test(s) && s === s.trim());
 }
 
-module.exports = { HOME, VENDOR, LINKS, isStudio, assetPath, hidOptions, processNames, validRequest };
+module.exports = { HOME, VENDOR, LINKS, isUnleashed, assetPath, hidOptions, processNames, validRequest };

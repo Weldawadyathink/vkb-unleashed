@@ -34,7 +34,7 @@ jobs:
       - run: npm run package
       - name: Launch packaged app
         env:
-          STUDIO_PACKAGED: 1
+          UNLEASHED_PACKAGED: 1
         shell: bash
         run: |
           if [[ "$RUNNER_OS" == Linux ]]; then
@@ -69,8 +69,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           test "$(find . -type f | wc -l)" -eq 6
-          sha256sum VKB-Studio-* > SHA256SUMS.txt
+          sha256sum VKB-Unleashed-* > SHA256SUMS.txt
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --title "VKB Studio $GITHUB_REF_NAME" --prerelease \
+            --title "VKB Unleashed $GITHUB_REF_NAME" --prerelease \
             --notes "Independent preview build. Download and extract the archive for your OS and CPU. These builds are unsigned and have no vendor endorsement. Read the hardware support notes and back up your settings before using a controller." \
-            VKB-Studio-* SHA256SUMS.txt
+            VKB-Unleashed-* SHA256SUMS.txt

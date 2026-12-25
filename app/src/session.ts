@@ -37,7 +37,7 @@ export async function exclusive<T>(session: Session, work: () => Promise<T>): Pr
   inUse.add(t);
   try {
     if (session.source === 'device' && typeof navigator !== 'undefined' && navigator.locks) {
-      return await navigator.locks.request('vkb-config:usb', { ifAvailable: true }, lock => {
+      return await navigator.locks.request('vkb-unleashed:usb', { ifAvailable: true }, lock => {
         if (!lock) throw new Error(busy);
         return work();
       });
@@ -55,7 +55,7 @@ async function identify(token: Uint8Array) {
 export async function readDevice(t: Transport, expected?: string, target: 'flash' | 'ram' = 'flash') {
   const stick = new Stick(t);
   const token = await stick.readToken();
-  const unit = await identify(token);
+  const unit = t instanceof MockStick && !globalThis.crypto?.subtle ? 'demo-' + hex(token, '') : await identify(token);
   if (expected && expected !== unit) throw new Error('This is a different physical controller. Select the original device.');
   const block = await stick.readBlock(token, target);
   if (!looksLikeBlock(block) || !blockCrcOk(block))
@@ -182,7 +182,7 @@ export async function afterRestart(session: Session, unit: string, progress: Pro
 }
 
 export async function pickAgain(session: Session): Promise<Transport | null> {
-  return session.source === 'demo' ? session.transport ?? null : requestStick();
+  return session.source === 'demo' ? session.transport ?? null : requestStick(session.transport);
 }
 
 export async function checkStick(session: Session, candidate?: Transport): Promise<{ stored: Uint8Array; drift: DiffRun[] }> {
@@ -193,6 +193,10 @@ export async function checkStick(session: Session, candidate?: Transport): Promi
       if (t !== session.transport) {
         await session.transport!.close();
         session.transport = t;
+        if (t instanceof WebHidTransport) {
+          session.name = t.name;
+          session.productId = t.productId;
+        }
       }
       const drift = diffBlocks(session.original, stored);
       session.checked = { at: new Date(), how: 'check', ok: sameConfig(session.original, stored) };
@@ -204,7 +208,7 @@ export async function checkStick(session: Session, candidate?: Transport): Promi
   });
 }
 
-const UNCHECKED = 'vkb-config:unchecked-write:';
+const UNCHECKED = 'vkb-unleashed:unchecked-write:';
 const DAY = 24 * 3600 * 1000;
 const store = () => typeof window !== 'undefined' && window.localStorage ? window.localStorage : typeof sessionStorage === 'undefined' ? null : sessionStorage;
 

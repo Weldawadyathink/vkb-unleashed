@@ -5,7 +5,7 @@ import { BLOCK_SIZE, blockCrcOk, cfgEncrypt, loadBlockFile, readProfile, withFix
 import { deleteProfile, getProfile, KEEP_BACKUPS, listProfiles, saveBackup, saveProfile, updateProfile } from './library';
 import { demoBlock, MockStick } from './mock';
 import { FRAME, REPORT_ID, Stick } from './protocol';
-import { isController, WebHidTransport } from './webhid';
+import { isController, requestStick, WebHidTransport } from './webhid';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -63,6 +63,17 @@ describe('HID variants', () => {
     await expect(t.receive()).rejects.toThrow(/report/);
     await t.close();
     await expect(t.receive()).rejects.toThrow(/disconnected/);
+  });
+
+  it('reuses a live handle when the same controller is picked again', async () => {
+    const d = Object.assign(device(), { opened: true, close: vi.fn(async () => {}) });
+    const hid = Object.assign(new EventTarget(), { requestDevice: async () => [d] });
+    vi.stubGlobal('navigator', { hid });
+    const t = new WebHidTransport(d);
+    expect(await requestStick(t)).toBe(t);
+    expect(d.close).not.toHaveBeenCalled();
+    await t.close();
+    expect(d.close).toHaveBeenCalledTimes(1);
   });
 
   it('rejects malformed, truncated and interrupted transfers', async () => {
