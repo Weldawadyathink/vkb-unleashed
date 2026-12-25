@@ -1,4 +1,4 @@
-import { withFixedCrc, writeRefusal } from './block';
+import { firmwareWord, withFixedCrc, writeRefusal } from './block';
 import { physicalAxisBase, REGIONS } from './schema';
 
 export interface Snapshot {
@@ -62,6 +62,17 @@ export function importSettings(current: Uint8Array, incoming: Uint8Array, mode: 
   if (Array.isArray(mode)) {
     for (const r of REGIONS) {
       if (mode.some(p => p === r.group) || (r.start === 0x900 && mode.includes('buttons'))) {
+        // Each four-byte Boolean extension has other, still unknown fields. Import only
+        // the pulse enable/scale/time bits and the mode on firmware that supports it.
+        if (r.start === 0x6ba) {
+          const version = firmwareWord(current);
+          const mask = version >= 0x2185 ? 0xff : 0x9f;
+          if (version >= 0x2170) for (let at = r.start; at <= r.end; at += 4) {
+            copy[at] = (current[at] & 7) | (incoming[at] & 0xf8);
+            copy[at + 1] = (current[at + 1] & ~mask) | (incoming[at + 1] & mask);
+          }
+          continue;
+        }
         copy.set(incoming.subarray(r.start, r.end + 1), r.start);
       }
     }

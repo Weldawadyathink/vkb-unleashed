@@ -1,11 +1,13 @@
 import type { Editor } from '../App';
 import { FieldDef, readField, writeField } from '../core/schema';
+import { Numeric } from './shared';
 
 /** One setting, rendered from its schema entry. Changing an unverified one asks first (see App). */
 export function Field({ ed, base, def }: { ed: Editor; base: number; def: FieldDef }) {
   const value = readField(ed.block, base, def);
   const before = readField(ed.original, base, def);
-  const set = (v: number) => ed.edit((b) => writeField(b, base, def, v), def.conf);
+  const set = (v: number) => ed.edit((b) => writeField(b, base, def, v), def.conf,
+    def.kind === 'uint' || def.kind === 'tenths' ? base + '/' + def.key : undefined);
   const max = def.max ?? (1 << def.width) - 1 + (def.offset ?? 0);
 
   let control;
@@ -14,15 +16,14 @@ export function Field({ ed, base, def }: { ed: Editor; base: number; def: FieldD
   else if (def.kind === 'enum')
     control = (
       <select value={value} onChange={(e) => set(+e.target.value)}>
+        {value >= def.options!.length && <option value={value}>Stored value {value}</option>}
         {def.options!.slice(0, 1 << def.width).map((o, i) => <option key={i} value={i}>{o}</option>)}
       </select>
     );
   else if (def.kind === 'tenths')
-    control = <input type="number" step="0.1" min={0} max={25.5} value={value / 10}
-      onChange={(e) => set(Math.round(+e.target.value * 10))} />;
+    control = <Numeric label={def.label} step={0.1} min={0} max={max / 10} value={value / 10} set={v => set(Math.round(v * 10))}/>;
   else
-    control = <input type="number" min={def.min ?? 0} max={max} value={value}
-      onChange={(e) => set(+e.target.value)} />;
+    control = <Numeric label={def.label} min={def.min ?? 0} max={max} value={value} set={set}/>;
 
   return (
     <label className={`field ${value !== before ? 'changed' : ''}`} title={def.hint}>

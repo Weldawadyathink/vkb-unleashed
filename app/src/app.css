@@ -1,6 +1,7 @@
 @import './ui/home.css';
 @import './ui/controls.css';
-@import "./ui/monitor.css";
+@import './ui/monitor.css';
+@import "./ui/editor.css";
 
 :root {
   color-scheme: dark;

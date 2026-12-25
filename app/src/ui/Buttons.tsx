@@ -1,65 +1,184 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ChevronLeft, ChevronRight, Copy, CornerDownRight, RotateCcw } from 'lucide-react';
 import type { Editor } from '../App';
-import { LINES, LogicalChoice, logicalEntry, logicalFunction, physicalEntry, physicalFunction, setLogical } from '../core/schema';
 import { hex } from '../core/bytes';
-import type { LiveState } from './Live';
+import { type LiveState } from '../core/input';
+import { assignOutput, fieldsForOutput, keyboardShortcut, outputConfidence, outputLabels, outputName, outputOf, type Output } from '../core/outputs';
+import { assignPhysical, extensionEntry, functions, hasExtension, lineChanged, owners, physicalOf, physicalSettings,
+  referencedLines, resetLine, type Physical } from '../core/physical';
+import { logicalEntry, physicalEntry, physicalFunction } from '../core/schema';
+import { Settings } from './Settings';
+import { KeyboardCapture } from './KeyboardCapture';
+import { Modal, Notice, Numeric, range, Toggle } from './shared';
+import { Logic } from './Logic';
 
 export function Buttons({ ed, live }: { ed: Editor; live: LiveState | null }) {
-  const [all, setAll] = useState(false);
-  // The entry encoding (line -> joystick button) was confirmed on hardware; which physical control
-  // is wired to which line was not, so the live highlight is the way to find a line.
-  const rows = [];
-  let skip: boolean = false;
-  for (let line = 0; line < LINES; line++) {
-    const p = physicalFunction(ed.block, line);
-    const l = logicalFunction(ed.block, line);
-    const pe = physicalEntry(line), le = logicalEntry(line);
-    const unused = ed.block[pe] === 0xff && ed.block[pe + 1] === 0xff && l.auto;
-    const continuation: boolean = skip;
-    skip = !continuation && p.wide;
-    const control = ed.controls.get(line + 1);
-    if (unused && !control && !all) continue;
-    const changed = [pe, pe + 1, le, le + 1].some((o) => ed.block[o] !== ed.original[o]);
-    rows.push(
-      <tr key={line} className={`${changed ? 'changed' : ''} ${unused ? 'unused' : ''} ${live?.lines.has(line + 1) ? 'pressed' : ''}`}>
-        <td className="num">{line + 1}</td>
-        <td>{control ? <>{control.name} <span className="dim">{control.owner}</span></> : <span className="dim">—</span>}</td>
-        <td>{continuation ? <span className="dim">↳ part of line {line}</span> : <b>{p.kind}</b>}</td>
-        <td className="dim">{continuation ? '' : p.detail}</td>
-        <td>
-          {l.kind === 'Button' || l.kind === 'Auto' || l.kind === 'No function'
-            ? <span className="sends">
-                <select value={l.auto ? 'auto' : l.kind === 'Button' ? 'button' : 'none'}
-                  onChange={(e) => ed.edit((b) => setLogical(b, line, e.target.value as LogicalChoice, l.button ?? line + 1))}>
-                  <option value="button">button</option>
-                  <option value="auto">same as line</option>
-                  <option value="none">nothing</option>
-                </select>
-                {l.kind !== 'No function' && <input type="number" min={1} max={127} disabled={l.auto} value={l.button ?? ''}
-                  onChange={(e) => e.target.value !== '' && ed.edit((b) => setLogical(b, line, 'button', Math.max(1, Math.min(127, +e.target.value))))} />}
-                {l.detail && <span className="dim"> {l.detail}</span>}
-              </span>
-            : <span>{l.kind} <span className="dim">{l.detail}</span></span>}
-        </td>
-        <td className="mono dim">{hex(ed.block.subarray(pe, pe + 2))} · {hex(ed.block.subarray(le, le + 2))}</td>
-      </tr>,
-    );
-  }
-  return (
-    <>
-      <p className="intro">
-        The stick has up to 128 wired <b>lines</b>. Each has a job (what kind of control it is) and
-        something it sends to the PC. Here you can change which joystick button a line sends;
-        left alone, a line sends the button with its own number.
-      </p>
-      <label className="toggle"><input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} /> Show all 128 lines</label>
-      {ed.controls.size > 0 && <p className="note">Control names are VKB’s, taken from the diagram in their own tool. They match this stick’s
-        factory setup but have not been checked by pressing each control — the live highlight is the test.</p>}
-      {live && <p className="note ok">Live: press a control on the stick and its line lights up here, whatever it is set to do.</p>}
-      <table className="lines">
-        <thead><tr><th>Line</th><th>Control</th><th>It is a</th><th></th><th>Sends</th><th>Raw (job · output)</th></tr></thead>
-        <tbody>{rows}</tbody>
-      </table>
-    </>
-  );
+  const [logic, showLogic] = useState(false);
+  const [line, select] = useState(ed.index ?? 0);
+  const [filter, setFilter] = useState(ed.index === undefined ? 'mapped' : 'all');
+  const [query, search] = useState('');
+  const [follow, setFollow] = useState(false);
+  const lastPress = useRef(0);
+  const list = useRef<HTMLDivElement>(null);
+  const { block, original } = ed;
+  const rows = useMemo(() => {
+    const owner = owners(block), used = referencedLines(block);
+    return range(128).map(i => {
+      const at = physicalEntry(i);
+      const wired = ed.controls.get(i + 1);
+      const changed = lineChanged(block, original, i);
+      const paired = owner[i] !== i;
+      const job = paired ? 'Pair · ' + (owner[i] + 1) : physicalFunction(block, i).kind;
+      const output = outputName(block, i);
+      const active = !!wired || changed || paired || used.has(i + 1) || block[at] !== 255 ||
+        block[at + 1] !== 255 || outputOf(block, i) !== 'auto';
+      return { i, wired, active, output, job, changed, owner: owner[i], text: [i + 1, wired?.name ?? '', job, output].join(' ').toLowerCase() };
+    });
+  }, [block, ed.controls, original]);
+
+  useEffect(() => {
+    const event = live?.monitor.recent(24).find(e => e.type === 'physical' && e.value);
+    if (!event || event.n === lastPress.current) return;
+    lastPress.current = event.n;
+    if (follow && !logic && !document.querySelector('dialog[open]') && !document.activeElement?.matches('select, input[type=number], input[type=text]')) {
+      select(event.control - 1); search(''); setFilter('all');
+    }
+  }, [live, follow, logic]);
+
+  useEffect(() => {
+    if (!list.current) return;
+    const active = list.current.querySelector<HTMLElement>('[aria-pressed=true]');
+    if (active) {
+      const rect = active.getBoundingClientRect(), box = list.current.getBoundingClientRect();
+      if (rect.top < box.top || rect.bottom > box.bottom) list.current.scrollTop += rect.top - box.top - (box.height - rect.height) / 2;
+    }
+  }, [line, filter, logic]);
+
+  const visible = rows.filter(r => (filter === 'all' || (filter === 'changes' ? r.changed : r.active)) &&
+    r.text.includes(query.trim().toLowerCase()));
+  const row = rows[line];
+
+  return <>
+    <div className="spread">
+      <div className="seg">
+        <button className={!logic ? 'on' : ''} onClick={() => showLogic(false)}>Assignments</button>
+        <button className={logic ? 'on' : ''} onClick={() => showLogic(true)}>Boolean logic</button>
+      </div>
+      {live && !logic && <Toggle label="Select what I press" checked={follow} set={setFollow}/>}
+    </div>
+    {logic ? <Logic ed={ed} live={live}/> : <div className="mapping-layout">
+      <section className="panel line-browser">
+        <div className="line-filters">
+          <input aria-label="Find line" placeholder="Find a control or output" value={query} onChange={e => search(e.target.value)}/>
+          <select value={filter} aria-label="Show lines" onChange={e => setFilter(e.target.value)}>
+            <option value="mapped">In use</option><option value="all">All 128</option><option value="changes">Edited</option>
+          </select>
+        </div>
+        <div className="line-list" ref={list}>
+          {visible.map(r => <button key={r.i} className={(r.changed ? 'edited ' : '') + (live?.lines.has(r.i + 1) ? 'held' : '')}
+            aria-pressed={line === r.i} aria-label={'Line ' + (r.i + 1) + ' ' + (r.wired?.name ?? r.job)} onClick={() => select(r.i)}>
+            <code>{r.i + 1}</code>
+            <span>{r.wired?.name ?? r.job}<small>{r.output}</small></span>
+            <i/>
+          </button>)}
+          {!visible.length && <div className="empty">No matching lines.</div>}
+        </div>
+      </section>
+      <section className="line-detail">
+        <div className="spread">
+          <div><h2>{row.wired?.name ?? 'Line ' + (line + 1)} {row.changed && <span className="pill ok">Edited</span>}</h2>
+            <small>{row.wired?.owner ?? 'Controller'} · {row.job} → {row.output}</small></div>
+          <div className="row record-pick">
+            <button className="icon-btn" aria-label="Previous line" disabled={!line} onClick={() => select(line - 1)}><ChevronLeft/></button>
+            <Numeric label="Line number" min={1} max={128} value={line + 1} set={v => select(v - 1)}/>
+            <button className="icon-btn" aria-label="Next line" disabled={line === 127} onClick={() => select(line + 1)}><ChevronRight/></button>
+          </div>
+        </div>
+        <div className="mapping-panels">
+          <PhysicalPanel key={'p' + line} ed={ed} n={line} select={select} owner={row.owner} on={live?.lines.has(line + 1)}/>
+          <OutputPanel key={'l' + line} ed={ed} n={line} on={live?.logical?.has(line + 1)}/>
+        </div>
+        <div className="spread">
+          <small>Editing the physical function and logical output on line {line + 1}.</small>
+          <button className="btn ghost" disabled={!row.changed} onClick={() => ed.edit(b => resetLine(b, ed.original, line))}><RotateCcw/>Reset line</button>
+        </div>
+      </section>
+    </div>}
+  </>;
+}
+
+function PhysicalPanel({ ed, n, select, owner, on }: { ed: Editor; n: number; select: (i: number) => void; owner: number; on?: boolean }) {
+  const [pair, confirm] = useState(false);
+  const b = ed.block, at = physicalEntry(n), ext = extensionEntry(n);
+  const kind = physicalOf(b, n), fn = physicalFunction(b, n);
+  const set = (id: Physical) => {
+    if (id === 'encoder') { confirm(true); return; }
+    ed.edit(d => assignPhysical(d, n, id), ['button', 'hat', 'shift', 'none'].includes(id) ? 'verified' : 'static');
+  };
+  const fields = owner === n ? physicalSettings(b, n) : [];
+  const record = hex(b.subarray(at, at + (fn.wide && owner === n ? 4 : 2)));
+  return <section className="panel">
+    <h3>Physical function <span className={'pill ' + (on ? 'ok' : '')}>{on ? 'Pressed' : 'Input'}</span></h3>
+    {owner !== n ? <>
+      <p className="dim">This contact is the second half of a two-line record. Its output remains independently editable.</p>
+      <button className="btn" onClick={() => select(owner)}>Edit line {owner + 1}</button>
+    </> : <>
+      <select className="full" aria-label="Physical function" value={kind} onChange={e => set(e.target.value as Physical)}>
+        {!Object.hasOwn(functions, kind) && <option value={kind}>{fn.kind} · preserved</option>}
+        {Object.entries(functions).map(([id, label]) => <option key={id} value={id} disabled={id === 'encoder' && !!(n % 2)}>{label}</option>)}
+      </select>
+      {kind === 'encoder' && (n < 127 ? <p className="dim">Paired with line {n + 2}. Outputs are configured on their destination lines.</p> :
+        <Notice kind="warn">An encoder cannot start on the last line. Choose a different function to repair this entry.</Notice>)}
+      {kind === 'tempo' && <p className="dim">Tempo threshold {[100, 150, 200, 250, 300, 400, 500, 1000][(b[0x1a] >> 4) & 7]} ms · pulse {b[0x14]} ms.</p>}
+      {kind === 'toggle' && <p className="dim">Close for a pulse on this line. Open for a pulse on the release line.</p>}
+      {kind === 'shift' && <p className="dim">Assign the shifted lines on each button, or use the diagram to choose shifted outputs.</p>}
+      {kind === 'replica' && (b[at + 1] & 127) === n && <Notice kind="warn">A replica should refer to a different contact.</Notice>}
+      <Settings ed={ed} fields={fields}/>
+      {fields.some(f => f.conf !== 'verified') && <small>Some parameters depend on firmware and have only been checked against vendor software.</small>}
+    </>}
+    <div className="binary-summary"><code>{record}</code>
+      {hasExtension(b) && <code>Ext {hex(b.subarray(ext, ext + 2))}</code>}</div>
+    {pair && <Modal title="Reserve two physical lines?" onClose={() => confirm(false)}>
+      <p>An encoder uses adjacent contacts. This replaces physical functions on lines {n + 1} and {n + 2}. Both logical outputs will be kept.</p>
+      <Notice>Line {n + 2} currently uses {physicalFunction(b, n + 1).kind} {ed.controls.get(n + 2)?.name}.</Notice>
+      <div className="actions"><button className="btn" onClick={() => confirm(false)}>Cancel</button>
+        <button className="btn primary" onClick={() => { confirm(false); ed.edit(d => assignPhysical(d, n, 'encoder', true), 'static'); }}>Use both lines</button></div>
+    </Modal>}
+  </section>;
+}
+
+function OutputPanel({ ed, n, on }: { ed: Editor; n: number; on?: boolean }) {
+  const [copy, setCopy] = useState(false), [from, choose] = useState(n > 0 ? n : 2);
+  const b = ed.block, at = logicalEntry(n), kind = outputOf(b, n);
+  const needs = kind === 'key' && !(b[0xb] & 4) ? 'virtual keyboard' :
+    kind === 'mouse' && !(b[0x2a] & 3) ? 'mouse' :
+    ['media', 'app', 'audio', 'system'].includes(kind) && !(b[0x17] & 2) ? 'multimedia interface' : '';
+  return <section className="panel">
+    <h3>Logical output <span className={'pill ' + (on ? 'ok' : '')}>{on ? 'Active' : 'Output'}</span></h3>
+    <select className="full" value={kind} aria-label="Logical output" onChange={e => {
+      const id = e.target.value as Output;
+      ed.edit(d => assignOutput(d, n, id), outputConfidence(id));
+    }}>
+      {kind === 'unknown' && <option value="unknown">Stored mapping · preserved</option>}
+      {Object.entries(outputLabels).map(([k, name]) => <option key={k} value={k}>{name}</option>)}
+    </select>
+    <div className="output-summary"><CornerDownRight size={17}/>{outputName(b, n)}</div>
+    {kind === 'key' && <KeyboardCapture apply={(key, mods) => ed.edit(d => keyboardShortcut(d, n, key, mods), 'static')}/>}
+    <Settings ed={ed} fields={fieldsForOutput(b, n)}/>
+    {needs && <Notice>Enable the {needs} in <button className="link" onClick={() => ed.go('device')}>Device settings</button> for this assignment.</Notice>}
+    {kind === 'system' && <Notice kind="warn">System controls can suspend, shut down or restart your computer. Check the chosen command before writing.</Notice>}
+    {kind === 'auto' && <p className="dim">This line sends joystick button {n + 1} when activated.</p>}
+    {kind === 'button' && n === 127 && <p className="dim">Use Auto to send button 128. Explicit numbers stop at 127.</p>}
+    <div className="binary-summary"><code>{hex(b.subarray(at, at + 2))}</code>
+      <button className="link" onClick={() => setCopy(true)}><Copy size={13}/> Copy from line</button></div>
+    {copy && <Modal title="Copy logical output" onClose={() => setCopy(false)}>
+      <label className="field">Source line<Numeric min={1} max={128} value={from} set={choose}/></label>
+      <p>Replace the output on line {n + 1} with <b>{outputName(b, from - 1)}</b>. An Auto assignment follows the destination line number.</p>
+      <div className="actions"><button className="btn" onClick={() => setCopy(false)}>Cancel</button>
+        <button className="btn primary" disabled={from === n + 1} onClick={() => {
+          const source = logicalEntry(from - 1);
+          setCopy(false); ed.edit(d => d.set(b.subarray(source, source + 2), at), 'static');
+        }}>Copy output</button></div>
+    </Modal>}
+  </section>;
 }

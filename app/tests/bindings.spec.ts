@@ -1,0 +1,56 @@
+import { expect, test } from '@playwright/test';
+
+for (const width of [1440, 390]) test('line assignments and Boolean routes at ' + width, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 });
+  await page.goto('/?demo&tab=buttons');
+  const layout = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  const picker = page.getByLabel('Line number', { exact: true });
+  await expect(picker).toHaveValue('1');
+  await page.getByRole('button', { name: /^Line 10 / }).click();
+  await expect(picker).toHaveValue('10');
+  await layout();
+  await page.screenshot({ path: 'test-results/buttons-' + width + '.png' });
+  await page.getByLabel('Logical output', { exact: true }).selectOption('key');
+  await page.getByRole('button', { name: 'Capture shortcut' }).click();
+  await page.keyboard.press('Control+Shift+s');
+  await expect(page.getByRole('heading', { name: 'Left Ctrl + Left Shift + S' })).toBeVisible();
+  await page.getByRole('button', { name: 'Use shortcut' }).click();
+  await expect(page.locator('.output-summary')).toHaveText('Left Ctrl + Left Shift + S');
+  await page.getByLabel('Show lines').selectOption('changes');
+  await expect(page.locator('.line-list button')).toHaveCount(1);
+  await picker.fill('127');
+  await page.getByLabel('Physical function', { exact: true }).selectOption('encoder');
+  await page.getByRole('button', { name: 'Use both lines' }).click();
+  await page.getByRole('button', { name: 'Next line' }).click();
+  await expect(page.getByRole('button', { name: 'Edit line 127' })).toBeVisible();
+  await expect(page.locator('.output-summary')).toHaveText('Auto · 128');
+  await page.getByRole('button', { name: 'Edit line 127' }).click();
+  await page.getByRole('button', { name: 'Reset line' }).click();
+  await expect(page.getByLabel('Physical function', { exact: true })).toHaveValue('button');
+  await page.getByRole('button', { name: 'Boolean logic' }).click();
+  await page.getByRole('button', { name: 'Record 30' }).click();
+  await page.getByLabel('Boolean function').selectOption('2');
+  await page.getByLabel('Input 2 layer').selectOption('4');
+  await page.getByLabel('Output layer').selectOption('1');
+  await page.getByLabel('Output number').fill('128');
+  await page.getByLabel('Enable timed output').check();
+  await page.getByLabel('Pulse time (ms)').fill('205');
+  await expect(page.getByRole('heading', { name: 'Result · Virtual 128' })).toBeVisible();
+  await layout();
+  await page.screenshot({ path: 'test-results/logic-' + width + '.png' });
+  await page.getByRole('button', { name: 'Clear record' }).click();
+  await expect(page.getByLabel('Boolean function')).toHaveValue('0');
+});
+
+test('a failed on-demand tool does not cost the current draft', async ({ page }) => {
+  await page.route('**/Buttons-*.js', route => route.abort());
+  await page.goto('/?demo');
+  await page.getByRole('button', { name: 'List', exact: true }).click();
+  await page.getByRole('button', { name: /Main trigger first stage,/i }).click();
+  await page.getByLabel('Button number').fill('73');
+  await page.getByRole('button', { name: 'Edit line 10' }).click();
+  await expect(page.getByText(/Your settings are still in the workspace/)).toBeVisible();
+  await page.getByRole('button', { name: 'Control map' }).click();
+  await page.getByRole('button', { name: 'List', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Main trigger first stage, Button 73' })).toBeVisible();
+});

@@ -1,18 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Component, lazy, Suspense, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Activity, ArrowLeft, ArrowRight, Blocks, Cable, Check, CircleHelp, Cpu, FolderOpen, Gamepad2, Joystick, Lightbulb, ListRestart, Menu, Redo2, Save, SlidersHorizontal, Undo2, X } from 'lucide-react';
 import { firmwareText, readProfile, withFixedCrc } from './core/block';
 import { changesByArea, draft, push, redo, undo, type History, type Snapshot } from './core/draft';
 import { type Control, wiring } from './core/wiring';
 import { type Session, connectDemo, connectDevice, openFile, sameConfig } from './session';
 import { LateWrite, Overview } from './ui/Overview';
-import { Axes } from './ui/Axes';
-import { Buttons } from './ui/Buttons';
-import { Leds } from './ui/Leds';
-import { BlockMap } from './ui/BlockMap';
 import { Changes } from './ui/Changes';
-import { Live } from './ui/Live';
 import { useLive } from './ui/useLive';
-import { Chart } from './ui/Chart';
 import { chartFits } from './core/chart';
 import type { Confidence } from './core/schema';
 import { Brand, Home } from './ui/Home';
@@ -21,9 +15,27 @@ import { useOperation, type DeviceActions } from './ui/operations';
 import { messageOf, Modal, Notice, REPO } from './ui/shared';
 import { WebHidTransport } from './core/webhid';
 import { GameProfiles, useGames } from './ui/Games';
-import { Calibration } from './ui/Calibration';
-import { Diagnostics } from './ui/Diagnostics';
 import { Crosshair, Stethoscope } from 'lucide-react';
+
+const Chart = lazy(() => import('./ui/Chart').then(m => ({ default: m.Chart })));
+const Buttons = lazy(() => import('./ui/Buttons').then(m => ({ default: m.Buttons })));
+const Axes = lazy(() => import('./ui/Axes').then(m => ({ default: m.Axes })));
+const Calibration = lazy(() => import('./ui/Calibration').then(m => ({ default: m.Calibration })));
+const Leds = lazy(() => import('./ui/Leds').then(m => ({ default: m.Leds })));
+const Live = lazy(() => import('./ui/Live').then(m => ({ default: m.Live })));
+const BlockMap = lazy(() => import('./ui/BlockMap').then(m => ({ default: m.BlockMap })));
+const Diagnostics = lazy(() => import('./ui/Diagnostics').then(m => ({ default: m.Diagnostics })));
+
+// A browser may still have a session open after a new deployment removed its chunks.
+// Keep the draft, history, and profile export available if a single tool fails to load.
+class ToolBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return <Notice kind="warn">This tool couldn’t open. Your settings are still in the workspace. Save your profile before reloading the application.</Notice>;
+  }
+}
 
 const PAGES = [
   { id: 'stick', name: 'Control map', icon: Joystick, group: 'Configure' },
@@ -165,7 +177,7 @@ function Workspace({ initial, leave }: { initial: Session; leave: () => void }) 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.key === 'Escape') showNav(false);
-      if (open || pending || dialog || !(e.metaKey || e.ctrlKey) || e.altKey) return;
+      if (open || pending || dialog || document.querySelector('dialog[open]') || !(e.metaKey || e.ctrlKey) || e.altKey) return;
       const k = e.key.toLowerCase();
       if (k === 's') { e.preventDefault(); show('save'); return; }
       if (e.target instanceof HTMLElement && e.target.matches('input,textarea,[contenteditable]')) return;
@@ -267,8 +279,12 @@ function Workspace({ initial, leave }: { initial: Session; leave: () => void }) 
         {session.checked?.ok === false && !gone && <Notice kind="warn">The controller settings need verification. <button className="link" onClick={() => show('review')}>Check now</button></Notice>}
         {error && <Notice kind="warn">{error} <button className="link" onClick={() => warn('')}>Dismiss</button></Notice>}
         {games.banner}
-        {page === 'games' ? <GameProfiles games={games} session={session}/> :
-          <PageView page={page} ed={ed} session={session} actions={actions} changed={!!count}/>}
+        <ToolBoundary key={page}>
+          <Suspense fallback={<p className="dim" role="status">Opening {current.name}…</p>}>
+            {page === 'games' ? <GameProfiles games={games} session={session}/> :
+              <PageView page={page} ed={ed} session={session} actions={actions} changed={!!count}/>}
+          </Suspense>
+        </ToolBoundary>
       </main>
     </div>
     {notice && <div className="toast" role="status"><Check/>{notice}<button className="icon-btn" aria-label="Dismiss notification" onClick={() => notify('')}><X/></button></div>}

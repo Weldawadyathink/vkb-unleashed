@@ -29,11 +29,14 @@ describe('edit history', () => {
     const mine = demoBlock(), other = mine.slice();
     for (const off of [0xb, 0xc, 0x36, 0x900, 0x10c, 0x800, 0x6ce, 0x5e0, 0x3b8, 0xc00, 0x690, 0x320]) other[off] ^= 1;
     for (const n of [0, 15]) other.fill(255, physicalAxisBase(n), physicalAxisBase(n) + 8);
+    other[0x6ba] = 255; other[0x6bb] = 255;
     const mixed = importSettings(mine, other, ['buttons', 'axes']);
     expect(blockCrcOk(mixed)).toBe(true);
     expect(mixed[0x10c]).toBe(other[0x10c]);
     expect(mixed[0x900]).toBe(other[0x900]);
     expect(mixed[0x6ce]).toBe(mine[0x6ce]);
+    expect(mixed[0x6ba]).toBe(0xf8);
+    expect(mixed[0x6bb]).toBe(0xff);
     expect(mixed[0x3b8]).toBe(mine[0x3b8]);
     for (const n of [0, 15]) {
       const at = physicalAxisBase(n);

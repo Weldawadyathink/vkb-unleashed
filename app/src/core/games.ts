@@ -59,7 +59,7 @@ export function forGame(session: Session, profile: Profile, rule: GameRule) {
     if (!profile.verified || profile.unit !== session.unit || session.productId !== profile.productId)
       throw new Error('Automatic writes require a profile saved from this controller after verification.');
     if (foreignSigns(session.original, next).length || changesByArea(session.original, next).some(r =>
-      [0x00a, 0x31c, 0x330, 0x5e0, 0x6ba, 0xdb2].includes(r.start)))
+      [0x00a, 0x31c, 0x330, 0x5e0, 0x732, 0xdb2].includes(r.start)))
       throw new Error('Device, interface or unknown settings differ. Use a review rule for this profile.');
   }
   return next;

@@ -2,6 +2,9 @@
 // This is the model behind the picture; nothing here draws anything.
 import { logicalEntry, logicalFunction, physicalEntry, physicalFunction, setLogical } from './schema';
 import type { Control } from './wiring';
+import { owners, referencedLines } from './physical';
+import { outputName } from './outputs';
+import { boundedIndex } from './settings';
 
 /** `glyph` is one of the drawn marks (up, down, left, right, push, dot) or a short text such as "F1". */
 export interface RowDef { key: string; glyph: string; label: string }
@@ -96,7 +99,7 @@ function output(block: Uint8Array, line: number): { text: string; simple: boolea
   if (l.kind === 'Button' || l.kind === 'Auto') return { text: `Button ${l.button}${l.detail ? ' ' + l.detail : ''}`, simple: true };
   if (l.kind === 'No function') return { text: 'nothing', simple: true };
   if (l.kind === 'Hat') { const [hat, dir] = l.detail.split(', '); return { text: `${title(hat)} ${dir}`, simple: false, hat: { n: +hat.slice(4), dir } }; }
-  return { text: `${l.kind}${l.detail ? ' ' + l.detail : ''}`, simple: false };
+  return { text: outputName(block, line - 1), simple: false };
 }
 
 /** What the control on `line` (1-based) sends to the PC with the given shift held. */
@@ -128,6 +131,7 @@ export function shiftsInUse(block: Uint8Array): { shift1: boolean; shift2: boole
   for (let line = 0; line < 128; line++) {
     const b0 = block[physicalEntry(line)];
     if (b0 >> 3 === 9) { shift1 ||= !!(b0 & 1); shift2 ||= !!(b0 & 2); }
+    else if (b0 >> 3 === 12 || b0 >> 3 === 4) line++;
   }
   return { shift1, shift2 };
 }
@@ -140,6 +144,7 @@ const PLAIN = [0xff, 0x7f];                       // a button with no shift line
 export type Role = 'button' | 'shift1' | 'shift2' | 'other';
 
 export function roleOf(block: Uint8Array, line: number): Role {
+  if (owners(block)[boundedIndex(line - 1, 128)] !== line - 1) return 'other';
   const b0 = block[physicalEntry(line - 1)];
   if (b0 & 0x80) return 'button';
   if (b0 >> 3 === 9 && (b0 & 3) === 1) return 'shift1';
@@ -149,6 +154,7 @@ export function roleOf(block: Uint8Array, line: number): Role {
 
 /** Make the control a button again (as it was, if it was one) or a momentary SHIFT1 / SHIFT2 key. */
 export function setRole(block: Uint8Array, original: Uint8Array, line: number, role: 'button' | 'shift1' | 'shift2'): void {
+  if (roleOf(block, line) === 'other') throw new Error('Edit this physical function in Buttons.');
   const at = physicalEntry(line - 1);
   if (role === 'button') block.set(original[at] & 0x80 ? original.subarray(at, at + 2) : PLAIN, at);
   else block.set([role === 'shift1' ? 0x49 : 0x4a, 0xff], at);
@@ -189,12 +195,12 @@ export function setChoice(block: Uint8Array, original: Uint8Array, line: number,
     }
     return;
   }
-  if (choice === 'same') { setLayered(block, line, layer, null); return; }
+  if (choice === 'same') { setLayered(block, line, layer, null, wired, original); return; }
   if (choice !== 'button' && choice !== 'none') return;
   let via = rowSends(block, line, layer).via, fresh = false;
   if (via === line) {
     const spare = freeLine(block, wired);
-    if (!spare) return;
+    if (!spare) throw new Error('No free shift line. Pick a target explicitly in Buttons.');
     setLayered(block, line, layer, spare); via = spare; fresh = true;
   }
   if (choice === 'none') setLogical(block, via - 1, 'none');
@@ -204,14 +210,15 @@ export function setChoice(block: Uint8Array, original: Uint8Array, line: number,
 /** Set the joystick button a control sends with the given shift held. */
 export function setButton(block: Uint8Array, original: Uint8Array, line: number, layer: Layer, button: number): void {
   const via = rowSends(block, line, layer).via, at = logicalEntry(via - 1);
+  const secondary = logicalFunction(block, via - 1).kind === 'Button' ? block[at + 1] : 255;
   // the factory says "its own number" as FF FF: typing that number back restores those bytes, not an equivalent pair
-  if (button === via && logicalFunction(original, via - 1).auto) block.set(original.subarray(at, at + 2), at);
-  else setLogical(block, via - 1, 'button', button);
+  if (button === via && secondary === 255 && logicalFunction(original, via - 1).auto) block.set(original.subarray(at, at + 2), at);
+  else { setLogical(block, via - 1, 'button', button); block[at + 1] = secondary; }
 }
 
 /** Lines something can make active: the wired ones, and the spare lines buttons act as while a shift is held. */
 function reachable(block: Uint8Array, wired: (line: number) => boolean): Set<number> {
-  const out = new Set<number>();
+  const out = referencedLines(block);
   for (let l = 1; l <= 128; l++) {
     if (!wired(l)) continue;
     out.add(l);
@@ -227,19 +234,17 @@ export function freeButton(block: Uint8Array, except: number, wired: (line: numb
   for (let l = 1; l <= 128; l++) {
     const f = logicalFunction(block, l - 1);
     if (l !== except && f.button !== null && (!f.auto || reach.has(l))) used.add(f.button);
+    if (f.kind === 'Button' && block[logicalEntry(l - 1) + 1] !== 255) used.add(block[logicalEntry(l - 1) + 1] + 1);
   }
-  let n = 1; while (used.has(n) && n < 127) n++;
+  let n = 1; while (used.has(n) && n < 128) n++;
+  if (n > 127) throw new Error('There are no unused joystick buttons. Choose an output explicitly.');
   return n;
 }
 
 /** A line nothing uses: not wired, no job, no output, and not a shift target of any button. Null if there is none. */
 export function freeLine(block: Uint8Array, wired: (line: number) => boolean): number | null {
-  const taken = new Set<number>();
-  for (let l = 1; l <= 128; l++) {
-    const at = physicalEntry(l - 1), b0 = block[at], b1 = block[at + 1];
-    if (!(b0 & 0x80)) continue;
-    for (const s of [b0 & 0x7f, b1 & 0x7f]) if (s !== 0x7f && s + 1 !== l) taken.add(s + 1);
-  }
+  if (block[0x0e] & 0xc0) return null;
+  const taken = referencedLines(block);
   for (let l = 127; l > 40; l--) {
     const at = physicalEntry(l - 1), lg = 0x20c + 2 * (l - 1);
     const idle = block[at] === 0xff && (block[at + 1] | 0x80) === 0xff && block[lg] === 0xff && block[lg + 1] === 0xff;
@@ -252,13 +257,19 @@ export function freeLine(block: Uint8Array, wired: (line: number) => boolean): n
  * Give a button its own output while a shift is held, on a spare line (returned), or take that away again.
  * A button stores, for each shift, the line it should act as; the spare line's output entry then says what is sent.
  */
-export function setLayered(block: Uint8Array, line: number, layer: 1 | 2, spare: number | null): void {
+export function setLayered(block: Uint8Array, line: number, layer: 1 | 2, spare: number | null,
+  wired?: (line: number) => boolean, original?: Uint8Array): void {
+  if (roleOf(block, line) !== 'button') throw new Error('Only plain buttons have shift targets.');
+  if (spare !== null) boundedIndex(spare - 1, 127);
   const at = physicalEntry(line - 1) + (layer === 1 ? 0 : 1);
   const was = block[at] & 0x7f;
   if (spare === null) {
-    if (was !== 0x7f && was + 1 !== line) block.set([0xff, 0xff], 0x20c + 2 * was);     // hand the spare line back
     block[at] = (block[at] & 0x80) | 0x7f;
     if (layer === 1) block[at] |= 0x80;                                                  // byte 0 must stay a "button" byte
+    const lg = logicalEntry(was);
+    if (was >= 40 && was !== 0x7f && was + 1 !== line && !wired?.(was + 1) &&
+      (!original || original[lg] === 255 && original[lg + 1] === 255) && !referencedLines(block).has(was + 1))
+      block.set([0xff, 0xff], lg);
   } else {
     block[at] = (layer === 1 ? 0x80 : block[at] & 0x80) | (spare - 1);
   }
@@ -315,7 +326,11 @@ export function setMiniStick(block: Uint8Array, original: Uint8Array, click: num
     block.set(PLAIN, at);
     setLogical(block, click - 1, 'button', freeButton(block, click, wired));
   }
-  if (mode === 'hat') { const spare = freeLine(block, wired); if (spare) block.set([USTICK, record | 0x80], physicalEntry(spare - 1)); }
+  if (mode === 'hat') {
+    const spare = freeLine(block, wired);
+    if (!spare) throw new Error('No free line for the mini-stick switch.');
+    block.set([USTICK, record | 0x80], physicalEntry(spare - 1));
+  }
 }
 
 /**

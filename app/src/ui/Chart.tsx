@@ -275,8 +275,10 @@ export function Chart({ session, ed, live }: { session: Session; ed: Editor; liv
           <p className="dim">It sends nothing itself. While it is held, every button can send something else: switch to the “{LAYERS[choice === 'shift1' ? 1 : 2]}” layer above to set that up.</p>
         )}
         {choice === null && !mini && !way && (
-          <p className="dim">{roleOf(ed.block, l) === 'button' ? `Sends ${sends.text}.` : `${p.kind}${p.detail ? `: ${p.detail}` : ''}.`} This kind of control is edited under the hood for now.</p>
+          <p className="dim">{roleOf(ed.block, l) === 'button' ? `Sends ${sends.text}.` : `${p.kind}${p.detail ? ` · ${p.detail}` : ''}.`}</p>
         )}
+        <button className="btn" onClick={() => ed.go('buttons', l - 1)}>Edit line {l}</button>
+        {sends.via !== l && <button className="btn" onClick={() => ed.go('buttons', sends.via - 1)}>Edit output {sends.via}</button>}
         {changed(l) && layer === 0 && !mini && !way && (
           <button className="btn ghost" onClick={() => ed.edit((b) => { for (const o of [physicalEntry(l - 1), logicalEntry(l - 1)]) b.set(ed.original.subarray(o, o + 2), o); })}>Undo changes to this control</button>
         )}
@@ -297,6 +299,7 @@ export function Chart({ session, ed, live }: { session: Session; ed: Editor; liv
           <div>
             {['en', 'inv', 'dzlo', 'dzhi', 'rel'].map((k) => <Field key={k} ed={ed} base={base} def={f(k)} />)}
             {axis?.note && <p className="dim small">{axis.note}</p>}
+            <button className="btn" onClick={() => ed.go('axes', slot)}>All axis settings</button>
           </div>
           {sensor >= 0 && sensor < 8 && <CurveEditor ed={ed} n={sensor} />}
         </div>

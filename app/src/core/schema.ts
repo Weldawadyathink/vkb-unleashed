@@ -24,7 +24,14 @@ export interface FieldDef {
   offset?: number;
 }
 
+function checkSpan(block: Uint8Array, at: number, bit: number, width: number) {
+  if (!Number.isInteger(at) || at < 0 || !Number.isInteger(bit) || bit < 0 ||
+      !Number.isInteger(width) || width < 1 || width > 32 || at * 8 + bit + width > block.length * 8)
+    throw new RangeError('Setting lies outside the parameter block.');
+}
+
 export function getBits(block: Uint8Array, at: number, bit: number, width: number): number {
+  checkSpan(block, at, bit, width);
   let v = 0;
   for (let i = 0; i < width; i++) {
     const p = bit + i;
@@ -34,6 +41,9 @@ export function getBits(block: Uint8Array, at: number, bit: number, width: numbe
 }
 
 export function setBits(block: Uint8Array, at: number, bit: number, width: number, value: number): void {
+  checkSpan(block, at, bit, width);
+  if (!Number.isInteger(value) || value < 0 || value >= 2 ** width)
+    throw new RangeError('This value does not fit the setting.');
   for (let i = 0; i < width; i++) {
     const p = bit + i;
     const mask = 1 << (p & 7);
@@ -46,8 +56,9 @@ export const readField = (block: Uint8Array, base: number, f: FieldDef) =>
   getBits(block, base + f.byte, f.bit, f.width) + (f.offset ?? 0);
 
 export function writeField(block: Uint8Array, base: number, f: FieldDef, shown: number): void {
-  const max = f.width >= 31 ? 0x7fffffff : (1 << f.width) - 1;
-  const raw = Math.max(0, Math.min(max, Math.round(shown) - (f.offset ?? 0)));
+  if (!Number.isInteger(shown) || shown < (f.min ?? -Infinity) || shown > (f.max ?? Infinity))
+    throw new RangeError('Invalid value for ' + f.label + '.');
+  const raw = shown - (f.offset ?? 0);
   setBits(block, base + f.byte, f.bit, f.width, raw);
 }
 
@@ -171,7 +182,8 @@ export function logicalFunction(block: Uint8Array, line: number): LogicalFn {
   const at = logicalEntry(line);
   const lo = block[at], hi = block[at + 1];
   // FF FF is "AutoMapping": the line sends the button with its own number (confirmed on hardware).
-  if (lo === 0xff) return { kind: 'Auto', detail: '', button: line + 1, auto: true };
+  if (lo === 0xff) return hi === 0xff ? { kind: 'Auto', detail: '', button: line + 1, auto: true }
+    : { kind: 'Stored output', detail: 'FF ' + hi.toString(16).padStart(2, '0'), button: null, auto: false };
   if (lo & 0x80) {
     const second = hi === 0xff ? '' : `+ button ${((hi + 1) & 0x7f)}`;
     return { kind: 'Button', detail: second, button: (lo & 0x7f) + 1, auto: false };
@@ -188,6 +200,9 @@ export type LogicalChoice = 'button' | 'auto' | 'none';
 
 /** Set what a line sends: a numbered button, the button with the line's own number, or nothing. */
 export function setLogical(block: Uint8Array, line: number, choice: LogicalChoice, button = line + 1): void {
+  if (line < 0 || line >= LINES || !Number.isInteger(line)) throw new RangeError('Select line 1–128.');
+  if (choice === 'button' && (!Number.isInteger(button) || button < 1 || button > 127))
+    throw new RangeError('Explicit buttons are 1–127. Use Auto on line 128 for button 128.');
   const at = logicalEntry(line);
   block[at] = choice === 'auto' ? 0xff : choice === 'none' ? 0x7f : 0x80 | ((button - 1) & 0x7f);
   block[at + 1] = 0xff;
@@ -269,7 +284,8 @@ export const REGIONS: Region[] = [
   { start: 0x4f0, end: 0x5df, name: 'Boolean functions', group: 'buttons' },
   { start: 0x5e0, end: 0x619, name: 'More options, POV 2–3', group: 'options' },
   { start: 0x61a, end: 0x6b9, name: 'Axes 8–15, curve numbers', group: 'axes' },
-  { start: 0x6ba, end: 0x78f, name: 'Not decoded', group: 'unknown' },
+  { start: 0x6ba, end: 0x731, name: 'Boolean timing extensions', group: 'buttons' },
+  { start: 0x732, end: 0x78f, name: 'Not decoded', group: 'unknown' },
   { start: 0x790, end: 0x7cf, name: 'Trimmer sources', group: 'axes' },
   { start: 0x7d0, end: 0x7ff, name: 'LED gauges', group: 'leds' },
   { start: 0x800, end: 0x8ff, name: 'Button table extension', group: 'buttons' },
