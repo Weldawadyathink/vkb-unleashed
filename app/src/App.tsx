@@ -71,8 +71,8 @@ export function App() {
     <TesterHome close={close}/>
   </Suspense></ToolBoundary>;
   return <>
-    <Home connect={device => start(() => device ? Promise.resolve(device) : pickController(),
-      (tools, picked) => picked ? tools.connectDevice(picked) : null, 'Reading device…')} demo={demo} file={file}
+    <Home connect={(device, size) => start(() => device ? Promise.resolve(device) : pickController(),
+      (tools, picked) => picked ? tools.connectDevice(picked, size) : null, 'Reading device…')} demo={demo} file={file}
       tester={() => { show('tester'); window.scrollTo(0, 0); }}
       library={() => show('library')} recovery={() => show('recovery')} help={() => show('help')} busy={busy} error={error} setError={setError}/>
     {modal === 'library' && <ToolBoundary close={close}><Suspense fallback={<p role="status">Opening library…</p>}>

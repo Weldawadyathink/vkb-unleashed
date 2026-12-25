@@ -1,3 +1,4 @@
+import { axisCount } from './block';
 import { axisInfo } from './input';
 import { moduleAxisCount, moduleSlot, moduleSummary } from './modules';
 import { logicalAxisBase } from './schema';
@@ -13,7 +14,7 @@ export function switchSetup(b: Uint8Array, index: number) {
   const ports = names.map((name, i) => {
     const [role, dest] = moduleSlot(index, i);
     const axis = role.read(b) && i < m.axes ? dest.read(b) - 1 : null;
-    return { name, axis, custom: (i < m.axes && role.read(b) > 1) || (axis !== null && axis > 15) };
+    return { name, axis, custom: (i < m.axes && role.read(b) > 1) || (axis !== null && axis >= axisCount(b)) };
   });
   const claims = new Map<number, string>();
   const owned = ports.map(p => p.axis).filter(n => n !== null);
@@ -31,7 +32,7 @@ export function switchSetup(b: Uint8Array, index: number) {
       if (role.read(b)) claims.set(dest.read(b) - 1, 'Module ' + (j + 1) + ', slot ' + (k + 1));
     }
   }
-  const choices = axes.map(i => {
+  const choices = axes.slice(0, axisCount(b)).map(i => {
     const info = axisInfo(b, i);
     return { i, name: info.name, reason: claims.get(i) ?? (info.sensor !== i ? 'Routed to sensor ' + (info.sensor + 1) : '') };
   });
@@ -49,7 +50,7 @@ export function planSwitches(b: Uint8Array, index: number, targets: (number | nu
   for (let i = 0; i < ports.length; i++) {
     const target = targets[i], previous = ports[i].axis;
     if (target !== null) {
-      boundedIndex(target, 16);
+      boundedIndex(target, axisCount(b));
       if (targets.indexOf(target) !== i) throw new Error('Use a different axis for each switch.');
       if (target !== previous && choices[target].reason) throw new Error('Axis ' + (target + 1) + ' is already in use or routed to another sensor.');
       count = Math.max(count, i + 1);

@@ -1,7 +1,25 @@
-// The 4096-byte parameter block and the .cfg container around it.
+// NJoy32 parameter blocks and their .cfg containers.
 import { concat, crc32Stm32, fromHex, rc4 } from './bytes';
 
 export const BLOCK_SIZE = 0x1000;
+export const XT_SIZE = 0x800;
+export const CLASSIC_SIZE = 0x400;
+export const profileSizes = [BLOCK_SIZE, XT_SIZE, CLASSIC_SIZE] as const;
+export type ProfileSize = (typeof profileSizes)[number];
+export const isProfileSize = (size: number): size is ProfileSize =>
+  size === BLOCK_SIZE || size === XT_SIZE || size === CLASSIC_SIZE;
+export const axisCount = (b: Uint8Array) => b.length === CLASSIC_SIZE ? 8 : 16;
+export const hatCount = (b: Uint8Array) => b.length === CLASSIC_SIZE ? 2 : 4;
+export function formatName(size: number) {
+  return size === BLOCK_SIZE ? 'XT2' : size === XT_SIZE ? 'XT' : size === CLASSIC_SIZE ? 'Classic' : 'Unknown';
+}
+export function descriptorSize(value: string) {
+  const generation = value.trim().toUpperCase();
+  if (generation.startsWith('XT2')) return BLOCK_SIZE;
+  if (generation.startsWith('XT')) return XT_SIZE;
+  if (generation === 'CLASSIC') return CLASSIC_SIZE;
+  if (generation.startsWith('V20')) return 0xc00;
+}
 
 /** 16-byte constant behind the .cfg cipher; bytes 7..10 are replaced by the file's CRC word. */
 const CFG_KEY = fromHex('f35df531f0a8dbbcbbafcd0303713a7f');
@@ -9,7 +27,14 @@ const CFG_KEY = fromHex('f35df531f0a8dbbcbbafcd0303713a7f');
 const u32le = (n: number) => new Uint8Array([n & 0xff, (n >>> 8) & 0xff, (n >>> 16) & 0xff, n >>> 24]);
 const readU32 = (b: Uint8Array, at: number) => new DataView(b.buffer, b.byteOffset).getUint32(at, true);
 
-export const looksLikeBlock = (b: Uint8Array) => b.length >= 12 && b[0] === 0xff && b[1] === 0xff;
+// Early NJoy32 profiles use variable device-owned bytes at 0–1. Type and firmware
+// survive the file round trip. File and block CRCs are checked separately.
+export function looksLikeBlock(b: Uint8Array) {
+  if (b.length < 12) return false;
+  if (b[0] === 0xff && b[1] === 0xff) return true;
+  return (b.length === CLASSIC_SIZE || b.length === XT_SIZE) &&
+    b[2] > 0 && b[2] !== 0xff && (b[9] >>> 4 === 1 || b[9] >>> 4 === 2);
+}
 export const typeId = (block: Uint8Array) => block[2];
 export const firmwareWord = (block: Uint8Array) => block[8] | (block[9] << 8);
 export function firmwareText(block: Uint8Array): string {
@@ -52,7 +77,7 @@ export function cfgEncrypt(block: Uint8Array): Uint8Array {
 }
 
 function checkSize(size: number) {
-  if (size !== BLOCK_SIZE) throw new Error(`Expected a ${BLOCK_SIZE}-byte XT2 profile. This file has ${size} bytes.`);
+  if (!isProfileSize(size)) throw new Error(`Expected a 1024, 2048 or 4096 byte NJoy32 profile. This file has ${size} bytes.`);
 }
 
 export async function readProfile(file: Blob): Promise<Uint8Array> {
@@ -83,13 +108,14 @@ export function diffBlocks(a: Uint8Array, b: Uint8Array): DiffRun[] {
 
 /** Why a block must not be written to a stick holding `current`; null if it may be. */
 export function writeRefusal(current: Uint8Array, next: Uint8Array): string | null {
-  if (current.length !== BLOCK_SIZE || !looksLikeBlock(current) || !blockCrcOk(current))
+  if (!isProfileSize(current.length) || !looksLikeBlock(current) || !blockCrcOk(current))
     return 'The controller configuration is incomplete or damaged. Read it again before writing.';
-  if (next.length !== BLOCK_SIZE) return `The block is ${next.length} bytes; this stick uses ${BLOCK_SIZE}.`;
+  if (next.length !== current.length) return `The profile is ${next.length} bytes. This controller uses ${current.length}.`;
   if (!looksLikeBlock(next)) return 'The data does not start like a parameter block.';
   if (typeId(next) !== typeId(current))
     return `This configuration is for a different model (type 0x${typeId(next).toString(16)}, stick is 0x${typeId(current).toString(16)}). The stick would not refuse it, so this tool does.`;
-  if (current[3] !== next[3]) return 'This profile changes the device-owned header. Import settings selectively instead.';
+  if (current[0] !== next[0] || current[1] !== next[1] || current[3] !== next[3])
+    return 'This profile changes the device-owned header. Open it separately.';
   if (firmwareWord(next) !== firmwareWord(current))
     return `This configuration is for firmware ${firmwareText(next)}; the stick runs ${firmwareText(current)}.`;
   return null;

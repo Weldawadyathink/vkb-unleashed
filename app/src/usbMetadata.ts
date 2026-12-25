@@ -1,4 +1,4 @@
-import { firmwareWord } from './core/block';
+import { firmwareWord, formatName } from './core/block';
 import { buttonNames, capabilities, infoIndices, utf16String, type DeviceStrings, type StringGroup } from './core/metadata';
 import { MockStick } from './core/mock';
 import { bounded, isController, VKB_VENDOR_ID, WebHidTransport } from './core/webhid';
@@ -67,7 +67,7 @@ function demoStrings(device: MockStick, name: string, mode: StringGroup): Device
   if (mode === 'labels') return { version: firmwareWord(device.flash),
     values: { 100: 'B#10 Primary trigger', 101: 'B#09 Second stage', 102: 'B#41 Base switch' } };
   let slots = 1;
-  const values: Record<number, string> = { 8: 'NJoy32 simulator', 10: '*1', 12: 'XT2', 20: '00000180Simulated ' + name };
+  const values: Record<number, string> = { 8: 'NJoy32 simulator', 10: '*1', 12: formatName(device.flash.length), 20: '00000180Simulated ' + name };
   for (const n of device.slots.keys()) {
     slots |= 1 << n;
     values[20 + n] = '00000180Alternate ' + n;

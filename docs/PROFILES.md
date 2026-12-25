@@ -2,6 +2,8 @@
 
 ## Saving and moving settings
 
+Choose [the correct USB format](FORMATS.md) for older controllers. The library shows the format of each saved profile.
+
 - **Save** keeps a named profile in this browser or desktop app. **Export .cfg** saves a portable file. The library lives in local site data and can be cleared. Keep your own copy of the original before making changes.
 - Open **Profile library** to compare a profile, backup or file with your current draft. **Keep calibration** retains the local sensor calibration, controller address, serial and interface visibility. **Select sections** lets you copy a subset. **Entire profile** includes module and calibration settings.
 - Loading settings updates the draft. Review the changes before writing. On a device write, VKB Unleashed checks the same physical unit, verifies the last configuration, saves a recovery file locally and compares the settings after restart. Firmware, controller type and interface checks still apply to imported files.

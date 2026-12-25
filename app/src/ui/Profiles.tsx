@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { BookMarked, Check, Download, Folder, Pencil, Save, Trash2 } from 'lucide-react';
-import { blockCrcOk, cfgEncrypt, firmwareText, loadBlockFile, writeRefusal } from '../core/block';
+import { BLOCK_SIZE, CLASSIC_SIZE, blockCrcOk, cfgEncrypt, firmwareText, formatName, loadBlockFile, writeRefusal } from '../core/block';
 import { changesByArea, importSettings, PROFILE_PARTS, type ImportMode, type Part } from '../core/draft';
 import { foreignSigns } from '../core/identity';
 import type { ControllerBackup } from '../core/backup';
@@ -123,7 +123,7 @@ export function Library({ session, block, onClose, load }: {
           ? <div className="empty"><Folder/><h3>{search ? 'No matching items' : backups ? 'No backups yet' : 'No profiles yet'}</h3>
             <p>{search ? 'Try a different search.' : backups ? 'A recovery copy is saved before each configuration write.' : 'Open a file, try the demo or connect over USB. Then use Save profile to keep a copy here.'}</p></div>
           : filtered.map(p => <article className="profile-item" key={p.id}>
-            <div><b>{p.name}</b><small>{p.device} · {new Date(p.updated).toLocaleString()}</small>
+            <div><b>{p.name}</b><small>{p.device} · {formatName(p.file.length)} · {new Date(p.updated).toLocaleString()}</small>
               {p.description && <p>{p.description}</p>}</div>
             <div className="row">
               {p.kind === 'profile' && <button className="icon-btn" aria-label={'Edit ' + p.name} title="Edit details" onClick={() => {
@@ -159,7 +159,8 @@ export function Compare({ session, current, incoming, load, cancel }: {
             {['Keep calibration', 'Entire profile', 'Select sections'][i]}
           </button>)}</div>
         {Array.isArray(mode) && <div className="part-list">
-          {(Object.keys(PROFILE_PARTS) as Part[]).map(key =>
+          {(Object.keys(PROFILE_PARTS) as Part[]).filter(key =>
+            (key !== 'detents' || current.length === BLOCK_SIZE) && (key !== 'leds' || current.length !== CLASSIC_SIZE)).map(key =>
             <Toggle key={key} label={PROFILE_PARTS[key]} checked={mode.includes(key)} set={on => setMode(on ? [...mode, key] : mode.filter(v => v !== key))}/>)}
         </div>}
         <p>{mode === 'full' ? 'Includes the saved calibration and module settings.' : 'Keeps sensor calibration, controller address, serial number and interface visibility.'} Review the differences before loading.</p>

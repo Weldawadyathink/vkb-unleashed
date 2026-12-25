@@ -1,6 +1,6 @@
 import { assignments } from './assignments';
 import { partner } from './axes';
-import { firmwareText } from './block';
+import { axisCount, CLASSIC_SIZE, firmwareText } from './block';
 import { rowSends, type Sends } from './chart';
 import { curveOn, curveSlot } from './curve';
 import { axisInfo } from './input';
@@ -39,9 +39,10 @@ export function deviceReport(name: string, b: Uint8Array, stored: Uint8Array, co
       details: owner !== i ? '' : fn.plain ? fn.detail : settings(b, physicalSettings(b, owner)) || fn.detail,
     };
   });
-  const axes = Array.from({ length: 16 }, (_, i) => {
+  const axes = Array.from({ length: axisCount(b) }, (_, i) => {
     const at = logicalAxisBase(i), info = axisInfo(b, i), source = info.sensor, sensor = physicalAxisBase(source);
-    const index = curveSlot(b, source), linked = partner(b, i);
+    const valid = source < axisCount(b);
+    const index = valid ? curveSlot(b, source) : null, linked = partner(b, i);
     const changed = differs(b, stored, at, 8) || differs(b, stored, sensor, 8) ||
       differs(b, stored, curveNumberAt(source), 1) || differs(b, stored, curveNumberAt(i) + 1, 1) ||
       index !== null && (differs(b, stored, curveBase(index), 10) || !!((b[0xd] ^ stored[0xd]) & (1 << index)));
@@ -49,13 +50,13 @@ export function deviceReport(name: string, b: Uint8Array, stored: Uint8Array, co
       b[at] & 64 && 'Inverted', b[at + 6] & 128 && 'Relative'].filter(Boolean).join(' · ');
     return {
       number: i + 1, active: info.enabled || changed, changed, usage: info.name, mode,
-      sensor: (source + 1) + ' · ' + inputType(b, source), precision: (b[at + 2] & 15) + ' bit',
+      sensor: !valid ? 'Unavailable' : (source + 1) + ' · ' + inputType(b, source), precision: (b[at + 2] & 15) + ' bit',
       deadzone: (linked !== null ? 'Linked to ' + (linked + 1) : b[at + 3] / 10 + '%') + ' / ' + b[at + 4] / 10 + '%',
-      anti: b[curveNumberAt(i) + 1] / 10 + '%',
-      curve: !curveOn(b, source) ? 'Off' : index === null ? 'Unassigned' : 'Curve ' + (index + 1),
+      anti: b.length === CLASSIC_SIZE ? '' : b[curveNumberAt(i) + 1] / 10 + '%',
+      curve: !valid ? 'Unavailable' : !curveOn(b, source) ? 'Off' : index === null ? 'Unassigned' : 'Curve ' + (index + 1),
     };
   });
-  const logic = Array.from({ length: LOGIC_COUNT }, (_, i) => {
+  const logic = Array.from({ length: b.length === CLASSIC_SIZE ? 0 : LOGIC_COUNT }, (_, i) => {
     const op = logicType(b, i);
     const changed = differs(b, stored, logicBase(i), 8) || differs(b, stored, logicExtension(i), 4);
     const fields = op && op < OPERATIONS.length ? logicFields(b, i) : null;

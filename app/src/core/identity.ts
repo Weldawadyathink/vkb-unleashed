@@ -3,6 +3,7 @@
 // A profile carries no name or serial number, and sticks of one family share a type id. Two things in the
 // block do belong to a particular stick: the calibration its sensors were measured with, and the grip or
 // module it has attached.
+import { axisCount } from './block';
 import { extDevice, physicalAxisBase } from './schema';
 
 /** KdHi, KdLo and the 13-bit bias of a physical axis: the per-unit calibration values. */
@@ -21,7 +22,7 @@ export function foreignSigns(stick: Uint8Array, incoming: Uint8Array): string[] 
   const [here, there] = [attached(stick), attached(incoming)];
   if (here !== there) signs.push(`It is set up for a different grip: ${there}, where this stick has ${here}.`);
   let axes = 0;
-  for (let n = 0; n < 16; n++) {
+  for (let n = 0; n < Math.min(axisCount(stick), axisCount(incoming)); n++) {
     const a = calibration(stick, n), b = calibration(incoming, n);
     if ((calibrated(a) || calibrated(b)) && a.some((v, i) => v !== b[i])) axes++;
   }

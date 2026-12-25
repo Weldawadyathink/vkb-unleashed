@@ -18,6 +18,10 @@
 .hero-actions .btn { padding: 14px 22px; min-height: 50px; font-size: 15px; gap: 10px; border-radius: 9px; }
 .hero-actions .btn.primary .lucide { width: 20px; height: 20px; stroke-width: 2; }
 .hero-copy > .usb-hint { font-size: 12.5px; display: flex; align-items: center; gap: 8px; margin-top: 16px; color: var(--fg-faint); }
+.hero-copy > .usb-hint { flex-wrap: wrap; }
+.usb-hint .link { display: inline-flex; align-items: center; gap: 3px; }
+.format-choice { width: 100%; margin: 3px 0; justify-content: space-between; }
+.format-choice span { font-weight: 500; font-size: 12px; }
 .usb-hint .lucide { width: 15px; height: 15px; }
 .home-art { display: flex; width: 100%; align-items: center; justify-content: center; }
 .blueprint { width: 100%; height: auto; max-height: max(420px, 55vh); user-select: none; }

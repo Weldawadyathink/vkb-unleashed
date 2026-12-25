@@ -219,7 +219,7 @@ export class MockStick implements Transport {
     }
     if (name === 'defaults') {
       if (!arg || (arg & 1)) {
-        const b = this.opts.stock?.slice() ?? demoBlock(); b.set(this.flash.subarray(0, 10));
+        const b = this.opts.stock?.slice() ?? demoBlock().slice(0, this.flash.length); b.set(this.flash.subarray(0, 10));
         this.flash = withFixedCrc(b);
       }
       for (const index of this.slots.keys()) if (!arg || (arg & (1 << index))) this.slots.delete(index);
@@ -262,7 +262,7 @@ export class MockStick implements Transport {
         this.reply(cmd, addr, payload);
         this.afterCpuid = true;
       } else if (c === 2 || c === 3) {
-        const stored = this.slot ? this.slots.get(this.slot) ?? new Uint8Array(BLOCK_SIZE) : this.flash;
+        const stored = this.slot ? this.slots.get(this.slot) ?? new Uint8Array(this.flash.length) : this.flash;
         const payload = rc4(stored.subarray(0, size), this.token.subarray(0, 15));
         this.lastTransfer = new Uint8Array(this.flash.subarray(0, 120));
         this.reply(cmd, addr, payload);
@@ -290,7 +290,7 @@ export class MockStick implements Transport {
       this.macroWrites++;
       return; // Separate bank. No status reply or reboot.
     }
-    if (w.cmd === 0x24 && w.size === BLOCK_SIZE) {
+    if (w.cmd === 0x24 && w.size === this.flash.length) {
       const plain = rc4(w.data, this.token.subarray(0, 15));
       plain.set(this.flash.subarray(0, 4));               // the stick keeps its own marker and type id
       if (this.slot) this.slots.set(this.slot, withFixedCrc(plain));

@@ -1,3 +1,4 @@
+import { axisCount, hatCount } from './block';
 import { axisWarnings } from './axes';
 import { outputName, outputOf } from './outputs';
 import { povWarnings } from './device';
@@ -11,7 +12,7 @@ import { owners } from './physical';
  * profile already on the device must not obscure the current edit. */
 function conflicts(b: Uint8Array, throttle?: Throttle) {
   const issues = [...moduleWarnings(b), ...portWarnings(b), ...axisWarnings(b), ...gripWarnings(b), ...detentReview(b, throttle)];
-  for (let i = 0; i < 4; i++) for (const warning of povWarnings(b, i)) issues.push('Hat ' + (i + 1) + ' · ' + warning);
+  for (let i = 0; i < hatCount(b); i++) for (const warning of povWarnings(b, i)) issues.push('Hat ' + (i + 1) + ' · ' + warning);
   let keyboard = false, media = false, system = false, mouse = false, extended = false;
   for (let i = 0; i < 128; i++) {
     const k = outputOf(b, i);
@@ -39,7 +40,7 @@ export function reviewIssues(original: Uint8Array, block: Uint8Array, throttle?:
   if ((block[0xf] ^ original[0xf]) & 0xe0 || original[0x32e] !== block[0x32e] || original[0x32f] !== block[0x32f])
     issues.push('USB identity settings changed. You may need to select the controller again and update your game bindings.');
   const recalibrated = [];
-  for (let i = 0; i < 16; i++) {
+  for (let i = 0; i < axisCount(block); i++) {
     const at = physicalAxisBase(i);
     if (block.subarray(at + 4, at + 7).some((v, j) => v !== original[at + 4 + j]) ||
       ((block[at + 7] ^ original[at + 7]) & 31)) recalibrated.push(i + 1);

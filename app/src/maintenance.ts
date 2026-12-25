@@ -65,7 +65,7 @@ export async function calibrate(s: Session, opts: CalibrateOptions, perform: () 
     if (action === 'finish') await sendShort(t, token, 'finish');
     else await sendShort(t, token, 'cancel', device);
     const stored = action === 'finish' ? await afterRestart(s, unit, progress, repick) :
-      (await readDevice(t, unit)).block;
+      (await readDevice(t, unit, { size: s.original.length })).block;
     const changed = !sameConfig(stored, s.original);
     if (action === 'cancel' && changed)
       throw new Error('The controller settings changed during cancellation. Compare with the backup before continuing.');
@@ -113,7 +113,7 @@ export function inspectModule(s: Session, slot: number) {
 
 export const compareRam = (s: Session) => exclusive(s, async () => {
   const { unit } = await preflight(s);
-  return (await readDevice(s.transport!, unit, 'ram')).block;
+  return (await readDevice(s.transport!, unit, { target: 'ram', size: s.original.length })).block;
 });
 
 export { readSlot } from './slots';

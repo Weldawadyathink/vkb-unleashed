@@ -45,7 +45,7 @@ export function firmwareMask(before: Uint8Array, after: Uint8Array) {
 
 export function changedSections(before: Uint8Array, after: Uint8Array) {
   const counts = SECTION_NAMES.map(() => 0);
-  for (let i = 10; i < section.length; i++) {
+  for (let i = 10; i < before.length; i++) {
     const delta = before[i] ^ after[i];
     if (!delta) continue;
     const shared = bits.get(i);

@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Activity, ArrowLeft, Blocks, Cable, Check, CircleHelp, Cpu, FolderOpen, Gamepad2, Joystick, Lightbulb, ListRestart, Menu, Redo2, Save, SlidersHorizontal, Undo2, X } from 'lucide-react';
-import { firmwareText, withFixedCrc } from './core/block';
+import { BLOCK_SIZE, CLASSIC_SIZE, firmwareText, formatName, withFixedCrc } from './core/block';
 import { changesByArea, draft, push, redo, undo, type History, type Snapshot } from './core/draft';
 import { type Control, wiring } from './core/wiring';
 import { type Session, sameConfig } from './session';
@@ -77,9 +77,18 @@ export function Workspace({ initial, leave }: { initial: Session; leave: () => v
   const { block } = present;
   const controls = useMemo(() => wiring(block, session.productId, session.labels, session.layout),
     [block, session.productId, session.labels, session.layout]);
+  const legacy = block.length !== BLOCK_SIZE;
+  const available = (id: Page) => {
+    switch (id) {
+      case 'games': return !legacy && !!window.unleashed && !!session.unit;
+      case 'detents': return !legacy && (session.source !== 'device' || throttleFamily(session.productId, session.name));
+      case 'leds': return block.length !== CLASSIC_SIZE;
+      default: return true;
+    }
+  };
   const [page, setPage] = useState<Page>(() => {
     const t = new URLSearchParams(location.search).get('tab')?.toLowerCase();
-    return PAGES.find(p => p.id === t && (p.id !== 'games' || window.unleashed && session.unit))?.id ?? 'stick';
+    return PAGES.find(p => p.id === t && available(p.id))?.id ?? 'stick';
   });
   const [index, setIndex] = useState<number>();
   const [open, show] = useState<Dialog | null>(null);
@@ -148,7 +157,7 @@ export function Workspace({ initial, leave }: { initial: Session; leave: () => v
     setHistory(h => push(h, next, merge)); warn(''); notify('');
   };
   const go = (target: Page, n?: number) => {
-    if (active.current) return;
+    if (active.current || !available(target)) return;
     if (target === 'macros' && n !== undefined) bank.select(n);
     setPage(target); setIndex(n); showNav(false); lastGroup.current.key = '';
     window.scrollTo({ top: 0 });
@@ -166,8 +175,8 @@ export function Workspace({ initial, leave }: { initial: Session; leave: () => v
         const next = block.slice();
         mutate(next);
         if (sameConfig(next, block)) return;
-        const snap = { ...present, block: withFixedCrc(next), experimental: present.experimental || conf === 'static' };
-        if (conf === 'static' && !unlocked) ask({ snap, onCommit });
+        const snap = { ...present, block: withFixedCrc(next), experimental: present.experimental || legacy || conf === 'static' };
+        if ((legacy || conf === 'static') && !unlocked) ask({ snap, onCommit });
         else { commit(snap, group); onCommit?.(); }
       } catch (err) { warn(messageOf(err)); }
     },
@@ -210,11 +219,10 @@ export function Workspace({ initial, leave }: { initial: Session; leave: () => v
       <Brand/>
       <div className="device-card">
         <div className={'connection src-' + (gone ? 'gone' : session.source)}><i/>{status}</div>
-        <b title={session.name}>{session.name}</b><small>Firmware {firmwareText(session.original)}</small>
+        <b title={session.name}>{session.name}</b><small>Firmware {firmwareText(session.original)} · {formatName(block.length)}</small>
       </div>
       <nav aria-label="Controller tools">
-        {PAGES.filter(p => (p.id !== 'games' || window.unleashed && session.unit) &&
-          (p.id !== 'detents' || session.source !== 'device' || throttleFamily(session.productId, session.name))).map(p => <div key={p.id}>
+        {PAGES.filter(p => available(p.id)).map(p => <div key={p.id}>
           {'group' in p && <h4>{p.group}</h4>}
           <button aria-current={page === p.id ? 'page' : undefined} onClick={() => go(p.id)}><p.icon/>{p.name}
             {p.id === 'macros' && bank.dirty && <i className="unsaved-dot" aria-label="Unsaved macros"/>}
@@ -245,6 +253,7 @@ export function Workspace({ initial, leave }: { initial: Session; leave: () => v
       </header>
       <main className="work-page">
         {gone && <Notice kind="warn">USB disconnected. You can still save edits. <button className="link" onClick={() => show('review')}>Reconnect</button></Notice>}
+        {legacy && page === 'stick' && <Notice>{formatName(block.length)} · {block.length} bytes. Support for this generation is experimental. Keep a copy of your original profile.</Notice>}
         <LateWrite session={session}/>
         {session.checked?.ok === false && !gone && <Notice kind="warn">The controller settings need verification. <button className="link" onClick={() => show('review')}>Check now</button></Notice>}
         {session.maskPending && <Notice kind="warn">The firmware section mask is unconfirmed. Save your draft, restart the controller and reconnect before writing.</Notice>}

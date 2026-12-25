@@ -84,7 +84,7 @@ export async function updateFirmware(session: Session, image: FirmwareImage | un
         install = await decide(name, image);
         await finish(loader, unit, image, progress, install);
       } finally { await loader.close(); }
-      const stored = demo ? (await readDevice(t, unit)).block : await afterRestart(session, unit, progress, repick);
+      const stored = demo ? (await readDevice(t, unit, { size: session.original.length })).block : await afterRestart(session, unit, progress, repick);
       if (install && image && firmwareWord(stored) !== image.version)
         throw new Error('Firmware version after restart does not match the selected image. Reconnect and inspect the device.');
       session.checked = { how: 'check', ok: true, at: new Date() };

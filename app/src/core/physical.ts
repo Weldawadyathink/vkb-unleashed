@@ -1,5 +1,5 @@
 import { zoneInfo } from './axes';
-import { firmwareWord } from './block';
+import { BLOCK_SIZE, CLASSIC_SIZE, firmwareWord, hatCount } from './block';
 import { gripLines } from './grip';
 import { boundedIndex, choice, computed, flag, packed, setting, verified, type Setting } from './settings';
 import { getBits, logicalEntry, physicalEntry, physicalFunction, setBits } from './schema';
@@ -17,7 +17,7 @@ export const functions = {
 };
 export type Physical = keyof typeof functions;
 export const extensionEntry = (i: number) => 0x800 + boundedIndex(i, 128) * 2;
-export const hasExtension = (b: Uint8Array) => firmwareWord(b) >= 0x2130;
+export const hasExtension = (b: Uint8Array) => b.length === BLOCK_SIZE && firmwareWord(b) >= 0x2130;
 export function physicalOf(b: Uint8Array, i: number): Physical | 'unknown' | 'inline' | 'rotary' {
   const at = physicalEntry(boundedIndex(i, 128)), code = b[at], data = b[at + 1];
   if (code >= 128) return 'button';
@@ -107,7 +107,7 @@ export function resetLine(b: Uint8Array, original: Uint8Array, i: number) {
   while (start > 0 && (old[start] !== start || current[start] !== start)) start--;
   while (end < 127 && (old[end + 1] === end || current[end + 1] === end)) end++;
   for (let n = start; n <= end; n++) {
-    for (const at of [physicalEntry(n), extensionEntry(n)]) b.set(original.subarray(at, at + 2), at);
+    for (const at of [physicalEntry(n), extensionEntry(n)]) if (at < b.length) b.set(original.subarray(at, at + 2), at);
   }
   const output = logicalEntry(i);
   b.set(original.subarray(output, output + 2), output);
@@ -166,9 +166,9 @@ export function physicalSettings(b: Uint8Array, i: number): Setting[] {
     ];
     case 'buttonX': return [line('SubShift 7 output line'), flag('Use SHIFT1', at, 0), flag('Use SHIFT2', at, 1)];
     case 'hat': return [choice('POV direction', at, 0, 2, ['Up', 'Right', 'Down', 'Left'], verified),
-      setting('POV number', data, 0, 2, { offset: 1, ...verified }), setting('Virtual controller', data, 2, 2, { offset: 1 })];
+      setting('POV number', data, 0, 2, { max: hatCount(b), offset: 1, ...verified }), setting('Virtual controller', data, 2, 2, { offset: 1 })];
     case 'mini': case 'miniHat':
-      fields.push(setting('POV number', data, 0, 2, { offset: 1 }),
+      fields.push(setting('POV number', data, 0, 2, { max: hatCount(b), offset: 1 }),
         choice('Switch mode', data, 2, 3, kind === 'mini' ? ['Button', 'Cyclic', 'Tempo', 'Shift', 'SubShift', 'Tempo B'] : ['Button', 'Cyclic']));
       if (kind === 'mini') {
         fields.push(flag('Start in hat mode', data, 7), setting('Mode parameter', data, 5, 2));
@@ -290,7 +290,7 @@ export function referencedLines(b: Uint8Array) {
       }
     } else if (type === 'inline') {
       mark(i + 2); mark((v & 127) + 1); mark((b[at + 2] & 127) + 1); i++;
-    } else if (type === 'alt' && !(v & 2)) mark((ext & 127) + 1);
+    } else if (type === 'alt' && hasExtension(b) && !(v & 2)) mark((ext & 127) + 1);
     else if (type === 'cyclic') mark((v + 1) & 127, (b[at] & 7) + 1);
     else if (type === 'complement') mark((v & 127) + 1, 1 + ((b[at] & 3) | ((v >> 5) & 4)));
     else if (['subButton', 'modal', 'replica', 'dependent', 'buttonX', 'toggle', 'tempo'].includes(type)) mark((v & 127) + 1);
@@ -301,13 +301,14 @@ export function referencedLines(b: Uint8Array) {
     const module = 0x330 + i * 16;
     if (b[module + 2] & 31) mark(8 * ((b[module + 4] & 15 || 16) - 1) + 1, 8 * getBits(b, module + 4, 4, 5));
   }
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < hatCount(b); i++) {
     const at = i < 2 ? 0x34 + 4 * i : 0x600 + 4 * (i - 2);
     const mode = (b[at + 1] >> 6) | ((b[at + 2] & 32) >> 3);
     if (mode === 1 || mode === 2) mark((b[at + 3] & 127) + 1, [4, 4, 8, 6][b[at] & 7] ?? 8);
   }
   for (const { active, line } of [...gripLines(b, 'trigger'), ...gripLines(b, 'brake')]) if (active) mark(line);
   for (let i = 0; i < 16; i++) if (getBits(b, 0x20, i, 1)) mark(1 + 8 * i, 8);
+  if (b.length === CLASSIC_SIZE) return used;
   for (let i = 0; i < 30; i++) {
     const at = 0x4f0 + 8 * i;
     if (!getBits(b, at + 5, 6, 5)) continue;

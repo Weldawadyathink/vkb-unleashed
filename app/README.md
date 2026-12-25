@@ -52,6 +52,8 @@ SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="231d", TAG+="uacc
 
 Use `?demo` to load a simulated Gladiator EVO. The [controller examples](../docs/CONTROL-MAPS.md) cover other families. Add `&forget` to exercise manual re-selection after restart. `&look=left-omni` changes the illustration for layout testing. Demo writes stay in memory.
 
+Set `VKB_PROFILE_DIR` to an external directory of unmodified .cfg files to include native-size round trips in both the unit and browser suites. Set `VKB_FIRMWARE_ZIP` to a local copy of the vendor’s v2.20.C firmware archive to exercise the image parser. These checks do not open hardware. See [format coverage](../docs/FORMATS.md).
+
 Keep vendor software, private device captures and personal profiles outside version control. Test new binary fields with boundary values, lossless preservation of unrelated bytes and malformed inputs. Record the evidence and device family for new protocol commands. Mark settings derived only from static analysis as experimental.
 
 ## Desktop game profiles

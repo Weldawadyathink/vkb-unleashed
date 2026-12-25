@@ -1,6 +1,6 @@
 // The configuration protocol over HID feature report 0x59. See docs/PROTOCOL.md.
 import { crc16, fromHex, rc4 } from './bytes';
-import { BLOCK_SIZE } from './block';
+import { BLOCK_SIZE, isProfileSize } from './block';
 
 export const REPORT_ID = 0x59;
 export const FRAME = 128;          // data bytes in one feature report, report id excluded
@@ -70,7 +70,9 @@ export function longWriteFrames(cmd: number, addr: number, data: Uint8Array): Ui
 
 export class Stick {
   retries = 0;
-  constructor(readonly transport: Transport) {}
+  constructor(readonly transport: Transport, readonly profileSize: number = BLOCK_SIZE) {
+    if (!isProfileSize(profileSize)) throw new Error('Unknown controller profile size.');
+  }
 
   private async longReadOnce(cmd: number, size: number, addr: number): Promise<Uint8Array> {
     const t = this.transport;
@@ -118,13 +120,13 @@ export class Stick {
   }
 
   async readBlock(token: Uint8Array, target: 'flash' | 'ram' = 'flash'): Promise<Uint8Array> {
-    const cipher = await this.longRead(target === 'ram' ? CMD_READ_RAM : CMD_READ_FLASH, BLOCK_SIZE);
+    const cipher = await this.longRead(target === 'ram' ? CMD_READ_RAM : CMD_READ_FLASH, this.profileSize);
     return rc4(cipher, token.subarray(0, 15));
   }
 
   /** Send the block to flash and return the status word. The stick restarts after accepting it. */
   async writeBlock(token: Uint8Array, block: Uint8Array): Promise<number> {
-    if (block.length !== BLOCK_SIZE || token.length !== 16) throw new Error('Invalid block or device identity.');
+    if (block.length !== this.profileSize || token.length !== 16) throw new Error('Invalid block or device identity.');
     const t = this.transport;
     for (const frame of longWriteFrames(CMD_WRITE_FLASH, 0, rc4(block, token.subarray(0, 15)))) await t.send(frame);
     await sleep(t.pace > 0 ? 60 : 0);

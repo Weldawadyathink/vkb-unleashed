@@ -6,8 +6,8 @@ An independent web and desktop configurator for VKB flight controllers. Edit a l
 
 ## Get started
 
-1. Choose **Try the demo** to explore a simulated Gladiator EVO, use its arrow to [choose another model](docs/CONTROL-MAPS.md), or **Open a profile** to work with a 4,096-byte `.cfg` or raw `.bin`.
-2. To connect via USB, use the desktop app or a desktop browser with WebHID on HTTPS or localhost. Close other configuration tools first. On Linux, see [device permissions](app/README.md#linux-device-permissions).
+1. Choose **Try the demo** to explore a simulated Gladiator EVO, use its arrow to [choose another model](docs/CONTROL-MAPS.md), or **Open a profile** to work with a [Classic, XT or XT2](docs/FORMATS.md) `.cfg` or raw `.bin`.
+2. To connect via USB, use the desktop app or a desktop browser with WebHID on HTTPS or localhost. Close other configuration tools first. For older controllers, choose **USB format** and match your existing backup size. On Linux, see [device permissions](app/README.md#linux-device-permissions).
 3. Save the original as a file before experimenting. Use the [profile library and onboard slots](docs/PROFILES.md) to keep named copies and compare settings. Browser and desktop libraries live separately on your own computer.
 4. Choose **Review** to see a byte-level comparison. Writing replaces the configuration and restarts the device. Pick the same controller again if asked. Wait for verification before unplugging.
 

@@ -1,3 +1,4 @@
+import { axisCount, CLASSIC_SIZE } from './block';
 import { axisInfo } from './input';
 import { curveOn, curveSlot } from './curve';
 import { AXIS_SLOTS, curveNumberAt, getBits, INPUT_TYPES, LOGICAL_AXIS, logicalAxisBase, PHYSICAL_AXIS, physicalAxisBase,
@@ -27,6 +28,7 @@ export function partner(b: Uint8Array, n: number) {
 
 /** A secondary slot uses its low deadzone byte as an index. Never edit that byte as a percentage. */
 export function setPartner(b: Uint8Array, slot: number, primary: number | null) {
+  boundedIndex(slot, axisCount(b));
   const at = logicalAxisBase(slot), current = partner(b, slot);
   if (primary === null) {
     if (current === null) return;
@@ -34,8 +36,8 @@ export function setPartner(b: Uint8Array, slot: number, primary: number | null) 
     b[at + 3] = current === slot || partner(b, current) !== null ? 0 : b[logicalAxisBase(current) + 3];
     return;
   }
-  logicalAxisBase(primary);
-  if (slot === primary || partner(b, primary) !== null || slots.some(i => partner(b, i) === slot))
+  boundedIndex(primary, axisCount(b));
+  if (slot === primary || partner(b, primary) !== null || slots.slice(0, axisCount(b)).some(i => partner(b, i) === slot))
     throw new Error('Choose an independent primary axis. Circular deadzones cannot form a chain.');
   b[at + 1] |= 64;
   b[at + 3] = primary;
@@ -45,18 +47,18 @@ export function outputSettings(b: Uint8Array, n: number) {
   const at = logicalAxisBase(n);
   const pick = fields(LOGICAL_AXIS, at), linked = partner(b, n);
   const options: Record<number, string> = { 0: 'Off' };
-  if (!slots.some(i => partner(b, i) === n)) {
-    for (const i of slots) if (i !== n && partner(b, i) === null)
+  if (!slots.slice(0, axisCount(b)).some(i => partner(b, i) === n)) {
+    for (const i of slots.slice(0, axisCount(b))) if (i !== n && partner(b, i) === null)
       options[i + 1] = (i + 1) + ' · ' + axisInfo(b, i).name;
   }
   const primary = computed('Circular deadzone', d => (partner(d, n) ?? -1) + 1, (d, v) => setPartner(d, n, v ? v - 1 : null),
     { choices: options, hint: 'Share the centre deadzone of another output' });
   const deadzones = [
     ...(linked === null ? pick('dzlo') : []), ...pick('dzhi'),
-    setting('Anti-deadzone (%)', curveNumberAt(n) + 1, 0, 8, { scale: 0.1, ...verified }), primary,
+    ...(b.length === CLASSIC_SIZE ? [] : [setting('Anti-deadzone (%)', curveNumberAt(n) + 1, 0, 8, { scale: 0.1, ...verified })]), primary,
   ];
   return {
-    main: [...pick('en', 'vis', 'src', 'usage', 'prec', 'ctr', 'inv'), flag('Reverse source data', at + 2, 4)],
+    main: [...pick('en', 'vis'), setting('Physical axis', at, 0, 4, { offset: 1, max: axisCount(b), ...verified }), ...pick('usage', 'prec', 'ctr', 'inv'), flag('Reverse source data', at + 2, 4)],
     deadzones,
     motion: [...pick('rel'), choice('Relative multiplier', at + 2, 5, 2, ['×1', '×2', '×4', '×8']),
       choice('Relative response', at + 2, 7, 1, ['Linear', 'Square']), flag('Force limit', at + 1, 4),
@@ -116,8 +118,9 @@ export function zoneSettings(b: Uint8Array, n: number) {
 export function axisWarnings(b: Uint8Array) {
   const problems: string[] = [];
   const taken = new Map<number, number>();
-  for (const i of slots) {
+  for (const i of slots.slice(0, axisCount(b))) {
     const at = logicalAxisBase(i), axis = axisInfo(b, i), p = partner(b, i);
+    if (axis.enabled && axis.sensor >= axisCount(b)) problems.push('Axis ' + (i + 1) + ' references an unavailable sensor.');
     if (p !== null && (partner(b, p) !== null || !axisInfo(b, p).enabled))
       problems.push('Axis ' + (i + 1) + ' shares a deadzone with a disabled or dependent axis.');
     if (axis.enabled && (b[at + 2] & 15) < 8) problems.push('Axis ' + (i + 1) + ' has less than 8-bit precision.');

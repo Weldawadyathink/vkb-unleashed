@@ -1,5 +1,5 @@
 import { unzipSync, zipSync } from 'fflate';
-import { BLOCK_SIZE, blockCrcOk, cfgEncrypt, loadBlockFile, writeRefusal } from './block';
+import { BLOCK_SIZE, CLASSIC_SIZE, blockCrcOk, cfgEncrypt, isProfileSize, loadBlockFile, writeRefusal } from './block';
 import { hex } from './bytes';
 import { BANK_SIZE, validateBank } from './macros';
 
@@ -22,6 +22,7 @@ const digest = async (bytes: Uint8Array) => hex(new Uint8Array(await crypto.subt
 
 function checkSlot(slot: number, primary: Uint8Array | undefined, block: Uint8Array) {
   if (!Number.isInteger(slot) || slot < 0 || slot > 7 || !primary) throw new Error('Invalid profile inventory.');
+  if (slot && primary.length !== BLOCK_SIZE) throw new Error('Alternate slots require XT2.');
   const reason = writeRefusal(primary, block);
   if (reason) throw new Error(reason);
   if (!blockCrcOk(block)) throw new Error('Invalid checksum on slot ' + slot + '.');
@@ -45,14 +46,14 @@ export async function createArchive(backup: ControllerBackup) {
 }
 
 function unpack(bytes: Uint8Array) {
-  if (bytes.length < BLOCK_SIZE || bytes.length > MAX_SIZE) throw new Error('Unexpected controller archive size.');
+  if (bytes.length < CLASSIC_SIZE || bytes.length > MAX_SIZE) throw new Error('Unexpected controller archive size.');
   const seen = new Set<string>();
   try {
     return unzipSync(bytes, { filter: ({ name, compression, size, originalSize }) => {
       // Only accept the bounded, stored records we export. Never write a supplied path to disk.
       if (seen.has(name) || seen.size >= 10 || compression !== 0 || originalSize !== size ||
         !(name === META ? size > 0 && size <= 4096 : name === BANK ? size === BANK_SIZE :
-          /^slot-[0-7]\.cfg$/.test(name) && size === BLOCK_SIZE))
+          /^slot-[0-7]\.cfg$/.test(name) && isProfileSize(size)))
         throw new Error('Unexpected ZIP member.');
       seen.add(name);
       return true;

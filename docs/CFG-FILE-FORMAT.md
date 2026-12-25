@@ -1,5 +1,7 @@
 # The `.cfg` profile format
 
+The detailed example below covers XT2. The app also supports [Classic and XT](FORMATS.md) using the native file length. Early Classic profiles have a variable first word. Preserve that word when saving.
+
 What VKBDevCfg writes when you press **Save**, reconstructed from
 `VKBDevCfg-C.exe` v0.93.89 and **verified on two real profiles**: both decrypt,
 both pass their CRC, and re-encrypting the plaintext reproduces each file byte

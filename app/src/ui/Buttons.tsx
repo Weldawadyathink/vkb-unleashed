@@ -11,6 +11,7 @@ import { logicalEntry, physicalEntry, physicalFunction } from '../core/schema';
 import { Settings } from './Settings';
 import { KeyboardCapture } from './KeyboardCapture';
 import { Modal, Notice, Numeric, Toggle } from './shared';
+import { CLASSIC_SIZE } from '../core/block';
 import { Logic } from './Logic';
 
 export function Buttons({ ed, live }: { ed: Editor; live: LiveState | null }) {
@@ -50,7 +51,7 @@ export function Buttons({ ed, live }: { ed: Editor; live: LiveState | null }) {
     <div className="spread">
       <div className="seg">
         <button className={!logic ? 'on' : ''} onClick={() => showLogic(false)}>Assignments</button>
-        <button className={logic ? 'on' : ''} onClick={() => showLogic(true)}>Boolean logic</button>
+        {block.length !== CLASSIC_SIZE && <button className={logic ? 'on' : ''} onClick={() => showLogic(true)}>Boolean logic</button>}
       </div>
       {live && !logic && <Toggle label="Select what I press" checked={follow} set={setFollow}/>}
     </div>

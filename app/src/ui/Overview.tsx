@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import type { Editor } from '../App';
-import { blockCrcOk, firmwareText, typeId } from '../core/block';
-import { HID_USAGES, LED_EVENT_MAX, LINES, LOGICAL_AXIS, extDevice, ledEvent, logicalAxisBase,
+import { ledCount } from '../core/lighting';
+import { axisCount, formatName, blockCrcOk, firmwareText, typeId } from '../core/block';
+import { HID_USAGES, LINES, LOGICAL_AXIS, extDevice, ledEvent, logicalAxisBase,
   logicalFunction, readField } from '../core/schema';
 import { Session, forgetUnchecked } from '../session';
 import { stickModel } from '../core/identity';
@@ -26,10 +27,10 @@ export function LateWrite({ session }: { session: Session }) {
 export function Overview({ session, ed }: { session: Session; ed: Editor }) {
   const b = ed.block;
   const f = (k: string) => LOGICAL_AXIS.find((d) => d.key === k)!;
-  const axes = [...Array(16).keys()].filter((n) => readField(b, logicalAxisBase(n), f('en')))
+  const axes = [...Array(axisCount(b)).keys()].filter((n) => readField(b, logicalAxisBase(n), f('en')))
     .map((n) => HID_USAGES[readField(b, logicalAxisBase(n), f('usage'))]);
   const buttons = [...Array(LINES).keys()].filter((l) => { const f = logicalFunction(b, l); return f.button !== null && !f.auto; }).length;
-  const leds = [...Array(LED_EVENT_MAX).keys()].filter((i) => !ledEvent(b, i).empty).length;
+  const leds = [...Array(ledCount(b)).keys()].filter((i) => !ledEvent(b, i).empty).length;
   const ext = [...Array(8).keys()].map((i) => extDevice(b, i)).filter((d) => d.type !== 0);
 
   const model = stickModel(b, session.productId);
@@ -39,6 +40,7 @@ export function Overview({ session, ed }: { session: Session; ed: Editor }) {
         <Stat k="Model type" v={`0x${typeId(b).toString(16)}`} />
         {session.productId !== undefined && <Stat k="USB ID" v={`231d:${session.productId.toString(16).padStart(4, '0')}`} />}
         <Stat k="Firmware" v={firmwareText(b)} />
+        <Stat k="Format" v={formatName(b.length) + ' · ' + b.length + ' B'} />
         <Stat k="Checksum" v={blockCrcOk(ed.original) ? 'OK' : 'BAD'} bad={!blockCrcOk(ed.original)} />
         <Stat k="Axes in use" v={String(axes.length)} />
         <Stat k="Buttons mapped" v={String(buttons)} />

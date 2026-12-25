@@ -13,5 +13,5 @@ export async function virtualUsb(page: Page) {
   }
   await page.addInitScript({ content: setup });
 }
-export const invoke = (page: Page, method: string, arg?: boolean) =>
+export const invoke = (page: Page, method: string, arg?: boolean | number) =>
   page.evaluate(([method, value]) => (window as any).usbTest[method as string](value), [method, arg]);

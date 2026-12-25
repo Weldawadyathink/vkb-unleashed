@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Download, FileDown, Printer } from 'lucide-react';
 import type { Editor } from '../App';
+import { CLASSIC_SIZE } from '../core/block';
 import { deviceReport, filterReport, REPORT_SECTIONS, reportCsv, type Scope } from '../core/report';
 import { wiring } from '../core/wiring';
 import { download, sameConfig, slug, type Session } from '../session';
@@ -71,7 +72,7 @@ export function DeviceReport({ ed, session }: { ed: Editor; session: Session }) 
         </div>
       </div>
       <div className="row">
-        {sections.map(key => <Toggle key={key} label={REPORT_SECTIONS[key]} checked={included.includes(key)}
+        {sections.filter(key => key !== 'logic' || block.length !== CLASSIC_SIZE).map(key => <Toggle key={key} label={REPORT_SECTIONS[key]} checked={included.includes(key)}
           set={yes => include(yes ? [...included, key] : included.filter(k => k !== key))}/>)}
         <Toggle label="Function details" checked={details} set={expand}/>
       </div>

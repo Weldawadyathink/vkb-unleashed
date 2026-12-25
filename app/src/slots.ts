@@ -1,4 +1,4 @@
-import { blockCrcOk, firmwareWord, transferRefusal, withFixedCrc, writeRefusal } from './core/block';
+import { BLOCK_SIZE, blockCrcOk, firmwareWord, transferRefusal, withFixedCrc, writeRefusal } from './core/block';
 import { sendShort } from './core/commands';
 import { saveBackup } from './core/library';
 import { sleep, STATUS_OK, WRITE_STATUS } from './core/protocol';
@@ -12,7 +12,7 @@ export interface SlotSnapshot {
 }
 
 function checkNumber(s: Session, slot: number) {
-  if (firmwareWord(s.original) <= 0x219e || !Number.isInteger(slot) || slot < 1 || slot > 7)
+  if (s.original.length !== BLOCK_SIZE || firmwareWord(s.original) <= 0x219e || !Number.isInteger(slot) || slot < 1 || slot > 7)
     throw new Error('This profile slot is unavailable.');
   if (s.capability?.generation && !s.capability.generation.startsWith('XT2'))
     throw new Error('This controller does not identify as XT2.');
@@ -122,7 +122,7 @@ export async function writeSlot(s: Session, slot: number, draft: Uint8Array, app
 /** The caller holds the USB transaction. Include only the inventory the user actually read. */
 export async function collectSlots(s: Session, checked: CheckedController, progress: Progress) {
   const profiles = new Map<number, Uint8Array>([[0, checked.block.slice()]]);
-  const slots = s.capability?.slots;
+  const slots = s.original.length === BLOCK_SIZE ? s.capability?.slots : undefined;
   if (slots !== undefined) {
     for (let slot = 1; slot <= 7; slot++) {
       if (!(slots & (1 << slot))) continue;

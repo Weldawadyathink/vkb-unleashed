@@ -5,6 +5,7 @@ import {
   copyCurve, CURVE_PRESETS, curveChoice, curveMode, curveOutput, curvePoints, curveState, curveUsers, gainCsv,
   linkedCurve, parseGains, setCurveOn, setCurvePoint, setCurveShape, setGain, setGains,
 } from '../core/curve';
+import { CLASSIC_SIZE } from '../core/block';
 import { CURVE_COUNT, CURVE_POINTS, curveBase } from '../core/schema';
 import { download } from '../session';
 import { SettingRow } from './Settings';
@@ -34,7 +35,7 @@ export const CurveEditor = memo(function CurveEditor({ ed, n, full = false }: { 
   const preset = CURVE_PRESETS.find(p => p.shape === now.shape);
   const changed = was.on !== now.on || was.points.some((v, i) => v !== now.points[i]);
   const mode = <div className="setting-fields">
-    {full && <SettingRow ed={ed} def={curveChoice(n)}/>}
+    {full && ed.block.length !== CLASSIC_SIZE && <SettingRow ed={ed} def={curveChoice(n)}/>}
     <Toggle label="Apply response curve" checked={now.on} disabled={index === null && !now.on}
       set={v => ed.edit(b => setCurveOn(b, n, v))}/>
   </div>;
@@ -80,8 +81,8 @@ export const CurveEditor = memo(function CurveEditor({ ed, n, full = false }: { 
       </svg>
       <p className="dim small">Curve {index + 1} · {now.on ? 'Active' : 'Stored, currently off'}. Travel runs left to right. Drag a point up for more output. Editing turns the curve on.</p>
     </div>
-    {full && <>
-      <SettingRow ed={ed} def={curveMode(index)}/>
+    {full && <SettingRow ed={ed} def={curveMode(index)}/>}
+    {full && ed.block.length !== CLASSIC_SIZE && <>
       <div className="row">
         <select value={copy} onChange={e => choose(+e.target.value)} aria-label="Copy destination">
           <option value={-1}>Copy to…</option>

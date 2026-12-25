@@ -1,4 +1,4 @@
-import { blockCrcOk, cfgEncrypt, DiffRun, diffBlocks, loadBlockFile, looksLikeBlock, withFixedCrc, transferRefusal } from './core/block';
+import { BLOCK_SIZE, blockCrcOk, cfgEncrypt, descriptorSize, DiffRun, diffBlocks, loadBlockFile, looksLikeBlock, withFixedCrc, transferRefusal } from './core/block';
 import { fromHex, hex } from './core/bytes';
 import { saveBackup } from './core/library';
 import { requestSections, sendShort } from './core/commands';
@@ -65,8 +65,9 @@ async function identify(token: Uint8Array) {
   return hex(new Uint8Array(await crypto.subtle.digest('SHA-256', token.slice(0, 12))), '');
 }
 
-export async function readDevice(t: Transport, expected?: string, target: 'flash' | 'ram' = 'flash', restorePrimary = false) {
-  const stick = new Stick(t);
+interface ReadOptions { target?: 'flash' | 'ram'; restorePrimary?: boolean; size?: number }
+export async function readDevice(t: Transport, expected?: string, { size, target, restorePrimary }: ReadOptions = {}) {
+  const stick = new Stick(t, size);
   const token = await stick.readToken();
   const unit = t instanceof MockStick && !globalThis.crypto?.subtle ? 'demo-' + hex(token, '') : await identify(token);
   if (expected && expected !== unit) throw new Error('This is a different physical controller. Select the original device.');
@@ -80,12 +81,12 @@ export async function readDevice(t: Transport, expected?: string, target: 'flash
   return { stick, token, unit, block };
 }
 
-export async function connectDevice(existing?: HIDDevice): Promise<Session | null> {
+export async function connectDevice(existing?: HIDDevice, size: number = BLOCK_SIZE): Promise<Session | null> {
   const transport = existing ? await openGranted(existing) : await requestStick();
   if (!transport) return null;
   const session: Session = { source: 'device', name: transport.name, original: new Uint8Array(), transport, productId: transport.productId };
   try {
-    const { block, unit } = await exclusive(session, () => readDevice(transport));
+    const { block, unit } = await exclusive(session, () => readDevice(transport, undefined, { size }));
     return { ...session, unit, original: block, checked: { at: new Date(), how: 'read', ok: true }, late: settleUnchecked(block, unit) };
   } catch (e) {
     await transport.close();
@@ -97,11 +98,11 @@ export async function connectDemo(forgets = false, initial?: Uint8Array, model: 
   const { name, pid, id } = DEMOS[model];
   const defaults = id ? (await import('./core/demoProfiles')).demoProfile(model) : {};
   const transport = new MockStick({ restartMs: 650, block: initial, unitId: id, model, ...defaults });
-  const { block, unit } = await readDevice(transport);
+  const { block, unit } = await readDevice(transport, undefined, { size: initial?.length });
   const alternate = block.slice();
   if (model === 'rudder') alternate[0x3f] ^= 1;
   else alternate[0x20c + 9 * 2] = 0x8b;
-  transport.slots.set(2, withFixedCrc(alternate));
+  if (block.length === BLOCK_SIZE) transport.slots.set(2, withFixedCrc(alternate));
   return { source: 'demo', name, original: block, unit, transport, forgets, productId: pid,
     labels: model === 'rudder' ? transport.labels : undefined,
     checked: { at: new Date(), how: 'read', ok: true } };
@@ -119,7 +120,10 @@ export async function preflight(session: Session) {
   if (!session.transport || session.source === 'file') throw new Error('No controller connected.');
   if (session.source === 'device' && !session.unit) throw new Error('Reconnect to identify this controller.');
   if (session.slotPending) throw new Error('The primary profile needs verification. Restart the controller and use Check device.');
-  const read = await readDevice(session.transport, session.unit);
+  const size = session.original.length;
+  const reported = descriptorSize(session.capability?.generation ?? '');
+  if (reported && reported !== size) throw new Error('The USB generation and profile size disagree. Reconnect with the correct format.');
+  const read = await readDevice(session.transport, session.unit, { size });
   if (!sameConfig(read.block, session.original)) {
     session.checked = { at: new Date(), how: 'check', ok: false };
     throw new Error('The configuration changed since it was read. Check the controller and review the new settings before writing.');
@@ -137,11 +141,12 @@ export async function applyToStick(session: Session, next: Uint8Array, progress:
   reason: 'manual' | 'game' = 'manual', mask = DEVICE_SECTIONS): Promise<Uint8Array> {
   const refusal = transferRefusal(session.original, next);
   if (refusal) throw new Error(refusal);
+  if (reason === 'game' && session.original.length !== BLOCK_SIZE) throw new Error('Automatic switching requires an XT2 profile.');
   if (session.maskPending) throw new Error('A previous section mask is unconfirmed. Restart and reconnect before writing.');
   const wanted = withFixedCrc(next);
   if (sameConfig(wanted, session.original)) throw new Error('No changes to write.');
   if (mask !== DEVICE_SECTIONS) {
-    if (!Number.isInteger(mask) || mask < 1 || mask > 254 || reason !== 'manual' ||
+    if (session.original.length !== BLOCK_SIZE || !Number.isInteger(mask) || mask < 1 || mask > 254 || reason !== 'manual' ||
       (session.capability?.generation && !session.capability.generation.startsWith('XT2')))
       throw new Error('Invalid XT2 partial-write mask.');
     if (firmwareMask(session.original, wanted) & ~mask)
@@ -180,7 +185,7 @@ export async function afterRestart(session: Session, unit: string, progress: Pro
   progress('Waiting for the controller to restart…');
   const read = async (candidate: Transport) => {
     try {
-      const { block } = await readDevice(candidate, unit, 'flash', session.slotPending);
+      const { block } = await readDevice(candidate, unit, { size: session.original.length, restorePrimary: session.slotPending });
       session.slotPending = false;
       session.maskPending = false;
       session.transport = candidate;
@@ -234,7 +239,7 @@ export async function checkStick(session: Session, candidate?: Transport): Promi
   return exclusive(session, async () => {
     const t = candidate ?? session.transport!;
     try {
-      const { block: stored } = await readDevice(t, session.unit, 'flash', session.slotPending);
+      const { block: stored } = await readDevice(t, session.unit, { size: session.original.length, restorePrimary: session.slotPending });
       if (t !== session.transport) {
         await session.transport!.close();
         session.transport = t;

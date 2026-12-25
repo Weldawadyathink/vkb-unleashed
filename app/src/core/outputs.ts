@@ -1,4 +1,4 @@
-import { firmwareWord } from './block';
+import { CLASSIC_SIZE, firmwareWord, hatCount } from './block';
 import { logicalEntry, setLogical, type Confidence } from './schema';
 import { boundedIndex, choice, computed, packed, setting, verified, type Setting } from './settings';
 
@@ -113,7 +113,7 @@ export function outputFieldsAt(b: Uint8Array, at: number, profile: Uint8Array): 
       ...MODS.map((m, bit) => packed(m, hi, bit, 1, { toggle: true })),
     ];
     case 'hat': return [
-      packed('Hat number', hi, 6, 2, { offset: 1, ...verified }),
+      packed('Hat number', hi, 6, 2, { offset: 1, max: hatCount(profile), ...verified }),
       packed('Direction', hi, 0, 3, { choices: DIRECTIONS, ...verified }),
       packed('Virtual controller', hi, 3, 3, { offset: 1 }),
     ];
@@ -126,7 +126,7 @@ export function outputFieldsAt(b: Uint8Array, at: number, profile: Uint8Array): 
         packed('Wheel speed', hi, 0, 3, { offset: 1 }),
       ] : [
         packed('Mouse button', hi, 0, 3, { choices: ['Left', 'Right', 'Middle', 'Button 4', 'Button 5', 'Toggle mouse', 'Set screen point'] }),
-        ...((v & 7) === 6 ? [packed('Screen point', hi, 3, 3, { offset: 1 })] : []),
+        ...((v & 7) === 6 ? [packed('Screen point', hi, 3, 3, { offset: 1, max: profile.length === CLASSIC_SIZE ? 1 : 7 })] : []),
       ]),
     ];
     case 'app': case 'audio': case 'system': case 'media': return [choice('Command', hi, 0, 8, MEDIA[kind])];

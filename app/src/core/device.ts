@@ -1,4 +1,4 @@
-import { firmwareWord } from './block';
+import { CLASSIC_SIZE, firmwareWord, hatCount } from './block';
 import { setBits } from './schema';
 import { boundedIndex, choice, computed, flag, setting, verified, type Setting } from './settings';
 
@@ -17,7 +17,7 @@ export const virtualEncoders = flag('External encoder virtualization', 0x327, 4,
 export const usbSettings = (b: Uint8Array) => [
   setting('User profile ID', 0x1b, 0, 8),
   setting('Logical buttons', 0x1d, 0, 8, { max: 128 }),
-  setting('POV hats', 0x1e, 0, 3, { max: 4, ...verified }),
+  setting('POV hats', 0x1e, 0, 3, { max: hatCount(b), ...verified }),
   choice('Virtual controllers', 0x1e, 3, 3, ['None', '1', '2', '3']),
   choice('Maximum polling rate (Hz)', 0x1c, 0, 3, ['250', '125', '83', '62', '50', '40', '33', '25']),
   ...(firmwareWord(b) > 0x219d ? [choice('Minimum polling rate (Hz)', 0xf, 0, 2, ['12', '2', '0.5', '0'])] : []),
@@ -59,6 +59,7 @@ export const trimSettings = [
   choice('Forced limit mode', 0xe, 4, 2, ['Static', 'Dynamic', 'Double tap']),
 ];
 
+const faRelease = choice('FA0 release', 0x5e0, 0, 3, ms([0, 300, 400, 500, 600, 700, 800, 1000]));
 export const fixSettings = [
   flag('Enable fixed axes', 0x13, 1),
   choice('Dual rate', 0x13, 2, 3, ['1:2', '1:3', '1:4', '2:3', '3:4']),
@@ -67,9 +68,11 @@ export const fixSettings = [
     setBits(b, 0x1a, 7, 1, n & 1);
     setBits(b, 0xf, 4, 1, n >> 1);
   }, { choices: ['M1', 'M2', 'M3', 'M4'] }),
-  choice('FA0 release', 0x5e0, 0, 3, ms([0, 300, 400, 500, 600, 700, 800, 1000])),
+  faRelease,
   ...Array.from({ length: 4 }, (_, i) => choice('FA' + i + ' transition', 0x18, 4 + 3 * i, 3, transition)),
 ];
+
+export const fixedAxes = (b: Uint8Array) => b.length === CLASSIC_SIZE ? fixSettings.filter(f => f !== faRelease) : fixSettings;
 
 export const MOUSE_MODES = ['Off', 'Relative', 'Absolute', 'Relative + absolute'];
 export const mouseSettings = [

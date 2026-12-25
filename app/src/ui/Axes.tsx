@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { ArrowRight, RotateCcw } from 'lucide-react';
 import type { Editor } from '../App';
+import { axisCount, CLASSIC_SIZE } from '../core/block';
 import { axisWarnings, outputSettings, partner, sensorSettings, slots, zoneBase, zoneInfo, zoneNames, zoneSettings } from '../core/axes';
 import { curveOn, curveSlot } from '../core/curve';
 import { restoreRange } from '../core/device';
@@ -23,18 +24,20 @@ function travel(b: Uint8Array, n: number, live: LiveState | null) {
 export function Axes({ ed, live }: { ed: Editor; live: LiveState | null }) {
   const [tab, show] = useState(0), [output, select] = useState(ed.index ?? 0);
   const b = ed.block;
-  const [sensor, read] = useState(axisInfo(b, output).sensor);
+  const available = slots.slice(0, axisCount(b));
+  const sensorOf = (i: number) => axisInfo(b, i).sensor < available.length ? axisInfo(b, i).sensor : i;
+  const [sensor, read] = useState(sensorOf(output));
   const warnings = useMemo(() => axisWarnings(b), [b]);
   const isSource = tab === 1 || tab === 2;
   const index = isSource ? sensor : output, axis = axisInfo(b, output);
-  const pickOutput = (i: number) => { select(i); read(axisInfo(b, i).sensor); };
+  const pickOutput = (i: number) => { select(i); read(sensorOf(i)); };
   const jump = (to: number) => {
     if (to === 3 && output > 7) pickOutput(0);
     if (isSource && to === 0 && axis.sensor !== sensor) {
-      const n = slots.find(i => axisInfo(b, i).sensor === sensor);
+      const n = available.find(i => axisInfo(b, i).sensor === sensor);
       if (n !== undefined) select(n);
     }
-    if (tab === 0 && (to === 1 || to === 2)) read(axis.sensor);
+    if (tab === 0 && (to === 1 || to === 2)) read(sensorOf(output));
     show(to);
   };
   if (tab === 4) return <>
@@ -48,14 +51,14 @@ export function Axes({ ed, live }: { ed: Editor; live: LiveState | null }) {
   </>;
   const value = travel(ed.original, output, live);
   const name = isSource ? 'Sensor ' + (sensor + 1) + ' · ' + inputType(b, sensor) : 'Axis ' + (output + 1) + ' · ' + axis.name;
-  const sourceUsers = slots.filter(i => axisInfo(b, i).sensor === sensor && axisInfo(b, i).enabled);
+  const sourceUsers = available.filter(i => axisInfo(b, i).sensor === sensor && axisInfo(b, i).enabled);
   return <>
     <div className="spread">
       <Sections names={tabs} label="Axis tools" selected={tab} select={jump}/>
       {tab !== 3 && <small>{isSource ? 'Select a physical input' : 'Select a logical output'}</small>}
     </div>
     <div className="axis-slots module-list">
-      {slots.slice(0, tab === 3 ? 8 : 16).map(i => {
+      {available.slice(0, tab === 3 ? 8 : available.length).map(i => {
         const a = axisInfo(b, i);
         const pct = isSource ? null : travel(ed.original, i, live);
         const slot = curveSlot(b, i);
@@ -80,7 +83,7 @@ export function Axes({ ed, live }: { ed: Editor; live: LiveState | null }) {
           output > 7 && <small>Outside the first eight live channels</small>}
       </div>
       <div className="row">
-        {tab === 0 && <>
+        {tab === 0 && axis.sensor < available.length && <>
           <button className="btn" onClick={() => jump(1)}>Sensor {axis.sensor + 1}<ArrowRight/></button>
           <button className="btn" onClick={() => jump(2)}>Tune response<ArrowRight/></button>
         </>}
@@ -88,9 +91,10 @@ export function Axes({ ed, live }: { ed: Editor; live: LiveState | null }) {
         {tab !== 2 && <button className="btn" onClick={() => ed.edit(d => {
           if (tab === 0) {
             restoreRange(d, ed.original, logicalAxisBase(output), 8);
-            d[curveNumberAt(output) + 1] = ed.original[curveNumberAt(output) + 1];
+            if (d.length !== CLASSIC_SIZE) d[curveNumberAt(output) + 1] = ed.original[curveNumberAt(output) + 1];
           } else if (tab === 1) {
             restoreRange(d, ed.original, physicalAxisBase(sensor), 8);
+            if (d.length === CLASSIC_SIZE) return;
             restoreRange(d, ed.original, 0x790 + 4 * sensor, 4);
             const at = curveNumberAt(sensor);
             setBits(d, at, 0, 4, ed.original[at] & 15);
@@ -121,7 +125,7 @@ function Output({ ed, n, select }: { ed: Editor; n: number; select: (i: number) 
     <div>
       <section className="panel">
         <h3>Deadzones</h3>
-        {primary !== null && <button className="link" onClick={() => select(primary)}>Adjust shared deadzone on axis {primary + 1} →</button>}
+        {primary !== null && primary < axisCount(ed.block) && <button className="link" onClick={() => select(primary)}>Adjust shared deadzone on axis {primary + 1} →</button>}
         <Settings ed={ed} fields={deadzones}/>
       </section>
       <SettingGroup title="Combine axes" ed={ed} fields={combine}/>
@@ -138,7 +142,7 @@ function Sensor({ ed, n }: { ed: Editor; n: number }) {
       <SettingGroup title="Filtering" ed={ed} fields={filter}/>
     </div>
     <div>
-      <SettingGroup title="Trim and virtual inputs" ed={ed} fields={trim}/>
+      <SettingGroup title="Trim and virtual inputs" ed={ed} fields={ed.block.length === CLASSIC_SIZE ? trim.slice(0, 2) : trim}/>
       <details className="panel">
         <summary>Manual calibration values</summary>
         <Notice kind="warn">Use values measured on this unit. Incorrect gains or offsets can leave an axis stuck at an endpoint.</Notice>

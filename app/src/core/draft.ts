@@ -1,4 +1,4 @@
-import { firmwareWord, withFixedCrc, writeRefusal } from './block';
+import { axisCount, firmwareWord, withFixedCrc, writeRefusal } from './block';
 import { physicalAxisBase, REGIONS } from './schema';
 
 export interface Snapshot {
@@ -47,7 +47,7 @@ function keepCalibration(from: Uint8Array, to: Uint8Array) {
   // System address and user-defined serial stay with the receiving controller.
   // Explicit full restore is still available for a backup of that device.
   to.set(from.subarray(0x32c, 0x330), 0x32c);
-  for (let i = 0; i < 16; i++) {
+  for (let i = 0; i < axisCount(from); i++) {
     const at = physicalAxisBase(i);
     copy(at, 3);
     copy(at + 1, 0xf);
@@ -64,6 +64,7 @@ export function importSettings(current: Uint8Array, incoming: Uint8Array, mode: 
   const copy = mode === 'preserve' ? incoming.slice() : current.slice();
   if (Array.isArray(mode)) {
     for (const r of REGIONS) {
+      if (r.start >= copy.length) continue;
       if (mode.some(p => p === r.group) || (r.start === 0x900 && mode.includes('buttons'))) {
         // Each four-byte Boolean extension has other, still unknown fields. Import only
         // the pulse enable/scale/time bits and the mode on firmware that supports it.
@@ -82,6 +83,7 @@ export function importSettings(current: Uint8Array, incoming: Uint8Array, mode: 
     // Some settings live outside their main table. Select the fields individually
     // so a lighting import cannot change FA0 timing (and vice versa).
     const shared = (part: Part, at: number, mask: number) => {
+      if (at >= copy.length) return;
       const source = mode.includes(part) ? incoming : current;
       copy[at] = (copy[at] & ~mask) | (source[at] & mask);
     };
@@ -96,7 +98,7 @@ export function importSettings(current: Uint8Array, incoming: Uint8Array, mode: 
 export function changesByArea(before: Uint8Array, after: Uint8Array) {
   return REGIONS.map(({ name, start, end }) => {
     const offsets: number[] = [];
-    for (let i = Math.max(start, 8); i <= end; i++) if (before[i] !== after[i]) offsets.push(i);
+    for (let i = Math.max(start, 8); i <= end && i < before.length; i++) if (before[i] !== after[i]) offsets.push(i);
     return { name, start, offsets };
   }).filter(group => group.offsets.length);
 }

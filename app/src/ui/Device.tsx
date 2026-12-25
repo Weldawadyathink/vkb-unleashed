@@ -3,9 +3,10 @@ import { Keyboard, MousePointer2, RotateCcw, Usb } from 'lucide-react';
 import type { Editor } from '../App';
 import type { Session } from '../session';
 import {
-  fixSettings, idSettings, keyboardMode, keySettings, mouseSettings, pointFields, povBase, POV_OUTPUTS,
+  fixedAxes, idSettings, keyboardMode, keySettings, mouseSettings, pointFields, povBase, POV_OUTPUTS,
   povOutput, povSettings, POV_TYPES, povWarnings, pulseSettings, restoreRange, SCREEN_POINTS, screenSettings, trimSettings, usbSettings,
 } from '../core/device';
+import { CLASSIC_SIZE, hatCount } from '../core/block';
 import { outputOf } from '../core/outputs';
 import { flag } from '../core/settings';
 import { hex } from '../core/bytes';
@@ -27,7 +28,7 @@ export function Device({ ed, session }: { ed: Editor; session: Session }) {
     {tab === 1 && <div className="settings-grid">
       <SettingGroup title="Buttons & encoders" ed={ed} fields={pulseSettings}/>
       <SettingGroup title="Trimming & limits" ed={ed} fields={trimSettings}/>
-      <SettingGroup title="Fixed axes" ed={ed} fields={fixSettings}/>
+      <SettingGroup title="Fixed axes" ed={ed} fields={fixedAxes(ed.block)}/>
     </div>}
     {tab === 2 && <Hats ed={ed} select={select}/>}
     {tab === 3 && <Mouse ed={ed} select={select}/>}
@@ -73,7 +74,7 @@ function Hats({ ed, select }: { ed: Editor; select: (n: number) => void }) {
   const changed = b.subarray(at, at + 4).some((v, n) => ed.original[at + n] !== v);
   return <>
     <div className="spread">
-      <Sections names={['Hat 1', 'Hat 2', 'Hat 3', 'Hat 4']} label="Hat record" selected={index} select={pick}/>
+      <Sections names={range(hatCount(b)).map(i => 'Hat ' + (i + 1))} label="Hat record" selected={index} select={pick}/>
       <small>{POV_TYPES[type] ?? 'Stored type ' + type} → {POV_OUTPUTS[mode] ?? 'Stored mode ' + mode}</small>
     </div>
     {index >= count && mode === 0 && <Notice>This hat is beyond the {count} reported over USB. Adjust <button className="link" onClick={() => select(0)}>POV hats</button> to expose it.</Notice>}
@@ -100,7 +101,7 @@ function Hats({ ed, select }: { ed: Editor; select: (n: number) => void }) {
 function Mouse({ ed, select }: { ed: Editor; select: (n: number) => void }) {
   const b = ed.block, mode = b[0x2a] & 3;
   const [point, pick] = useState(0);
-  const positions = range(SCREEN_POINTS).map(i => pointFields(i).map(f => f.read(b)));
+  const positions = range(b.length === CLASSIC_SIZE ? 1 : SCREEN_POINTS).map(i => pointFields(i).map(f => f.read(b)));
   const [width, height] = screenSettings.slice(0, 2).map(f => f.read(b));
   const dimensions = width > 0 && height > 0;
   const pointAt = (x: number, y: number) => ed.edit(d => {
@@ -123,7 +124,7 @@ function Mouse({ ed, select }: { ed: Editor; select: (n: number) => void }) {
       <h3>Screen points</h3>
       <p className="dim">Select a point, then enter coordinates or click on the screen preview.</p>
       <div className="row">
-        <Sections label="Screen point" names={range(SCREEN_POINTS).map(i => 'P' + (i + 1))} selected={point} select={pick}/>
+        <Sections label="Screen point" names={range(positions.length).map(i => 'P' + (i + 1))} selected={point} select={pick}/>
       </div>
       <svg className={'screen-map' + (dimensions ? ' active' : '')} viewBox="0 0 360 210" aria-label="Screen point preview" role="img"
         onClick={e => {
@@ -132,7 +133,7 @@ function Mouse({ ed, select }: { ed: Editor; select: (n: number) => void }) {
           pointAt((e.clientX - rect.left) / rect.width, (e.clientY - rect.top) / rect.height);
         }}>
         <path d="M0 105H360M180 0V210" stroke="currentColor" strokeDasharray="4 4"/>
-        {dimensions ? [...range(SCREEN_POINTS).filter(i => i !== point), point].map(i => {
+        {dimensions ? [...range(positions.length).filter(i => i !== point), point].map(i => {
           const [x, y] = positions[i];
           if (x >= width || y >= height) return null;
           return <circle key={i} cx={x * 360 / (width - 1 || 1)} cy={y * 210 / (height - 1 || 1)} r={i === point ? 7 : 4}

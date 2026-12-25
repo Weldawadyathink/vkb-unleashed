@@ -1,4 +1,4 @@
-import { firmwareWord } from './core/block';
+import { BLOCK_SIZE, firmwareWord } from './core/block';
 import { createArchive, readArchive, type ControllerBackup } from './core/backup';
 import { saveBackup, saveBank } from './core/library';
 import { macroSupport, sameBank } from './core/macros';
@@ -10,7 +10,7 @@ type Controller = Awaited<ReturnType<typeof preflight>>;
 
 export function knownSlots(s: Session) {
   const { capability } = s;
-  if (!capability?.generation.startsWith('XT2') || firmwareWord(s.original) <= 0x219e ||
+  if (s.original.length !== BLOCK_SIZE || !capability?.generation.startsWith('XT2') || firmwareWord(s.original) <= 0x219e ||
     capability.slots === undefined || !(capability.slots & 1)) return;
   return capability.slots;
 }

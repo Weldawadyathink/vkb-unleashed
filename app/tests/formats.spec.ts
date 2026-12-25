@@ -1,0 +1,93 @@
+import { expect, test } from '@playwright/test';
+import { readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { readFile } from 'node:fs/promises';
+import { invoke, virtualUsb } from './usbFixture';
+
+for (const size of [1024, 2048]) test('native profile length across WebHID, backup and offline tools · ' + size, async ({ page }) => {
+  const classic = size === 1024;
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await virtualUsb(page);
+  await page.goto('/?tab=axes');
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  const nav = (name: string) => page.getByRole('navigation', { name: 'Controller tools' }).getByRole('button', { name, exact: true });
+  const field = (name: string) => page.getByLabel(name, { exact: true });
+  await invoke(page, 'format', size);
+  if (classic) {
+    await button('Connect controller').click();
+    await expect(page.getByRole('alert')).toContainText('instead of 4096');
+    expect(await invoke(page, 'state')).toMatchObject({ writes: 0, open: false });
+  }
+  await button('USB format · XT2').click();
+  await page.getByRole('dialog').getByRole('button', { name: new RegExp(size + ' bytes') }).click();
+  await button('Connect controller').click();
+  await expect(page.locator('.device-card')).toContainText(classic ? 'Classic' : 'XT');
+  await expect(field('Deadzone, centre / low (%)')).toHaveValue('3');
+  await expect(field('Anti-deadzone (%)')).toHaveCount(classic ? 0 : 1);
+  await expect(button('Axis 16')).toHaveCount(classic ? 0 : 1);
+  await expect(nav('Lighting')).toHaveCount(classic ? 0 : 1);
+  await expect(nav('Detents')).toHaveCount(0);
+  await field('Deadzone, centre / low (%)').fill('4');
+  await button('Unlock and edit').click();
+  await page.locator('header.workspace-bar').getByRole('button', { name: /^Review/ }).click();
+  await expect(page.getByRole('dialog')).toContainText('Legacy writes are experimental');
+  await expect(button('Write to controller')).toBeDisabled();
+  await page.getByLabel(/I reviewed the settings/).check();
+  const download = page.waitForEvent('download');
+  await button('Write to controller').click();
+  const buffer = await readFile(await (await download).path());
+  expect(buffer.byteLength).toBe(size);
+  await expect(page.getByText('Written and verified after restart.')).toBeVisible({ timeout: 12000 });
+  await expect(field('Deadzone, centre / low (%)')).toHaveValue('4');
+  expect(await invoke(page, 'state')).toMatchObject({ writes: 1, open: true });
+  await button('Disconnect').click();
+  await field('Choose profile file').setInputFiles({ buffer, name: 'original.cfg', mimeType: 'application/octet-stream' });
+  await expect(field('Deadzone, centre / low (%)')).toHaveValue('3');
+  await button('Sensors').click();
+  await expect(field('Trim source axis')).toHaveCount(classic ? 0 : 1);
+  await button('Response curves').click();
+  await expect(field('Assigned curve')).toHaveCount(classic ? 0 : 1);
+  await field('Response preset').selectOption('60');
+  await expect(field('Apply response curve')).toBeChecked();
+  await nav('Buttons').click();
+  await expect(button('Assignments')).toBeVisible();
+  await expect(button('Boolean logic')).toHaveCount(classic ? 0 : 1);
+  await nav('Device settings').click();
+  await button('POV hats').click();
+  await expect(button('Hat 2')).toBeVisible();
+  await expect(button('Hat 4')).toHaveCount(classic ? 0 : 1);
+  for (const name of ['Timing & trim', 'Mouse', 'Modules', 'Ports', 'Summary']) {
+    await button(name).click();
+    await expect(page.getByText(/This tool couldn’t open/)).toHaveCount(0);
+  }
+  for (const name of ['Control map', 'Macros', ...classic ? [] : ['Lighting'], 'Input monitor', 'Device report',
+    'T-Link', 'Calibration', 'Diagnostics', 'Firmware', 'Block map']) {
+    await nav(name).click();
+    await expect(page.locator('.work-page').getByText('Opening ' + name + '…')).toHaveCount(0);
+    await expect(page.getByText(/This tool couldn’t open/)).toHaveCount(0);
+  }
+  await expect(page.locator('.hexrow .byte')).toHaveCount(size);
+  expect(errors).toEqual([]);
+});
+
+const directory = process.env.VKB_PROFILE_DIR;
+if (directory) for (const [i, name] of readdirSync(directory).filter(p => /\.cfg$/i.test(p)).entries()) {
+  test('real profile ' + (i + 1) + ' renders assignments and exports unchanged', async ({ page }) => {
+    const button = (text: string) => page.getByRole('button', { name: text, exact: true });
+    await page.goto('/');
+    const path = join(directory, name);
+    await page.getByLabel('Choose profile file').setInputFiles(path);
+    await expect(page.locator('.connection')).toHaveText('Offline file');
+    for (const title of ['Control map', 'Axes', 'Buttons', 'Device report']) {
+      await page.getByRole('navigation', { name: 'Controller tools' }).getByRole('button', { name: title, exact: true }).click();
+      await expect(page.locator('.work-page').getByText('Opening ' + title + '…')).toHaveCount(0);
+      await expect(page.getByText(/This tool couldn’t open/)).toHaveCount(0);
+    }
+    await expect(button('Export CSV')).toBeEnabled();
+    await button('Save profile').click();
+    const file = page.waitForEvent('download');
+    await button('Export .cfg').click();
+    expect((await readFile(await (await file).path())).equals(await readFile(path))).toBe(true);
+  });
+}

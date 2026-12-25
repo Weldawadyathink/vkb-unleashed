@@ -3,7 +3,8 @@
 // The stick stores a curve as ten bytes, one per 10 % of travel. Each is a gain: output = input x byte / 128, so 0x80
 // means "unchanged". Between points the firmware interpolates the gain (seen on hardware). A curve applies to a
 // physical axis when its Eq bit is set; the axis uses the curve with its own number unless told otherwise.
-import { AXIS_SLOTS, CURVE_COUNT, CURVE_POINTS, PHYSICAL_AXIS, curveBase, curveNumberAt, physicalAxisBase, readField, setBits, writeField } from './schema';
+import { axisCount, CLASSIC_SIZE } from './block';
+import { CURVE_COUNT, CURVE_POINTS, PHYSICAL_AXIS, curveBase, curveNumberAt, physicalAxisBase, readField, setBits, writeField } from './schema';
 import { boundedIndex, choice, flag, verified } from './settings';
 
 const EQ = PHYSICAL_AXIS.find((f) => f.key === 'eq')!;
@@ -51,6 +52,8 @@ export const curveMode = (index: number) => flag('99% mode', 0xd, boundedIndex(i
 
 /** A slot above eight cannot use its own number in a standard 4 KiB block. */
 export function curveSlot(b: Uint8Array, sensor: number) {
+  boundedIndex(sensor, axisCount(b));
+  if (b.length === CLASSIC_SIZE) return sensor;
   const assigned = b[curveNumberAt(sensor)] & 15;
   const index = assigned ? assigned - 1 : sensor;
   return index < CURVE_COUNT ? index : null;
@@ -70,7 +73,7 @@ export const setCurveOn = (b: Uint8Array, n: number, on: boolean) => {
 
 export function curveUsers(b: Uint8Array, index: number) {
   boundedIndex(index, CURVE_COUNT);
-  return Array.from({ length: AXIS_SLOTS }, (_, i) => i).filter(i => curveOn(b, i) && curveSlot(b, i) === index);
+  return Array.from({ length: axisCount(b) }, (_, i) => i).filter(i => curveOn(b, i) && curveSlot(b, i) === index);
 }
 
 export function curveState(b: Uint8Array, sensor: number) {
@@ -91,6 +94,7 @@ export function setGains(b: Uint8Array, n: number, points: number[]) {
 
 /** Copy stored gains and the curve flag before switching the sensor to the new slot. */
 export function copyCurve(b: Uint8Array, n: number, target: number) {
+  if (b.length === CLASSIC_SIZE) throw new Error('This profile has a fixed curve for each sensor.');
   const source = curveSlot(b, n);
   if (source === null) throw new Error('Choose a source curve.');
   const users = curveUsers(b, target);

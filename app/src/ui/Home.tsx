@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Activity, ArrowRight, Cable, ChevronDown, ChevronRight, CircleHelp, Download, FileText, FolderOpen, Gamepad2, Monitor, Play, Usb } from 'lucide-react';
+import { BLOCK_SIZE, formatName, profileSizes, type ProfileSize } from '../core/block';
 import { DEMOS, demoKeys, type DemoKey } from '../core/demoCatalog';
 import { browserFit, grantedSticks, webHidAvailable } from '../core/webhid';
 import { artSize, spot, StickArt } from './StickArt';
@@ -52,7 +53,7 @@ function Blueprint() {
 }
 
 export interface HomeProps {
-  connect: (device?: HIDDevice) => void;
+  connect: (device?: HIDDevice, size?: ProfileSize) => void;
   demo: (model?: DemoKey) => void;
   file: (name: string, block: Uint8Array) => void;
   library: () => void;
@@ -67,6 +68,8 @@ export interface HomeProps {
 export function Home({ connect, demo, file, library, help, recovery, tester, busy, error, setError }: HomeProps) {
   const [devices, setDevices] = useState<HIDDevice[]>([]);
   const [choose, showDemos] = useState(false);
+  const [format, selectFormat] = useState<ProfileSize>(BLOCK_SIZE);
+  const [formats, showFormats] = useState(false);
   const supported = webHidAvailable();
   useEffect(() => {
     if (!supported) return;
@@ -98,14 +101,17 @@ export function Home({ connect, demo, file, library, help, recovery, tester, bus
           <h1>Set up your<br/>VKB controller<span>.</span></h1>
           <p>Map buttons, tune response curves and test inputs. Review your changes before writing them to your device.</p>
           <div className="hero-actions">
-            <button className="btn primary" onClick={() => connect()} disabled={!supported || !!busy}><Usb/>{busy || 'Connect controller'}</button>
+            <button className="btn primary" onClick={() => connect(undefined, format)} disabled={!supported || !!busy}><Usb/>{busy || 'Connect controller'}</button>
             <div className="choose-demo">
               <button className="btn subtle" onClick={() => demo()} disabled={!!busy}><Play size={16}/> Try the demo</button>
               <button className="btn subtle" disabled={!!busy} aria-label="Choose a demo controller"
                 title="Choose a demo controller" aria-haspopup="dialog" onClick={() => showDemos(true)}><ChevronDown/></button>
             </div>
           </div>
-          {supported && <p className="usb-hint"><Cable/> Connect via USB. Reading leaves your settings intact.</p>}
+          {supported && <p className="usb-hint"><Cable/> Reading leaves settings intact.
+            <button className="link" disabled={!!busy} onClick={() => showFormats(true)} aria-haspopup="dialog">
+              USB format · {formatName(format)}<ChevronDown/>
+            </button></p>}
           {!supported && <Notice kind="warn">{browserFit() === 'not-chromium' ? 'USB access needs the desktop app or desktop Chrome or Edge.' :
             'WebHID is unavailable. Use the desktop app or open this site over HTTPS in desktop Chrome or Edge.'} You can still open files and try the demo.</Notice>}
           {error && <Notice kind="warn">{error} <button className="link" onClick={help}>Connection help</button></Notice>}
@@ -114,7 +120,7 @@ export function Home({ connect, demo, file, library, help, recovery, tester, bus
       </div>
       {!!devices.length && <section className="known"><h2>Available controllers</h2>
         <div className="row">{devices.map((device, i) =>
-          <button className="btn" key={i} onClick={() => connect(device)} disabled={!!busy}>
+          <button className="btn" key={i} onClick={() => connect(device, format)} disabled={!!busy}>
             <Gamepad2/>{device.productName.trim()} <code>{hexId(device.productId)}</code><ArrowRight/></button>)}</div>
       </section>}
       <div className="home-tools">
@@ -134,6 +140,14 @@ export function Home({ connect, demo, file, library, help, recovery, tester, bus
       <a href={REPO} target="_blank" rel="noreferrer">Source code</a>
       <a href={REPO + '/tree/master/docs'} target="_blank" rel="noreferrer"><FileText size={14}/>Protocol notes</a>
     </footer>
+    {formats && <Modal title="USB profile format" onClose={() => showFormats(false)}>
+      <p>Use XT2 for modern controllers. For older NJoy32 devices, match the size of a .cfg saved by your controller. This choice applies to your next connection.</p>
+      {profileSizes.map(size => <button key={size} className={'btn format-choice ' + (format === size ? 'primary' : '')}
+        aria-pressed={format === size} onClick={() => { selectFormat(size); showFormats(false); }}>
+        {formatName(size)} · {size} bytes<span>{size === BLOCK_SIZE ? 'Default' : 'Experimental'}</span>
+      </button>)}
+      <p className="dim">The app checks the size and checksum before opening the editor. Profiles opened from disk are detected automatically.</p>
+    </Modal>}
     {choose && <Modal wide title="Choose a demo controller" onClose={() => showDemos(false)}>
       <p className="dim">Explore the editor with simulated input. These examples use invented calibration values. Keep them off real hardware.</p>
       <div className="demo-choices">{demoKeys.map(key => <button key={key} className="tool-action"

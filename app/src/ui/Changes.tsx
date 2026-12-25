@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { ArrowRight, CheckCheck, Download, RotateCcw, Usb } from 'lucide-react';
 import type { Editor } from '../App';
-import { cfgEncrypt, transferRefusal } from '../core/block';
+import { BLOCK_SIZE, cfgEncrypt, transferRefusal } from '../core/block';
 import { changesByArea, type Snapshot } from '../core/draft';
 import { foreignSigns } from '../core/identity';
 import { throttleFamily } from '../core/detents';
@@ -46,7 +46,7 @@ export function Changes({ session, ed, snapshot, actions, close, discard, count 
   const target = useMemo(() => partial ? composeSections(before, ed.block, active) : ed.block,
     [partial, active, before, ed.block]);
   const mask = useMemo(() => firmwareMask(before, target), [before, target]);
-  const canMask = mask > 0 && mask < DEVICE_SECTIONS &&
+  const canMask = before.length === BLOCK_SIZE && mask > 0 && mask < DEVICE_SECTIONS &&
     (!session.capability?.generation || session.capability.generation.startsWith('XT2'));
   const masked = useMask && canMask;
   const selectedCount = partial ? changesByArea(before, target).reduce((n, g) => n + g.offsets.length, 0) : count;
@@ -55,7 +55,7 @@ export function Changes({ session, ed, snapshot, actions, close, discard, count 
   const device = session.source === 'device';
   const signs = device && selectedCount ? foreignSigns(before, target) : [];
   const issues = selectedCount ? reviewIssues(before, target, throttleFamily(session.productId, session.name)) : [];
-  const requiresAck = device && (partial || masked || signs.length > 0 || issues.length > 0 || snapshot.experimental || snapshot.imported);
+  const requiresAck = device && (before.length !== BLOCK_SIZE || partial || masked || signs.length > 0 || issues.length > 0 || snapshot.experimental || snapshot.imported);
   const canWrite = !!selectedCount && !file && !refusal && !drift && (!requiresAck || confirmed);
   const choose = (bits: number) => {
     select(bits); confirm(false); setMask(false);
@@ -90,6 +90,7 @@ export function Changes({ session, ed, snapshot, actions, close, discard, count 
       {refusal && <Notice kind="warn">{refusal}</Notice>}
       {device && <p>Writing replaces all settings and restarts <b>{session.name}</b>. VKB Unleashed saves and verifies a local backup first, then reads the settings back after restart.</p>}
       {requiresAck && <Notice kind="warn">
+        {before.length !== BLOCK_SIZE && <p>Legacy writes are experimental. Confirm this device uses a {before.length}-byte profile and keep a backup outside the app.</p>}
         {partial && <p>Settings in different sections can depend on each other. Check the selected mappings and interfaces together.</p>}
         {masked && <p>The firmware mask may be unsupported. If acknowledgement fails, the app stops before transferring the profile.</p>}
         {signs.map(s => <p key={s}>{s}</p>)}

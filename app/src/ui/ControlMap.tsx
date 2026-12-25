@@ -4,6 +4,7 @@ import type { Editor } from '../App';
 import type { Session } from '../session';
 import type { Layer } from '../core/chart';
 import { mapGroups, type MapGroup } from '../core/controlMap';
+import { axisCount } from '../core/block';
 import { axisInfo, type LiveState } from '../core/input';
 import { inputType } from '../core/schema';
 import { stecsLayout } from '../core/stecs';
@@ -47,7 +48,7 @@ export function ControlMap({ ed, session, live, actions, diagram }: Props) {
   const term = query.trim().toLowerCase();
   const shown = useMemo(() => groups.map(g => ({ ...g, lines: g.lines.filter(r =>
     (all || r.active) && r.search.includes(term)) })).filter(g => g.lines.length), [groups, all, term]);
-  const axes = useMemo(() => range(16).map(i => ({ i, ...axisInfo(ed.block, i) })).filter(a => a.enabled), [ed.block]);
+  const axes = useMemo(() => range(axisCount(ed.block)).map(i => ({ i, ...axisInfo(ed.block, i) })).filter(a => a.enabled), [ed.block]);
   const last = live?.monitor.lastPress?.control;
   const vertical = session.layout?.verticalSEM;
   return <div className="map-view">

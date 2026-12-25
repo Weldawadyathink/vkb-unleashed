@@ -1,4 +1,4 @@
-import { firmwareWord } from './block';
+import { CLASSIC_SIZE, firmwareWord } from './block';
 import { crc16 } from './bytes';
 import { relinkEvents } from './logic';
 import { FRAME } from './protocol';
@@ -8,7 +8,7 @@ import { boundedIndex, choice, computed, flag, setting, type Setting } from './s
 
 export type RGB = [number, number, number];
 export type Lamp = Pick<LedEvent, 'led' | 'c1' | 'c2' | 'mode' | 'colorMode'>;
-export const ledCount = (b: Uint8Array) => firmwareWord(b) >= 0x2080 ? LED_EVENT_MAX : 32;
+export const ledCount = (b: Uint8Array) => b.length === CLASSIC_SIZE ? 0 : firmwareWord(b) >= 0x2080 ? LED_EVENT_MAX : 32;
 export const eventAt = (i: number) => LED_EVENTS_AT + boundedIndex(i, LED_EVENT_MAX) * LED_EVENT_SIZE;
 export const gaugeAt = (i: number) => 0x7d0 + boundedIndex(i, 4) * 12;
 

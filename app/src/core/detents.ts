@@ -1,3 +1,4 @@
+import { BLOCK_SIZE } from './block';
 import { getBits, setBits } from './schema';
 import { boundedIndex, choice, flag, setting } from './settings';
 
@@ -39,7 +40,7 @@ export function makeActive(b: Uint8Array, set: number, family: Throttle) {
 }
 
 export function detentReview(b: Uint8Array, family?: Throttle) {
-  if (!ENABLED.read(b)) return [];
+  if (b.length !== BLOCK_SIZE || !ENABLED.read(b)) return [];
   const layout = family ?? (NEW_DETENTS.read(b) ? 'tecs' : 'stecs');
   const sets = extended(b, layout) ? 16 : 10;
   const issues: string[] = [];

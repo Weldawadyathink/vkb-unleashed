@@ -1,3 +1,4 @@
+import { axisCount } from './block';
 import { rowSends, shiftsInUse } from './chart';
 import { throttleFamily } from './detents';
 import { axisInfo } from './input';
@@ -92,7 +93,7 @@ export function suggestDefinition(b: Uint8Array, controls: Map<number, Control>,
   });
   // Connector maps the HID Generic Desktop usage, not the slot number.
   const usages = new Set<number>();
-  for (let i = 0; i < 16; i++) {
+  for (let i = 0; i < axisCount(b); i++) {
     const a = axisInfo(b, i), id = 0x30 + (b[logicalAxisBase(i) + 1] & 15);
     if (!a.enabled || !a.visible || id > 55 || usages.has(id)) continue;
     usages.add(id);
