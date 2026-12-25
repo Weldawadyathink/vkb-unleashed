@@ -1,0 +1,266 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowLeft, Download, FileUp, Usb } from 'lucide-react';
+import type { Editor } from '../App';
+import { NG_RECORD } from '../core/block';
+import { hex } from '../core/bytes';
+import { draft, push } from '../core/draft';
+import type { Capability } from '../core/metadata';
+import { outputAt, outputFieldsAt, outputLabels, setOutputAt, type Output } from '../core/outputs';
+import { setting } from '../core/settings';
+import { checkPair, ngAdvanced, ngAxisFields, ngBinding, ngCurve, ngDifferences, ngLine, ngOutput,
+  ngSlots, ngVirtualFields, openPair, readPair } from '../core/v20';
+import { requestStick, webHidAvailable, type WebHidTransport } from '../core/webhid';
+import { download, slug, usbLock } from '../session';
+import { readGeneration } from '../usbMetadata';
+import { HistoryButtons, useEditorKeys, type Step } from './EditorTools';
+import { Sections, Settings } from './Settings';
+import { hexId, messageOf, Modal, Notice, NumberField, range } from './shared';
+
+type Pair = { name: string; data: Uint8Array };
+type Editable = Pick<Editor, 'block' | 'original' | 'edit'>;
+
+function PairFile({ label, load, error, disabled }: {
+  label: string; load: (pair: Pair) => void; error: (message: string) => void; disabled?: boolean;
+}) {
+  const ref = useRef<HTMLInputElement>(null);
+  const [waiting, wait] = useState(false);
+  return <>
+    <button className="btn" disabled={disabled || waiting} onClick={() => ref.current?.click()}><FileUp/>{label}</button>
+    <input type="file" accept=".bin" aria-label={label} hidden ref={ref} onChange={async event => {
+      const file = event.currentTarget.files?.[0]; event.currentTarget.value = '';
+      if (!file) return;
+      wait(true);
+      try { load(await openPair(file)); }
+      catch (e) { error(messageOf(e)); }
+      finally { wait(false); }
+    }}/>
+  </>;
+}
+
+export function V20({ initial, close }: { initial?: Pair; close: () => void }) {
+  const [pair, open] = useState(initial);
+  const [hid, connect] = useState<WebHidTransport>();
+  const [info, describe] = useState<Capability>();
+  const [slot, select] = useState(0);
+  const [error, warn] = useState('');
+  const [progress, status] = useState('');
+  const mounted = useRef(true);
+  const busy = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
+  useEffect(() => {
+    if (!hid) return;
+    const lost = (e: HIDConnectionEvent) => {
+      if (hid.device !== e.device) return;
+      connect(undefined); describe(undefined); warn('USB disconnected. Choose the controller again.');
+    };
+    navigator.hid.addEventListener('disconnect', lost);
+    return () => { navigator.hid.removeEventListener('disconnect', lost); void hid.close(); };
+  }, [hid]);
+  useEffect(() => {
+    if (!progress) return;
+    const guard = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = true; };
+    window.addEventListener('beforeunload', guard);
+    return () => window.removeEventListener('beforeunload', guard);
+  }, [progress]);
+
+  async function run() {
+    if (busy.current) return;
+    busy.current = true;
+    warn('');
+    try {
+      if (!hid) {
+        status('Choose a controller…');
+        const device = await requestStick();
+        if (!mounted.current) await device?.close();
+        else if (device) connect(device);
+      } else if (!info) {
+        status('Checking USB generation…');
+        const generation = await readGeneration(hid);
+        const slots = ngSlots(generation);
+        if (!slots.length) throw new Error('The controller did not report an occupied profile.');
+        describe(generation); select(slots[0]);
+      } else {
+        status('Starting read…');
+        const data = await usbLock(() => readPair(hid, info, slot, status));
+        await hid.close();
+        connect(undefined); describe(undefined);
+        open({ name: hid.name + ' · slot ' + slot, data });
+      }
+    } catch (e) { warn(messageOf(e)); }
+    finally { status(''); busy.current = false; }
+  }
+
+  if (pair) return <PairEditor pair={pair} close={close} back={() => { open(undefined); warn(''); }}/>;
+  return <>
+    <header className="workspace-bar">
+      <button className="icon-btn" disabled={!!progress} aria-label="Back to home" onClick={close}><ArrowLeft/></button>
+      <h1>V20 profiles</h1>
+    </header>
+    <main className="work-page v20-page">
+      <Notice kind="warn">For experimental NJoy32 Next Generation controllers only. This tool reads two 3,072-byte records. Edits are saved to a file. It cannot write to a device.</Notice>
+      <div className="cols">
+        <section className="panel">
+          <h2>{hid?.name || 'Read from USB'}</h2>
+          {info ? <><p>{info.platform} · {info.generation}</p>
+            <label className="field">Profile slot<select value={slot} disabled={!!progress} onChange={e => select(+e.target.value)}>
+              {ngSlots(info).map(n => <option key={n} value={n}>{n} · {info.profiles[n] || 'Stored profile'}</option>)}
+            </select></label>
+            <p className="dim">This temporarily selects a transfer slot, reads both records and returns the selector to slot 0. Keep the controller connected throughout.</p></>
+            : <p>Use the same controller for the HID and USB prompts. The app checks USB string 12 before sending a configuration request.</p>}
+          {!webHidAvailable() && <Notice>Use desktop Chrome, Edge or the desktop app for USB access.</Notice>}
+          <div className="row">
+            {hid && <button className="btn" disabled={!!progress} onClick={() => { connect(undefined); describe(undefined); warn(''); }}>Disconnect</button>}
+            <button className="btn primary" disabled={!webHidAvailable() || !!progress} onClick={run}><Usb/>
+              {!hid ? 'Choose controller' : !info ? 'Check generation' : 'Read V20 records'}</button>
+          </div>
+        </section>
+        <section className="panel">
+          <h2>Open a raw pair</h2>
+          <p>Choose an uncompressed 6,144-byte .bin file containing the controller record followed by a single profile. Use a file from the same NG firmware revision.</p>
+          <div className="row"><PairFile label="Open V20 file" load={open} error={warn} disabled={!!hid || !!progress}/></div>
+        </section>
+      </div>
+      {error && <Notice kind="warn">{error}</Notice>}
+    </main>
+    {progress && <Modal title="Read V20 profiles" locked onClose={() => {}}><p role="status">{progress}</p></Modal>}
+  </>;
+}
+
+function PairEditor({ pair, close, back }: { pair: Pair; close: () => void; back: () => void }) {
+  const [history, update] = useState(() => draft(checkPair(pair.data)));
+  const [saved, mark] = useState(pair.data);
+  const [section, show] = useState(0);
+  const [axis, selectAxis] = useState(1);
+  const [sensor, selectSensor] = useState(1);
+  const [curve, selectCurve] = useState(1);
+  const [compare, choose] = useState<Pair>();
+  const [error, warn] = useState('');
+  const [discard, ask] = useState<'back' | 'home'>();
+  const { block } = history.present;
+  const original = pair.data;
+  const dirty = useMemo(() => saved.some((v, i) => block[i] !== v), [saved, block]);
+  const changes = useMemo(() => ngDifferences(block, original), [block, original]);
+  const group = useRef({ key: '', time: 0 });
+  const step: Step = apply => {
+    group.current.key = ''; update(apply);
+  };
+  const ed: Editable = {
+    block, original,
+    edit(mutate, _confidence, key) {
+      try {
+        const next = block.slice();
+        mutate(next); checkPair(next);
+        const time = performance.now();
+        const merge = !!key && key === group.current.key && time - group.current.time < 600;
+        update(h => push(h, { block: next }, merge));
+        group.current = { key: key ?? '', time }; warn('');
+      } catch (e) { warn(messageOf(e)); }
+    },
+  };
+  const save = () => {
+    download(slug(pair.name.replace(/\.bin$/i, '')) + '-v20.bin', block);
+    mark(block); ask(undefined);
+  };
+  useEditorKeys({ guard: dirty, save, step, busy: !!discard });
+  const exit = (where: 'back' | 'home') => dirty ? ask(where) : where === 'back' ? back() : close();
+  return <>
+    <header className="workspace-bar">
+      <button className="icon-btn" aria-label="Back to home" onClick={() => exit('home')}><ArrowLeft/></button>
+      <h1>V20 profiles</h1>
+      <HistoryButtons history={history} step={step}/>
+      <button className="btn primary" onClick={save}><Download/>Export<span className="optional"> .bin</span></button>
+    </header>
+    <main className="work-page v20-page">
+      <div className="spread"><div><h2>{pair.name}</h2>
+        <small>6,144 bytes · {changes.length} changed{dirty ? ' · Unsaved' : ''}</small></div>
+        <button className="btn" onClick={() => exit('back')}>Open another pair</button>
+      </div>
+      <Notice>Offline V20 draft. These settings depend on the NG firmware revision. Keep a copy of the original pair before editing. Raw files have no verified file checksum.</Notice>
+      {error && <Notice kind="warn">{error}</Notice>}
+      <Sections names={['Axes', 'Curves', 'Buttons', 'Compare']} label="V20 tools" selected={section} select={show}/>
+      {section === 0 && <div className="cols">
+        <section className="panel">
+          <h2>Logical output</h2>
+          <NumberField label="Logical axis" min={1} max={32} value={axis} set={selectAxis}/>
+          <Settings ed={ed} fields={ngAxisFields(axis - 1)}/>
+          <div className="row"><button className="btn" onClick={() => selectSensor(ngBinding(axis - 1).read(block))}>Show bound axis</button></div>
+        </section>
+        <section className="panel">
+          <h2>Input processing</h2>
+          <NumberField label="Virtual axis" min={1} max={32} value={sensor} set={selectSensor}/>
+          <Settings ed={ed} fields={ngVirtualFields(block, sensor - 1)}/>
+        </section>
+      </div>}
+      {section === 1 && <section className="panel">
+        <h2>Response curve</h2>
+        <NumberField label="Curve" min={1} max={8} value={curve} set={selectCurve}/>
+        <p className="dim">Stored gains at ten points along the axis. Changing a curve affects every input assigned to it.</p>
+        <Settings ed={ed} fields={range(10).map(i => setting((i + 1) * 10 + '% travel', ngCurve(curve - 1) + i, 0, 8))}/>
+      </section>}
+      {section === 2 && <Lines ed={ed}/>}
+      {section === 3 && <section className="panel">
+        <div className="spread"><h2>Compare with {compare?.name ?? 'the original'}</h2>
+          <div className="row"><PairFile label="Compare file" load={p => { choose(p); warn(''); }} error={warn}/>
+            {compare && <button className="btn" onClick={() => choose(undefined)}>Use original</button>}</div>
+        </div>
+        <Differences data={block} baseline={compare?.data ?? original}/>
+      </section>}
+    </main>
+    {discard && <Modal title="Unsaved V20 changes" onClose={() => ask(undefined)}>
+      <p>Export your draft to keep these edits.</p>
+      <div className="actions"><button className="btn" onClick={() => ask(undefined)}>Keep editing</button>
+        <button className="btn risky" onClick={discard === 'home' ? close : back}>Discard and close</button>
+        <button className="btn primary" onClick={save}>Export .bin</button></div>
+    </Modal>}
+  </>;
+}
+
+function Lines({ ed }: { ed: Editable }) {
+  const [line, select] = useState(0);
+  const at = ngOutput(line), kind = outputAt(ed.block, at);
+  const advanced = ngAdvanced.read(ed.block);
+  return <div className="cols">
+    <section className="panel">
+      <h2>Button records</h2>
+      <Settings ed={ed} fields={[ngAdvanced]}/>
+      <p className="dim">Contact and layer values are the original three-byte records. Choose a logical line to edit its two-byte output.</p>
+      <div className="ng-lines" role="group" aria-label="Logical lines">
+        {range(128).map(i => {
+          const row = ngLine(ed.block, i);
+          return <button key={i} aria-pressed={line === i} onClick={() => select(i)}>
+            <b>{i + 1}</b><span>{row.name}<small>Contact {row.contact}{!!advanced && ' · Layer ' + row.layer}</small></span>
+            <code>{row.output}</code></button>;
+        })}
+      </div>
+    </section>
+    <section className="panel">
+      <h2>Logical line {line + 1}</h2>
+      <NumberField label="Line" value={line + 1} min={1} max={128} set={n => select(n - 1)}/>
+      <label className="field">Output<select aria-label="Output" value={kind} onChange={e => {
+        const value = e.target.value as Output;
+        ed.edit(b => setOutputAt(b, at, value));
+      }}>
+        {kind === 'unknown' && <option value="unknown">Stored value</option>}
+        {Object.entries(outputLabels).map(([value, text]) => <option key={value} value={value}>{text}</option>)}
+      </select></label>
+      <Settings ed={ed} fields={outputFieldsAt(ed.block, at)}/>
+    </section>
+  </div>;
+}
+
+function Differences({ data, baseline }: { data: Uint8Array; baseline: Uint8Array }) {
+  const changes = useMemo(() => ngDifferences(data, baseline), [data, baseline]);
+  const [count, setCount] = useState(50);
+  if (!changes.length) return <p>Both records match byte for byte.</p>;
+  return <>
+    <p>{changes.length} changed bytes. Addresses are relative to each record.</p>
+    <div className="ng-changes">
+      {changes.slice(0, count).map(i => <div key={i}><span>{i < NG_RECORD ? 'Controller' : 'Profile'}</span>
+        <code>0x{hexId(i % NG_RECORD, 3)}</code><code>{hex([baseline[i]])} → {hex([data[i]])}</code></div>)}
+    </div>
+    {changes.length > count && <button className="btn" onClick={() => setCount(n => n + 50)}>Show 50 more</button>}
+  </>;
+}

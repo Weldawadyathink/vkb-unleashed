@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { AlertTriangle, CheckCircle2, FileUp, Info, X } from 'lucide-react';
-import { readProfile } from '../core/block';
+import { isPairFile, readProfile } from '../core/block';
 
 export const REPO = 'https://github.com/Weldawadyathink/vkb-unleashed';
 export const DOWNLOADS = 'https://vkbsimcontrollers.com/pages/downloads';
@@ -34,9 +34,9 @@ export function Notice({ children, kind = 'info' }: { children: ReactNode; kind?
   return <div className={'notice ' + kind} role={kind === 'warn' ? 'alert' : 'status'}><Icon size={18}/><div>{children}</div></div>;
 }
 
-export function ProfileFile({ label, load, macro, disabled, onError, className = 'btn' }: {
+export function ProfileFile({ label, load, macro, v20, disabled, onError, className = 'btn' }: {
   label: ReactNode; load: (name: string, block: Uint8Array) => void;
-  macro?: (file: File) => void; disabled?: boolean; onError: (message: string) => void; className?: string;
+  macro?: (file: File) => void; v20?: (file: File) => void; disabled?: boolean; onError: (message: string) => void; className?: string;
 }) {
   const ref = useRef<HTMLInputElement>(null);
   const [reading, setReading] = useState(false);
@@ -47,6 +47,7 @@ export function ProfileFile({ label, load, macro, disabled, onError, className =
     <input type="file" hidden ref={ref} accept={macro ? '.cfg,.bin,.mcr' : '.cfg,.bin'} aria-label="Choose profile file" onChange={async e => {
       const file = e.currentTarget.files?.[0]; e.currentTarget.value = '';
       if (!file) return;
+      if (v20 && isPairFile(file)) { v20(file); return; }
       if (macro && /\.mcr$/i.test(file.name)) { macro(file); return; }
       setReading(true);
       try { load(file.name, await readProfile(file)); }

@@ -8,7 +8,7 @@
 | XT | 2,048 | The above plus a second axis bank, assignable curves, 4 hat records, 7 mouse positions, Boolean logic, trimmer sources and lighting |
 | XT2 | 4,096 | Also includes extended button records, the advanced mapping layer and, on compatible throttles, detents |
 
-Availability depends on firmware and connected modules. Classic and XT device writes are **experimental**. A preserved field may be ignored or have a different meaning on old firmware. Keep the original profile and verify your inputs after every change. Alternate onboard slots, device section masks and automatic game switching require XT2. A V20 configuration uses two different records. It cannot be opened as one of the formats above.
+Availability depends on firmware and connected modules. Classic and XT device writes are **experimental**. A preserved field may be ignored or have a different meaning on old firmware. Keep the original profile and verify your inputs after every change. Alternate onboard slots, device section masks and automatic game switching require XT2. The [V20 tool](V20.md) reads two separate records and edits raw pairs offline. It has no hardware write action.
 
 ## What is checked
 

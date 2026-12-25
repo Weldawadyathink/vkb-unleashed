@@ -2,6 +2,9 @@
 import { concat, crc32Stm32, fromHex, rc4 } from './bytes';
 
 export const BLOCK_SIZE = 0x1000;
+export const NG_RECORD = 0xc00;
+export const NG_PAIR = NG_RECORD * 2;
+export const isPairFile = (file: File) => file.size === NG_PAIR && /\.bin$/i.test(file.name);
 export const XT_SIZE = 0x800;
 export const CLASSIC_SIZE = 0x400;
 export const profileSizes = [BLOCK_SIZE, XT_SIZE, CLASSIC_SIZE] as const;
@@ -18,7 +21,7 @@ export function descriptorSize(value: string) {
   if (generation.startsWith('XT2')) return BLOCK_SIZE;
   if (generation.startsWith('XT')) return XT_SIZE;
   if (generation === 'CLASSIC') return CLASSIC_SIZE;
-  if (generation.startsWith('V20')) return 0xc00;
+  if (generation.startsWith('V20')) return NG_RECORD;
 }
 
 /** 16-byte constant behind the .cfg cipher; bytes 7..10 are replaced by the file's CRC word. */

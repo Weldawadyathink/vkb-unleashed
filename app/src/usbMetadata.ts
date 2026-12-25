@@ -2,7 +2,7 @@ import { firmwareWord, formatName } from './core/block';
 import { buttonNames, capabilities, infoIndices, utf16String, type DeviceStrings, type StringGroup } from './core/metadata';
 import { MockStick } from './core/mock';
 import { bounded, isController, VKB_VENDOR_ID, WebHidTransport } from './core/webhid';
-import { exclusive, type Session } from './session';
+import { exclusive, usbLock, type Session } from './session';
 
 // WebUSB is optional. Only standard, device-recipient USB string descriptor reads are issued.
 interface DescriptorDevice {
@@ -76,31 +76,45 @@ function demoStrings(device: MockStick, name: string, mode: StringGroup): Device
   return { version: firmwareWord(device.flash), values };
 }
 
-export async function readMetadata(s: Session, mode: StringGroup) {
-  const t = s.transport;
-  if (!t || s.productId === undefined || !s.unit) throw new Error('Connect the controller first.');
-  const pid = s.productId;
+// Ask for the USB grant during the click, before waiting on a lock. The
+// returned operation validates the HID handle again inside the lock.
+async function prepareStrings(t: WebHidTransport, mode: StringGroup) {
+  const pid = t.productId;
   const desktop = globalThis.window?.unleashed?.usbStrings;
-  const browser = !desktop && !(t instanceof MockStick) ? webUsb() : undefined;
-  // A chooser needs transient activation. Request permission before waiting for the USB lock.
+  const browser = !desktop ? webUsb() : undefined;
   const picked = browser ? await browser.requestDevice({ filters: [{ vendorId: VKB_VENDOR_ID, productId: pid }] }).catch(e => {
     if (e?.name === 'NotFoundError') throw new Error('No USB device selected. Your HID session is still open.');
     throw e;
   }) : undefined;
-  return exclusive(s, async () => {
+  return async () => {
+    if (!t.connected || t.productId !== pid) throw new Error('The controller has changed. Reconnect and try again.');
+    const same = (await bounded(navigator.hid.getDevices())).filter(d => isController(d) && d.productId === pid);
+    if (same.length !== 1 || same[0] !== t.device) throw new Error('Connect just one controller of this model to read its labels.');
     let data: DeviceStrings;
-    if (t instanceof MockStick) data = demoStrings(t, s.name, mode);
-    else {
-      if (!(t instanceof WebHidTransport) || !t.connected || t.productId !== pid || s.transport !== t)
-        throw new Error('The controller has changed. Reconnect and try again.');
-      const same = (await bounded(navigator.hid.getDevices())).filter(d => isController(d) && d.productId === pid);
-      if (same.length !== 1 || same[0] !== t.device) throw new Error('Connect just one controller of this model to read its labels.');
-      if (desktop) data = await desktop(pid, mode);
-      else if (browser && picked) data = await browserStrings(browser, picked, pid, mode);
-      else throw new Error('This browser cannot read indexed USB strings. Use the desktop app.');
-      if (!t.connected || s.transport !== t || data.version && data.version !== firmwareWord(s.original))
-        throw new Error('The USB metadata does not match the connected controller.');
-    }
+    if (desktop) data = await desktop(pid, mode);
+    else if (browser && picked) data = await browserStrings(browser, picked, pid, mode);
+    else throw new Error('This browser cannot read indexed USB strings. Use the desktop app.');
+    if (!t.connected) throw new Error('The USB metadata does not match the connected controller.');
+    return data;
+  };
+}
+
+/** Identify the generation before reading either of the two NG records. */
+export async function readGeneration(t: WebHidTransport) {
+  return capabilities(await usbLock(await prepareStrings(t, 'info')));
+}
+
+export async function readMetadata(s: Session, mode: StringGroup) {
+  const t = s.transport;
+  if (!t || s.productId === undefined || !s.unit) throw new Error('Connect the controller first.');
+  if (!(t instanceof MockStick) && (!(t instanceof WebHidTransport) || t.productId !== s.productId))
+    throw new Error('The controller has changed. Reconnect and try again.');
+  const read = t instanceof MockStick ? () => demoStrings(t, s.name, mode) : await prepareStrings(t, mode);
+  return exclusive(s, async () => {
+    if (s.transport !== t) throw new Error('The controller has changed. Reconnect and try again.');
+    const data = await read();
+    if (s.transport !== t || data.version && data.version !== firmwareWord(s.original))
+      throw new Error('The USB metadata does not match the connected controller.');
     if (mode === 'info') s.capability = capabilities(data);
     else s.labels = buttonNames(data);
   });

@@ -60,6 +60,7 @@ export interface HomeProps {
   file: (name: string, block: Uint8Array) => void;
   library: () => void;
   macros: (file?: File) => void;
+  v20: (file?: File) => void;
   help: () => void;
   tester: () => void;
   recovery: () => void;
@@ -68,7 +69,7 @@ export interface HomeProps {
   busy: string;
 }
 
-export function Home({ children, connect, demo, file, library, macros, help, recovery, tester, busy, error, setError }: HomeProps) {
+export function Home({ children, connect, demo, file, library, macros, v20, help, recovery, tester, busy, error, setError }: HomeProps) {
   const [devices, setDevices] = useState<HIDDevice[]>([]);
   const [choose, showDemos] = useState(false);
   const [format, selectFormat] = useState<ProfileSize>(BLOCK_SIZE);
@@ -130,7 +131,7 @@ export function Home({ children, connect, demo, file, library, macros, help, rec
       </section>}
       <div className="home-tools">
         <ProfileFile className="tool-action" label={<><span><b>Open a profile</b><small>Edit .cfg and .bin files</small></span><ChevronRight/></>}
-          load={file} macro={macros} disabled={!!busy} onError={setError}/>
+          load={file} macro={macros} v20={v20} disabled={!!busy} onError={setError}/>
         <button className="tool-action" onClick={library} disabled={!!busy}>
           <FolderOpen/><span><b>Profile library</b><small>Profiles and backups</small></span><ChevronRight/>
         </button>
@@ -155,6 +156,9 @@ export function Home({ children, connect, demo, file, library, macros, help, rec
         aria-pressed={format === size} onClick={() => { selectFormat(size); showFormats(false); }}>
         {formatName(size)} · {size} bytes<span>{size === BLOCK_SIZE ? 'Default' : 'Experimental'}</span>
       </button>)}
+      <button className="btn format-choice" onClick={() => { showFormats(false); v20(); }}>
+        V20 · 2 × 3072 bytes<span>Open tool</span>
+      </button>
       <p className="dim">The app checks the size and checksum before opening the editor. Profiles opened from disk are detected automatically.</p>
     </Modal>}
     {choose && <Modal wide title="Choose a demo controller" onClose={() => showDemos(false)}>

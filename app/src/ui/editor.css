@@ -285,3 +285,14 @@ dialog:has(.tune-rows) { scroll-padding-block: 72px; }
 .calibration-guide { display: grid; gap: 8px; background: #132b30; border: 1px solid #23514f; padding: 14px 16px; border-radius: 10px; }
 .calibration-guide strong { color: var(--accent); }
 .calibration-guide p { margin: 0; font-size: 13px; color: var(--fg-dim); }
+
+.v20-page { max-width: 1240px; overflow-wrap: anywhere; }
+.v20-page > .seg button { white-space: nowrap; }
+.v20-page > .seg, .v20-page > .cols { margin-bottom: 20px; }
+.v20-page .panel > .row, .v20-page .panel > .field { margin-block: 14px; }
+.ng-lines, .ng-changes { margin: 16px 0; max-height: 54vh; overflow-y: auto; }
+.ng-lines button { display: grid; grid-template-columns: 28px 1fr auto; gap: 10px; text-align: left; width: 100%; padding: 10px; border-top: 1px solid var(--line); }
+.ng-lines button[aria-pressed="true"] { color: var(--accent); background: #16302f; }
+.ng-lines button:hover { background: var(--bg-3); }
+.ng-lines small { display: block; font: 11px/1.6 var(--mono); margin-top: 4px; color: var(--fg-faint); }
+.ng-changes > div { padding: 6px 10px; display: grid; grid-template-columns: minmax(90px, 160px) 70px 1fr; gap: 5px; border-top: 1px solid var(--line); }

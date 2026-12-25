@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { readProfile } from './core/block';
+import { isPairFile, readProfile } from './core/block';
 import { pickController, WebHidTransport } from './core/webhid';
 import { demoKey, type DemoKey } from './core/demoCatalog';
 import type { MacroSource } from './ui/useMacroDraft';
@@ -15,6 +15,7 @@ export type { Editor, Page } from './Workspace';
 const Library = lazy(() => import('./ui/Profiles').then(m => ({ default: m.Library })));
 const MacroHome = lazy(() => import('./ui/MacroHome').then(m => ({ default: m.MacroHome })));
 const TesterHome = lazy(() => import('./ui/Tester').then(m => ({ default: m.TesterHome })));
+const V20 = lazy(() => import('./ui/V20').then(m => ({ default: m.V20 })));
 const Recovery = lazy(() => import('./ui/Firmware').then(m => ({ default: m.FirmwareRecovery })));
 
 type Opened = OpenWorkspace & { Workspace: typeof import('./Workspace').Workspace };
@@ -28,7 +29,8 @@ export function App() {
   const report = useCallback((id: number, status: WorkspaceStatus) => {
     setEntries(list => list.map(entry => entry.id === id ? { ...entry, ...status } : entry));
   }, []);
-  const [modal, show] = useState<'library' | 'help' | 'recovery' | 'tester' | 'macros' | null>(null);
+  const [modal, show] = useState<'library' | 'help' | 'recovery' | 'tester' | 'macros' | 'v20' | null>(null);
+  const [pair, setPair] = useState<{ name: string; data: Uint8Array }>();
   const [macro, setMacro] = useState<MacroSource>();
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
@@ -72,6 +74,16 @@ export function App() {
     finally { setBusy(''); starting.current = false; }
   }
 
+  const v20 = async (file?: File) => {
+    if (starting.current) return;
+    starting.current = true;
+    setError(''); setBusy('Opening V20 profiles…');
+    try {
+      setPair(file ? await (await import('./core/v20')).openPair(file) : undefined);
+      show('v20'); window.scrollTo(0, 0);
+    } catch (err) { setError(messageOf(err)); }
+    finally { setBusy(''); starting.current = false; }
+  };
   const macros = async (file?: File) => {
     if (starting.current) return;
     starting.current = true;
@@ -97,6 +109,7 @@ export function App() {
       prevent(e);
       if (current !== undefined || modal || document.querySelector('dialog[open]') || !e.dataTransfer?.files.length) return;
       const f = e.dataTransfer.files[0];
+      if (isPairFile(f)) { void v20(f); return; }
       if (/\.mcr$/i.test(f.name)) { void macros(f); return; }
       void start(() => readProfile(f), (tools, bytes) => tools.openFile(f.name, bytes), 'Opening profile…');
     };
@@ -104,7 +117,7 @@ export function App() {
     return () => { window.removeEventListener('dragover', prevent); window.removeEventListener('drop', dropped); };
   }, [current, entries, modal]);
 
-  const close = () => { show(null); setMacro(undefined); };
+  const close = () => { show(null); setMacro(undefined); setPair(undefined); };
   const attention = entries.some(e => e.id !== current && (e.attention || e.gone));
   return <>
     {entries.map(({ id, session, Workspace }) => <Workspace key={id} id={id} initial={session}
@@ -116,15 +129,18 @@ export function App() {
       <p className="dim">Open controllers stay connected. Each workspace keeps its own edits and game rules. Switching stops live links and monitoring.</p>
       <div className="actions"><button className="btn primary" onClick={() => resume()}>Open another</button></div>
     </Modal>}
+    {modal === 'v20' && <ToolBoundary close={close}><Suspense fallback={<p role="status">Opening V20 profiles…</p>}>
+      <V20 initial={pair} close={close}/>
+    </Suspense></ToolBoundary>}
     {modal === 'macros' && <ToolBoundary close={close}><Suspense fallback={<p role="status">Opening macro editor…</p>}>
       <MacroHome initial={macro} close={close}/>
     </Suspense></ToolBoundary>}
     {modal === 'tester' && <ToolBoundary close={close}><Suspense fallback={<p role="status">Opening controller tester…</p>}>
       <TesterHome close={close}/>
     </Suspense></ToolBoundary>}
-    {current === undefined && modal !== 'tester' && modal !== 'macros' &&
+    {current === undefined && modal !== 'tester' && modal !== 'macros' && modal !== 'v20' &&
       <Home connect={(device, size) => start(() => device ? Promise.resolve(device) : pickController(),
-        (tools, picked) => picked ? tools.connectDevice(picked, size) : null, 'Reading device…')} demo={demo} file={file} macros={macros}
+        (tools, picked) => picked ? tools.connectDevice(picked, size) : null, 'Reading device…')} demo={demo} file={file} macros={macros} v20={v20}
         tester={() => { show('tester'); window.scrollTo(0, 0); }}
         library={() => show('library')} recovery={() => show('recovery')} help={() => show('help')} busy={busy} error={error} setError={setError}>
         <WorkspaceList entries={entries} resume={resume} busy={!!busy}/>

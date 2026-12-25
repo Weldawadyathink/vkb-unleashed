@@ -152,7 +152,7 @@ Wire byte is `cmd | 0xC0` for reads and `cmd | 0x80` for writes.
 |---|---|---|---|---|---|---|---|
 | `0x0B` | `0xCB` | read | `0x78` | 0 | `READ_CPUID`: token at payload bytes `0x58` to `0x67` | Token unwrapped with RC4. A second RC4 pass over the `0x80`-byte reply buffer, keyed with the token (15 bytes), has no determined purpose | `ReadCPUID`, via `ReadCPUID_N_times` (`0x00410DA8`) |
 | `0x02` / `0x03` | `0xC2` / `0xC3` | read | `SIZE_OF_PAR` (§4) | 0 | Parameter block, flash / RAM copy | RC4-decrypt in place, token bytes 0 to 14, unless V20; CRC-32 check on XT2 | `ReadParam`, from `btnReadParamClick` |
-| `0x02` | `0xC2` | read | `0xC00` | not determined | V20 only: the profile record, always the `EEPROM` code; skipped when bit `0x10` of the profile value is set | none | `btnReadParamClick` |
+| `0x02` | `0xC2` | read | `0xC00` | `(profile + 1) * 0xC00` | [V20](V20.md) only: the profile record, always the `EEPROM` code; skipped when bit `0x10` of the profile value is set | none | `btnReadParamClick` |
 | `0x24` / `0x25` | `0xA4` / `0xA5` | write | `SIZE_OF_PAR` | 0 | Parameter block | RC4-encrypt unless V20; status read after 60 ms | `WriteParam` (`0x0041015C`) |
 | `0x24` / `0x25` | `0xA4` / `0xA5` | write | `0xC00` | `profile * 0xC00 + SIZE_OF_PAR` | V20 only: the profile record | RC4 only if the encode flag is set, which it is not for V20; status read after 20 ms | `WriteParam` |
 | `0x06` | `0xC6` | read | `0x400` | 0 | Macros | RC4-decrypt if the encode flag is set | `btnGetMacrosClick` (`0x0041FEF0`) |
@@ -477,8 +477,7 @@ The guide in `TForm44N` combines device masks from the active bindings. The inst
   of `0x19` argument `0x21`.
 - The purpose of long command `0x0D`, the exact layout of the `0x28` record, what the `0x30`
   database holds, and which earlier bootloader generations use the same [firmware transfer](FIRMWARE.md).
-- The use of the nibbles kept from report `0x0C`. The address of the V20 profile-record read (the write address is
-  `profile * 0xC00 + SIZE_OF_PAR`), and why `ReadCPUID` runs a second RC4 pass over the reply
+- The use of the nibbles kept from report `0x0C` and why `ReadCPUID` runs a second RC4 pass over the reply
   buffer.
 - What `0x00F081DE` (set to `0x67` beside the command table, `0x74` under a feature bit in
   `btnReadParamClick`) and `0x00F089A9` are, and where the string `0x00F089C9` that sets the

@@ -1,4 +1,5 @@
 // Bundled only for Playwright's addInitScript. Exercises the actual WebHID branch without USB access.
+import { V20Peer } from './v20Peer';
 import { setupReceiver, setupSource } from '../src/core/zlink';
 import { MockStick } from '../src/core/mock';
 import { VirtualLoader } from '../src/core/virtualLoader';
@@ -16,6 +17,7 @@ source.token[0] ^= 2;
 const boot = new VirtualLoader(stick.token);
 let connected: Device[] = [], next: Device | undefined;
 let cancelled = false;
+let pair: V20Peer | undefined;
 const report = (reportId: number, reportCount: number) => ({ reportId, items: [{ reportSize: 8, reportCount }] });
 const inputs = [{ reportId: 1, items: [
   { reportSize: 16, reportCount: 8, usages: Array.from({ length: 8 }, (_, i) => 0x10030 + i), logicalMinimum: 0, logicalMaximum: 4095 },
@@ -50,7 +52,9 @@ class Device extends EventTarget {
     if (!this.opened || id !== expected) throw new Error('Wrong report or device closed.');
   }
   async sendFeatureReport(id: number, bytes: Uint8Array) {
-    this.check(id); await this.peer.send(bytes);
+    this.check(id);
+    if (pair && this.peer === stick) return pair.send(bytes);
+    await this.peer.send(bytes);
     if (this.peer === stick && bytes[0] === 165 && bytes[1] === 90 && bytes[2] === 85) {
       disconnect(normal); connect(loader);
     }
@@ -67,7 +71,7 @@ class Device extends EventTarget {
   }
   async receiveFeatureReport(id: number) {
     this.check(id);
-    const b = await this.peer.receive();
+    const b = pair && this.peer === stick ? await pair.receive() : await this.peer.receive();
     const buffer = new Uint8Array(b.length + 5);
     buffer[2] = id; buffer.set(b, 3);
     return new DataView(buffer.buffer, 2, b.length + 1);
@@ -98,6 +102,8 @@ Object.defineProperty(navigator, 'hid', { configurable: true, value: Object.assi
   },
 }) });
 Object.assign(window, { usbTest: {
+  v20: () => { pair = new V20Peer(); },
+  v20Status: () => ({ open: normal.opened, writes: stick.writes, reads: pair?.reads, selectors: pair?.selected, commands: stick.commands }),
   disconnect: () => disconnect(normal), reconnect: () => connect(normal),
   other: () => { connect(second); next = second; },
   busSetup: () => {
@@ -150,9 +156,9 @@ const descriptors = {
     reads.push(n);
     if (stringMode === 'fail') throw new Error('USB string read interrupted');
     if (!n) return { status: 'ok', data: view(Uint8Array.of(4, 3, 9, 4)) };
-    let mask = 1;
+    let mask = pair ? 5 : 1;
     for (const slot of stick.slots.keys()) mask |= 1 << slot;
-    const values: Record<number, string> = { 7: stringMode === 'unlinked' ? 'Other' : 'T-Link', 8: 'NJoy32', 10: '*2', 12: stick.flash.length === 4096 ? 'XT2' : stick.flash.length === 2048 ? 'XT' : 'Classic', 15: stringMode === 'multi' ? 'MD+' : 'MD-', 19: '#01' + mask.toString(16).padStart(2, '0'), 20: '00000190Cruise',
+    const values: Record<number, string> = { 7: stringMode === 'unlinked' ? 'Other' : 'T-Link', 8: 'NJoy32', 10: '*2', 12: pair ? 'V20 Test' : stick.flash.length === 4096 ? 'XT2' : stick.flash.length === 2048 ? 'XT' : 'Classic', 15: stringMode === 'multi' ? 'MD+' : 'MD-', 19: '#01' + mask.toString(16).padStart(2, '0'), 20: '00000190Cruise',
       101: 'B#10 Fire missiles', 104: 'B#57 Engine start', 105: 'Unknown', 106: 'B#128 ' + 'X'.repeat(90) };
     if (stringMode === 'empty' || !values[n]) return { status: 'stall' };
     const data = [2 + 2 * values[n].length, 3];
