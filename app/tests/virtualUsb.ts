@@ -96,6 +96,7 @@ Object.defineProperty(navigator, 'hid', { configurable: true, value: Object.assi
 Object.assign(window, { usbTest: {
   disconnect: () => disconnect(normal), reconnect: () => connect(normal),
   other: () => { connect(second); next = second; },
+  tap: (line: number) => { stick.held.add(line); stick.report(); stick.held.delete(line); stick.report(); },
   trigger: (state: boolean) => { if (state) stick.held.add(10); else stick.held.delete(10); stick.report(); },
   press: (state: boolean) => { if (state) source.held.add(10); else source.held.delete(10); source.report(); },
   encoder: (up: boolean) => normal.dispatchEvent(event('inputreport', {

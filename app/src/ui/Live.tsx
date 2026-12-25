@@ -18,7 +18,7 @@ export function Live({ ed, session }: { ed: Editor; session: Session }) {
   const [reset, setReset] = useState(0);
   const [paused, pause] = useState(false);
   const [, redraw] = useState(0);
-  const state = useLive(paused ? null : session, reset, true);
+  const state = useLive(paused ? null : session, reset, 'detailed');
   const [snapshot, freeze] = useState<LiveState | null>(null);
   const live = paused ? snapshot : state;
   const monitor = live?.monitor;

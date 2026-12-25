@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CAPTURE_LIMIT, inspectValue, parseInput, ReportMonitor, serviceReport } from './input';
+import { CAPTURE_LIMIT, inspectValue, parseInput, ReportMonitor, sameEditorReport, serviceReport } from './input';
 import { MockStick } from './mock';
 
 const packet = () => {
@@ -114,4 +114,17 @@ describe('input monitor', () => {
     expect(m.reports).toEqual(n);
     await stick.close();
   });
+});
+
+it('can skip axis-only jitter in the button editor without hiding changed button or logic reports', () => {
+  const last = packet(), now = last.slice();
+  expect(sameEditorReport(1, undefined, now, true)).toBe(false);
+  expect(sameEditorReport(1, last, now.subarray(0, 62), true)).toBe(false);
+  for (let n = 0; n < now.length; n++) {
+    now[n] ^= 1;
+    expect(sameEditorReport(1, last, now, true)).toBe(n < 16);
+    expect(sameEditorReport(12, last, now, true)).toBe(false);
+    expect(sameEditorReport(1, last, now, false)).toBe(false);
+    now[n] ^= 1;
+  }
 });

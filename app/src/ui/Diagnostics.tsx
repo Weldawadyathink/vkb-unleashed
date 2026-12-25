@@ -40,7 +40,7 @@ export function HidView({ device }: { device: HIDDevice }) {
 }
 
 function Bus({ session, actions }: { session: Session; actions: DeviceActions }) {
-  const live = useLive(session, 0, true);
+  const live = useLive(session, 0, 'detailed');
   const stats = live?.monitor.service.bus;
   const [requested, setRequested] = useState(false);
   const sensors = live?.monitor.service.sensors;

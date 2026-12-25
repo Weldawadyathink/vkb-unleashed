@@ -12,10 +12,12 @@ import { Settings } from './Settings';
 import { KeyboardCapture } from './KeyboardCapture';
 import { Modal, Notice, Numeric, Toggle } from './shared';
 import { CLASSIC_SIZE } from '../core/block';
+import { ButtonGroup } from './ButtonGroup';
 import { Logic } from './Logic';
 
 export function Buttons({ ed, live }: { ed: Editor; live: LiveState | null }) {
   const [logic, showLogic] = useState(false);
+  const [group, editGroup] = useState(false);
   const [line, select] = useState(ed.index ?? 0);
   const [filter, setFilter] = useState(ed.index === undefined ? 'mapped' : 'all');
   const [query, search] = useState('');
@@ -53,8 +55,13 @@ export function Buttons({ ed, live }: { ed: Editor; live: LiveState | null }) {
         <button className={!logic ? 'on' : ''} onClick={() => showLogic(false)}>Assignments</button>
         {block.length !== CLASSIC_SIZE && <button className={logic ? 'on' : ''} onClick={() => showLogic(true)}>Boolean logic</button>}
       </div>
-      {live && !logic && <Toggle label="Select what I press" checked={follow} set={setFollow}/>}
+      {!logic && <div className="row">
+        {live && <Toggle label="Select what I press" checked={follow} set={setFollow}/>}
+        <button className="btn" onClick={() => editGroup(true)}><Copy/>Edit range</button>
+      </div>}
     </div>
+    {group && <ButtonGroup ed={ed} live={live} line={line} close={() => editGroup(false)}
+      select={n => { select(n); search(''); setFilter('changes'); }}/>}
     {logic ? <Logic ed={ed} live={live}/> : <div className="mapping-layout">
       <section className="panel line-browser">
         <div className="line-filters">

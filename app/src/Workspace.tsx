@@ -274,7 +274,7 @@ export function Workspace({ initial, leave }: { initial: Session; leave: () => v
 function PageView({ page, ed, session, actions, changed }: {
   page: Page; ed: Editor; session: Session; actions: DeviceActions; changed: boolean;
 }) {
-  const live = useLive(['stick', 'axes', 'buttons', 'leds'].includes(page) ? session : null);
+  const live = useLive(['stick', 'axes', 'buttons', 'leds'].includes(page) ? session : null, 0, page === 'buttons' ? 'buttons' : 'editor');
   switch (page) {
     case 'stick': return chartFits(ed.controls) && ed.index !== 1 ? <Chart ed={ed} session={session} live={live}/>
       : <ControlMap ed={ed} session={session} actions={actions} live={live}

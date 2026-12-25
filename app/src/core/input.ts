@@ -34,6 +34,14 @@ export function parseAfter(data: Uint8Array) {
   return bits(data, 0);
 }
 
+/** The button table never displays axis values. Ignore axis noise there, while
+ * still feeding every contact transition to the monitor between UI frames. */
+export function sameEditorReport(id: number, previous: Uint8Array | undefined, data: Uint8Array, buttonsOnly: boolean) {
+  if (!previous || previous.length !== data.length) return false;
+  for (let i = buttonsOnly && id === 1 ? 16 : 0; i < data.length; i++) if (previous[i] !== data[i]) return false;
+  return true;
+}
+
 export function parseInput(data: Uint8Array, reports: number, after: Uint8Array | null = null) {
   if (data.length < 32) throw new Error('Incomplete joystick report.');
   const tail = data.length >= 63 && data[0x2e] === 0xa5;

@@ -1,0 +1,24 @@
+# Button assignments
+
+Open **Buttons → Assignments**. A line's physical function tells the firmware how to interpret the contact. Its logical output controls what the computer receives when the logical line becomes active. A shift, encoder, Boolean record or other function can activate a different line. Check the destination before changing an output.
+
+Select a control on the map or choose **Select what I press**. A controller must supply physical button data for press selection. The list also accepts a name, line number or output as a filter. **All 128** includes spare lines. **Edited** compares your draft with the last device read or opened file.
+
+## Edit several lines
+
+Choose **Edit range**. Enter the first and last line, including both endpoints. Check the preview and choose **Apply to draft**. One undo restores the entire batch. USB writes still need a separate review.
+
+* **Number buttons in order** sets sequential joystick buttons. Button 128 requires Auto on line 128. **Use automatic outputs** sends each line's own number.
+* **Repeat an output** takes one existing logical output and duplicates it across a range. An automatic output follows each new line number.
+* **Copy**, **Move** and **Swap** work on physical functions, logical outputs or both. Enter the first line of the destination. Copy and move use a snapshot so overlapping ranges are supported. Move disables the vacated lines. Swap requires disjoint ranges.
+* **Disable** sets the chosen functions or outputs to No function. **Restore original** replaces the selected layer from the baseline. Neither command affects the other layer unless you choose both.
+
+Physical operations keep both halves of an encoder or inline Boolean record together. A new encoder must start on an odd-numbered line. Existing references in shifts, encoders, logic and LED events keep their numbers. Recheck them after moving a range.
+
+## Number by pressing
+
+In the range dialog choose **Press in order**, choose a starting joystick button and select **Listen for presses**. Press the desired contacts one at a time. Repeated contacts are ignored. Each selected line is shown with the proposed button number. Remove an unwanted line to close the gap. **Stop listening** freezes the order for review.
+
+This tool uses rising edges from the physical input report. Buttons held before listening are ignored until released and pressed again. Special functions such as encoders are skipped. Physical functions and alternate Shift routes remain unchanged. Check the result in **Device report** and check the live outputs after writing.
+
+See [button records](BLOCK-BUTTONS.md), [macros](MACROS.md) and [profile backups](PROFILES.md).

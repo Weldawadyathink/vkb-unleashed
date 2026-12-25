@@ -131,7 +131,7 @@ export function Calibration({ session, actions, changed }: { session: Session; a
 }
 
 function Calibrating({ session, mask, answer }: { session: Session; mask: number; answer: (action: 'finish' | 'cancel') => void }) {
-  const live = useLive(session, 0, true);
+  const live = useLive(session, 0, 'detailed');
   const [complete, setComplete] = useState(false);
   const [cancel, setCancel] = useState(false);
   return <>
