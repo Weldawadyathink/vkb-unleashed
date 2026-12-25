@@ -68,7 +68,7 @@ or erases (do not send casually); **disruptive** restarts the stick or alters ca
 | `0x04` | value of `0x00F0819A` | Cancel calibration; sent only if the value is non-zero | `btnCANCELClbClick` (`0x004132CA`) | disruptive |
 | `0x11` | `0x00` | Read the eight error-level counters (reply bytes 4 to 11, passed to `Show_MaRS_ErrorLevel`) | `Timer8Timer` (`0x00424F24`) | benign |
 | `0x14` | 8-bit mask | Partial-write mask (non-V20); the write is aborted without an ack | `btnWriteParamClick` (`0x00410C01`) | disruptive |
-| `0x15` | axis mask | Partial calibration (non-V20); `0xFF` means "skip", exact meaning not determined | `PartialCalibr` (`0x00412FA8`), from `btnSTARTClbClick` via `TForm18` | disruptive |
+| `0x15` | axis mask | Partial calibration (non-V20). See the axis masks and firmware gates in §8 | `PartialCalibr` (`0x00412FA8`), from `btnSTARTClbClick` via `TForm18` | disruptive |
 | `0x16` | `0x05` | Enable error-statistics mode; needs flag `0x00F081C1` (firmware at least `0x182`) | `CMD_Error_STAT` (`0x0042A899`) | benign |
 | `0x17` | profile | Select profile; `profile & 0xF` on the write path, `profile & 7` on the read path | `btnWriteParamClick` (`0x0041096A`); `btnReadParamClick` (`0x00411503`; argument 0 at `0x00411D6B` when the profile was above 0) | benign |
 | `0x17` | `0x50 \| profile` | Switch the running profile on the fly | VKB-Link 0.8.2 `Set_Profile_N` at `0x00409598`, first radio button | disruptive |
@@ -459,6 +459,12 @@ it strictly before proceeding. The vendor checks the two-byte prefix alone.
 numbered profiles in defaults mode. `sCheckBox1Click` at `0x0047B874` updates the corresponding
 bit. The caller skips the mask command when calibration uses all eight bits. For defaults,
 zero has the destructive meaning "all", so never use an empty selection for a partial reset.
+
+### Extended calibration on newer XT2 controllers
+
+The later v0.94.52 utility checks for both XT2 and firmware at least `0x2214` in the selection dialog (`0x00481908`) and `PartialCalibr` (`0x004136D0`). In that case it offers sixteen axes and uses `ShortCMD_X` (`0x00412C88`) with the four-byte prefix `A5 15 mask_lo mask_hi` after the report ID. The all-selected mask `FFFF` skips this command. In the older eight-axis path the prefix remains `A5 5A 15 mask_lo`. The newer utility waits 30 ms after the mask and then sends start calibration. Zero does not start calibration.
+
+The guide in `TForm44N` combines device masks from the active bindings. The instructions in `0x004B8BEC`, `0x004B8DA8` and `0x004B8ED4` cover the MCG trigger, MCG mini-stick and SCG A1. [VKB Unleashed's guide](AXES.md) groups the stored bindings for display and keeps the user’s selection authoritative. The 16-bit command is based on static analysis and has only been exercised on simulated hardware.
 
 ## 9. Not determined
 

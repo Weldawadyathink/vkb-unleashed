@@ -1,4 +1,5 @@
 import { rc4 } from './bytes';
+import { BLOCK_SIZE, firmwareWord } from './block';
 import { FRAME, receiveFrame, sleep, type Transport } from './protocol';
 import { u16 } from './input';
 
@@ -10,7 +11,6 @@ const commands = {
 } as const;
 export type Short = keyof typeof commands;
 export function shortFrame(token: Uint8Array, name: Short, arg = 0) {
-  if (token.length !== 16) throw new Error('Missing controller identity.');
   if (!Object.hasOwn(commands, name) || !Number.isInteger(arg) || arg < 0 || arg > 255)
     throw new Error('Invalid controller command.');
   const valid = name === 'axes' || name === 'sections' ? arg > 0 && arg < 255 :
@@ -20,9 +20,26 @@ export function shortFrame(token: Uint8Array, name: Short, arg = 0) {
     name === 'profile' ? arg <= 7 || (arg >= 0x50 && arg <= 0x57) || (arg >= 0xa0 && arg <= 0xa7) :
     name === 'units' ? arg === 0 || arg === 0x10 || (arg >= 0x20 && arg <= 0x28) : arg === 0;
   if (!valid) throw new Error('Invalid parameter for ' + name + '.');
+  return controllerFrame(token, 0x5a, commands[name], arg);
+}
+
+/** VKBDevCfg 0.94.52 PartialCalibr uses a 16-bit selection for XT2 starting at 2.21.4.
+ * The all-sensors case always skips the selection command. */
+export const calibrationAxes = (b: Uint8Array) => b.length === BLOCK_SIZE && firmwareWord(b) >= 0x2214 ? 16 : 8;
+export const allSensors = (b: Uint8Array) => (1 << calibrationAxes(b)) - 1;
+export function calibrationSelection(block: Uint8Array, token: Uint8Array, mask: number) {
+  const full = allSensors(block);
+  if (!Number.isInteger(mask) || mask < 1 || mask > full) throw new Error('Select at least one available axis.');
+  if (mask === full) return;
+  if (full === 255) return shortFrame(token, 'axes', mask);
+  return controllerFrame(token, commands.axes, mask & 255, mask >>> 8);
+}
+
+function controllerFrame(token: Uint8Array, prefix: number, low: number, high: number) {
+  if (token.length !== 16) throw new Error('Missing controller identity.');
   // The offsets in the vendor buffer include the report ID, which WebHID supplies separately.
   const frame = new Uint8Array(FRAME);
-  frame.set([0xa5, 0x5a, commands[name], arg]);
+  frame.set([0xa5, prefix, low, high]);
   frame.set(token, 0x58 - 1);
   frame.set(rc4(frame.subarray(4, 124), frame.subarray(0, 4)), 4);
   return frame;

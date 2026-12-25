@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { invoke, virtualUsb } from './usbFixture';
 
 test('guided axis calibration holds the workspace, cancels and verifies a partial finish', async ({ page }) => {
   const errors: string[] = [];
@@ -45,4 +46,52 @@ test('inspect service statistics, active memory and unit inventory', async ({ pa
   await page.getByRole('button', { name: 'Check device', exact: true }).click();
   await page.getByRole('button', { name: 'Check now', exact: true }).click();
   await expect(page.getByText('The controller matches the last read.')).toBeVisible();
+});
+
+for (const width of [1440, 390]) test('Gunfighter calibration groups follow module bindings at ' + width, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 });
+  await page.goto('/?demo=gunfighter&tab=calibrate');
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  await button('MCG · module 1').click();
+  await expect(page.getByLabel('Axis 1', { exact: true })).not.toBeChecked();
+  await expect(page.getByLabel('Axis 3', { exact: true })).toBeChecked();
+  await expect(page.getByLabel('Axis 9', { exact: true })).toHaveCount(0);
+  await button('Select all').click();
+  await button('Start calibration').click();
+  const modal = page.getByRole('dialog');
+  await expect(modal).toContainText('middle, armed position');
+  await modal.getByRole('button', { name: 'Start calibration' }).click();
+  await expect(modal).toContainText('Lift the trigger to safe');
+  await page.screenshot({ path: 'test-results/cal-guide-' + width + '.png' });
+  await button('Next group').click();
+  await expect(modal).toContainText('extremes of X and Y');
+  await button('Previous').click();
+  expect(await modal.evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
+  await button('Cancel calibration').click();
+  await button('Cancel and check').click();
+  await expect(modal).toHaveCount(0);
+});
+
+test('WebHID calibrates only sensor 16 on a simulated 2.21.4 controller', async ({ page }) => {
+  await virtualUsb(page);
+  await page.goto('/?tab=calibrate');
+  await invoke(page, 'extendedAxes');
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  await button('Connect controller').click();
+  await button('Clear selection').click();
+  await page.getByLabel('Axis 16', { exact: true }).check();
+  await button('Start calibration').click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('Selected sensors 16');
+  await dialog.getByLabel(/understand the risks/).check();
+  const backup = page.waitForEvent('download');
+  await dialog.getByRole('button', { name: 'Start calibration' }).click();
+  expect((await backup).suggestedFilename()).toMatch(/\.cfg$/);
+  await page.getByRole('checkbox', { name: /full range/ }).check();
+  await button('Finish and read back').click();
+  await expect(page.getByRole('main').getByText(/Calibration ended. Check/)).toBeVisible({ timeout: 12000 });
+  const state = await invoke(page, 'state');
+  expect(state.commands.map((x: any) => [x.name, x.arg])).toEqual([['axes', 32768], ['start', 0], ['finish', 0]]);
+  await page.locator('.diff-list details summary').click();
+  await expect(page.locator('.diff-grid')).toContainText('0x696');
 });

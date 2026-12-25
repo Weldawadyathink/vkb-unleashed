@@ -1,5 +1,5 @@
 import { firmwareWord } from './core/block';
-import { parseUnits, sendShort, waitForReply } from './core/commands';
+import { allSensors, calibrationSelection, parseUnits, sendShort, waitForReply } from './core/commands';
 import { u16 } from './core/input';
 import { sleep } from './core/protocol';
 import { stecsInserts, stecsLayout } from './core/stecs';
@@ -45,7 +45,7 @@ export type CalibrateOptions = { mask: number; device: number };
 export async function calibrate(s: Session, opts: CalibrateOptions, perform: () => Promise<'finish' | 'cancel'>,
   progress: Progress, repick?: Repick) {
   const { mask, device } = opts;
-  if (!Number.isInteger(mask) || mask < 1 || mask > 255) throw new Error('Select at least one axis.');
+  if (!Number.isInteger(mask) || mask < 1 || mask > allSensors(s.original)) throw new Error('Select at least one axis.');
   if (!Number.isInteger(device) || device < 1 || device > 8) throw new Error('Invalid controller number.');
   return exclusive(s, async () => {
     const { stick, token, unit } = await preflight(s);
@@ -53,14 +53,21 @@ export async function calibrate(s: Session, opts: CalibrateOptions, perform: () 
     await backUp(s, 'Before calibration');
     const t = stick.transport;
     s.checked = { at: new Date(), how: 'check', ok: false };
-    if (mask !== 255) {
-      await sendShort(t, token, 'axes', mask);
-      if (t.pace) await sleep(10);
+    const selection = calibrationSelection(s.original, token, mask);
+    s.calibrationPending = true;
+    if (selection) {
+      await t.send(selection);
+      if (t.pace) await sleep(30);
     }
     await sendShort(t, token, 'start');
     let action: 'finish' | 'cancel';
     try { action = await perform(); }
-    catch (e) { await sendShort(t, token, 'cancel', device); throw e; }
+    catch (e) {
+      await sendShort(t, token, 'cancel', device);
+      const { block } = await readDevice(t, unit, { size: s.original.length });
+      if (sameConfig(block, s.original)) s.calibrationPending = false;
+      throw e;
+    }
     progress(action === 'finish' ? 'Completing calibration…' : 'Cancelling calibration…');
     if (action === 'finish') await sendShort(t, token, 'finish');
     else await sendShort(t, token, 'cancel', device);
@@ -69,6 +76,7 @@ export async function calibrate(s: Session, opts: CalibrateOptions, perform: () 
     const changed = !sameConfig(stored, s.original);
     if (action === 'cancel' && changed)
       throw new Error('The controller settings changed during cancellation. Compare with the backup before continuing.');
+    s.calibrationPending = false;
     s.checked = { at: new Date(), how: 'check', ok: true };
     return { stored, changed, action };
   });

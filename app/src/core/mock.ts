@@ -13,7 +13,7 @@ import { physicalOwner } from './physical';
 import type { DemoKey } from './demoCatalog';
 import { BANK_SIZE, emptyBank } from './macros';
 import { axisInfo } from './input';
-import { shortFrame, type Short } from './commands';
+import { allSensors, calibrationAxes, calibrationSelection, shortFrame, type Short } from './commands';
 import { composeSections } from './sections';
 
 /** A plausible near-default Gladiator EVO configuration. Synthetic: no unit's calibration. */
@@ -116,6 +116,7 @@ export class MockStick implements Transport {
   constructor(private opts: MockOptions = {}) {
     this.token[3] ^= opts.unitId ?? 0;
     this.flash = withFixedCrc(opts.block ?? opts.stock ?? demoBlock());
+    this.calibrationMask = allSensors(this.flash);
     if (opts.unitId) this.axes.forEach((_, i) => { this.axes[i] = axisInfo(this.flash, i).centred ? 0.5 : 0; });
   }
 
@@ -214,9 +215,10 @@ export class MockStick implements Transport {
   private short(data: Uint8Array) {
     const names: Record<number, Short> = { 0: 'restart', 1: 'defaults', 2: 'start', 3: 'finish', 4: 'cancel',
       20: 'sections', 21: 'axes', 22: 'statistics', 23: 'profile', 25: 'units', 59: 'enterBoot', 85: 'confirmBoot' };
-    const name = names[data[2]], arg = data[3];
-    const expected = shortFrame(this.token, name, arg);
-    if (expected.some((v, i) => data[i] !== v)) throw new Error('Invalid command frame.');
+    const extended = data[1] === 0x15;
+    const name = extended ? 'axes' : names[data[2]], arg = extended ? data[2] | (data[3] << 8) : data[3];
+    const expected = name === 'axes' ? calibrationSelection(this.flash, this.token, arg) : shortFrame(this.token, name, arg);
+    if (!expected || expected.some((v, i) => data[i] !== v)) throw new Error('Invalid command frame.');
     this.commands.push({ name, arg });
     this.out = [];
     this.afterCpuid = false;
@@ -239,9 +241,9 @@ export class MockStick implements Transport {
     }
     if (name === 'axes') this.calibrationMask = arg;
     if (name === 'start') this.calibrating = true;
-    if (name === 'cancel') { this.calibrating = false; this.calibrationMask = 255; }
+    if (name === 'cancel') { this.calibrating = false; this.calibrationMask = allSensors(this.flash); }
     if (name === 'finish' && this.calibrating) {
-      for (let n = 0; n < 8; n++) if (this.calibrationMask & (1 << n)) {
+      for (let n = 0; n < calibrationAxes(this.flash); n++) if (this.calibrationMask & (1 << n)) {
         const at = physicalAxisBase(n) + 4;
         if (this.flash[at] !== 255) this.flash[at] ^= 1;
       }
@@ -276,7 +278,7 @@ export class MockStick implements Transport {
       for (let i = 7; i < 7 + data[6] * 4; i += 4) this.lamps.set(data[i], data.slice(i + 1, i + 4));
       return;
     }
-    if (cmd === 0x5a) return this.short(data);
+    if (cmd === 0x5a || cmd === 0x15) return this.short(data);
     if ((cmd & 0xc0) === 0xc0) {
       if (this.afterCpuid) {                            // the quirk: the next request gets a stale frame
         this.afterCpuid = false;
@@ -334,7 +336,7 @@ export class MockStick implements Transport {
 
   private restart() {
     this.lamps.clear(); this.linked.fill(0);
-    this.calibrating = false; this.calibrationMask = 255;
+    this.calibrating = false; this.calibrationMask = allSensors(this.flash);
     if (!this.slots.has(this.startupSlot)) this.startupSlot = 0;
     this.activeSlot = this.startupSlot;
     this.slot = 0; this.bus = false; this.sectionMask = 255;

@@ -281,3 +281,7 @@ select.full, input.full { width: 100%; min-width: 0; }
 .modal-body:has(> .tune-rows) .seg button { white-space: nowrap; }
 .tune-rows ~ .actions { position: sticky; bottom: 0; border-top: 1px solid var(--line); background: var(--bg-2); padding: 10px 0; }
 dialog:has(.tune-rows) { scroll-padding-block: 72px; }
+
+.calibration-guide { display: grid; gap: 8px; background: #132b30; border: 1px solid #23514f; padding: 14px 16px; border-radius: 10px; }
+.calibration-guide strong { color: var(--accent); }
+.calibration-guide p { margin: 0; font-size: 13px; color: var(--fg-dim); }

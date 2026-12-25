@@ -25,6 +25,8 @@ export interface Session {
   /** A slot command may have left the device addressing an alternate configuration. */
   slotPending?: boolean;
   maskPending?: boolean;
+  /** Failed selection, start or finish could leave the firmware waiting for a calibration step. */
+  calibrationPending?: boolean;
   /** Local digest of the hardware UID. The serial itself never leaves the transport layer. */
   unit?: string;
   /** Simulate a browser losing the device grant on reboot. */
@@ -122,6 +124,7 @@ export async function preflight(session: Session) {
   if (session.source === 'device' && !session.unit) throw new Error('Reconnect to identify this controller.');
   const restriction = activeRestriction(session.transport);
   if (restriction) throw new Error(restriction);
+  if (session.calibrationPending) throw new Error('Calibration was interrupted. Power cycle the controller and reopen the workspace before sending commands.');
   if (session.slotPending) throw new Error('The primary profile needs verification. Restart the controller and use Check device.');
   const size = session.original.length;
   const reported = descriptorSize(session.capability?.generation ?? '');

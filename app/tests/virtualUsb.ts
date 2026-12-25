@@ -115,6 +115,12 @@ Object.assign(window, { usbTest: {
   encoder: (up: boolean) => normal.dispatchEvent(event('inputreport', {
     reportId: 8, data: view(Uint8Array.of(0x13, +up, 2, 22, 0, up ? 0 : 255, up ? 0 : 255)),
   })),
+  extendedAxes: () => {
+    stick.flash.set([0x14, 0x22], 8);
+    stick.flash[0x696] = 160;
+    stick.flash = withFixedCrc(stick.flash);
+    stick.calibrationMask = 65535;
+  },
   format: (size: 1024 | 2048) => { stick.flash = withFixedCrc(stick.flash.slice(0, size)); },
   cancel: () => { cancelled = true; },
   lostSource: () => disconnect(second),

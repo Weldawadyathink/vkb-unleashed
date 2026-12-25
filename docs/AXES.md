@@ -12,6 +12,16 @@ Start with a saved profile and a working calibration. A physical sensor produces
 
 A secondary axis stores its partner’s number in place of a low deadzone value. The quick adjustment never overwrites that reference. To remove it, set **Circular deadzone** to **Off** in the individual editor. Check both axes again after changing a pairing.
 
+## Guided calibration
+
+**Calibration** works on the controller. Write or discard a pending draft first. The app reads the controller again, checks its identity and saves a backup before starting. For a full calibration keep all axes selected. For a partial calibration choose individual sensors or use a module button to select just the axes bound to that module. Confirm the selection against your hardware, especially if your profile has custom bindings. Module buttons are shortcuts based on the stored profile.
+
+Check the starting positions for your model before continuing. See VKB's [Gladiator NXT and EVO](https://www.youtube.com/watch?v=2ghsBvOaujg), [Gunfighter SCG](https://www.youtube.com/watch?v=Vagms3zgLdI), [Gunfighter MCG and MCGU](https://www.youtube.com/watch?v=j7bmFNrOP60) and [STECS](https://www.youtube.com/watch?v=efbdFvC4c_4) guides. After starting, use the group instructions as a checklist. **Next group** only advances the instructions. The device keeps measuring the complete selection until you finish or cancel.
+
+The live bars show the first eight joystick outputs, which may be suspended during calibration. Finish only after moving all selected physical controls. Wait for the controller to restart and check the comparison. Cancellation instead asks the firmware to discard the calibration and checks that the original settings remain intact. If the operation is interrupted, power cycle the device and reopen the workspace. Compare against your backup.
+
+The [calibration commands](COMMANDS.md) are experimental. Simulated tests cover eight sensors on older controllers and sixteen on XT2 firmware 2.21.4 and above. A successful readback does not prove that the physical calibration is correct. Verify the centre and limits in **Input monitor**.
+
 ## Individual editors
 
 * **Outputs** controls visibility, inversion, precision, source selection, deadzones and combinations such as differential braking.
