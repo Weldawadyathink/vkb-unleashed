@@ -3,6 +3,17 @@ import { FRAME, REPORT_ID, Transport } from './protocol';
 
 export const VKB_VENDOR_ID = 0x231d;
 export const webHidAvailable = () => typeof navigator !== 'undefined' && 'hid' in navigator;
+export const BOOT_PIDS = [0x0912, 0x0913, 0x0915, 0x0916];
+
+export function hasReport(collections: HIDCollectionInfo[], reportId: number): boolean {
+  return collections.some(c => c.featureReports?.some(r => r.reportId === reportId) || hasReport(c.children ?? [], reportId));
+}
+
+/** A single VKB device can expose several interfaces, including keyboards. */
+export function isController(device: HIDDevice): boolean {
+  return device.vendorId === VKB_VENDOR_ID && !BOOT_PIDS.includes(device.productId) &&
+    device.productId !== 0 && hasReport(device.collections, REPORT_ID);
+}
 
 /** Whether this browser can reach a stick: `not-chromium` (Firefox, Safari, anything on an iPhone), or Chromium without WebHID. */
 export type BrowserFit = 'ok' | 'not-chromium' | 'no-webhid';
@@ -60,7 +71,9 @@ export class WebHidTransport implements Transport {
     const view = await bounded(this.device.receiveFeatureReport(REPORT_ID));
     const bytes = new Uint8Array(view.buffer, view.byteOffset, view.byteLength);
     // Chrome includes the report id as the first byte; the spec says it should not.
-    return bytes.length > FRAME ? bytes.subarray(bytes.length - FRAME) : bytes;
+    if (bytes.length === FRAME + 1 && bytes[0] === REPORT_ID) return bytes.subarray(1);
+    if (bytes.length !== FRAME) throw new Error('Unexpected HID report size or report ID.');
+    return bytes;
   }
 
   onInput(listener: (reportId: number, data: Uint8Array) => void): () => void {
@@ -72,11 +85,14 @@ export class WebHidTransport implements Transport {
 
   async close(): Promise<void> {
     navigator.hid.removeEventListener('disconnect', this.onGone);
-    if (this.device.opened && !this.gone) await bounded(this.device.close()).catch(() => {});
+    const close = this.device.opened && !this.gone;
+    this.gone = true;
+    if (close) await bounded(this.device.close()).catch(() => {});
   }
 }
 
 async function open(device: HIDDevice): Promise<WebHidTransport> {
+  if (!isController(device)) throw new Error('This interface does not provide the VKB configuration report (0x59).');
   if (!device.opened) await bounded(device.open());
   return new WebHidTransport(device);
 }
@@ -84,13 +100,15 @@ async function open(device: HIDDevice): Promise<WebHidTransport> {
 /** Sticks this page has already been allowed to use. */
 export async function grantedSticks(): Promise<HIDDevice[]> {
   if (!webHidAvailable()) return [];
-  return (await navigator.hid.getDevices()).filter((d) => d.vendorId === VKB_VENDOR_ID);
+  return (await bounded(navigator.hid.getDevices())).filter(isController);
 }
 
 /** Ask the user to pick a stick. Must be called from a click. Null if they dismissed the chooser. */
 export async function requestStick(): Promise<WebHidTransport | null> {
-  const [device] = await navigator.hid.requestDevice({ filters: [{ vendorId: VKB_VENDOR_ID }] });
-  return device ? open(device) : null;
+  if (!webHidAvailable()) throw new Error('WebHID is unavailable. Use the desktop app or a secure desktop Chromium page.');
+  const devices = await navigator.hid.requestDevice({ filters: [{ vendorId: VKB_VENDOR_ID }] });
+  if (!devices.length) return null;
+  return open(devices.find(isController) ?? devices[0]);
 }
 
 export const openGranted = open;

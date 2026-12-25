@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { diffBlocks } from './core/block';
+import { diffBlocks, readProfile } from './core/block';
 import { browserFit, webHidAvailable } from './core/webhid';
 import { Control, wiring } from './core/wiring';
 import { Session, connectDemo, connectDevice, grantedSticks, openFile } from './session';
@@ -116,7 +116,7 @@ export function App() {
           </div>
           <input ref={fileInput} type="file" accept=".cfg,.bin" hidden onChange={async (e) => {
             const f = e.target.files?.[0]; e.target.value = '';
-            if (f) start(async () => openFile(f.name, new Uint8Array(await f.arrayBuffer())), 'Opening…');
+            if (f) start(async () => openFile(f.name, await readProfile(f)), 'Opening…');
           }} />
           {busy && <p className="busy">{busy}</p>}
           <p className="fine">

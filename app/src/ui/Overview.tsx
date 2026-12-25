@@ -17,7 +17,7 @@ export function LateWrite({ session }: { session: Session }) {
         ? <><b>The earlier write lasted.</b> A configuration written at {late.writtenAt.toLocaleTimeString()} was never read back at the time. This stick holds it.</>
         : <><b>An earlier write is unaccounted for.</b> A configuration written at {late.writtenAt.toLocaleTimeString()} was never read back, and this
             stick does not hold it. If this is a different stick, connect the one you wrote to. Otherwise the write did not last.
-            <div className="row"><button className="btn" onClick={() => { forgetUnchecked(); setLate(undefined); }}>Dismiss</button></div></>}
+            <div className="row"><button className="btn" onClick={() => { forgetUnchecked(session.unit); setLate(undefined); }}>Dismiss</button></div></>}
     </div>
   );
 }

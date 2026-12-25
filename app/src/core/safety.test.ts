@@ -1,0 +1,178 @@
+import 'fake-indexeddb/auto';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { applyToStick, checkStick, connectDemo, exclusive, readDevice, type Session } from '../session';
+import { BLOCK_SIZE, blockCrcOk, cfgEncrypt, loadBlockFile, readProfile, withFixedCrc, writeRefusal } from './block';
+import { deleteProfile, getProfile, KEEP_BACKUPS, listProfiles, saveBackup, saveProfile, updateProfile } from './library';
+import { demoBlock, MockStick } from './mock';
+import { FRAME, REPORT_ID, Stick } from './protocol';
+import { isController, WebHidTransport } from './webhid';
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe('untrusted imports', () => {
+  it.each([0, 1, 4, 11, 4095, 4097, 65536])('rejects %i bytes before reading a file into memory', async length => {
+    const read = vi.fn();
+    await expect(readProfile({size: length, arrayBuffer: read} as unknown as Blob)).rejects.toThrow(/bytes/);
+    expect(read).not.toHaveBeenCalled();
+    expect(() => loadBlockFile(new Uint8Array(length))).toThrow(/bytes/);
+  });
+
+  it('validates a raw device dump without repairing its checksum', () => {
+    const original = demoBlock();
+    const loaded = loadBlockFile(original);
+    loaded[41] ^= 2;
+    expect(blockCrcOk(original)).toBe(true);
+    expect(() => loadBlockFile(loaded)).toThrow(/checksum/);
+    expect(() => loadBlockFile(new Uint8Array(BLOCK_SIZE).fill(0xff))).toThrow();
+    expect(writeRefusal(loaded, original)).toMatch(/damaged/);
+    expect(blockCrcOk(new Uint8Array())).toBe(false);
+  });
+
+  it('does not let an import set a different device header', () => {
+    const original = demoBlock(), changed = original.slice();
+    changed[3] ^= 1;
+    expect(writeRefusal(original, changed)).toMatch(/header/);
+  });
+});
+
+describe('HID variants', () => {
+  const device = (productId = 0x200, reportId = REPORT_ID) => ({
+    vendorId: 0x231d, productId, collections: [{ children: [{ featureReports: [{ reportId }] }] }],
+  } as HIDDevice);
+
+  it('only accepts the configuration interface, including nested HID collections', () => {
+    expect(isController(device())).toBe(true);
+    expect(isController(device(0x0915))).toBe(false);
+    expect(isController(device(0x200, 9))).toBe(false);
+    expect(isController(device(0))).toBe(false);
+    expect(isController({ ...device(), vendorId: 0x8888 } as HIDDevice)).toBe(false);
+  });
+
+  it('handles report IDs and DataView offsets and releases the disconnect listener', async () => {
+    const hid = new EventTarget();
+    vi.stubGlobal('navigator', { hid });
+    const d = device(), bytes = new Uint8Array(FRAME + 2);
+    bytes.set([0, REPORT_ID, 0xa5]);
+    let view = new DataView(bytes.buffer, 1);
+    d.receiveFeatureReport = async () => view;
+    const t = new WebHidTransport(d);
+    expect((await t.receive())[0]).toBe(0xa5);
+    view = new DataView(bytes.buffer, 2);
+    expect((await t.receive())[0]).toBe(0xa5);
+    view = new DataView(bytes.buffer);
+    await expect(t.receive()).rejects.toThrow(/report/);
+    await t.close();
+    await expect(t.receive()).rejects.toThrow(/disconnected/);
+  });
+
+  it('rejects malformed, truncated and interrupted transfers', async () => {
+    for (const mode of ['short', 'size', 'continued', 'crc'] as const) {
+      const t = new MockStick();
+      const receive = t.receive.bind(t);
+      t.receive = async () => {
+        const r = await receive();
+        if (r[1] === 0xcb) {
+          if (mode === 'short') return r.subarray(0, 20);
+          if (mode === 'size') r[2]--;
+          if (mode === 'crc') r[10] ^= 1;
+        } else if (mode === 'continued' && r[0] !== 0x5a) return r.subarray(0, 24);
+        return r;
+      };
+      await expect(readDevice(t)).rejects.toThrow(/frame|bytes|CRC/);
+      expect(t.writes).toBe(0);
+    }
+  });
+
+  it('times out a feature read that never resolves', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.stubGlobal('navigator', { hid: new EventTarget() });
+      const d = device();
+      d.receiveFeatureReport = () => new Promise(() => {});
+      const pending = expect(new WebHidTransport(d).receive()).rejects.toThrow(/stopped answering/);
+      await vi.advanceTimersByTimeAsync(1600);
+      await pending;
+    } finally { vi.useRealTimers(); }
+  });
+});
+
+describe('transactions', () => {
+  const changed = (s: Session) => {
+    const next = s.original.slice();
+    next[0x14] ^= 1;
+    return next;
+  };
+  it('rejects a different unit even with an identical model, firmware and configuration', async () => {
+    const session = await connectDemo();
+    const other = new MockStick();
+    other.token[4] ^= 1;
+    await expect(checkStick(session, other)).rejects.toThrow(/different physical/);
+    expect(session.transport).not.toBe(other);
+    session.transport = other;
+    await expect(applyToStick(session, changed(session), () => {})).rejects.toThrow(/different physical/);
+    expect(other.writes).toBe(0);
+  });
+
+  it('blocks overlapping operations, changed settings, changed model and empty writes', async () => {
+    const s = await connectDemo(), mock = s.transport as MockStick;
+    await exclusive(s, () => expect(checkStick(s)).rejects.toThrow(/operation/));
+    await expect(applyToStick(s, s.original, () => {})).rejects.toThrow(/No changes/);
+    mock.flash[2]++;
+    await expect(applyToStick(s, changed(s), () => {})).rejects.toThrow(/changed/);
+    mock.flash = withFixedCrc(changed(s));
+    await expect(applyToStick(s, changed(s), () => {})).rejects.toThrow(/changed/);
+    expect(mock.writes).toBe(0);
+  });
+
+  it('rejects bad lengths before issuing a feature write', async () => {
+    const t = new MockStick();
+    const send = vi.spyOn(t, 'send');
+    await expect(new Stick(t).writeBlock(t.token, new Uint8Array(5))).rejects.toThrow();
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('does not retry an interrupted write', async () => {
+    const s = await connectDemo(), t = s.transport as MockStick;
+    const send = t.send.bind(t);
+    let writes = 0;
+    t.send = async data => {
+      if (data[0] === 0xa5 && data[1] === 0xa4) {
+        writes++;
+        throw new Error('USB interrupted');
+      }
+      return send(data);
+    };
+    await expect(applyToStick(s, changed(s), () => {})).rejects.toThrow(/interrupted/);
+    expect(writes).toBe(1);
+    expect(s.checked?.ok).toBe(false);
+  });
+});
+
+describe('local profile library', () => {
+  it('round-trips, edits and removes local copies without mutating the source', async () => {
+    const s = await connectDemo();
+    await expect(saveProfile(s, s.original, '   ')).rejects.toThrow(/name/);
+    const saved = await saveProfile(s, s.original, '  Flight  ', 'test');
+    const file = cfgEncrypt(s.original);
+    const edited = await updateProfile(saved.id, 'Space', 'test2');
+    expect(edited).toMatchObject({ name: 'Space', description: 'test2', file });
+    expect((await getProfile(saved.id)).file).toEqual(file);
+    await deleteProfile(saved.id);
+    await expect(getProfile(saved.id)).rejects.toThrow(/no longer/);
+  });
+
+  it('verifies backups and rotates only this unit’s previous backups', async () => {
+    const s = await connectDemo();
+    const normal = await saveProfile(s, s.original, 'Default');
+    const other = await saveBackup({ ...s, unit: 'other' }, s.original, 'Test');
+    for (let i = 0; i < KEEP_BACKUPS + 2; i++) {
+      const block = s.original.slice();
+      block[0x14] = i;
+      await saveBackup(s, withFixedCrc(block), 'Test ' + i);
+    }
+    const all = await listProfiles();
+    expect(all.length).toBe(KEEP_BACKUPS + 2);
+    expect(all.map(p => p.id)).toEqual(expect.arrayContaining([normal.id, other.id]));
+    await expect(updateProfile(other.id, 'Oops', '')).rejects.toThrow(/editable/);
+  });
+});

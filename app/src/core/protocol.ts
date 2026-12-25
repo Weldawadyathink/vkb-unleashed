@@ -38,7 +38,13 @@ export interface Transport {
 }
 
 class StaleReply extends Error {}
-const sleep = (ms: number) => (ms > 0 ? new Promise<void>((r) => setTimeout(r, ms)) : Promise.resolve());
+export const sleep = (ms: number) => (ms > 0 ? new Promise<void>((r) => setTimeout(r, ms)) : Promise.resolve());
+
+export async function receiveFrame(t: Transport): Promise<Uint8Array> {
+  const frame = await t.receive();
+  if (frame.length !== FRAME) throw new Error(`Incomplete HID frame (${frame.length} of ${FRAME} bytes).`);
+  return frame;
+}
 
 function header(cmd: number, size: number, addr: number, crc: number): Uint8Array {
   return new Uint8Array([0xa5, cmd, size & 0xff, size >> 8, addr & 0xff, addr >> 8, crc & 0xff, crc >> 8]);
@@ -69,17 +75,18 @@ export class Stick {
     req.set(header(cmd | FLAG_READ, size, addr, 0));
     await t.send(req);
     await sleep(t.pace + 4);
-    let rx = await t.receive();
+    let rx = await receiveFrame(t);
     if (rx[0] !== 0x5a || rx[1] !== (cmd | FLAG_READ) || (rx[4] | (rx[5] << 8)) !== addr)
       throw new StaleReply();
-    const want = Math.min(size, rx[2] | (rx[3] << 8));
+    const want = rx[2] | (rx[3] << 8);
+    if (want !== size) throw new Error(`The controller replied with ${want} bytes instead of ${size}. Check the device generation.`);
     const crc = rx[6] | (rx[7] << 8);
     const data = new Uint8Array(want);
     let got = Math.min(FRAME - HDR, want);
     data.set(rx.subarray(HDR, HDR + got));
     while (got < want) {
       await sleep(t.pace);
-      rx = await t.receive();
+      rx = await receiveFrame(t);
       const n = Math.min(FRAME, want - got);
       data.set(rx.subarray(0, n), got);
       got += n;
@@ -114,10 +121,11 @@ export class Stick {
 
   /** Send the block to flash and return the status word. The stick restarts after accepting it. */
   async writeBlock(token: Uint8Array, block: Uint8Array): Promise<number> {
+    if (block.length !== BLOCK_SIZE || token.length !== 16) throw new Error('Invalid block or device identity.');
     const t = this.transport;
     for (const frame of longWriteFrames(CMD_WRITE_FLASH, 0, rc4(block, token.subarray(0, 15)))) await t.send(frame);
     await sleep(t.pace > 0 ? 60 : 0);
-    const st = await t.receive();
+    const st = await receiveFrame(t);
     return (st[0] | (st[1] << 8) | (st[2] << 16) | (st[3] << 24)) >>> 0;
   }
 }

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Editor } from '../App';
-import { DiffRun, loadBlockFile, withFixedCrc, writeRefusal } from '../core/block';
+import { DiffRun, readProfile, withFixedCrc, writeRefusal } from '../core/block';
 import { hex } from '../core/bytes';
 import type { Transport } from '../core/protocol';
 import { regionOf } from '../core/schema';
@@ -23,7 +23,6 @@ export function Changes({ session, ed, runs, foreign, focus, onDiscard, onLoad, 
 }) {
   const [step, setStep] = useState('');
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
-  const [backedUp, setBackedUp] = useState(false);
   // set while a write is waiting for the user to hand the stick back to the page
   const [picked, setPicked] = useState<null | ((t: Transport) => void)>(null);
   const [anyway, setAnyway] = useState(false);
@@ -40,12 +39,10 @@ export function Changes({ session, ed, runs, foreign, focus, onDiscard, onLoad, 
 
   function backup() {
     download(backupName(session), asCfg(session.original));
-    setBackedUp(true);
   }
 
   async function apply() {
     setResult(null); setDrift(null);
-    if (!backedUp) backup();
     try {
       const stored = await applyToStick(session, ed.block, setStep, () => new Promise<Transport>((resolve) => setPicked(() => resolve)));
       onApplied(stored);
@@ -115,7 +112,7 @@ export function Changes({ session, ed, runs, foreign, focus, onDiscard, onLoad, 
         {canWrite && (
           <p className="dim">
             Writing replaces the stick’s whole configuration and restarts it for about three seconds.
-            A backup of the current configuration is downloaded first{backedUp && ' (already saved)'}.
+            A backup of the current configuration is downloaded first.
           </p>
         )}
       </section>}
@@ -162,7 +159,7 @@ export function Changes({ session, ed, runs, foreign, focus, onDiscard, onLoad, 
         <input ref={file} type="file" accept=".cfg,.bin" hidden onChange={async (e) => {
           const f = e.target.files?.[0]; e.target.value = '';
           if (!f) return;
-          try { onLoad(f.name, loadBlockFile(new Uint8Array(await f.arrayBuffer()))); setResult({ ok: true, text: `Loaded ${f.name}. Review the changes above before writing.` }); }
+          try { onLoad(f.name, await readProfile(f)); setResult({ ok: true, text: `Loaded ${f.name}. Review the changes above before writing.` }); }
           catch (err) { setResult({ ok: false, text: err instanceof Error ? err.message : String(err) }); }
         }} />
       </section>
