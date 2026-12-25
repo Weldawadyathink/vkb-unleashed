@@ -38,6 +38,11 @@ try {
   await win.getByRole('button', { name: /try (the )?demo/i }).first().click();
   await win.getByText(/Gladiator EVO R/).first().waitFor({ timeout: 8000 });
   await win.getByRole('button', { name: 'Axes', exact: true }).first().click();
+  await win.getByRole('heading', { name: 'Axes', exact: true }).first().waitFor();
+  await win.getByRole('button', { name: 'Buttons', exact: true }).first().click();
+  await win.getByLabel('Physical function', { exact: true }).waitFor({ timeout: 6000 });
+  await win.getByRole('button', { name: 'Device settings', exact: true }).first().click();
+  await win.getByLabel('Virtual keyboard', { exact: true }).waitFor({ timeout: 6000 });
   assert.deepEqual(errors, []);
   console.log('Desktop smoke test passed', process.platform, process.arch);
 } finally {

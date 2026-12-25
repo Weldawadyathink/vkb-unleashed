@@ -3,7 +3,9 @@ import { mkdir, readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
 const { version, productName } = JSON.parse(await readFile('package.json', 'utf8'));
-const { platform, arch } = process;
+const { platform } = process;
+const arch = process.env.TARGET_ARCH || process.arch;
+if (!['arm64', 'x64'].includes(arch)) throw new Error('Unsupported architecture');
 const host = { win32: 'windows', darwin: 'macos', linux: 'linux' }[platform];
 const directory = productName + '-' + platform + '-' + arch;
 await mkdir('artifacts', { recursive: true });

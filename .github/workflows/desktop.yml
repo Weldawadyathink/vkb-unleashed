@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, ubuntu-24.04-arm, windows-2025, windows-11-arm, macos-26, macos-15-intel]
+        os: [ubuntu-24.04, ubuntu-24.04-arm, windows-2025, windows-11-arm, macos-15-intel]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     defaults:
@@ -43,6 +43,19 @@ jobs:
             npm run test:desktop
           fi
       - run: npm run archive
+      - name: Build and verify Apple Silicon from the same renderer and main process
+        if: runner.os == 'macOS'
+        env:
+          TARGET_ARCH: arm64
+        run: |
+          node scripts/package.mjs
+          contents="VKB Unleashed.app/Contents"
+          arm="release/VKB Unleashed-darwin-arm64/$contents"
+          intel="release/VKB Unleashed-darwin-x64/$contents"
+          test "$(lipo -archs "$arm/MacOS/VKB Unleashed")" = arm64
+          test "$(lipo -archs "$intel/MacOS/VKB Unleashed")" = x86_64
+          cmp "$arm/Resources/app.asar" "$intel/Resources/app.asar"
+          npm run archive
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: desktop-${{ matrix.os }}
@@ -63,7 +76,7 @@ jobs:
           pattern: desktop-*
           merge-multiple: true
           path: artifacts
-      - name: Publish tested archives with SHA-256 checksums
+      - name: Publish archives with SHA-256 checksums
         working-directory: artifacts
         env:
           GH_TOKEN: ${{ github.token }}

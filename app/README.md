@@ -20,7 +20,7 @@ Run from this directory using Node.js 24. Install dependencies with `npm ci`.
 | `npm run test:desktop` | Launch and exercise Electron after building |
 | `npm run archive` | Archive a packaged build in `artifacts/` |
 
-Set `UNLEASHED_PACKAGED=1` for a smoke test of the actual packaged executable. On a headless Linux machine, use `xvfb-run -a npm run test:desktop`. The [desktop workflow](../.github/workflows/desktop.yml) builds on native Windows, macOS and Linux runners for x64 and ARM64. The [web workflow](../.github/workflows/pages.yml) publishes a tested build to GitHub Pages.
+Set `UNLEASHED_PACKAGED=1` for a smoke test of the actual packaged executable. On a headless Linux machine, use `xvfb-run -a npm run test:desktop`. The [desktop workflow](../.github/workflows/desktop.yml) launches both architectures on Windows and Linux. An Intel Mac builds both Mac archives, launches the Intel version, verifies each executable architecture and ad hoc signature, and compares the app code byte for byte. The [Apple Silicon check](../.github/workflows/apple-silicon.yml) can launch the exact ARM64 archive using a Desktop builds run ID. The [web workflow](../.github/workflows/pages.yml) publishes a tested build to GitHub Pages.
 
 ## Linux device permissions
 

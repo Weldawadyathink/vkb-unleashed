@@ -1,0 +1,57 @@
+name: Apple Silicon launch check
+on:
+  workflow_dispatch:
+    inputs:
+      build:
+        description: Desktop builds run ID for a master or version tag push
+        type: string
+        required: true
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  launch:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - name: Verify the source of the archive
+        id: build
+        env:
+          RUN: ${{ inputs.build }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$RUN" =~ ^[0-9]+$ ]]
+          source_run="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" --jq '[.path,.event,.head_branch,.head_sha] | join(" ")')"
+          read -r workflow event branch commit <<< "$source_run"
+          [[ "$workflow" == .github/workflows/desktop.yml && "$event" == push ]]
+          [[ "$branch" == master || "$branch" == v* ]]
+          [[ "$commit" =~ ^[a-f0-9]{40}$ ]]
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+          test "$(uname -m)" = arm64
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ steps.build.outputs.commit }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: desktop-macos-15-intel
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.build }}
+          path: builds
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - name: Launch the packaged Apple Silicon application
+        working-directory: app
+        env:
+          UNLEASHED_PACKAGED: 1
+        run: |
+          npm ci --ignore-scripts
+          dir="release/VKB Unleashed-darwin-arm64"
+          ditto -x -k ../builds/*-macos-arm64.zip "$dir"
+          codesign --verify --strict --deep "$dir/VKB Unleashed.app"
+          npm run test:desktop
