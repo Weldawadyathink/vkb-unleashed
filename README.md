@@ -6,14 +6,14 @@ An independent web and desktop configurator for VKB flight controllers. Edit a l
 
 ## Get started
 
-1. Choose **Try the demo** to explore a simulated Gladiator EVO, or **Open a profile** to work with a 4,096-byte `.cfg` or raw `.bin`.
+1. Choose **Try the demo** to explore a simulated Gladiator EVO, use its arrow to [choose another model](docs/CONTROL-MAPS.md), or **Open a profile** to work with a 4,096-byte `.cfg` or raw `.bin`.
 2. To connect via USB, use the desktop app or a desktop browser with WebHID on HTTPS or localhost. Close other configuration tools first. On Linux, see [device permissions](app/README.md#linux-device-permissions).
 3. Save the original as a file before experimenting. Use the [profile library and onboard slots](docs/PROFILES.md) to keep named copies and compare settings. Browser and desktop libraries live separately on your own computer.
 4. Choose **Review** to see a byte-level comparison. Writing replaces the configuration and restarts the device. Pick the same controller again if asked. Wait for verification before unplugging.
 
 ## Hardware status
 
-This is **preview software**. The best-supported hardware is the Gladiator EVO with an SCG grip. Four illustrated control maps cover left and right sticks, standard and Omni Throttle. Other controllers with a compatible NJoy32 parameter block use the table editors. Model-specific wiring, sensors and firmware revisions vary. A recognized profile does not establish that every setting is safe on that model.
+This is **preview software**. The best-supported hardware is the Gladiator EVO with an SCG grip. Four illustrated control maps cover left and right sticks, standard and Omni Throttle. Other controllers with a compatible NJoy32 parameter block use the [module map](docs/CONTROL-MAPS.md) and table editors. Model-specific wiring, sensors and firmware revisions vary. A recognized profile does not establish that every setting is safe on that model.
 
 The original project demonstrated configuration reads, writes and restoration on real hardware. Additional features are tested with synthetic controllers and file fixtures unless documented otherwise. Features derived from static software analysis carry extra risk. Keep a backup outside the app, review any imported keyboard or mouse mappings and have [VKB’s recovery tools](https://vkbsimcontrollers.com/pages/downloads) available. Clearing site data erases the local library.
 

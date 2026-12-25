@@ -62,6 +62,8 @@ async function browserStrings(usb: USB, d: DescriptorDevice, productId: number, 
 }
 
 function demoStrings(device: MockStick, name: string, mode: StringGroup): DeviceStrings {
+  if (mode === 'labels' && device.labels?.size) return { version: firmwareWord(device.flash),
+    values: Object.fromEntries([...device.labels].slice(0, 100).map(([line, label], n) => [100 + n, 'B#' + line + ' ' + label])) };
   if (mode === 'labels') return { version: firmwareWord(device.flash),
     values: { 100: 'B#10 Primary trigger', 101: 'B#09 Second stage', 102: 'B#41 Base switch' } };
   let slots = 1;

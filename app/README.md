@@ -50,7 +50,7 @@ SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="231d", TAG+="uacc
 
 ## Exercise a change
 
-Use `?demo` to load a simulated Gladiator EVO. Add `&forget` to exercise manual re-selection after restart. `&look=left-omni` changes the illustration for layout testing. Demo writes stay in memory.
+Use `?demo` to load a simulated Gladiator EVO. The [controller examples](../docs/CONTROL-MAPS.md) cover other families. Add `&forget` to exercise manual re-selection after restart. `&look=left-omni` changes the illustration for layout testing. Demo writes stay in memory.
 
 Keep vendor software, private device captures and personal profiles outside version control. Test new binary fields with boundary values, lossless preservation of unrelated bytes and malformed inputs. Record the evidence and device family for new protocol commands. Mark settings derived only from static analysis as experimental.
 

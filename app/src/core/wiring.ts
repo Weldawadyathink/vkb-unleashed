@@ -1,9 +1,9 @@
 // Which control sits on which line.
 //
-// The block does not say. These tables are VKBDevCfg's own: its Visual Diagram window labels a photo of
-// each device from tables compiled into the program. They agree with the factory configuration of a
-// Gladiator EVO (hat directions, the mini-stick switch and the spare lines all land where the tables say),
-// but no line here has been confirmed by pressing the control on a real stick.
+// Map module-relative line numbers in VKBDevCfg's Visual Diagram to the registers
+// in the profile. A physical name supplied by the device takes precedence.
+import { stecsControls, type StecsInserts } from './stecs';
+import { gripLines } from './grip';
 
 const EXT_AT = 0x330;
 
@@ -47,6 +47,38 @@ const MCGU: Table = {
   33: 'Mini-stick push', 34: 'Mini-stick push',
 };
 
+const THQ: Table = { 1: 'A1', 2: 'A2', 3: 'A3', 4: 'A4', 5: 'B1', 6: 'C1', 7: 'C2', 8: 'B2' };
+const THQ_WW2: Table = { ...THQ, 9: 'Grip 6', 10: 'Grip 5', 11: 'Grip 4', 12: 'Grip 1', 13: 'Grip contact 13', 14: 'Grip 2' };
+const SEM: Table = {
+  1: 'A1', 2: 'A2', 3: 'B1', 4: 'B2', 5: 'B3', 6: 'Sw1 +', 7: 'Sw1 centre', 8: 'Sw1 −',
+  9: 'Sw2 +', 10: 'Sw2 centre', 11: 'Sw2 −', 12: 'Start', 13: 'Mode 1', 14: 'Mode 2', 15: 'Mode 3',
+  16: 'Mode 4', 17: 'C1', 18: 'Flaps 1', 19: 'Flaps 2', 20: 'Flaps 3', 21: 'Flaps 4',
+  22: 'Landing gear down', 23: 'Landing gear centre', 24: 'Landing gear up',
+};
+const SEM_VERTICAL: Table = { ...SEM, 22: 'Landing gear up', 24: 'Landing gear down' };
+const FSM: Table = {
+  1: 'HDG', 2: 'TRK', 3: 'NAV', 4: 'APR', 5: 'ALT', 6: 'LVL', 7: 'VNAV', 8: 'IAS',
+  9: 'AP', 10: 'FD', 11: 'YD', 12: 'VS', 13: 'Avionics', 14: 'Landing lights', 15: 'Strobe', 16: 'Nav lights',
+  17: 'HDG/TRK A', 18: 'HDG/TRK B', 19: 'ALT SEL A', 20: 'ALT SEL B', 21: 'VS A', 22: 'VS B',
+  23: 'HDG/TRK sync', 24: 'ALT SEL sync',
+};
+const STEM: Table = {
+  1: 'A1', 2: 'A2', 3: 'C1', 4: 'B1', 5: 'B2', 6: 'B3', 7: 'B4', 8: 'B5',
+  9: 'Sw1 +', 10: 'Sw1 centre', 11: 'Sw1 −', 12: 'Sw2 +', 13: 'Sw2 centre', 14: 'Sw2 −',
+  15: 'Toggle up', 16: 'Toggle down', 17: 'EN1 A', 18: 'EN1 B', 19: 'EN2 A', 20: 'EN2 B',
+  21: 'EN1 push', 22: 'EN2 push', 23: 'Up', 24: 'Down',
+};
+
+export interface LayoutHints { inserts?: StecsInserts; verticalSEM?: number[] }
+
+function moduleTable(type: number, address: number, vertical: boolean) {
+  if (type === 13) return { name: 'SEM', table: vertical ? SEM_VERTICAL : SEM };
+  if (type === 14) return address === 0x1b ? { name: 'THQ WWII', table: THQ_WW2 } : { name: 'THQ', table: THQ };
+  if (type === 16) return { name: 'FSM-GA', table: FSM };
+  if (type === 18) return { name: 'STEM', table: STEM };
+  return GRIPS[type];
+}
+
 /** External-device type (record byte 2, low five bits) to the grip table the vendor draws for it. */
 const GRIPS: Record<number, { name: string; table: Table }> = {
   3: { name: 'KG12', table: KG12 }, 4: { name: 'KG12', table: KG12 },
@@ -74,26 +106,30 @@ export function extRegisters(block: Uint8Array, index: number): { type: number; 
 }
 
 /** Control names by 1-based line, for the lines this configuration's hardware is known to use. */
-export function wiring(block: Uint8Array, productId?: number, labels?: Map<number, string>): Map<number, Control> {
-  const out = new Map<number, Control>();
+export function wiring(block: Uint8Array, productId?: number, labels?: Map<number, string>, hints?: LayoutHints): Map<number, Control> {
+  const out = stecsControls(productId, hints?.inserts);
   let registerOneFree = true, gripOnTwo = false;
   for (let k = 0; k < 8; k++) {
     const { type, first, count } = extRegisters(block, k);
     if (!type) continue;
     if (first === 1) registerOneFree = false;
-    const grip = GRIPS[type];
-    if (!grip) continue;
-    if (first === 2) gripOnTwo = true;
+    const part = moduleTable(type, block[EXT_AT + 16 * k], !!hints?.verticalSEM?.includes(k));
+    if (!part) continue;
+    if (first === 2 && GRIPS[type]) gripOnTwo = true;
     const base = 8 * (first - 1), limit = base + 8 * count;
-    for (const [n, name] of Object.entries(grip.table)) {
+    for (const [n, name] of Object.entries(part.table)) {
       const line = base + +n;
-      if (line <= limit && line <= 128) out.set(line, { key: keyOf(name), name, owner: grip.name });
+      if (line <= limit && line <= 128) out.set(line, { key: GRIPS[type] ? keyOf(name) : 'module.' + k + '.' + n, name, owner: part.name });
     }
   }
   // Without a product id (a file), a grip starting on register 2 is the mark of a Gladiator base.
   const base = productId === undefined ? gripOnTwo : isGladiator(productId);
   if (base && registerOneFree)
     for (const [n, name] of Object.entries(GLADIATOR_BASE)) out.set(+n, { key: +n === 1 ? 'en.a' : +n === 2 ? 'en.b' : keyOf(name), name, owner: 'Base' });
+  for (const kind of ['trigger', 'brake'] as const) {
+    for (const { active, line, label } of gripLines(block, kind)) if (active && line <= 128 && !out.has(line))
+      out.set(line, { key: kind + '.' + line, owner: kind === 'trigger' ? 'Folding trigger' : 'Brake lever', name: label });
+  }
   if (labels) for (const [n, name] of labels) {
     const known = out.get(n);
     out.set(n, { key: known?.key ?? 'usb.' + n, owner: known?.owner ?? 'USB label', name });

@@ -2,6 +2,7 @@ import { firmwareWord } from './core/block';
 import { parseUnits, sendShort, waitForReply } from './core/commands';
 import { u16 } from './core/input';
 import { sleep } from './core/protocol';
+import { stecsInserts, stecsLayout } from './core/stecs';
 import { knownSlots, prepareRecovery } from './recovery';
 import { afterRestart, backUp, exclusive, preflight, readDevice, sameConfig, type Session, type Progress, type Repick } from './session';
 
@@ -99,7 +100,14 @@ export function inspectModule(s: Session, slot: number) {
     if (stick.transport.pace) await sleep(10);
     const reply = await waitForReply(stick.transport, [0x5a, 0x19], 100);
     const start = 12 + (modern ? 0 : slot * 8);
-    return { slot, version: u16(reply, start), buttons: reply[start + 2], bytes: reply.slice(start, start + 8) };
+    const throttle = slot === 1 && stecsLayout(s.productId)?.handle === 'standard';
+    const version = u16(reply, start);
+    const bytes = reply.slice(start, start + (throttle && version > 0x1265 ? 9 : 8));
+    if (throttle) {
+      s.layout = { ...s.layout, inserts: undefined };
+      if (modern || version <= 0x1265) s.layout.inserts = stecsInserts(bytes);
+    }
+    return { slot, version, buttons: reply[start + 2], bytes };
   });
 }
 

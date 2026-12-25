@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { readProfile } from './core/block';
 import { pickController } from './core/webhid';
+import { demoKey, type DemoKey } from './core/demoCatalog';
 import type { Session } from './session';
 import { Help } from './ui/Help';
 import { Home } from './ui/Home';
@@ -43,9 +44,13 @@ export function App() {
     finally { setBusy(''); starting.current = false; }
   }
 
-  const demo = () => start(async () => null, tools => tools.connectDemo(new URLSearchParams(location.search).has('forget')), 'Opening demo…');
+  const demo = (model?: DemoKey) => start(async () => null,
+    tools => tools.connectDemo(new URLSearchParams(location.search).has('forget'), undefined, model), 'Opening demo…');
   const file = (name: string, data: Uint8Array) => start(async () => data, (tools, bytes) => tools.openFile(name, bytes), 'Opening profile…');
-  useEffect(() => { if (new URLSearchParams(location.search).has('demo')) void demo(); }, []);
+  useEffect(() => {
+    const model = new URLSearchParams(location.search).get('demo');
+    if (model !== null) void demo(demoKey(model));
+  }, []);
 
   useEffect(() => {
     // Prevent an accidental drop from navigating away with a controller open.

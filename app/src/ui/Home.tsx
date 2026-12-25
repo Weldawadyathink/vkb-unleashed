@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Activity, ArrowRight, Cable, ChevronRight, CircleHelp, Download, FileText, FolderOpen, Gamepad2, Monitor, Play, Usb } from 'lucide-react';
+import { Activity, ArrowRight, Cable, ChevronDown, ChevronRight, CircleHelp, Download, FileText, FolderOpen, Gamepad2, Monitor, Play, Usb } from 'lucide-react';
+import { DEMOS, demoKeys, type DemoKey } from '../core/demoCatalog';
 import { browserFit, grantedSticks, webHidAvailable } from '../core/webhid';
 import { artSize, spot, StickArt } from './StickArt';
-import { hexId, Notice, ProfileFile, range, REPO } from './shared';
+import { hexId, Modal, Notice, ProfileFile, range, REPO } from './shared';
 
 export function Brand() {
   return <span className="brand"><img alt="" src="./mark.svg"/><span>VKB <strong>Unleashed</strong></span></span>;
@@ -52,7 +53,7 @@ function Blueprint() {
 
 export interface HomeProps {
   connect: (device?: HIDDevice) => void;
-  demo: () => void;
+  demo: (model?: DemoKey) => void;
   file: (name: string, block: Uint8Array) => void;
   library: () => void;
   help: () => void;
@@ -65,6 +66,7 @@ export interface HomeProps {
 
 export function Home({ connect, demo, file, library, help, recovery, tester, busy, error, setError }: HomeProps) {
   const [devices, setDevices] = useState<HIDDevice[]>([]);
+  const [choose, showDemos] = useState(false);
   const supported = webHidAvailable();
   useEffect(() => {
     if (!supported) return;
@@ -97,7 +99,11 @@ export function Home({ connect, demo, file, library, help, recovery, tester, bus
           <p>Map buttons, tune response curves and test inputs. Review your changes before writing them to your device.</p>
           <div className="hero-actions">
             <button className="btn primary" onClick={() => connect()} disabled={!supported || !!busy}><Usb/>{busy || 'Connect controller'}</button>
-            <button className="btn subtle" onClick={demo} disabled={!!busy}><Play size={16}/> Try the demo</button>
+            <div className="choose-demo">
+              <button className="btn subtle" onClick={() => demo()} disabled={!!busy}><Play size={16}/> Try the demo</button>
+              <button className="btn subtle" disabled={!!busy} aria-label="Choose a demo controller"
+                title="Choose a demo controller" aria-haspopup="dialog" onClick={() => showDemos(true)}><ChevronDown/></button>
+            </div>
           </div>
           {supported && <p className="usb-hint"><Cable/> Connect via USB. Reading leaves your settings intact.</p>}
           {!supported && <Notice kind="warn">{browserFit() === 'not-chromium' ? 'USB access needs the desktop app or desktop Chrome or Edge.' :
@@ -128,5 +134,12 @@ export function Home({ connect, demo, file, library, help, recovery, tester, bus
       <a href={REPO} target="_blank" rel="noreferrer">Source code</a>
       <a href={REPO + '/tree/master/docs'} target="_blank" rel="noreferrer"><FileText size={14}/>Protocol notes</a>
     </footer>
+    {choose && <Modal wide title="Choose a demo controller" onClose={() => showDemos(false)}>
+      <p className="dim">Explore the editor with simulated input. These examples use invented calibration values. Keep them off real hardware.</p>
+      <div className="demo-choices">{demoKeys.map(key => <button key={key} className="tool-action"
+        onClick={() => { showDemos(false); demo(key); }}>
+        <span><b>{DEMOS[key].name}</b><small>{DEMOS[key].summary}</small></span><ChevronRight/>
+      </button>)}</div>
+    </Modal>}
   </div>;
 }

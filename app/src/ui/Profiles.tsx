@@ -31,6 +31,7 @@ export function SaveProfile({ session, block, onClose, onSaved }: {
       <label className="stack">Profile name<input autoFocus value={name} maxLength={120} required onChange={e => setName(e.target.value)}/></label>
       <label className="stack">Notes<textarea rows={3} maxLength={2000} value={notes} placeholder="Game, aircraft or setup details" onChange={e => setNotes(e.target.value)}/></label>
       <p className="dim">Includes the current edits, even if you haven’t written them. The local library stays in this {window.unleashed ? 'app' : 'browser'}. Export a .cfg for use elsewhere.</p>
+      {session.source === 'demo' && <Notice>Demo profiles contain simulated hardware and calibration. Keep them off real controllers.</Notice>}
       {error && <Notice kind="warn">{error}</Notice>}
       <div className="actions">
         <button className="btn" type="button" disabled={busy} onClick={() => {

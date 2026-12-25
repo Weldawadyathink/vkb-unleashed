@@ -25,7 +25,7 @@ export function Buttons({ ed, live }: { ed: Editor; live: LiveState | null }) {
   const rows = useMemo(() => assignments(block, original, ed.controls), [block, ed.controls, original]);
 
   useEffect(() => {
-    const event = live?.monitor.recent(24).find(e => e.type === 'physical' && e.value);
+    const event = live?.monitor.lastPress;
     if (!event || event.n === lastPress.current) return;
     lastPress.current = event.n;
     if (follow && !logic && !document.querySelector('dialog[open]') && !document.activeElement?.matches('select, input[type=number], input[type=text]')) {

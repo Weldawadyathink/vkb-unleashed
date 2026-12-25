@@ -1,10 +1,10 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Activity, ArrowLeft, ArrowRight, Blocks, Cable, Check, CircleHelp, Cpu, FolderOpen, Gamepad2, Joystick, Lightbulb, ListRestart, Menu, Redo2, Save, SlidersHorizontal, Undo2, X } from 'lucide-react';
+import { Activity, ArrowLeft, Blocks, Cable, Check, CircleHelp, Cpu, FolderOpen, Gamepad2, Joystick, Lightbulb, ListRestart, Menu, Redo2, Save, SlidersHorizontal, Undo2, X } from 'lucide-react';
 import { firmwareText, withFixedCrc } from './core/block';
 import { changesByArea, draft, push, redo, undo, type History, type Snapshot } from './core/draft';
 import { type Control, wiring } from './core/wiring';
 import { type Session, sameConfig } from './session';
-import { LateWrite, Overview } from './ui/Overview';
+import { LateWrite } from './ui/Overview';
 import { Changes } from './ui/Changes';
 import { useLive } from './ui/useLive';
 import { chartFits } from './core/chart';
@@ -28,6 +28,7 @@ const Macros = lazy(() => import('./ui/Macros').then(m => ({ default: m.Macros }
 
 const Device = lazy(() => import('./ui/Device').then(m => ({ default: m.Device })));
 const Chart = lazy(() => import('./ui/Chart').then(m => ({ default: m.Chart })));
+const ControlMap = lazy(() => import('./ui/ControlMap').then(m => ({ default: m.ControlMap })));
 const Buttons = lazy(() => import('./ui/Buttons').then(m => ({ default: m.Buttons })));
 const Axes = lazy(() => import('./ui/Axes').then(m => ({ default: m.Axes })));
 const Calibration = lazy(() => import('./ui/Calibration').then(m => ({ default: m.Calibration })));
@@ -62,6 +63,7 @@ export interface Editor {
   original: Uint8Array;
   edit: (mutate: (b: Uint8Array) => void, conf?: Confidence, group?: string, onCommit?: () => void) => void;
   controls: Map<number, Control>;
+  orientSEM: (slot: number, reverse: boolean) => void;
   go: (page: Page, index?: number) => void;
   index?: number;
 }
@@ -73,10 +75,11 @@ export function Workspace({ initial, leave }: { initial: Session; leave: () => v
   const [history, setHistory] = useState(() => draft(initial.original));
   const { present } = history;
   const { block } = present;
-  const controls = useMemo(() => wiring(block, session.productId, session.labels), [block, session.productId, session.labels]);
+  const controls = useMemo(() => wiring(block, session.productId, session.labels, session.layout),
+    [block, session.productId, session.labels, session.layout]);
   const [page, setPage] = useState<Page>(() => {
     const t = new URLSearchParams(location.search).get('tab')?.toLowerCase();
-    return PAGES.find(p => p.id === t && (p.id !== 'games' || window.unleashed && session.unit))?.id ?? (chartFits(controls) ? 'stick' : 'device');
+    return PAGES.find(p => p.id === t && (p.id !== 'games' || window.unleashed && session.unit))?.id ?? 'stick';
   });
   const [index, setIndex] = useState<number>();
   const [open, show] = useState<Dialog | null>(null);
@@ -152,6 +155,11 @@ export function Workspace({ initial, leave }: { initial: Session; leave: () => v
   };
   const ed: Editor = {
     block, original: session.original, controls, index, go,
+    orientSEM(slot, reverse) {
+      const verticalSEM = (session.layout?.verticalSEM ?? []).filter(n => n !== slot);
+      if (reverse) verticalSEM.push(slot);
+      setSession(s => ({ ...s, layout: { ...s.layout, verticalSEM } }));
+    },
     edit(mutate, conf = 'verified', group, onCommit) {
       if (active.current || pending) return;
       try {
@@ -281,8 +289,9 @@ function PageView({ page, ed, session, actions, changed }: {
 }) {
   const live = useLive(['stick', 'axes', 'buttons', 'leds'].includes(page) ? session : null);
   switch (page) {
-    case 'stick': return chartFits(ed.controls) ? <Chart ed={ed} session={session} live={live}/>
-      : <><Overview ed={ed} session={session}/><button className="btn" onClick={() => ed.go('buttons')}>Explore button assignments<ArrowRight/></button></>;
+    case 'stick': return chartFits(ed.controls) && ed.index !== 1 ? <Chart ed={ed} session={session} live={live}/>
+      : <ControlMap ed={ed} session={session} actions={actions} live={live}
+          diagram={chartFits(ed.controls) ? () => ed.go('stick') : undefined}/>;
     case 'axes': return <Axes ed={ed} live={live}/>;
     case 'detents': return <Detents ed={ed} session={session}/>;
     case 'buttons': return <Buttons ed={ed} live={live}/>;

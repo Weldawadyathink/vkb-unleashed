@@ -101,6 +101,9 @@ export class ReportMonitor {
   readonly squared = new Float64Array(8);
   readonly presses = new Uint32Array(128);
   readonly physicalPresses = new Uint32Array(128);
+  /** Most recent rising edge after the first physical sample (which can include resting contacts). */
+  lastPress?: InputEvent;
+  private hasPhysical = false;
   readonly events: InputEvent[] = [];
   private serial = 0;
   readonly packets = new Map<number, Packet & { count: number }>();
@@ -120,7 +123,10 @@ export class ReportMonitor {
   rate = 0;
 
   private event(time: number, type: InputEvent['type'], control: number, value: number) {
-    this.events[this.serial % EVENT_LIMIT] = { n: ++this.serial, time, control, type, value };
+    const at = this.serial % EVENT_LIMIT;
+    const event = { n: ++this.serial, time, control, type, value };
+    this.events[at] = event;
+    if (this.hasPhysical && type === 'physical' && value) this.lastPress = event;
   }
 
   recent(count = EVENT_LIMIT) {
@@ -183,7 +189,10 @@ export class ReportMonitor {
     if (data.length < 63) this.joystick.set(neutral);
     this.joystick.set(data.subarray(0, 63));
     this.changes(data, 16, 0, 'button', time);
-    if (data.length >= 63 && data[46] === 0xa5) this.changes(data, 47, 16, 'physical', time);
+    if (data.length >= 63 && data[46] === 0xa5) {
+      this.changes(data, 47, 16, 'physical', time);
+      this.hasPhysical = true;
+    }
     for (let i = 0; i < 4 && 32 + 2 * i < data.length; i++) {
       const next = Math.min(data[32 + 2 * i] & 15, 8);
       if (this.hats[i] !== next) this.event(time, 'hat', i + 1, next);

@@ -22,8 +22,8 @@ export function DeviceReport({ ed, session }: { ed: Editor; session: Session }) 
   const draft = dirty && !stored;
   const scope = requested === 'edited' && !draft ? 'used' : requested;
   const report = useMemo(() => deviceReport(session.name, draft ? ed.block : ed.original, ed.original,
-    draft || !dirty ? ed.controls : wiring(ed.original, session.productId, session.labels)),
-    [session.name, session.productId, session.labels, draft, dirty, ed.controls, ed.block, ed.original]);
+    draft || !dirty ? ed.controls : wiring(ed.original, session.productId, session.labels, session.layout)),
+    [session.name, session.productId, session.labels, session.layout, draft, dirty, ed.controls, ed.block, ed.original]);
   const data = useMemo(() => filterReport(report, scope, query, included), [report, scope, query, included]);
   const total = data.buttons.length + data.axes.length + data.logic.length;
   const filename = slug(session.name) + (draft ? '-draft' : '') + '-assignments';

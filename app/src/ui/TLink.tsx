@@ -14,6 +14,7 @@ import type { DeviceActions } from './operations';
 import { messageOf, Notice, NumberField, Toggle } from './shared';
 import { findPad, useGamepads, type PadRef } from './useGamepads';
 import { useLive } from './useLive';
+import { MockStick } from '../core/mock';
 
 const keyFor = (s: Session) => 'vkb-unleashed:link:' + (s.unit || s.source);
 
@@ -149,7 +150,9 @@ export function TLink({ ed, session, actions }: { ed: Editor; session: Session; 
       <p>{window.unleashed ? 'The link can run in the background. Focused keys and on-screen buttons release when this window loses focus.' :
         'Keep this page visible while playing. Hiding it stops the link. Keys and on-screen buttons release when this window loses focus.'}</p>
       {!demo && !refusal && <Toggle label="My target supports T-Link and its stored profile uses these lines." checked={confirmed} set={confirm}/>}
-      {demo && <Notice>Demo sends button reports to a simulator. It does not model the mechanics of the pedals.</Notice>}
+      {demo && <Notice>{session.transport instanceof MockStick && session.transport.model === 'rudder' ?
+        'The simulated pedals use line 1 to apply both brakes. Move yaw to see the split between Y and Z.' :
+        'Demo sends button reports to a simulator. Choose the T-Rudder demo to see differential braking.'}</Notice>}
       {(error || issue) && <Notice kind="warn">{error || issue}</Notice>}
       <div className="row"><button className="btn primary" disabled={!!(refusal || issue || picking) || (!demo && !confirmed)} onClick={start}>
         <Link2/>Start link</button>
@@ -265,6 +268,7 @@ function Active({ session, config, stream, signal, finish, pad, source }: Runnin
           <div key={i} className={active ? 'on' : ''} role="status">{content}</div>;
       })}
     </div>
+    {session.transport instanceof MockStick && session.transport.model === 'rudder' && <Yaw stick={session.transport}/>}
     {live && <div className="row">{live.axes.map((v, i) => {
       const axis = axisInfo(session.original, i);
       return axis.enabled ? <span className="pill" key={i}>{axis.name} · {v}</span> : null;
@@ -272,4 +276,17 @@ function Active({ session, config, stream, signal, finish, pad, source }: Runnin
     <p className="dim">Press Escape or stop the link to release both buttons and return to the editor.</p>
     <div className="actions"><button className="btn primary" onClick={() => stop()}><Unlink/>Stop link</button></div>
   </>;
+}
+
+function Yaw({ stick }: { stick: MockStick }) {
+  const [yaw, setYaw] = useState(0);
+  useEffect(() => {
+    stick.axes[0] = 0.5 + yaw / 200;
+    stick.report();
+    return () => { stick.axes[0] = 0.5; };
+  }, [stick, yaw]);
+  return <label className="row">Simulated yaw
+    <input type="range" min="-100" max="100" value={yaw} onChange={e => setYaw(+e.target.value)}/>
+    <span>{yaw}%</span>
+  </label>;
 }

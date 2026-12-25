@@ -9,6 +9,7 @@ import { CPUID_KEY, FRAME, Transport } from './protocol';
 import { LED_EVENTS_AT, logicalAxisBase, logicalEntry, physicalAxisBase, physicalEntry, curveBase } from './schema';
 import { rowSends } from './chart';
 import { physicalOwner } from './physical';
+import type { DemoKey } from './demoCatalog';
 import { BANK_SIZE, emptyBank } from './macros';
 import { axisInfo } from './input';
 import { shortFrame, type Short } from './commands';
@@ -54,6 +55,11 @@ export function demoBlock(): Uint8Array {
 
 export interface MockOptions {
   block?: Uint8Array;
+  stock?: Uint8Array;
+  unitId?: number;
+  model?: DemoKey;
+  inserts?: Uint8Array;
+  labels?: Map<number, string>;
   /** Called when the stick "restarts"; the transport then fails until `restartMs` has passed. */
   onRestart?: () => void;
   restartMs?: number;
@@ -95,8 +101,13 @@ export class MockStick implements Transport {
   calibrating = false;
 
   constructor(private opts: MockOptions = {}) {
-    this.flash = withFixedCrc(opts.block ?? demoBlock());
+    this.token[3] ^= opts.unitId ?? 0;
+    this.flash = withFixedCrc(opts.block ?? opts.stock ?? demoBlock());
+    if (opts.unitId) this.axes.forEach((_, i) => { this.axes[i] = axisInfo(this.flash, i).centred ? 0.5 : 0; });
   }
+
+  get model() { return this.opts.model ?? 'gladiator'; }
+  get labels() { return this.opts.labels; }
 
   onInput(listener: (reportId: number, data: Uint8Array) => void) {
     this.listeners.add(listener);
@@ -113,9 +124,17 @@ export class MockStick implements Transport {
     if (!this.listeners.size || Date.now() < this.downUntil) return;
     const input = new Uint8Array(63), layers = new Uint8Array(63), sensors = new Uint8Array(63);
     sensors[0] = 0x37;
+    // Demonstrate split braking using the virtual button sent by T-Link.
+    const yaw = this.axes[0] * 2 - 1, brake = this.linked[0] & 1 || this.held.has(1) ? 1 : 0;
     for (let n = 0; n < 8; n++) {
       const info = axisInfo(this.flash, n);
-      const v = Math.round((info.enabled ? this.axes[n] : 0) * info.max);
+      let value = this.axes[n];
+      if (this.model === 'rudder') {
+        if (n === 1) value = brake * Math.min(1, 1 - yaw);
+        if (n === 2) value = brake * Math.min(1, 1 + yaw);
+        if (n === 3) value = brake;
+      }
+      const v = Math.round((info.enabled ? value : 0) * info.max);
       input[n * 2] = v;
       input[n * 2 + 1] = v >> 8;
       const raw = Math.round(this.axes[n] * 16383 - 8192);
@@ -186,7 +205,7 @@ export class MockStick implements Transport {
     if (name === 'units' && arg >= 0x20) {
       const f = new Uint8Array(FRAME);
       f.set([0x5a, 0x19, 1, 0]);
-      f.set([0x34, 0x12, 24], 12);
+      f.set(arg === 0x21 && this.opts.inserts ? this.opts.inserts : [0x34, 0x12, 24], 12);
       this.out = [f];
     }
     if (name === 'axes') this.calibrationMask = arg;
@@ -201,7 +220,7 @@ export class MockStick implements Transport {
     }
     if (name === 'defaults') {
       if (!arg || (arg & 1)) {
-        const b = demoBlock(); b.set(this.flash.subarray(0, 10));
+        const b = this.opts.stock?.slice() ?? demoBlock(); b.set(this.flash.subarray(0, 10));
         this.flash = withFixedCrc(b);
       }
       for (const index of this.slots.keys()) if (!arg || (arg & (1 << index))) this.slots.delete(index);

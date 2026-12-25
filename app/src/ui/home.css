@@ -89,3 +89,16 @@
   .hero-actions .btn { font-size: 13px; padding: 10px; }
   .home-nav .btn { font-size: 11px; }
 }
+
+.choose-demo { display: inline-flex; }
+.choose-demo .btn:first-child { border-radius: 9px 0 0 9px; padding-right: 14px; }
+.choose-demo .btn:last-child { border-radius: 0 9px 9px 0; margin-left: -1px; padding-inline: 10px; }
+.choose-demo .btn:focus-visible { z-index: 1; }
+.demo-choices { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(290px,100%),1fr)); gap: 10px; }
+.demo-choices .tool-action { padding: 17px; }
+.demo-choices .tool-action small { white-space: normal; line-height: 1.45; margin-top: 5px; }
+@media (max-width: 460px) {
+  .choose-demo .btn:first-child { padding-inline: 9px; }
+  .choose-demo .btn:last-child { padding-inline: 7px; }
+  .demo-choices .tool-action { padding: 13px; }
+}

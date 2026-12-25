@@ -10,6 +10,16 @@ const packet = () => {
 };
 
 describe('input monitor', () => {
+  it('ignores resting contacts for press selection and remembers a fast tap across unrelated events', () => {
+    const m = new ReportMonitor(), b = packet();
+    b[47] = 1;
+    m.accept(1, b);
+    expect(m.lastPress).toBeUndefined();
+    b[62] = 128; m.accept(1, b);
+    b[62] = 0; m.accept(1, b);
+    for (let n = 0; n < 10; n++) m.accept(12, new Uint8Array(32).fill(n % 2 ? 0 : 255));
+    expect(m.lastPress).toMatchObject({ control: 128, type: 'physical', value: 1 });
+  });
   it('captures taps between render frames and resets independently of the USB buffers', () => {
     const m = new ReportMonitor(), b = packet();
     m.accept(1, b, 0);

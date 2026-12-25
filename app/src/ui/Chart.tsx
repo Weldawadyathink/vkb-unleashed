@@ -88,18 +88,15 @@ export function Chart({ session, ed, live }: { session: Session; ed: Editor; liv
   useEffect(() => { if ((layer === 1 && !shifts.shift1) || (layer === 2 && !shifts.shift2)) setLayer(0); }, [layer, shifts.shift1, shifts.shift2]);
 
   // "press it to select it": a control that has just closed becomes the selection
-  const before = useRef<Set<number>>(new Set());
-  const primed = useRef(false);
+  const previous = useRef<LiveState['monitor']['lastPress']>(undefined);
   useEffect(() => {
-    if (!live) return;
-    // not on the first report: whatever is closed when we start watching (the dial rests on a contact) is not a press
-    if (follow && primed.current && !(listing && sel)) {
-      const fresh = [...live.lines].find((l) => !before.current.has(l) && ed.controls.has(l));
-      if (fresh !== undefined) setSel({ kind: 'row', key: ed.controls.get(fresh)!.key });
-    }
-    before.current = live.lines; primed.current = true;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [live?.lines, follow, listing, sel]);
+    const event = live?.monitor.lastPress;
+    if (!event || event === previous.current) return;
+    previous.current = event;
+    if (!follow || (listing && sel) || document.querySelector('dialog[open]')) return;
+    const key = ed.controls.get(event.control)?.key;
+    if (key && placed.groups.some(p => p.group.rows.some(r => r.key === key))) setSel({ kind: 'row', key });
+  }, [live, follow, listing, sel, ed.controls, placed]);
 
   const changed = (l: number) => [physicalEntry(l - 1), physicalEntry(l - 1) + 1, logicalEntry(l - 1), logicalEntry(l - 1) + 1].some((o) => ed.block[o] !== ed.original[o]);
   const x0 = (side: 'left' | 'right') => (side === 'left' ? COL.left : COL.right);
@@ -115,6 +112,7 @@ export function Chart({ session, ed, live }: { session: Session; ed: Editor; liv
           <button className={!list ? 'on' : ''} aria-pressed={!list} onClick={() => showList(false)}>Diagram</button>
           <button className={list ? 'on' : ''} aria-pressed={list} onClick={() => { setSel(null); showList(true); }}>List</button>
         </div>}
+        <button className="btn" onClick={() => ed.go('stick', 1)}>All controls</button>
         <span className="seg">
           {LAYERS.map((name, i) => (
             <button key={name} className={layer === i ? 'on' : ''} disabled={(i === 1 && !shifts.shift1) || (i === 2 && !shifts.shift2)}

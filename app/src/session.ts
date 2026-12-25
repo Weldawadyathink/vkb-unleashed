@@ -4,7 +4,9 @@ import { saveBackup } from './core/library';
 import { requestSections, sendShort } from './core/commands';
 import { DEVICE_SECTIONS, firmwareMask } from './core/sections';
 import { MockStick } from './core/mock';
+import { DEMOS, type DemoKey } from './core/demoCatalog';
 import type { Capability } from './core/metadata';
+import type { LayoutHints } from './core/wiring';
 import { sleep, STATUS_OK, Stick, Transport, WRITE_STATUS } from './core/protocol';
 import { grantedSticks, openGranted, requestStick, WebHidTransport } from './core/webhid';
 
@@ -18,6 +20,7 @@ export interface Session {
   productId?: number;
   capability?: Capability;
   labels?: Map<number, string>;
+  layout?: LayoutHints;
   /** A slot command may have left the device addressing an alternate configuration. */
   slotPending?: boolean;
   maskPending?: boolean;
@@ -90,13 +93,17 @@ export async function connectDevice(existing?: HIDDevice): Promise<Session | nul
   }
 }
 
-export async function connectDemo(forgets = false, initial?: Uint8Array): Promise<Session> {
-  const transport = new MockStick({ restartMs: 650, block: initial });
+export async function connectDemo(forgets = false, initial?: Uint8Array, model: DemoKey = 'gladiator'): Promise<Session> {
+  const { name, pid, id } = DEMOS[model];
+  const defaults = id ? (await import('./core/demoProfiles')).demoProfile(model) : {};
+  const transport = new MockStick({ restartMs: 650, block: initial, unitId: id, model, ...defaults });
   const { block, unit } = await readDevice(transport);
   const alternate = block.slice();
-  alternate[0x20c + 9 * 2] = 0x8b;
+  if (model === 'rudder') alternate[0x3f] ^= 1;
+  else alternate[0x20c + 9 * 2] = 0x8b;
   transport.slots.set(2, withFixedCrc(alternate));
-  return { source: 'demo', name: 'Gladiator EVO R', original: block, unit, transport, forgets, productId: 0x0200,
+  return { source: 'demo', name, original: block, unit, transport, forgets, productId: pid,
+    labels: model === 'rudder' ? transport.labels : undefined,
     checked: { at: new Date(), how: 'read', ok: true } };
 }
 
@@ -178,7 +185,8 @@ export async function afterRestart(session: Session, unit: string, progress: Pro
       session.maskPending = false;
       session.transport = candidate;
       session.capability = undefined;
-      session.labels = undefined;
+      session.labels = candidate instanceof MockStick && candidate.model === 'rudder' ? candidate.labels : undefined;
+      session.layout = undefined;
       if (candidate instanceof WebHidTransport) {
         session.name = candidate.name;
         session.productId = candidate.productId;
@@ -231,7 +239,8 @@ export async function checkStick(session: Session, candidate?: Transport): Promi
         await session.transport!.close();
         session.transport = t;
         session.capability = undefined;
-        session.labels = undefined;
+        session.labels = t instanceof MockStick && t.model === 'rudder' ? t.labels : undefined;
+        session.layout = undefined;
         if (t instanceof WebHidTransport) {
           session.name = t.name;
           session.productId = t.productId;

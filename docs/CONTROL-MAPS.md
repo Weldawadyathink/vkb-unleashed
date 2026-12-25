@@ -1,0 +1,44 @@
+# Find a control
+
+Open **Control map** and press a switch. Select a line or an axis to edit it. In the diagram view for a Gladiator with SCG grip, use **All controls** to reach the entire profile, including any expansion modules.
+
+The module map lists enabled axes and groups contacts by slot. Search by control, line, physical function or output. Use **All 128 lines** to include spare lines. **Edit last press** remembers even a brief tap received between frames. Resting contacts in the first sample do not count. Physical selection requires a joystick report containing the extended contact map. On controllers without that data, use **Input monitor** to watch logical outputs.
+
+With **Live** selected, holding Shift changes the displayed routes. Choose Normal, Shift 1 or Shift 2 to inspect a layer without holding the button. The names and routes follow the draft. Live values follow the stored controller settings until a write succeeds. Use [Device report](PROFILES.md#print-or-share-assignments) for a printable version.
+
+## Try a simulated controller
+
+Use the arrow next to **Try the demo** or one of these links. Demo controllers are independent. A reset returns to that model's starting profile. Closing the workspace discards the current simulation. Library copies and desktop rules stay on the computer.
+
+| Demo | A task to try |
+| --- | --- |
+| [Gladiator EVO R](https://weldawadyathink.github.io/vkb-unleashed/?demo) | Select the trigger and change its output. |
+| [Gladiator EVO Omni L](https://weldawadyathink.github.io/vkb-unleashed/?demo=omni) | Compare the illustrated stick and the full list. |
+| [Gunfighter MCG Pro](https://weldawadyathink.github.io/vkb-unleashed/?demo=gunfighter) | Inspect the virtual folding trigger and brake lines, then open **Axes → Trigger & brake**. |
+| [Gunfighter F-14](https://weldawadyathink.github.io/vkb-unleashed/?demo=f14) | Follow the four weapon selector contacts. |
+| [STECS Standard](https://weldawadyathink.github.io/vkb-unleashed/?demo=stecs) | Read grip modules, press line 42 in **Demo controls** and open the corresponding BRK assignment. In **Detents**, measure a lever stop. |
+| [STECS Space](https://weldawadyathink.github.io/vkb-unleashed/?demo=space) | Find the pointer directions and the speed limiter. |
+| [GNX USB Controller](https://weldawadyathink.github.io/vkb-unleashed/?demo=gnx) | Compare the THQ, SEM and FSM-GA panels. Reverse the landing gear labels without editing the profile. |
+| [T-Rudder](https://weldawadyathink.github.io/vkb-unleashed/?demo=rudder) | Hold **Linked brake** and move yaw, or use [T-Link](LINK.md). |
+
+The examples use synthetic settings, identities, inputs and calibration. Keep their files off real hardware. The simulator illustrates button and Shift routes, input displays and device transactions. Timed actions, complex firmware logic and pedal response are approximations.
+
+## Names and module positions
+
+* **Diagnostics → Read button labels** retrieves optional USB names. They override the app's inferred names until the next restart or disconnect. Review the physical contacts before changing assignments.
+* A grip or panel's first register determines which eight-line bank starts its range. Identical panels occupy independent slots. A panel claiming only two registers will show at most sixteen names. Gaps retain their line numbers. With two modules in the same register range, check device settings and any alternate configurations before assuming either label is correct.
+* The SEM diagram has two valid orientations. **Reverse landing gear labels** swaps the endpoints for that slot in this workspace. It never changes a profile byte.
+* On a standard STECS use **Read grip modules**. Read the inserts again after changing the grip or restarting. If a module's detected and configured types disagree, the app leaves dependent directions unnamed. The fixed handle and ATEM mappings use the USB product ID. Offline files can lack this context. A custom product ID may change the inferred layout.
+
+## Evidence
+
+The mapping in [wiring.ts](../app/src/core/wiring.ts) and [stecs.ts](../app/src/core/stecs.ts) uses the contact numbers and offsets from VKBDevCfg-C 0.93.89. It contains no vendor pictures. These additions are checked against synthetic profiles and still need verification on the corresponding hardware.
+
+| Vendor function | What it establishes |
+| --- | --- |
+| `TForm36::FormCreate`, `0x00489D8C` | Module type, address and first register select the table and offset. THQ address low byte `1B` selects the WWII version. |
+| `0x00494528`, `0x00494FF4`, `0x00495A80`, `0x00496A74`, `0x0049730C`, `0x00497B68`, `0x004987B4` | SEM, FSM-GA, THQ, THQ WWII and STEM contacts. THQ WWII shows the same caption on two contacts, so one keeps the line number. |
+| `TMainForm::DevListBoxClick`, `0x00415480`, and the tables at `0x00491718`, `0x00492BB8`, `0x00493884`, `0x004994F8` | Handle variants, the sixteen-line ATEM offset and additional grip directions. |
+| `TForm36::FormCreate` and `0x00491718` | On firmware 2.17.8 and later, request module slot 2 with command `19 21`. The reply data at offset 12 after excluding the report ID starts with the little-endian version and contact count, then five packed insert types, or six above `1265` hex. Mismatched nibbles are reported. Older firmware returns eight-byte slots. The app avoids interpreting a ninth byte from an adjacent slot. |
+
+The [Gladiator notes](BLOCK-BUTTONS.md#91-which-control-is-on-which-line) include observed differences between the diagrams and a physical stick.
