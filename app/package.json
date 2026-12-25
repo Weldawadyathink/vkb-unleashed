@@ -44,5 +44,7 @@
   },
   "productName": "VKB Studio",
   "license": "MIT",
-  "main": "electron/main.cjs"
+  "main": "electron/main.cjs",
+  "author": "VKB Studio contributors",
+  "description": "Independent configurator and diagnostics for VKB controllers"
 }

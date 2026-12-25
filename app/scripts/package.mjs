@@ -13,8 +13,8 @@ await mkdir(dir, { recursive: true });
 for (const asset of ['dist', 'electron', 'build/icon.png']) {
   await cp(asset, path.join(dir, asset), { recursive: true });
 }
-const { name, productName, version, main, license } = manifest;
-await writeFile(path.join(dir, 'package.json'), JSON.stringify({ name, productName, version, main, license }));
+const { name, productName, version, main, license, author, description } = manifest;
+await writeFile(path.join(dir, 'package.json'), JSON.stringify({ name, productName, version, main, license, author, description }));
 const [out] = await packager({
   dir, platform, arch, out: 'release', overwrite: true, asar: true, prune: false,
   appBundleId: 'io.github.weldawadyathink.vkbstudio',
