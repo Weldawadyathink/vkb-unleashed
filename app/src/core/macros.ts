@@ -1,5 +1,5 @@
 import { firmwareWord } from './block';
-import { outputAt, outputFieldsAt, outputLabels, outputNameAt, setOutputAt, type Output } from './outputs';
+import { maxMacro, MEDIA, outputAt, outputFieldsAt, outputLabels, outputNameAt, setOutputAt, type Output } from './outputs';
 import { getBits, setBits } from './schema';
 import { boundedIndex, computed, flag, setting, type Setting } from './settings';
 
@@ -80,7 +80,7 @@ export function setOptions(b: Uint8Array, row: number, set: number, next: boolea
   setBits(b, OPTIONS, boundedIndex(row, MACRO_COUNT) * 4, 4, (set | (+next << 3)) ^ 15);
 }
 
-export function stepFields(b: Uint8Array, row: number, col: number, profile: Uint8Array) {
+export function stepFields(b: Uint8Array, row: number, col: number, profile?: Uint8Array) {
   const at = stepAt(row, col);
   if (outputAt(b, at) !== 'void') return outputFieldsAt(b, at, profile);
   return [setting('Delay (ms)', at + 1, 0, 7, { scale: 10, max: 1250, hint: '0 uses the timing set' }),
@@ -164,7 +164,7 @@ export function editGroup(b: Uint8Array, op: GroupEdit) {
   }
 }
 
-export function macroProblems(b: Uint8Array, profile: Uint8Array) {
+export function macroProblems(b: Uint8Array, profile?: Uint8Array) {
   const errors = new Set<string>(), warnings = new Set<string>();
   const targets = macros.map(i => {
     const links: number[] = [];
@@ -188,9 +188,22 @@ export function macroProblems(b: Uint8Array, profile: Uint8Array) {
           if (!isUsed(b, target)) warnings.add(detail + ' points to an empty macro.');
         }
       }
+      if (kind === 'system' || kind === 'audio' || kind === 'media' || kind === 'app') {
+        if (b[at + 1] >= MEDIA[kind].length) errors.add(detail + ' has an unrecognized ' + kind + ' command.');
+        if (profile && kind === 'system' && !(profile[0x17] & 1)) warnings.add('System actions require system controls.');
+        if (profile && kind !== 'system' && !(profile[0x17] & 2)) warnings.add('Media actions require the multimedia interface.');
+      }
+      if (profile && target !== null && target >= maxMacro(profile))
+        warnings.add(detail + ' calls a macro above the profile limit of ' + maxMacro(profile) + '.');
+      const value = (b[at + 1] + 1) & 255;
+      if (profile && kind === 'hat' && (value >> 6) >= (profile[0x1e] & 7))
+        warnings.add(detail + ' refers to a hat that is hidden over USB.');
+      if (profile && kind === 'mouse' && !(profile[0x2a] & 3)) warnings.add('Mouse actions require a virtual mouse.');
+      if (profile && kind === 'button' && ((b[at] & 127) >= profile[0x1d] || value > profile[0x1d]))
+        warnings.add(detail + ' refers to a button beyond the reported count.');
       if (kind === 'unknown') errors.add(detail + ' has an unknown output. Inspect the file before writing.');
-      if (kind === 'key' && (profile[0x0b] & 12) !== 12) warnings.add('Keyboard actions require logical mapping and a virtual keyboard.');
-      if (kind === 'key' && b[at] >= 103 && !(profile[0x10] & 128)) warnings.add('Enable extended keys for F13–F24.');
+      if (profile && kind === 'key' && (profile[0x0b] & 12) !== 12) warnings.add('Keyboard actions require logical mapping and a virtual keyboard.');
+      if (profile && kind === 'key' && b[at] >= 103 && !(profile[0x10] & 128)) warnings.add('Enable extended keys for F13–F24.');
       if (kind === 'system') warnings.add(row + ' contains system controls that can interrupt your session.');
       if (kind === 'void' && (b[at + 1] & 127) > 125) errors.add(detail + ' has an unsupported delay.');
     }

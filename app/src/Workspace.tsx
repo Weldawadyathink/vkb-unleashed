@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Activity, ArrowLeft, Blocks, Cable, Check, CircleHelp, Cpu, FolderOpen, Gamepad2, Joystick, Lightbulb, ListRestart, Menu, Redo2, Save, SlidersHorizontal, Undo2, X } from 'lucide-react';
+import { Activity, ArrowLeft, Blocks, Cable, Check, CircleHelp, Cpu, FolderOpen, Gamepad2, Joystick, Lightbulb, ListRestart, Menu, Save, SlidersHorizontal, X } from 'lucide-react';
 import { BLOCK_SIZE, CLASSIC_SIZE, firmwareText, formatName, withFixedCrc } from './core/block';
-import { changesByArea, draft, push, redo, undo, type History, type Snapshot } from './core/draft';
+import { changesByArea, draft, push, type History, type Snapshot } from './core/draft';
 import { type Control, wiring } from './core/wiring';
 import { type Session, sameConfig } from './session';
 import { LateWrite } from './ui/Overview';
@@ -19,6 +19,7 @@ import { WebHidTransport } from './core/webhid';
 import { GameProfiles, useGames } from './ui/Games';
 import { Crosshair, FileText, HardDriveDownload, Link2, SlidersVertical, ListOrdered, Stethoscope } from 'lucide-react';
 import { throttleFamily } from './core/detents';
+import { HistoryButtons, useEditorKeys } from './ui/EditorTools';
 import { useMacroDraft } from './ui/useMacroDraft';
 
 const Detents = lazy(() => import('./ui/Detents').then(m => ({ default: m.Detents })));
@@ -119,13 +120,6 @@ export function Workspace({ initial, leave }: { initial: Session; leave: () => v
   }, [notice]);
 
   useEffect(() => {
-    if (!dirty && !busy) return;
-    const handler = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = true; };
-    window.addEventListener('beforeunload', handler);
-    return () => window.removeEventListener('beforeunload', handler);
-  }, [dirty, busy]);
-
-  useEffect(() => {
     const t = session.transport;
     if (!(t instanceof WebHidTransport)) return;
     setGone(!t.device.opened);
@@ -133,22 +127,6 @@ export function Workspace({ initial, leave }: { initial: Session; leave: () => v
     navigator.hid.addEventListener('disconnect', unplug);
     return () => navigator.hid.removeEventListener('disconnect', unplug);
   }, [session.transport]);
-
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') showNav(false);
-      if (open || pending || dialog || document.querySelector('dialog[open]') || !(e.metaKey || e.ctrlKey) || e.altKey) return;
-      const k = e.key.toLowerCase();
-      if (k === 's') { e.preventDefault(); saveCurrent(); return; }
-      if (e.target instanceof HTMLElement && e.target.matches('input,textarea,[contenteditable]')) return;
-      if (k === 'z' || k === 'y') {
-        e.preventDefault(); lastGroup.current.key = '';
-        (macroPage ? bank.step : setHistory)(k === 'y' || e.shiftKey ? redo : undo);
-      }
-    };
-    window.addEventListener('keydown', key);
-    return () => window.removeEventListener('keydown', key);
-  }, [open, pending, dialog, macroPage, bank.step]);
 
   const commit = (next: Snapshot, group?: string) => {
     const time = performance.now();
@@ -213,6 +191,9 @@ export function Workspace({ initial, leave }: { initial: Session; leave: () => v
   const status = gone ? 'Disconnected' : session.source === 'device' ? 'Connected' : session.source === 'demo' ? 'Demo' : 'Offline file';
   const historyStep = (action: (h: History) => History) => { lastGroup.current.key = ''; (macroPage ? bank.step : setHistory)(action); };
 
+  useEditorKeys({ guard: dirty || busy, save: saveCurrent, step: historyStep, busy: !!(open || pending || dialog),
+    escape: () => showNav(false) });
+
   return <div className="unleashed">
     {nav && <button className="nav-cover" aria-label="Close navigation" onClick={() => showNav(false)}/>}
     <aside className={'sidebar ' + (nav ? 'visible' : '')}>
@@ -239,10 +220,7 @@ export function Workspace({ initial, leave }: { initial: Session; leave: () => v
       <header className="workspace-bar">
         <button className="icon-btn menu" aria-label="Open navigation" onClick={() => showNav(true)}><Menu/></button>
         <h1>{current.name}</h1>
-        <div className="history">
-          <button className="icon-btn" title="Undo (Ctrl/⌘ Z)" aria-label="Undo" disabled={!activeHistory.past.length} onClick={() => historyStep(undo)}><Undo2/></button>
-          <button className="icon-btn" title="Redo (Ctrl/⌘ Shift Z)" aria-label="Redo" disabled={!activeHistory.future.length} onClick={() => historyStep(redo)}><Redo2/></button>
-        </div>
+        <HistoryButtons history={activeHistory} step={historyStep}/>
         <button className="btn" onClick={saveCurrent}><Save/>Save<span className="optional">{macroPage ? ' bank' : ' profile'}</span></button>
         {macroPage ? <button className={'btn ' + (bank.different && bank.device ? 'primary' : 'subtle')}
           disabled={!session.transport || gone} onClick={() => bank.show(bank.device && bank.different ? 'write' : 'read')}>

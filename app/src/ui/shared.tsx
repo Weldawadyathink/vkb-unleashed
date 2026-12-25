@@ -33,9 +33,9 @@ export function Notice({ children, kind = 'info' }: { children: ReactNode; kind?
   return <div className={'notice ' + kind} role={kind === 'warn' ? 'alert' : 'status'}><Icon size={18}/><div>{children}</div></div>;
 }
 
-export function ProfileFile({ label, load, disabled, onError, className = 'btn' }: {
+export function ProfileFile({ label, load, macro, disabled, onError, className = 'btn' }: {
   label: ReactNode; load: (name: string, block: Uint8Array) => void;
-  disabled?: boolean; onError: (message: string) => void; className?: string;
+  macro?: (file: File) => void; disabled?: boolean; onError: (message: string) => void; className?: string;
 }) {
   const ref = useRef<HTMLInputElement>(null);
   const [reading, setReading] = useState(false);
@@ -43,9 +43,10 @@ export function ProfileFile({ label, load, disabled, onError, className = 'btn' 
     <button className={className} onClick={() => ref.current?.click()} disabled={disabled || reading}>
       <FileUp size={17} />{reading ? 'Opening…' : label}
     </button>
-    <input type="file" hidden ref={ref} accept=".cfg,.bin" aria-label="Choose profile file" onChange={async e => {
+    <input type="file" hidden ref={ref} accept={macro ? '.cfg,.bin,.mcr' : '.cfg,.bin'} aria-label="Choose profile file" onChange={async e => {
       const file = e.currentTarget.files?.[0]; e.currentTarget.value = '';
       if (!file) return;
+      if (macro && /\.mcr$/i.test(file.name)) { macro(file); return; }
       setReading(true);
       try { load(file.name, await readProfile(file)); }
       catch (err) { onError(messageOf(err)); }

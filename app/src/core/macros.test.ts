@@ -148,3 +148,20 @@ describe('macro device transactions', () => {
     expect(t.macroWrites).toBe(1);
   });
 });
+
+it('checks system command bounds offline and warns about hidden outputs only with a profile', () => {
+  const bank = emptyBank(), profile = demoBlock();
+  profile[0x17] = 0; profile[0x2a] = 0; profile[0x1d] = 0; profile[0x1e] = 0;
+  assignStep(bank, 0, 0, 'system');
+  assignStep(bank, 0, 1, 'mouse');
+  assignStep(bank, 0, 2, 'button');
+  assignStep(bank, 0, 3, 'hat');
+  bank[1] = 220;
+  expect(macroProblems(bank).errors).toEqual([expect.stringContaining('unrecognized system command')]);
+  bank[1] = 0;
+  const offline = macroProblems(bank), complete = macroProblems(bank, profile);
+  expect(offline.errors).toEqual([]);
+  expect(offline.warnings).toEqual([expect.stringContaining('interrupt')]);
+  for (const part of ['hat', 'system controls', 'mouse', 'reported count'])
+    expect(complete.warnings).toContainEqual(expect.stringContaining(part));
+});

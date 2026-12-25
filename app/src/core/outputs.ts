@@ -99,7 +99,7 @@ export function fieldsForOutput(b: Uint8Array, i: number): Setting[] {
   return outputFieldsAt(b, logicalEntry(boundedIndex(i, 128)), b);
 }
 
-export function outputFieldsAt(b: Uint8Array, at: number, profile: Uint8Array): Setting[] {
+export function outputFieldsAt(b: Uint8Array, at: number, profile?: Uint8Array): Setting[] {
   const hi = at + 1;
   const kind = outputAt(b, at);
   const v = (b[hi] + 1) & 255;
@@ -109,15 +109,15 @@ export function outputFieldsAt(b: Uint8Array, at: number, profile: Uint8Array): 
       packed('Second button', hi, 0, 8, { max: 127, hint: '0 sends only one button', ...verified }),
     ];
     case 'key': return [
-      computed('Key', d => d[at] + 1, (d, n) => { d[at] = n - 1; }, { choices: keyboardChoices(!!(profile[0x10] & 128)), key: 'key-' + at }),
+      computed('Key', d => d[at] + 1, (d, n) => { d[at] = n - 1; }, { choices: keyboardChoices(!profile || !!(profile[0x10] & 128)), key: 'key-' + at }),
       ...MODS.map((m, bit) => packed(m, hi, bit, 1, { toggle: true })),
     ];
     case 'hat': return [
-      packed('Hat number', hi, 6, 2, { offset: 1, max: hatCount(profile), ...verified }),
+      packed('Hat number', hi, 6, 2, { offset: 1, max: profile ? hatCount(profile) : 4, ...verified }),
       packed('Direction', hi, 0, 3, { choices: DIRECTIONS, ...verified }),
       packed('Virtual controller', hi, 3, 3, { offset: 1 }),
     ];
-    case 'macro': return [packed('Macro number', hi, 0, 7, { min: 1, max: maxMacro(profile) }), packed('Repeat while held', hi, 7, 1, { toggle: true })];
+    case 'macro': return [packed('Macro number', hi, 0, 7, { min: 1, max: profile ? maxMacro(profile) : 118 }), packed('Repeat while held', hi, 7, 1, { toggle: true })];
     case 'mouse': return [
       computed('Mouse action', d => (d[hi] + 1) >> 7 & 1, (d, n) => { d[hi] = n ? 0xbf : 0xff; }, { choices: ['Button or point', 'Scroll wheel'] }),
       ...(v & 128 ? [
@@ -126,7 +126,7 @@ export function outputFieldsAt(b: Uint8Array, at: number, profile: Uint8Array): 
         packed('Wheel speed', hi, 0, 3, { offset: 1 }),
       ] : [
         packed('Mouse button', hi, 0, 3, { choices: ['Left', 'Right', 'Middle', 'Button 4', 'Button 5', 'Toggle mouse', 'Set screen point'] }),
-        ...((v & 7) === 6 ? [packed('Screen point', hi, 3, 3, { offset: 1, max: profile.length === CLASSIC_SIZE ? 1 : 7 })] : []),
+        ...((v & 7) === 6 ? [packed('Screen point', hi, 3, 3, { offset: 1, max: profile?.length === CLASSIC_SIZE ? 1 : 7 })] : []),
       ]),
     ];
     case 'app': case 'audio': case 'system': case 'media': return [choice('Command', hi, 0, 8, MEDIA[kind])];

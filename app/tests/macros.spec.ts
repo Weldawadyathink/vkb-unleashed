@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 
 for (const width of [1440, 390]) test('edit, transfer, compare and recover a macro bank at ' + width, async ({ page }) => {
@@ -101,4 +102,62 @@ test('assigning a macro from its editor updates one profile line and can be undo
   await expect(page.getByLabel('Macro number', { exact: true })).toHaveValue('3');
   await button('Undo').click();
   await expect(page.getByLabel('Logical output', { exact: true })).toHaveValue('button');
+});
+
+test('create, inspect, save and reopen macros offline with independent undo and no device actions', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.goto('/');
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  const field = (name: string) => page.getByLabel(name, { exact: true });
+  await page.getByRole('button', { name: /Macro editor/ }).click();
+  await expect(button('Read macros')).toHaveCount(0);
+  await expect(button('Assign to line…')).toHaveCount(0);
+  await field('Step action').selectOption('button');
+  await field('Joystick button').fill('34');
+  await button('Step 2').click();
+  await field('Step action').selectOption('macro');
+  await field('Macro number').fill('1');
+  await button('Check bank').click();
+  await expect(page.getByRole('dialog')).toContainText('Circular macro chain');
+  await button('Done').click();
+  await button('Clear step').click();
+  await page.keyboard.press('Control+z');
+  await expect(field('Step action')).toHaveValue('macro');
+  await page.keyboard.press('Control+Shift+z');
+  await expect(field('Step action')).toHaveValue('auto');
+  await button('Check bank').click();
+  await expect(page.getByRole('dialog')).toContainText('No blocking errors');
+  await button('Done').click();
+  await button('Back to home').click();
+  await expect(page.getByRole('dialog')).toContainText('Unsaved macros');
+  await button('Keep editing').click();
+  await page.keyboard.press('Control+s');
+  await field('Bank name').fill('Landing checklist');
+  const download = page.waitForEvent('download');
+  await button('Export .mcr').click();
+  const file = await download;
+  await button('Save to library').click();
+  await expect(page.getByText(/Saved “Landing checklist”/)).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await button('Back to home').click();
+  await field('Choose profile file').setInputFiles({ name: 'sample.mcr', mimeType: 'application/octet-stream',
+    buffer: await readFile(await file.path()) });
+  await expect(field('Joystick button')).toHaveValue('34');
+  await button('Macro files').click();
+  await expect(page.getByRole('dialog')).toContainText('Landing checklist');
+  await button('Open').click();
+  await expect(page.getByRole('heading', { name: 'Landing checklist' })).toBeVisible();
+});
+
+test('rejects damaged .mcr files and accepts a dropped macro file without interpreting it as a profile', async ({ page }) => {
+  await page.goto('/');
+  const file = page.getByLabel('Choose profile file');
+  await file.setInputFiles({ name: 'bad.mcr', mimeType: 'application/octet-stream', buffer: Buffer.alloc(1024) });
+  await expect(page.getByRole('alert')).toContainText('macro bank marker');
+  await page.evaluate(() => {
+    const dataTransfer = new DataTransfer();
+    dataTransfer.items.add(new File([new Uint8Array(1024).fill(255)], 'Dropped.MCR'));
+    window.dispatchEvent(new DragEvent('drop', { dataTransfer }));
+  });
+  await expect(page.getByRole('heading', { name: 'Dropped.MCR' })).toBeVisible();
 });

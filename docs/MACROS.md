@@ -1,8 +1,14 @@
 # Macro files and controller transfers
 
-The controller stores its macros separately from the 4 KiB profile. A profile
+The controller stores its macros separately from the main profile. A profile
 maps a logical line to a macro number. Changing that mapping leaves the sequence
 itself intact. Back up both files when moving to a new controller.
+
+## Work offline
+
+Choose **Macro editor** on the start screen to create a bank or access **Macro files**. You can also drop an existing `.mcr` on the start screen. Use **Check bank** for a review of calls, timings and actions. A circular chain blocks a device write but can still be saved for later repair. The standalone editor supports the full range of actions. It cannot check the available outputs of a specific controller.
+
+To apply a bank, save a local copy or export the file. Connect the controller and open the same bank under **Macros → Macro files**. Check it again alongside your device settings. A bank can contain keyboard shortcuts, mouse actions or system commands. Review every imported sequence before enabling it.
 
 ## Workflow
 

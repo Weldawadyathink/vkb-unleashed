@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, ChevronLeft, ChevronRight, Copy, FolderOpen, ListOrdered, RotateCcw, Trash2 } from 'lucide-react';
 import type { Editor } from '../App';
 import {
-  affectedRows, assignStep, clearRow, columns, convertOldTimes, enabled, enableBank, hasLegacyMarker, isUsed, macroOptions,
+  affectedRows, assignStep, clearRow, columns, convertOldTimes, enabled, enableBank, hasLegacyMarker, isUsed, macroOptions, macroProblems,
   macros, sequence, setOptions, stepAt, stepFields, stepInfo, stepLabels, TIME_SETS, timing, timingFields,
 } from '../core/macros';
 import { assignOutput, fieldsForOutput, outputName, outputOf, shortcutAt, type Output } from '../core/outputs';
@@ -10,12 +10,13 @@ import { logicalEntry } from '../core/schema';
 import { KeyboardCapture } from './KeyboardCapture';
 import { MacroDialogs, type MacroView } from './MacroFiles';
 import { Sections, Settings } from './Settings';
-import { Modal, Notice, Numeric, range, Toggle } from './shared';
+import { Issues, Modal, Notice, Numeric, range, Toggle } from './shared';
 import type { MacroDraft } from './useMacroDraft';
 
 export function Macros(props: MacroView) {
   const { bank, session, ed } = props, { block, row } = bank;
   const [tab, show] = useState(0), [col, focus] = useState(0);
+  const [audit, inspect] = useState(false);
   const [set, select] = useState(0);
   const [query, find] = useState(''), [filter, narrow] = useState('all');
   const list = useRef<HTMLDivElement>(null);
@@ -46,6 +47,7 @@ export function Macros(props: MacroView) {
       <div className="row">
         <button className="btn" onClick={() => bank.show('library')}><FolderOpen/>Macro files</button>
         {bank.device && <button className="btn" onClick={() => bank.show('read')}>Read again</button>}
+        <button className="btn" onClick={() => inspect(true)}>Check bank</button>
         <button className="btn" onClick={() => bank.show('group')}><Copy/>Edit range</button>
       </div>
     </div>
@@ -114,7 +116,8 @@ export function Macros(props: MacroView) {
                   set={v => bank.edit(b => setOptions(b, row, opt.set, v))}/>
                 {opt.next && row < 117 && <button className="link" onClick={() => choose(row + 1)}>Macro {row + 2} →</button>}
               </div>
-              <Assigned ed={ed} row={row}/>
+              {ed ? <Assigned ed={ed} row={row}/> :
+                <small>Open this bank alongside a profile to assign buttons and check controller interfaces.</small>}
             </section>
           </div>
           <Rehearsal bank={bank} choose={choose}/>
@@ -123,10 +126,11 @@ export function Macros(props: MacroView) {
         </div>
       </div>}
     <MacroDialogs {...props} col={col}/>
+    {audit && <BankCheck bank={bank} profile={ed?.block} close={() => inspect(false)}/>}
   </>;
 }
 
-function Point({ bank, ed, col, choose }: { bank: MacroDraft; ed: Editor; col: number; choose: (n: number) => void }) {
+function Point({ bank, ed, col, choose }: { bank: MacroDraft; ed?: Editor; col: number; choose: (n: number) => void }) {
   const { block, row } = bank, p = stepInfo(block, row, col);
   const at = stepAt(row, col);
   return <section className="panel">
@@ -138,9 +142,9 @@ function Point({ bank, ed, col, choose }: { bank: MacroDraft; ed: Editor; col: n
     </select>
     {p.kind === 'auto' && <p className="dim">Pick a button, key or other action. Use a delay to leave a pause in the sequence.</p>}
     {p.kind === 'key' && <div className="row"><KeyboardCapture apply={(key, mods) =>
-      bank.edit(b => shortcutAt(b, at, key, mods, !!(ed.block[0x10] & 128)))}/></div>}
+      bank.edit(b => shortcutAt(b, at, key, mods, !ed || !!(ed.block[0x10] & 128)))}/></div>}
     {p.kind === 'system' && <Notice kind="warn">System commands can shut down or restart your computer.</Notice>}
-    <Settings ed={bank} fields={stepFields(block, row, col, ed.block)}/>
+    <Settings ed={bank} fields={stepFields(block, row, col, ed?.block)}/>
     {p.target !== null && p.target >= 0 && p.target < 118 &&
       <button className="link" onClick={() => choose(p.target!)}>Open macro {p.target + 1} →</button>}
     <div className="binary-summary">
@@ -220,4 +224,16 @@ function Times({ bank, set, select, choose }: { bank: MacroDraft; set: number; s
       </section>
     </div>
   </>;
+}
+
+function BankCheck({ bank, profile, close }: { bank: MacroDraft; profile?: Uint8Array; close: () => void }) {
+  const { errors, warnings } = macroProblems(bank.block, profile);
+  return <Modal title="Check macro bank" onClose={close}>
+    <p>Checked 118 sequences for invalid actions, timing values and circular calls. No keys or commands were sent.</p>
+    {!profile && <p className="dim">Controller-specific output limits and interfaces need an open profile.</p>}
+    {errors.length ? <><h3>Resolve before writing</h3><Issues list={errors}/></> :
+      <Notice kind="ok">No blocking errors found in the macro sequences.</Notice>}
+    <Issues list={warnings}/>
+    <div className="actions"><button className="btn" onClick={close}>Done</button></div>
+  </Modal>;
 }

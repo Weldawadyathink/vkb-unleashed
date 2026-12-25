@@ -12,7 +12,10 @@ import type { DeviceActions } from './operations';
 import { Issues, messageOf, Modal, Notice, NumberField, range, Toggle } from './shared';
 import type { MacroDraft } from './useMacroDraft';
 
-export type MacroView = { bank: MacroDraft; ed: Editor; actions: DeviceActions; session: Session };
+type ConnectedView = { bank: MacroDraft; ed: Editor; actions: DeviceActions; session: Session };
+export type MacroView = ConnectedView | {
+  bank: MacroDraft; ed?: undefined; actions: Pick<DeviceActions, 'notify'>; session: { name: string; transport?: undefined };
+};
 
 export function MacroDialogs(props: MacroView & { col: number }) {
   const { bank, session, actions, col } = props;
@@ -20,8 +23,8 @@ export function MacroDialogs(props: MacroView & { col: number }) {
   switch (bank.dialog) {
     case 'library': return <Files {...props}/>;
     case 'save': return <SaveBank {...props}/>;
-    case 'read': return <ReadBank {...props}/>;
-    case 'write': return bank.device && <WriteBank {...props} before={bank.device}/>;
+    case 'read': return props.ed && <ReadBank {...props}/>;
+    case 'write': return props.ed && bank.device && <WriteBank {...props} before={bank.device}/>;
     case 'group': return <Group bank={bank} col={col}/>;
     case 'clear': return <Modal title="Clear macro bank" onClose={close}>
       <p>Remove all actions and continuations from the editor for {session.name}. The eight timing sets are kept. You can undo this.</p>
@@ -36,7 +39,7 @@ export function MacroDialogs(props: MacroView & { col: number }) {
 }
 
 function SaveBank({ bank, session, actions }: MacroView) {
-  const [name, rename] = useState(session.name.replace(/\.cfg$/i, '') + ' macros');
+  const [name, rename] = useState(bank.name?.replace(/\.mcr$/i, '') ?? session.name.replace(/\.cfg$/i, '') + ' macros');
   const [saving, pending] = useState(false), [error, warn] = useState('');
   const close = () => bank.show(undefined);
   return <Modal title="Save macro bank" locked={saving} onClose={close}>
@@ -49,7 +52,7 @@ function SaveBank({ bank, session, actions }: MacroView) {
         pending(true);
         try {
           const entry = await saveBank(session, bank.block, name);
-          bank.markSaved(bank.block); actions.notify('Saved “' + entry.name + '” to macro files.'); close();
+          bank.markSaved(bank.block); bank.title(entry.name); actions.notify('Saved “' + entry.name + '” to macro files.'); close();
         } catch (err) { warn(messageOf(err)); pending(false); }
       }}><Save/>Save to library</button>
     </div>
@@ -69,7 +72,7 @@ function Files({ bank, actions }: MacroView) {
   }, []);
   const use = (name: string, bytes: Uint8Array) => {
     try {
-      bank.load(bytes); actions.notify('Loaded “' + name + '” into the macro editor.');
+      bank.load(bytes, name); actions.notify('Loaded “' + name + '” into the macro editor.');
     } catch (err) { warn(messageOf(err)); }
   };
   return <Modal title="Macro files" onClose={close} locked={pending} wide>
@@ -108,7 +111,7 @@ function Files({ bank, actions }: MacroView) {
   </Modal>;
 }
 
-function ReadBank({ bank, session, actions }: MacroView) {
+function ReadBank({ bank, session, actions }: ConnectedView) {
   const close = () => bank.show(undefined);
   const compare = bank.dirty || bank.device || !sameBank(bank.block, emptyBank());
   const read = (keep: boolean) => {
@@ -129,7 +132,7 @@ function ReadBank({ bank, session, actions }: MacroView) {
   </Modal>;
 }
 
-function WriteBank({ bank, session, actions, before }: MacroView & { before: Uint8Array }) {
+function WriteBank({ bank, session, actions, before }: ConnectedView & { before: Uint8Array }) {
   const [confirmed, accept] = useState(false);
   const close = () => bank.show(undefined);
   const b = bank.block, rows = affectedRows(before, b);

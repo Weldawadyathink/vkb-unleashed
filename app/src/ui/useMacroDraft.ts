@@ -7,8 +7,10 @@ import { messageOf } from './shared';
 type Window = 'save' | 'library' | 'read' | 'write' | 'group' | 'clear';
 
 /** The profile and the external macro EEPROM have independent baselines, histories and saves. */
-export function useMacroDraft() {
-  const [saved, markSaved] = useState<Uint8Array>(() => emptyBank());
+export interface MacroSource { name: string; data: Uint8Array }
+export function useMacroDraft(initial?: MacroSource) {
+  const [name, title] = useState(initial?.name);
+  const [saved, markSaved] = useState<Uint8Array>(() => initial ? validateBank(initial.data).slice() : emptyBank());
   const [history, update] = useState(() => draft(saved));
   const [device, setDevice] = useState<Uint8Array>();
   const [error, warn] = useState('');
@@ -30,9 +32,9 @@ export function useMacroDraft() {
   const step = useCallback((fn: (h: History) => History) => {
     last.current.group = ''; update(fn); warn('');
   }, []);
-  const load = (file: Uint8Array) => {
+  const load = (file: Uint8Array, filename?: string) => {
     const data = validateBank(file).slice();
-    step(h => push(h, { block: data })); markSaved(data); show(undefined);
+    step(h => push(h, { block: data })); markSaved(data); title(filename); show(undefined);
   };
   const read = (data: Uint8Array, keep = false) => {
     setDevice(data);
@@ -41,7 +43,7 @@ export function useMacroDraft() {
   };
   const dirty = !sameBank(block, saved);
   const different = !device || !sameBank(device, block);
-  return { block, original: device ?? saved, saved, device, dirty, different, history, step, edit, load, read, error, warn,
+  return { name, title, block, original: device ?? saved, saved, device, dirty, different, history, step, edit, load, read, error, warn,
     dialog, show, markSaved, row, select, clearBaseline: () => setDevice(undefined) };
 }
 

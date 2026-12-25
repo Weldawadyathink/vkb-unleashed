@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Activity, ArrowRight, Cable, ChevronDown, ChevronRight, CircleHelp, Download, FileText, FolderOpen, Gamepad2, Monitor, Play, Usb } from 'lucide-react';
+import { Activity, ArrowRight, Cable, ChevronDown, ChevronRight, CircleHelp, Download, FileText, FolderOpen, Gamepad2, ListOrdered, Monitor, Play, Usb } from 'lucide-react';
 import { BLOCK_SIZE, formatName, profileSizes, type ProfileSize } from '../core/block';
 import { DEMOS, demoKeys, type DemoKey } from '../core/demoCatalog';
 import { browserFit, grantedSticks, webHidAvailable } from '../core/webhid';
@@ -57,6 +57,7 @@ export interface HomeProps {
   demo: (model?: DemoKey) => void;
   file: (name: string, block: Uint8Array) => void;
   library: () => void;
+  macros: (file?: File) => void;
   help: () => void;
   tester: () => void;
   recovery: () => void;
@@ -65,7 +66,7 @@ export interface HomeProps {
   busy: string;
 }
 
-export function Home({ connect, demo, file, library, help, recovery, tester, busy, error, setError }: HomeProps) {
+export function Home({ connect, demo, file, library, macros, help, recovery, tester, busy, error, setError }: HomeProps) {
   const [devices, setDevices] = useState<HIDDevice[]>([]);
   const [choose, showDemos] = useState(false);
   const [format, selectFormat] = useState<ProfileSize>(BLOCK_SIZE);
@@ -124,13 +125,16 @@ export function Home({ connect, demo, file, library, help, recovery, tester, bus
             <Gamepad2/>{device.productName.trim()} <code>{hexId(device.productId)}</code><ArrowRight/></button>)}</div>
       </section>}
       <div className="home-tools">
-        <ProfileFile className="tool-action" label={<><span><b>Open a profile</b><small>Edit a .cfg or .bin file offline</small></span><ChevronRight/></>}
-          load={file} disabled={!!busy} onError={setError}/>
+        <ProfileFile className="tool-action" label={<><span><b>Open a profile</b><small>Edit .cfg and .bin files</small></span><ChevronRight/></>}
+          load={file} macro={macros} disabled={!!busy} onError={setError}/>
         <button className="tool-action" onClick={library} disabled={!!busy}>
-          <FolderOpen/><span><b>Profile library</b><small>Saved setups and backups</small></span><ChevronRight/>
+          <FolderOpen/><span><b>Profile library</b><small>Profiles and backups</small></span><ChevronRight/>
+        </button>
+        <button className="tool-action" disabled={!!busy} onClick={() => macros()}>
+          <ListOrdered/><span><b>Macro editor</b><small>Create or open .mcr files</small></span><ChevronRight/>
         </button>
         <button className="tool-action" disabled={!!busy} onClick={tester}>
-          <Activity/><span><b>Controller tester</b><small>Game inputs and USB reports</small></span><ChevronRight/>
+          <Activity/><span><b>Controller tester</b><small>Inputs and USB reports</small></span><ChevronRight/>
         </button>
       </div>
     </main>
