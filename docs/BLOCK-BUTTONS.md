@@ -456,26 +456,29 @@ Real block: `0x4F0`–`0x5DF` is all `00` — no Boolean functions defined.
 same line number. The widget for line *L* stores pointers `0x900 + 2L` and
 `0xA00 + 2L` (the function at `0x00453E44`). The dialog pointers are set only
 when A5 and the flag at `0x00F081D6` are set; that flag comes from a firmware
-threshold of 2.16 (instructions `0x00418F17`) and is true for firmware 2.20.
+threshold of 2.15 and is true for firmware 2.20.
 
-They look like a "virtual layer" record and its extension, used only when the
-"Advanced Mapping with virtual layer" option is on
-(`TMainForm::cb_Advanced_MappingClick`, `0x00438D98`; check box ID 10 in
-`TMainForm::SheetOption1Activate`, `0x00505014`). The option is read as
-`(byte 0x0E AND 0xC0) ≠ 0` (instruction `0x00411B51`, and only if the flag at
-`0x00F081D9` is set). The writer for byte `0x0E` was not found in the UI → block
-dispatcher `0x005462D4`; the case for ID 10 at `0x00548B61` is unrelated.
-**The record format is not decoded.** The editor for the alternate layout
-(`TForm11`) uses 3-byte records with codes such as VButton `0xF8`, ButtonCS
-`0xF1`, ButAlt `0x5C`, SubSHIFT `0x70`; that is the alternate layout, not this
-one.
+The XT2 dialog passes the two words to the same display widget as physical
+button functions (`0x00453E44`, `0x0074B468`, `0x00747F98`). The format
+is consistent with a second physical mapping stage. This does **not**
+establish firmware support. In VKBDevCfg 0.93.89 the Advanced Mapping
+check box is created only on the separate V20 path
+(`SheetOption1Activate`, `0x00505014`). The V20 editor uses three-byte
+records and its own enable field.
 
-Caveat: other code (`Get_ButtonsP_Active`; `RefreshParam` through the function
-at `0x00655800` with base `0x00F098E8`, only where the flags at `0x00F081AF` /
-`0x00F081B2` are set) treats `0x900` and up as a structure with **6-byte
-records** (stride 6 from `0x910`), used by other device families. For a
-Gladiator-class device it was not established which view is live. Treat `0x900`
-and up as unknown / unused for buttons.
+On XT2 the reader that checks bits 6–7 of `0x0E` is behind a second
+condition, the flag at `0x00F081D9`. The only direct references to this
+flag found in the device configuration code are tests in
+`btnReadParamClick`, `Form_Activate` and `ShowSheetButtonsV`. Firmware
+threshold assignments in `DevListBoxClick` end at `0x00F081D8`.
+The XT2 branch of `RefreshParam` copies back the physical, logical and
+physical extension records but leaves both extra tables untouched.
+VKB Unleashed keeps these regions intact without suggesting that the
+V20 option can enable their use on XT2.
+
+The six-byte detent tables on throttle hardware start at `0xB10` and
+`0xC00` relative to the **block** base. See [the detent layout](BLOCK-GLOBAL.md)
+for the different addressing used by the detent control builder.
 
 Real block: `0x900`–`0x9FF` is all `FF`; `0xA00`–`0xAFF` is all `00`; byte `0x0E`
 is 0 — the feature is off.
