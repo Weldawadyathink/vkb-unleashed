@@ -98,6 +98,9 @@ Object.assign(window, { usbTest: {
   other: () => { connect(second); next = second; },
   trigger: (state: boolean) => { if (state) stick.held.add(10); else stick.held.delete(10); stick.report(); },
   press: (state: boolean) => { if (state) source.held.add(10); else source.held.delete(10); source.report(); },
+  encoder: (up: boolean) => normal.dispatchEvent(event('inputreport', {
+    reportId: 8, data: view(Uint8Array.of(0x13, +up, 2, 22, 0, up ? 0 : 255, up ? 0 : 255)),
+  })),
   cancel: () => { cancelled = true; },
   lostSource: () => disconnect(second),
   drift: () => { stick.flash[0x60] ^= 1; stick.flash = withFixedCrc(stick.flash); },

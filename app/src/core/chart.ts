@@ -75,6 +75,8 @@ export type Layer = 0 | 1 | 2;
 
 export interface Sends {
   text: string;
+  /** One-based joystick usages. A logical line can send a pair in one report. */
+  buttons?: number[];
   /** The line whose output entry decides what is sent (1-based): the control's own, or the one a shift moves it to. */
   via: number;
   /** A plain button, auto-numbered button or nothing: what the chart can edit directly. */
@@ -96,9 +98,13 @@ export function hatIncludes(value: number, dir: string): boolean {
 
 const title = (s: string) => s[0].toUpperCase() + s.slice(1);
 
-function output(block: Uint8Array, line: number): { text: string; simple: boolean; hat?: Sends['hat'] } {
+function output(block: Uint8Array, line: number): Omit<Sends, 'via'> {
   const l = logicalFunction(block, line - 1);
-  if (l.kind === 'Button' || l.kind === 'Auto') return { text: `Button ${l.button}${l.detail ? ' ' + l.detail : ''}`, simple: true };
+  if (l.button !== null) {
+    const second = block[logicalEntry(line - 1) + 1] + 1;
+    const buttons = second <= 127 && second !== l.button ? [l.button, second] : [l.button];
+    return { text: `Button ${l.button}${l.detail ? ' ' + l.detail : ''}`, simple: true, buttons };
+  }
   if (l.kind === 'No function') return { text: 'nothing', simple: true };
   if (l.kind === 'Hat') { const [hat, dir] = l.detail.split(', '); return { text: `${title(hat)} ${dir}`, simple: false, hat: { n: +hat.slice(4), dir } }; }
   return { text: outputName(block, line - 1), simple: false };

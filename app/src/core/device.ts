@@ -11,6 +11,9 @@ export const keyboardMode = computed('Virtual keyboard', b => (b[0xb] & 4) ? 1 +
   if (n) setBits(b, 0x1c, 3, 1, n - 1);
 }, { choices: ['Off', 'Classic', 'Modified'], hint: 'Classic supports chords. Modified sends the last key pressed.' });
 
+export const virtualBus = flag('Virtual bus over USB', 0x13, 5, { ...verified, hint: 'Enables additional status reports' });
+export const virtualEncoders = flag('External encoder virtualization', 0x327, 4,
+  { hint: 'Use with the virtual bus for MobiFlight encoder events' });
 export const usbSettings = (b: Uint8Array) => [
   setting('User profile ID', 0x1b, 0, 8),
   setting('Logical buttons', 0x1d, 0, 8, { max: 128 }),
@@ -20,7 +23,8 @@ export const usbSettings = (b: Uint8Array) => [
   ...(firmwareWord(b) > 0x219d ? [choice('Minimum polling rate (Hz)', 0xf, 0, 2, ['12', '2', '0.5', '0'])] : []),
   setting('Start delay', 0x1a, 0, 2),
   flag('Eco mode', 0xb, 4),
-  flag('Virtual bus over USB', 0x13, 5, { ...verified, hint: 'Enables additional status reports' }),
+  virtualBus,
+  ...(firmwareWord(b) >= 0x2185 ? [virtualEncoders] : []),
 ];
 
 export const idSettings = [

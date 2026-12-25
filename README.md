@@ -11,6 +11,8 @@ An independent web and desktop configurator for VKB flight controllers. Edit a l
 3. Save the original as a file before experimenting. Use the [profile library and onboard slots](docs/PROFILES.md) to keep named copies and compare settings. Browser and desktop libraries live separately on your own computer.
 4. Choose **Review** to see a byte-level comparison. Writing replaces the configuration and restarts the device. Pick the same controller again if asked. Wait for verification before unplugging.
 
+Use **Device report** to print assignments, save a PDF or export CSV, JSON and a [MobiFlight controller definition](docs/MOBIFLIGHT.md). The [USB tester](docs/TESTER.md) works separately from the configuration editor.
+
 ## Hardware status
 
 This is **preview software**. The best-supported hardware is the Gladiator EVO with an SCG grip. Four illustrated control maps cover left and right sticks, standard and Omni Throttle. Other controllers with a compatible NJoy32 parameter block use the [module map](docs/CONTROL-MAPS.md) and table editors. Model-specific wiring, sensors and firmware revisions vary. A recognized profile does not establish that every setting is safe on that model.

@@ -1,0 +1,14 @@
+.mf-identity { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr) 130px; }
+.mf-identity label { display: grid; gap: 6px; color: var(--fg-dim); font-size: 13px; }
+.mf-list { overflow-y: auto; max-height: clamp(164px, 33dvh, 395px); overscroll-behavior: contain; scrollbar-gutter: stable; }
+.mf-input, .mf-channel { display: grid; align-items: center; gap: 10px; border-top: 1px solid var(--line); padding: 8px 4px; }
+.mf-input { grid-template-columns: 118px 1fr; }
+.mf-channel { grid-template-columns: auto 1fr 1fr; }
+.mf-channel input[type=number] { width: 72px; }
+.mf-identity input, .mf-list input:not([type=checkbox],[type=number]), .mf-list select { min-width: 0; width: 100%; }
+.mf-reading { font-variant-numeric: tabular-nums; }
+@media (max-width: 620px) {
+  .mf-identity, .mf-channel { grid-template-columns: 1fr; }
+  .mf-input { grid-template-columns: 95px 1fr; gap: 6px; }
+  .mf-input .toggle { font-size: 12px; }
+}

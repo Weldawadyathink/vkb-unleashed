@@ -156,8 +156,7 @@ export class MockStick implements Transport {
       if (out.text === 'nothing' || out.trimAxis) continue;
       set(layers, 0, out.via); set(layers, 16, out.via);
       if (out.hat) input[32 + 2 * (out.hat.n - 1)] = ['up', 'up-right', 'right', 'down-right', 'down', 'down-left', 'left', 'up-left'].indexOf(out.hat.dir);
-      const n = /^Button (\d+)/.exec(out.text);
-      if (n) set(input, 16, Number(n[1]));
+      for (const button of out.buttons ?? []) set(input, 16, button);
     }
     for (let i = 0; i < 16; i++) layers[i] |= this.linked[i];
     for (const l of this.listeners) {

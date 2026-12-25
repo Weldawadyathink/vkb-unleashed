@@ -5,6 +5,7 @@ import { deviceReport, filterReport, REPORT_SECTIONS, reportCsv, type Scope } fr
 import { wiring } from '../core/wiring';
 import { download, sameConfig, slug, type Session } from '../session';
 import { messageOf, Notice, Toggle } from './shared';
+import { MobiFlight } from './MobiFlight';
 import './report.css';
 
 const sections = Object.keys(REPORT_SECTIONS) as (keyof typeof REPORT_SECTIONS)[];
@@ -18,12 +19,14 @@ export function DeviceReport({ ed, session }: { ed: Editor; session: Session }) 
   const [details, expand] = useState(false);
   const [included, include] = useState(sections);
   const [error, warn] = useState(''), [busy, wait] = useState(false);
+  const [mobi, showMobi] = useState(false);
   const dirty = !sameConfig(ed.original, ed.block);
   const draft = dirty && !stored;
   const scope = requested === 'edited' && !draft ? 'used' : requested;
-  const report = useMemo(() => deviceReport(session.name, draft ? ed.block : ed.original, ed.original,
-    draft || !dirty ? ed.controls : wiring(ed.original, session.productId, session.labels, session.layout)),
-    [session.name, session.productId, session.labels, session.layout, draft, dirty, ed.controls, ed.block, ed.original]);
+  const block = draft ? ed.block : ed.original;
+  const controls = useMemo(() => draft || !dirty ? ed.controls : wiring(ed.original, session.productId, session.labels, session.layout),
+    [session.productId, session.labels, session.layout, draft, dirty, ed.controls, ed.original]);
+  const report = useMemo(() => deviceReport(session.name, block, ed.original, controls), [session.name, block, ed.original, controls]);
   const data = useMemo(() => filterReport(report, scope, query, included), [report, scope, query, included]);
   const total = data.buttons.length + data.axes.length + data.logic.length;
   const filename = slug(session.name) + (draft ? '-draft' : '') + '-assignments';
@@ -55,6 +58,7 @@ export function DeviceReport({ ed, session }: { ed: Editor; session: Session }) 
           <button className="btn primary" disabled={!total} onClick={() => window.print()}><Printer/>Print / PDF</button>}
       </div>
     </div>
+    {mobi && <MobiFlight session={session} b={block} controls={controls} draft={draft} close={() => showMobi(false)}/>}
     <div className="panel report-filters">
       <div className="spread">
         <input type="search" aria-label="Search report" value={query} onChange={e => search(e.target.value)} placeholder="Find a control, output or function"/>
@@ -71,7 +75,10 @@ export function DeviceReport({ ed, session }: { ed: Editor; session: Session }) 
           set={yes => include(yes ? [...included, key] : included.filter(k => k !== key))}/>)}
         <Toggle label="Function details" checked={details} set={expand}/>
       </div>
-      <p className="dim small">Select a line or axis to edit it. Exports follow the filters. CSV and JSON always include function details.</p>
+      <div className="spread">
+        <p className="dim small">Select a line or axis to edit it. Report exports follow the filters. CSV and JSON include function details.</p>
+        <button className="btn" onClick={() => showMobi(true)} disabled={busy}>MobiFlight definition</button>
+      </div>
     </div>
     {error && <Notice kind="warn">{error}</Notice>}
     <div className="print-filters">VKB Unleashed · Device report · {scope === 'all' ? 'All records' : scope === 'used' ? 'In use' : 'Edited records'}

@@ -41,6 +41,10 @@ export function demoProfile(key: DemoKey) {
       axes.forEach((n, j) => { b[p + 8 + j] = ((n - 1) << 5) | ((n - 1) & 8) | 1; });
     };
     const dial = (line: number) => b.set([0x63, line - 1, 255, 255], physicalEntry(line - 1));
+    const lights = (slot: number, first: number, count: number) => {
+      setBits(b, 0x335 + 16 * slot, 6, 6, count);
+      setBits(b, 0x336 + 16 * slot, 4, 6, first);
+    };
     if (key === 'gunfighter' || key === 'f14') {
       const pro = key === 'gunfighter';
       part(0, pro ? 7 : 11, 9, 1, pro ? 3 : 2, pro ? [3, 4, 5, 6, 8, 9, 9, 7] : [3, 4]);
@@ -66,6 +70,7 @@ export function demoProfile(key: DemoKey) {
       part(0, 14, 0x15, 1, 1, [1, 2, 3]);
       part(1, 13, 0x16, 2, 3);
       part(2, 16, 0x17, 5, 3);
+      lights(1, 10, 8); lights(2, 18, 12);
       axis(0, 0); axis(1, 1); axis(2, 2);
       for (const line of [49, 51, 53]) dial(line);
     }
@@ -73,7 +78,7 @@ export function demoProfile(key: DemoKey) {
       const standard = key === 'stecs';
       part(0, 20, 0x12, 1, 1, [1]);
       part(1, 19, 0x13, standard ? 4 : 2, standard ? 4 : 3, [2, 3, 4, 5, 6]);
-      if (standard) part(2, 18, 0x14, 8, 3);
+      if (standard) { part(2, 18, 0x14, 8, 3); lights(2, 10, 1); }
       axis(0, 0); axis(1, 1); axis(2, 2); axis(3, 3); axis(4, 4, true); axis(5, 5, true);
       for (const line of standard ? [9, 29, 31, 73, 75] : [13]) dial(line);
       ENABLED.write(b, 1);

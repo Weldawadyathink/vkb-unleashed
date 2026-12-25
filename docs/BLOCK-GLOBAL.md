@@ -285,7 +285,7 @@ virtual controller 2, 2-axes mode on, X = axis 3, Y = axis 2. The header's
 |---|---|---|---|---|
 | `0x31C`–`0x323` | Folding trigger | Axis, four virtual button positions and two thresholds (below) | static | `Trigger_VBUT1Change` `0x00514DA4` |
 | `0x324`–`0x326` | unknown | – | not rated | – |
-| `0x327` | key delay | Low nibble is the `cmbKeyDelay` / "Dly" combo (`block[0x327] & 0x0F`, `ctl 0x387`); bits 5–7 are the combo with `ctl 0x36`. Bit 4 unknown. | medium | `ctl 0x387` |
+| `0x327` | key delay and encoder reports | Low nibble is the `cmbKeyDelay` / "Dly" combo. Bit 4 is external device encoder virtualization (`cbLockalSHIFTs_ExtEnc`), separate from virtual bus bit 5 at `0x013`. Bits 5–7 are the trim time combo with `ctl 0x36`. | medium | `ctl 0x387`, `0x388` (`SheetExternalCreate` at `0x0050D9B0`, dispatch at `0x00546570`, stores at `0x005693E4` and `0x00569B26`) |
 | `0x328`–`0x32A` | Brake lever | Axis, threshold and three virtual buttons (below) | static | `Brake_VBUT1Change` `0x00514E54` |
 | `0x32B` | not described | – | not rated | – |
 | `0x32C`, `0x32D` | **System Address Low / High** | The controller's own address (`AdrL` / `AdrH`) on the serial bus; the external sheet captions are "System Adress Low/High" (sic). Real block: `..` and `..`. | high | `ctl 0x33`, `ctl 0x34` |
