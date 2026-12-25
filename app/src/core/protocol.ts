@@ -33,6 +33,9 @@ export interface Transport {
   close(): Promise<void>;
   /** Milliseconds to wait between frames; 0 for an in-memory device. */
   readonly pace: number;
+  /** Optional 0x58 T-Link virtual button interface. */
+  readonly linkCapable?: boolean;
+  sendLink?(frame: Uint8Array): Promise<void>;
   /** Live input reports (the data plane), if the transport can deliver them. Returns an unsubscribe. */
   onInput?(listener: (reportId: number, data: Uint8Array) => void): () => void;
 }

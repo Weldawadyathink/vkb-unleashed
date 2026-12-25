@@ -397,11 +397,12 @@ entries are 4 bytes each; both figures are as read from the code. VKB's own desc
 [`PRIOR-ART.md`](PRIOR-ART.md). `btn_Set_LedsClick` builds up to 12 entries from the LED sheet
 controls, `LED_Fast_Test` one. Classified benign: a temporary LED override.
 
-**Output report `0x58`: no sender found.** The only caller of `TJvHidDevice.WriteFile` is
+**Output report `0x58` in VKBDevCfg.** The only caller of `TJvHidDevice.WriteFile` is
 `WriteBtnClick` (`0x00413F04`), in the hidden `GroupBoxSYS` (`Visible = False`); it sends
 bytes typed into edit boxes, the first being the report ID from `TMainForm+0x3C0`. It looks
 like a leftover from the JVCL demo code (*inferred*). All configuration traffic is feature
-report `0x59`.
+report `0x59`. The separate T-Link utility uses [output report 0x58](LINK.md)
+for live virtual buttons.
 
 **Other raw senders.** `btnGetFeatureClick` (`0x0041EDBC`) does a raw `GetFeature` and hex
 dump; `btnUSART_TESTClick` (`0x00424734`) clears the frame (report ID 0) and does a bare

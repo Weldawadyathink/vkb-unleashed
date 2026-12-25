@@ -1,0 +1,29 @@
+# T-Link virtual pedal controls
+
+Use **T-Link** with a target whose installed firmware supports T-Link and whose stored profile already maps the virtual inputs. Start in the target's workspace. Connect a separate joystick through WebHID or the Gamepad API, or hold a key or one of the on-screen buttons. Each of the two routes can also be turned off.
+
+* Confirm the basic virtual register in **Device settings** and follow each line link to **Buttons**. Line 1 of register 2 is physical line 9. The upper limit is line 128. The app checks for conflicting routes.
+* The brake line normally controls a virtual axis in the pedal profile. Its combination with the rudder axis produces left and right braking. Check the profile's axis combinations and calibration before using this in a simulator. See the NJoy32 2.19 manual, §3.5.4, for a T-Rudder example.
+* **Save routing** remembers sources, button and register numbers and focused keys in local browser storage for this target. The connected source must be chosen each session. The link itself never writes a stored setting. Changes in the profile editor have no effect until written separately.
+* Stop the link with Escape or **Stop link** before closing the window or unplugging either controller. The browser stops when the page is hidden. Electron disables background timer throttling for the active link. Keys are local to the focused window. Losing focus releases keys and on-screen controls. Background gamepad availability can vary by operating system. Prefer a second VKB HID device for background use.
+* For an input test, choose **Try demo → T-Link**. The demo accepts the same virtual button reports and displays the routed inputs. Its sensor motion is synthetic.
+
+## Report layout
+
+This implementation follows the modern path in T-Link 0.7.8, `SendData2Target` at `0x00408058`, and the 40-byte state assembled by the timer at `0x00408D40`. The report has a separate WebHID output ID of `0x58`. Offsets below start at the first byte after the ID.
+
+| Bytes | Content |
+| --- | --- |
+| 0–3 | `A5 09 00 00` |
+| 4–19 | Eight axis words, zero for this operation |
+| 20–35 | 128 buttons in register order, low bit first |
+| 36–43 | Rest of the 40-byte state, zero |
+| 44–62 | Zero padding to a 64-byte report including ID |
+
+For a one-based register R and one-based button N the bit index is `8 × (R − 1) + N − 1`. The target profile's initial register comes from the low nibble at `0x018`, with zero meaning 16. Input from the second VKB device uses the 16 button bytes at offset 16 of joystick report 1.
+
+The app requires firmware word `0x2101` or newer, the output report in the HID descriptor and an explicit capability confirmation. The original utility also checks USB string descriptor 7. WebHID does not expose that string. A matching report ID alone cannot confirm T-Link support.
+
+Each session checks the target identity and re-reads its stored profile before sending the first neutral state. Output is serialized. A state change sends immediately, short presses stay ordered, and idle heartbeats are coalesced. An overflowing queue or a lost source stops the link. Stop drains an in-flight write, drops pending presses and sends one final neutral state. A USB fault or process termination can prevent that final delivery. If in doubt reconnect the target and verify its button state.
+
+Tests cover byte layout, queue limits, release on errors, simulated input, browser visibility and desktop background settings. Operation on physical pedals and legacy protocols remains unverified.

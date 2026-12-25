@@ -15,9 +15,10 @@ import { useOperation, type DeviceActions } from './ui/operations';
 import { messageOf, Modal, Notice, REPO } from './ui/shared';
 import { WebHidTransport } from './core/webhid';
 import { GameProfiles, useGames } from './ui/Games';
-import { Crosshair, ListOrdered, Stethoscope } from 'lucide-react';
+import { Crosshair, Link2, ListOrdered, Stethoscope } from 'lucide-react';
 import { useMacroDraft } from './ui/useMacroDraft';
 
+const TLink = lazy(() => import('./ui/TLink').then(m => ({ default: m.TLink })));
 const Macros = lazy(() => import('./ui/Macros').then(m => ({ default: m.Macros })));
 
 const Device = lazy(() => import('./ui/Device').then(m => ({ default: m.Device })));
@@ -49,6 +50,7 @@ const PAGES = [
   { id: 'leds', name: 'Lighting', icon: Lightbulb },
   { id: 'device', name: 'Device settings', icon: Cpu },
   { id: 'live', name: 'Input monitor', icon: Activity, group: 'Tools' },
+  { id: 'link', name: 'T-Link', icon: Link2 },
   { id: 'calibrate', name: 'Calibration', icon: Crosshair },
   { id: 'diagnostics', name: 'Diagnostics', icon: Stethoscope },
   { id: 'block', name: 'Block map', icon: Blocks },
@@ -343,6 +345,7 @@ function PageView({ page, ed, session, actions, changed }: {
     case 'leds': return <Leds ed={ed} live={live} session={session} actions={actions}/>;
     case 'device': return <Device ed={ed} session={session}/>;
     case 'live': return <Live ed={ed} session={session}/>;
+    case 'link': return <TLink ed={ed} session={session} actions={actions}/>;
     case 'calibrate': return <Calibration session={session} actions={actions} changed={changed}/>;
     case 'diagnostics': return <Diagnostics session={session} actions={actions}/>;
     case 'block': return <BlockMap ed={ed}/>;

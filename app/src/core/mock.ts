@@ -1,3 +1,4 @@
+import { checkLinkFrame } from './link';
 // An in-memory stick that speaks the real protocol, for tests and for demo mode.
 // It reproduces the behaviours observed on hardware: the stale reply after READ_CPUID,
 // the CRC-16 check, the device-owned header, the acknowledged-but-ignored RAM target,
@@ -67,6 +68,16 @@ export class MockStick implements Transport {
   private downUntil = 0;
   writes = 0;
   macroWrites = 0;
+  readonly linkCapable = true;
+  readonly linked = new Uint8Array(16);
+  linkReports = 0;
+
+  async sendLink(frame: Uint8Array) {
+    this.alive();
+    checkLinkFrame(frame);
+    this.linked.set(frame.subarray(20, 36)); this.linkReports++;
+    this.report();
+  }
   macros = emptyBank();
   readonly axes = [0.5, 0.5, 0.5, 0, 0.5, 0.5, 0, 0];
   readonly held = new Set<number>();
@@ -126,6 +137,7 @@ export class MockStick implements Transport {
       const n = /^Button (\d+)/.exec(out.text);
       if (n) set(input, 16, Number(n[1]));
     }
+    for (let i = 0; i < 16; i++) layers[i] |= this.linked[i];
     for (const l of this.listeners) {
       l(1, input); l(12, layers); l(8, sensors);
       if (this.bus) {
@@ -263,7 +275,7 @@ export class MockStick implements Transport {
   }
 
   private restart() {
-    this.lamps.clear();
+    this.lamps.clear(); this.linked.fill(0);
     this.calibrating = false; this.calibrationMask = 255;
     this.slot = 0; this.bus = false;
     const ms = this.opts.restartMs ?? 0;

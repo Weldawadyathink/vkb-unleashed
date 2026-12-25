@@ -3,6 +3,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 let nextWatch = 0;
 contextBridge.exposeInMainWorld('unleashed', {
   platform: process.platform,
+  linkActive: active => ipcRenderer.invoke('link:active', active),
   running: names => ipcRenderer.invoke('games:running', names),
   watch: (names, callback) => {
     const id = ++nextWatch;

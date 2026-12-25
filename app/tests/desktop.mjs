@@ -43,6 +43,16 @@ try {
   await win.getByLabel('Physical function', { exact: true }).waitFor({ timeout: 6000 });
   await win.getByRole('button', { name: 'Device settings', exact: true }).first().click();
   await win.getByLabel('Virtual keyboard', { exact: true }).waitFor({ timeout: 6000 });
+  await win.getByRole('button', { name: 'Macros', exact: true }).first().click();
+  await win.getByRole('heading', { name: 'Macro 1', exact: true }).first().waitFor({ timeout: 6000 });
+  await win.getByRole('button', { name: 'T-Link', exact: true }).first().click();
+  await win.getByRole('button', { name: 'Start link' }).click({ timeout: 6000 });
+  await win.getByRole('button', { name: 'Hold Brake' }).waitFor({ timeout: 6000 });
+  const throttled = () => instance.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.getBackgroundThrottling());
+  assert.equal(await throttled(), false);
+  await win.getByRole('button', { name: 'Stop link' }).click();
+  await win.getByText('T-Link stopped. Sent a neutral button report.').first().waitFor({ timeout: 6000 });
+  assert.equal(await throttled(), true);
   assert.deepEqual(errors, []);
   console.log('Desktop smoke test passed', process.platform, process.arch);
 } finally {

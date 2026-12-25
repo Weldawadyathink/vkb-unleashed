@@ -1,3 +1,4 @@
+import { checkLinkFrame, LINK_ID } from './link';
 // WebHID transport (Chrome, Edge). The only place that touches the browser's device API.
 import { FRAME, REPORT_ID, Transport } from './protocol';
 
@@ -7,6 +8,10 @@ export const BOOT_PIDS = [0x0912, 0x0913, 0x0915, 0x0916];
 
 export function hasReport(collections: HIDCollectionInfo[], reportId: number): boolean {
   return collections.some(c => c.featureReports?.some(r => r.reportId === reportId) || hasReport(c.children ?? [], reportId));
+}
+
+function hasLink(collections: HIDCollectionInfo[]): boolean {
+  return collections.some(c => c.outputReports?.some(report => report.reportId === LINK_ID) || hasLink(c.children ?? []));
 }
 
 /** A single VKB device can expose several interfaces, including keyboards. */
@@ -47,10 +52,12 @@ function bounded<T>(work: Promise<T>): Promise<T> {
 
 export class WebHidTransport implements Transport {
   readonly pace = 5;
+  readonly linkCapable: boolean;
   private gone = false;
   private readonly onGone = (e: HIDConnectionEvent) => { if (e.device === this.device) this.gone = true; };
 
   constructor(readonly device: HIDDevice) {
+    this.linkCapable = hasLink(device.collections ?? []);
     navigator.hid.addEventListener('disconnect', this.onGone);
   }
 
@@ -60,6 +67,13 @@ export class WebHidTransport implements Transport {
 
   private live() {
     if (this.gone) throw new Error('The stick was disconnected.');
+  }
+
+  async sendLink(frame: Uint8Array) {
+    this.live();
+    if (!this.linkCapable) throw new Error('The VKB link output report is unavailable.');
+    checkLinkFrame(frame);
+    await bounded(this.device.sendReport(LINK_ID, frame as BufferSource));
   }
 
   async send(data: Uint8Array): Promise<void> {

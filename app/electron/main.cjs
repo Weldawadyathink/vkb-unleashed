@@ -118,7 +118,10 @@ function createWindow() {
   });
   mainWindow = win;
   win.webContents.on('did-start-navigation', details => {
-    if (details.isMainFrame && !details.isSameDocument) stopWatching();
+    if (details.isMainFrame && !details.isSameDocument) {
+      stopWatching();
+      win.webContents.setBackgroundThrottling(true);
+    }
   });
   win.webContents.on('will-navigate', event => event.preventDefault());
   win.webContents.on('will-attach-webview', event => event.preventDefault());
@@ -142,6 +145,11 @@ app.whenReady().then(() => {
   ipcMain.handle('games:running', (event, names) => {
     if (!trusted(event.senderFrame) || !validRequest(names)) throw new Error('Invalid game request.');
     return running(names);
+  });
+  ipcMain.handle('link:active', (event, active) => {
+    if (!trusted(event.senderFrame) || typeof active !== 'boolean') throw new Error('Invalid link request.');
+    // Only keep the USB heartbeat timer at full speed while virtual buttons are routed.
+    event.sender.setBackgroundThrottling(!active);
   });
   ipcMain.on('games:watch', watchGames);
   ipcMain.on('games:stop', (event, id) => {
