@@ -10,7 +10,8 @@ import { Buttons } from './ui/Buttons';
 import { Leds } from './ui/Leds';
 import { BlockMap } from './ui/BlockMap';
 import { Changes } from './ui/Changes';
-import { Live, useLive } from './ui/Live';
+import { Live } from './ui/Live';
+import { useLive } from './ui/useLive';
 import { Chart } from './ui/Chart';
 import { chartFits } from './core/chart';
 import type { Confidence } from './core/schema';
@@ -290,7 +291,7 @@ function Workspace({ initial, leave }: { initial: Session; leave: () => void }) 
 }
 
 function PageView({ page, ed, session }: { page: Page; ed: Editor; session: Session }) {
-  const live = useLive(['stick', 'buttons', 'live'].includes(page) ? session : null);
+  const live = useLive(['stick', 'buttons'].includes(page) ? session : null);
   switch (page) {
     case 'stick': return chartFits(ed.controls) ? <Chart ed={ed} session={session} live={live}/>
       : <><Overview ed={ed} session={session}/><button className="btn" onClick={() => ed.go('buttons')}>Explore button assignments<ArrowRight/></button></>;
@@ -298,7 +299,7 @@ function PageView({ page, ed, session }: { page: Page; ed: Editor; session: Sess
     case 'buttons': return <Buttons ed={ed} live={live}/>;
     case 'leds': return <Leds ed={ed}/>;
     case 'device': return <Overview ed={ed} session={session}/>;
-    case 'live': return <Live ed={ed} live={live}/>;
+    case 'live': return <Live ed={ed} session={session}/>;
     case 'block': return <BlockMap ed={ed}/>;
   }
 }

@@ -1,141 +1,178 @@
-import { useEffect, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
+import { Circle, Download, Pause, Play, RotateCcw } from 'lucide-react';
 import type { Editor } from '../App';
-import { AXIS_SLOTS, HID_USAGES, LINES, LOGICAL_AXIS, logicalAxisBase, logicalFunction, physicalEntry, physicalFunction, readField } from '../core/schema';
-import type { Session } from '../session';
+import { axisInfo, CAPTURE_LIMIT, HAT, type LiveState } from '../core/input';
+import { download, type Session } from '../session';
+import { Notice, range, SelectField } from './shared';
+import { useLive } from './useLive';
+import { DemoPad } from './DemoPad';
+import { Reports } from './Reports';
 
-/** The stick's live input reports: what a game sees (0x01), plus the stick's own view of its lines. */
-export interface LiveState {
-  axes: number[];
-  /** Joystick buttons currently held, 1-based: the output side. */
-  buttons: Set<number>;
-  /** Up to four hats; 8 = centred. */
-  hats: number[];
-  /** Lines currently active, 1-based: the input side, before any function is applied. */
-  lines: Set<number>;
-  shift1: boolean;
-  shift2: boolean;
-  /** SubSHIFT numbers (1-7) currently active. */
-  subShifts: number[];
-  /** Lines active after their functions have run (report 0x0C). Null until the stick has sent one. */
-  after: Set<number> | null;
-  reports: number;
+export { parseInput, parseAfter, type LiveState } from '../core/input';
+
+const colours = ['#5de3cb', '#89bdff', '#ffbc82', '#dc9dff', '#d0e577', '#ff9097', '#85e1ff', '#edeceb'];
+const tabs = ['Axes', 'Buttons', 'Events', 'Reports'];
+
+export function Live({ ed, session }: { ed: Editor; session: Session }) {
+  const [tab, setTab] = useState(0);
+  const [reset, setReset] = useState(0);
+  const [paused, pause] = useState(false);
+  const [, redraw] = useState(0);
+  const state = useLive(paused ? null : session, reset, true);
+  const [snapshot, freeze] = useState<LiveState | null>(null);
+  const live = paused ? snapshot : state;
+  const monitor = live?.monitor;
+  if (!session.transport?.onInput) return <Notice>Connect a controller or try the demo to test live inputs. Offline files contain settings only.</Notice>;
+  return <>
+    <DemoPad session={session}/>
+    <div className="spread">
+      <div className="seg">{tabs.map((name, i) => <button key={name} className={tab === i ? 'on' : ''} onClick={() => setTab(i)}>{name}</button>)}</div>
+      <div className="row">
+        <span className="dim small" aria-label="Report rate">{paused ? 'Paused' : (monitor?.rate ?? 0) + ' reports/s'} · {live?.reports ?? 0} total</span>
+        <button className="btn" disabled={!!monitor?.recording} onClick={() => {
+          if (!paused) freeze(state);
+          else freeze(null);
+          pause(!paused);
+        }}>{paused ? <><Play/>Resume fresh</> : <><Pause/>Pause</>}</button>
+        <button className="icon-btn" title="Reset statistics" aria-label="Reset statistics" disabled={paused || !!monitor?.recording}
+          onClick={() => { if (!monitor?.capture.length || confirm('Clear the captured reports and statistics?')) setReset(n => n + 1); }}><RotateCcw/></button>
+      </div>
+    </div>
+    {monitor && <div className="spread capture-bar">
+      <div className="row"><button className="btn" disabled={paused} onClick={() => {
+        if (monitor.recording) monitor.recording = false;
+        else if (!monitor.capture.length || confirm('Start over and clear the previous capture?')) monitor.startCapture();
+        redraw(n => n + 1);
+      }}><Circle size={12} fill={monitor.recording ? 'currentColor' : 'none'}/>{monitor.recording ? 'Stop capture' : 'Capture input'}</button>
+        {monitor.capture.length > 0 && <button className="btn" disabled={monitor.recording} onClick={() =>
+          download('vkb-input.csv', new TextEncoder().encode(monitor.csv()), 'text/csv')}><Download/>CSV · {monitor.capture.length}</button>}
+      </div><small>Up to {CAPTURE_LIMIT.toLocaleString()} reports, including any keyboard inputs. Save before resetting, resuming or leaving.</small>
+    </div>}
+    {monitor && monitor.rejected > 0 && <Notice kind="warn">Ignored {monitor.rejected} incomplete or invalid reports.</Notice>}
+    {!live ? <div className="panel empty"><h3>Waiting for input</h3><p>Move the controller or press a button to begin.</p></div> :
+      tab === 3 ? <Reports live={live}/> :
+      tab === 2 ? <Events live={live} ed={ed}/> :
+      !monitor?.joystickCount ? <Notice>Waiting for joystick report 0x01. See Reports for other inputs.</Notice> :
+      tab === 1 ? <Buttons live={live} ed={ed}/> : <Axes live={live} block={ed.original}/>}
+  </>;
 }
 
-const bits128 = (data: Uint8Array, at: number) => {
-  const out = new Set<number>();
-  for (let i = 0; i < 128; i++) if (data[at + (i >> 3)] & (1 << (i & 7))) out.add(i + 1);
-  return out;
-};
-
-export function parseInput(data: Uint8Array, reports: number, after: Uint8Array | null = null): LiveState {
-  const axes = [...Array(8).keys()].map((i) => data[2 * i] | (data[2 * i + 1] << 8));
-  // The report's tail is not padding: 0xA5 at [0x2e] marks it valid, [0x2c..0x2e) holds the shift states and
-  // [0x2f..0x3f) is a 128-bit map of active lines (all confirmed on hardware).
-  const tail = data[0x2e] === 0xa5;
-  const subShifts = tail ? [...Array(6).keys()].filter((i) => data[0x2c] & (4 << i)).map((i) => i + 1).concat(data[0x2d] & 0x80 ? [7] : []) : [];
-  return {
-    axes, buttons: bits128(data, 16), hats: [0, 1, 2, 3].map((i) => data[32 + 2 * i] & 0x0f),
-    lines: tail ? bits128(data, 0x2f) : new Set(), shift1: tail && !!(data[0x2c] & 1), shift2: tail && !!(data[0x2c] & 2), subShifts,
-    after: after ? parseAfter(after) : null, reports,
-  };
+export function AxisBars({ block, live, all = true }: { block: Uint8Array; live: LiveState; all?: boolean }) {
+  return <div className="axis-bars">{live.axes.map((v, i) => {
+    const a = axisInfo(block, i);
+    if (!all && !a.enabled) return null;
+    const pct = Math.min(100, v * 100 / a.max), { max, min } = live.monitor;
+    return <div key={i} className={'signal ' + (a.enabled ? '' : 'disabled')}>
+      <span><i style={{ background: colours[i] }}/>{i + 1} · {a.name}</span>
+      <span className="meter" role="meter" aria-label={a.name} aria-valuemin={0} aria-valuemax={Math.max(v, a.max)} aria-valuenow={v}>
+        <i style={{ left: Math.min(100, min[i] * 100 / a.max) + '%', width: Math.max(0, max[i] - min[i]) * 100 / a.max + '%', background: colours[i] }}/>
+        <b style={{ width: pct + '%', background: colours[i] }}/>
+      </span><code>{v}</code><small>{pct.toFixed(1)}%</small>
+    </div>;
+  })}</div>;
 }
 
-/** Report 0x0C, sent whenever a line changes: [0..16) is the line map after each line's function. */
-export const parseAfter = (data: Uint8Array) => bits128(data, 0);
-
-/** Subscribe to input reports while a stick is connected; updates at most once per animation frame. */
-export function useLive(session: Session | null): LiveState | null {
-  const [state, setState] = useState<LiveState | null>(null);
-  const latest = useRef<Uint8Array | null>(null);
-  const after = useRef<Uint8Array | null>(null);
-  const count = useRef(0);
-  useEffect(() => {
-    setState(null); latest.current = null; after.current = null; count.current = 0;
-    const t = session?.transport;
-    if (!t?.onInput) return;
-    const off = t.onInput((id, data) => {
-      if (id === 1) { latest.current = data; count.current++; }
-      else if (id === 0x0c) { after.current = data; count.current++; }
-    });
-    let raf = 0, shown = 0;
-    const tick = () => {
-      if (latest.current && count.current !== shown) { shown = count.current; setState(parseInput(latest.current, shown, after.current)); }
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => { off(); cancelAnimationFrame(raf); };
-    // the transport object is replaced after a restart, so re-subscribe when it changes
-  }, [session, session?.transport]);
-  return state;
+function Axes({ block, live }: { block: Uint8Array; live: LiveState }) {
+  const [x, setX] = useState(0), [y, setY] = useState(1), [duration, setDuration] = useState(5);
+  const info = useMemo(() => range(8).map(n => axisInfo(block, n)), [block]);
+  const names = info.map((a, i) => i + 1 + ' · ' + a.name);
+  const { monitor } = live;
+  const pos = (v: number, i: number) => Math.min(1, Math.max(0, v / info[i].max));
+  const trace = ['', ''];
+  const trail: string[] = [];
+  monitor.traceOver(duration * 1000, (age, data, off) => {
+    const p = pos(data[off + x], x), q = pos(data[off + y], y);
+    const t = (800 - age * 0.8 / duration).toFixed(1);
+    trace[0] += t + ',' + Math.round((1 - p) * 172) + ' ';
+    trace[1] += t + ',' + Math.round((1 - q) * 172) + ' ';
+    trail.push(Math.round(p * 220) + ',' + Math.round(q * 220));
+  });
+  return <>
+    <div className="monitor-axes">
+      <section className="panel"><h2>Axis output</h2>
+        <AxisBars block={block} live={live}/>
+        <div className="hats">{live.hats.map((v, n) => <div key={n}><small>Hat {n + 1}</small><b>{HAT[v]}</b></div>)}</div>
+      </section>
+      <section className="panel plane">
+        <div className="axis-pair">
+          <SelectField label="X" choices={names} value={x} set={setX}/>
+          <SelectField label="Y" choices={names} value={y} set={setY}/>
+        </div>
+        <svg viewBox="-6 -6 232 232" role="img" aria-label="Two-axis position trace">
+          <rect className="scope" width={220} height={220}/>
+          <path d="M0 110H220M110 0V220" className="grid"/>
+          <circle cx={110} cy={110} r={109} className="grid"/><circle cx={110} cy={110} r={55} className="grid"/>
+          <polyline points={trail.join(' ')} fill="none" stroke="var(--accent-2)" strokeWidth="1.3"/>
+          <circle cx={pos(live.axes[x], x) * 220} cy={pos(live.axes[y], y) * 220} r={5} fill="var(--accent)"/>
+        </svg>
+        <small>Position · positive Y points down</small>
+      </section>
+    </div>
+    <section className="panel history-plot">
+      <div className="spread">
+        <div className="row"><b style={{ color: colours[x] }}>{names[x]}</b><b style={{ color: colours[y] }}>{names[y]}</b></div>
+        <div className="seg">{[2, 5, 10].map(n => <button key={n} className={duration === n ? 'on' : ''} onClick={() => setDuration(n)}>{n} s</button>)}</div>
+      </div>
+      <svg viewBox="0 -3 800 178" role="img" aria-label="Axis history" preserveAspectRatio="none">
+        <path d="M0 0H800 M0 86H800 M0 172H800 M160 0V172M320 0V172M480 0V172M640 0V172" className="grid"/>
+        {trace.map((points, i) => <polyline key={i} points={points} fill="none" stroke={colours[i ? y : x]} strokeWidth={1.6} vectorEffect="non-scaling-stroke"/>)}
+      </svg>
+    </section>
+    <section className="panel">
+      <h2>Travel and stability</h2>
+      <p className="dim">Reset statistics with the controller at rest to measure jitter. Standard deviation is in axis counts.</p>
+      <div className="table-scroll"><table className="lines"><thead><tr><th>Axis</th><th>Minimum</th><th>Maximum</th><th>Span</th><th>Mean</th><th>Std. dev.</th></tr></thead>
+        <tbody>{info.map((a, i) => <tr key={i}><td>{names[i]}</td><td>{monitor.min[i]}</td><td>{monitor.max[i]}</td>
+          <td>{((monitor.max[i] - monitor.min[i]) * 100 / a.max).toFixed(1)}%</td>
+          <td>{monitor.mean[i].toFixed(1)}</td><td>{Math.sqrt(monitor.squared[i] / monitor.joystickCount).toFixed(2)}</td>
+        </tr>)}</tbody>
+      </table></div>
+    </section>
+  </>;
 }
 
-const HAT = ['↑', '↗', '→', '↘', '↓', '↙', '←', '↖'];
+function Buttons({ live, ed }: { live: LiveState; ed: Editor }) {
+  const [layer, setLayer] = useState(0), [focus, select] = useState(1);
+  const mask = [live.buttons, live.tail ? live.lines : null, live.after, live.logical][layer];
+  const counts = [live.monitor.presses, live.monitor.physicalPresses][layer];
+  const active = mask ? Array.from(mask) : [];
+  return <>
+    <section className="panel">
+      <div className="spread"><h2>Button tester</h2>
+        <div className="seg">{['Joystick', 'Physical', 'Virtual', 'Logical'].map((s, i) => <button key={s} className={i === layer ? 'on' : ''} onClick={() => setLayer(i)}>{s}</button>)}</div></div>
+      {mask ? <>
+        <p className="dim">Held <b>{active.join(', ') || 'None'}</b> {counts && <> · Tested <b>{counts.filter(Boolean).length} / 128</b></>}</p>
+        <div className="tester">{range(128).map(i => <button key={i} aria-pressed={mask.has(i + 1)} onClick={() => select(i + 1)}
+          aria-label={'Input ' + (i + 1)} title={layer === 1 ? ed.controls.get(i + 1)?.name : undefined}
+          className={(focus === i + 1 ? 'selected ' : '') + (counts?.[i] ? 'tested' : '')}>{i + 1}</button>)}</div>
+        <div className="spread"><span><b>{layer === 1 ? ed.controls.get(focus)?.name ?? 'Line ' + focus : 'Input ' + focus}</b>
+          {counts && ' · ' + counts[focus - 1] + ' presses'}</span>
+          {layer > 0 && <button className="link" onClick={() => ed.go('buttons', focus - 1)}>Edit line {focus}</button>}</div>
+      </> : <Notice>Waiting for a full report for this layer. Press a physical button to trigger a change.</Notice>}
+    </section>
+    <section className="panel">
+      <h2>Shift states</h2>
+      <div className="row">{['SHIFT1', 'SHIFT2', ...range(7).map(i => 'SubSHIFT ' + (i + 1))].map((s, i) =>
+        <span key={s} className={'pill ' + ((i === 0 ? live.shift1 : i === 1 ? live.shift2 : live.subShifts.includes(i - 1)) ? 'ok' : '')}>{s}</span>)}</div>
+      <h3>Active Boolean records</h3><p className="dim">{live.booleans ? [...live.booleans].join(' · ') || 'None' : 'Waiting for report 0x0C'}</p>
+      {live.switches && <><h3>Modal switches</h3><p className="dim">{live.switches.join(' · ')}</p></>}
+    </section>
+  </>;
+}
 
-export function Live({ ed, live }: { ed: Editor; live: LiveState | null }) {
-  if (!live)
-    return <p className="intro">Live input needs a stick connected over USB. Move the stick or press a button if it is connected and nothing shows.</p>;
-  const f = (k: string) => LOGICAL_AXIS.find((d) => d.key === k)!;
-  // which line sends each button: lines left on auto first, so that explicit entries win
-  const lineFor = new Map<number, number>();
-  for (const auto of [true, false])
-    for (let l = 0; l < LINES; l++) { const fn = logicalFunction(ed.original, l); if (fn.button !== null && fn.auto === auto) lineFor.set(fn.button, l + 1); }
-  const named = (line: number) => (ed.controls.has(line) ? `${line} ${ed.controls.get(line)!.name}` : String(line));
-  const hats = Math.max(1, Math.min(4, ed.original[0x1e] & 7));
-  const wired = (i: number) => physicalFunction(ed.original, i).kind !== 'Button' || ed.original[physicalEntry(i)] !== 0xff || ed.original[physicalEntry(i) + 1] !== 0xff || ed.controls.has(i + 1);
-  return (
-    <>
-      <p className="intro">
-        What the stick is sending right now — the same report a game reads. Use it to check a change did
-        what you meant: press the control, see which button lights, and which line it comes from.
-      </p>
-      <section className="panel">
-        <h2>Axes <small className="dim">{live.reports} reports</small></h2>
-        {live.axes.map((v, i) => {
-          const base = logicalAxisBase(i);
-          const on = i < AXIS_SLOTS && !!readField(ed.original, base, f('en'));
-          const max = (1 << readField(ed.original, base, f('prec'))) - 1 || 4095;
-          return (
-            <div key={i} className={`bar ${on ? '' : 'off'}`}>
-              <span className="name">{i + 1} · {HID_USAGES[readField(ed.original, base, f('usage'))]}</span>
-              <span className="track"><i style={{ width: `${Math.min(100, (v / max) * 100)}%` }} /></span>
-              <span className="mono">{v}</span>
-            </div>
-          );
-        })}
-        <div className="bar"><span className="name">{hats > 1 ? 'Hats' : 'Hat'}</span>
-          <span className="hat">{live.hats.slice(0, hats).map((h, i) => <span key={i}>{h < 8 ? HAT[h] : '·'} </span>)}</span></div>
-        <div className="bar"><span className="name">Shift</span>
-          <span><em className={`pill ${live.shift1 ? 'ok' : ''}`}>SHIFT1</em><em className={`pill ${live.shift2 ? 'ok' : ''}`}>SHIFT2</em>
-            {live.subShifts.map((n) => <em key={n} className="pill ok">SubSHIFT {n}</em>)}</span></div>
-      </section>
-      <section className="panel">
-        <h2>Lines <small className="dim">{live.lines.size ? `active: ${[...live.lines].map(named).join(', ')}` : 'none active'}</small></h2>
-        <p className="dim">The input side: one cell per wired line, lit while its contact is closed — whatever the line is set up to do.
-          Press a control to find its line number.{ed.controls.size > 0 && ' Hover a cell for the name VKB gives its control.'}</p>
-        <div className="btngrid">
-          {[...Array(128).keys()].map((i) => (
-            <span key={i} className={`${live.lines.has(i + 1) ? 'on line' : ''} ${wired(i) ? 'mapped' : ''}`}
-              title={`line ${named(i + 1)}: ${physicalFunction(ed.original, i).kind}`}>{i + 1}</span>
-          ))}
-        </div>
-      </section>
-      <section className="panel">
-        <h2>After each line’s job <small className="dim">{!live.after ? 'waiting for a change' : live.after.size ? `active: ${[...live.after].join(', ')}` : 'none active'}</small></h2>
-        <p className="dim">The same lines once the stick has applied their jobs — a shifted button shows on the line it moved to,
-          a toggle as a short pulse. The stick only sends this when something changes, so it stays blank until you press something.</p>
-        <div className="btngrid">
-          {[...Array(128).keys()].map((i) => <span key={i} className={live.after?.has(i + 1) ? 'on line' : ''}>{i + 1}</span>)}
-        </div>
-      </section>
-      <section className="panel">
-        <h2>Buttons sent <small className="dim">{live.buttons.size ? [...live.buttons].map((b) => `button ${b}${lineFor.has(b) ? ` (line ${named(lineFor.get(b)!)})` : ''}`).join(', ') : 'none pressed'}</small></h2>
-        <div className="btngrid">
-          {[...Array(128).keys()].map((i) => (
-            <span key={i} className={`${live.buttons.has(i + 1) ? 'on' : ''} ${lineFor.has(i + 1) ? 'mapped' : ''}`}
-              title={lineFor.has(i + 1) ? `sent by line ${named(lineFor.get(i + 1)!)}` : 'not mapped'}>{i + 1}</span>
-          ))}
-        </div>
-      </section>
-    </>
-  );
+function Events({ live, ed }: { live: LiveState; ed: Editor }) {
+  const [filter, select] = useState('all');
+  const events = live.monitor.recent().filter(e => filter === 'all' || e.type === filter);
+  return <section className="panel">
+    <div className="spread"><h2>Recent events</h2>
+      <select value={filter} aria-label="Filter events" onChange={e => select(e.target.value)}>
+        {['all', 'button', 'physical', 'hat', 'virtual', 'logical'].map((s, i) => <option key={s} value={s}>{i ? s : 'All inputs'}</option>)}
+      </select></div>
+    <div className="table-scroll"><table className="lines"><thead><tr><th>Elapsed</th><th>Layer</th><th>Input</th><th>Action</th></tr></thead>
+      <tbody>{events.slice(0, 80).map(e => <tr key={e.n}>
+        <td className="num">{((e.time - live.monitor.firstTime) / 1000).toFixed(3)} s</td><td>{e.type}</td>
+        <td>{e.control} {e.type === 'physical' && ed.controls.get(e.control)?.name}</td>
+        <td>{e.type === 'hat' ? HAT[e.value] : e.value ? 'Press' : 'Release'}</td></tr>)}</tbody></table></div>
+    {!events.length && <p className="empty">No events yet. Press a button or move a hat.</p>}
+  </section>;
 }

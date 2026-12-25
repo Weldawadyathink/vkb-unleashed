@@ -6,6 +6,8 @@ import { crc16, fromHex, rc4 } from './bytes';
 import { BLOCK_SIZE, withFixedCrc } from './block';
 import { CPUID_KEY, FRAME, Transport } from './protocol';
 import { LED_EVENTS_AT, logicalAxisBase, logicalEntry, physicalAxisBase, physicalEntry, curveBase } from './schema';
+import { rowSends } from './chart';
+import { axisInfo } from './input';
 
 /** A plausible near-default Gladiator EVO configuration. Synthetic: no unit's calibration. */
 export function demoBlock(): Uint8Array {
@@ -58,9 +60,64 @@ export class MockStick implements Transport {
   private write: { cmd: number; size: number; crc: number; data: Uint8Array; got: number } | null = null;
   private downUntil = 0;
   writes = 0;
+  readonly axes = [0.5, 0.5, 0.5, 0, 0.5, 0.5, 0, 0];
+  readonly held = new Set<number>();
+  private listeners = new Set<(reportId: number, data: Uint8Array) => void>();
+  private timer?: ReturnType<typeof setInterval>;
+  bus = false;
 
   constructor(private opts: MockOptions = {}) {
     this.flash = withFixedCrc(opts.block ?? demoBlock());
+  }
+
+  onInput(listener: (reportId: number, data: Uint8Array) => void) {
+    this.listeners.add(listener);
+    if (!this.timer) this.timer = setInterval(() => this.report(), 100);
+    this.report();
+    return () => {
+      this.listeners.delete(listener);
+      if (!this.listeners.size) { clearInterval(this.timer); this.timer = undefined; }
+    };
+  }
+
+  /** Synthetic contacts and simple shift/button mappings, never an emulation of firmware timing. */
+  report() {
+    if (!this.listeners.size || Date.now() < this.downUntil) return;
+    const input = new Uint8Array(63), layers = new Uint8Array(63), sensors = new Uint8Array(63);
+    sensors[0] = 0x37;
+    for (let n = 0; n < 8; n++) {
+      const info = axisInfo(this.flash, n);
+      const v = Math.round((info.enabled ? this.axes[n] : 0) * info.max);
+      input[n * 2] = v;
+      input[n * 2 + 1] = v >> 8;
+      const raw = Math.round(this.axes[n] * 16383 - 8192);
+      sensors[1 + n * 2] = raw;
+      sensors[2 + n * 2] = raw >> 8;
+    }
+    for (const i of [32, 34, 36, 38]) input[i] = 8;
+    input[46] = 0xa5;
+    const set = (b: Uint8Array, offset: number, n: number) => {
+      if (n > 0 && n <= 128) b[offset + ((n - 1) >> 3)] |= 1 << ((n - 1) & 7);
+    };
+    for (const l of this.held) {
+      set(input, 47, l);
+      const b = this.flash[physicalEntry(l - 1)];
+      if (b >> 3 === 9) input[44] |= b & 3;
+    }
+    for (const l of this.held) {
+      const out = rowSends(this.flash, l, input[44] & 1 ? 1 : input[44] & 2 ? 2 : 0);
+      if (out.text === 'nothing') continue;
+      set(layers, 0, out.via); set(layers, 16, out.via);
+      if (out.hat) input[32 + 2 * (out.hat.n - 1)] = ['up', 'up-right', 'right', 'down-right', 'down', 'down-left', 'left', 'up-left'].indexOf(out.hat.dir);
+      const n = /^Button (\d+)/.exec(out.text);
+      if (n) set(input, 16, Number(n[1]));
+    }
+    for (const l of this.listeners) {
+      l(1, input); l(12, layers); l(8, sensors);
+      if (this.bus) {
+        const status = new Uint8Array(63); status[0] = 5; status[17] = 1; l(8, status);
+      }
+    }
   }
 
   private alive() {
@@ -149,5 +206,8 @@ export class MockStick implements Transport {
     return this.out.shift() ?? new Uint8Array(FRAME);
   }
 
-  async close(): Promise<void> {}
+  async close(): Promise<void> {
+    clearInterval(this.timer); this.timer = undefined;
+    this.listeners.clear(); this.held.clear();
+  }
 }

@@ -1,0 +1,34 @@
+import { expect, test } from '@playwright/test';
+
+for (const width of [1360, 390]) test('live input, event log, raw inspector and CSV at ' + width, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 });
+  const errors: string[] = [];
+  page.on('pageerror', err => errors.push(err.message));
+  await page.goto('/?demo&tab=live');
+  await expect(page.getByRole('heading', { name: 'Axis output' })).toBeVisible();
+  await page.getByRole('button', { name: /Demo controls/ }).click();
+  await page.getByRole('button', { name: 'Sweep axes' }).click();
+  await expect(page.getByRole('meter', { name: 'X', exact: true })).not.toHaveAttribute('aria-valuenow', '2048');
+  await page.screenshot({ path: 'test-results/live-' + width + '.png', fullPage: true });
+  await page.getByRole('button', { name: 'Stop sweep' }).click();
+  await page.getByRole('button', { name: 'Capture input' }).click();
+  const first = page.locator('.demo-pad .row button').nth(1);
+  await first.click();
+  await page.locator('.seg').getByRole('button', { name: 'Buttons' }).click();
+  await expect(page.getByRole('heading', { name: 'Button tester' })).toBeVisible();
+  await page.getByRole('button', { name: 'Physical' }).click();
+  await expect(page.locator('.tester [aria-pressed="true"]')).toHaveCount(1);
+  await first.click();
+  await page.getByRole('button', { name: 'Events', exact: true }).click();
+  await expect(page.getByRole('cell', { name: 'Release' }).first()).toBeVisible();
+  await page.getByRole('button', { name: 'Reports', exact: true }).click();
+  await page.getByLabel('Report ID').selectOption('8');
+  await page.getByLabel('Binary', { exact: true }).check();
+  await expect(page.locator('.packets')).toContainText('00110111');
+  await page.getByRole('button', { name: 'Stop capture' }).click();
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: /CSV/ }).click();
+  expect((await download).suggestedFilename()).toBe('vkb-input.csv');
+  await expect.poll(() => page.evaluate(() => document.body.scrollWidth)).toBeLessThanOrEqual(width);
+  expect(errors).toEqual([]);
+});
