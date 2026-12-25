@@ -1,0 +1,26 @@
+# Profiles, controller labels and onboard slots
+
+## Saving and moving settings
+
+- **Save** keeps a named profile in this browser or desktop app. **Export .cfg** saves a portable file. The library lives in local site data and can be cleared. Keep your own copy of the original before making changes.
+- Open **Profile library** to compare a profile, backup or file with your current draft. **Keep calibration** retains the local sensor calibration, controller address, serial and interface visibility. **Select sections** lets you copy a subset. **Entire profile** includes module and calibration settings.
+- Loading settings updates the draft. Review the changes before writing. On a device write, VKB Unleashed checks the same physical unit, verifies the last configuration, saves a recovery file locally and compares the settings after restart. Firmware, controller type and interface checks still apply to imported files.
+- The library retains up to 20 recent automatic configuration backups per unit. Desktop game rules only use the desktop library. [Macro banks](MACROS.md) are separate files and have their own read, save and write actions.
+
+## Read optional USB strings
+
+In **Diagnostics**, choose **Read device info** for the platform, generation, configuration status and onboard inventory. Choose **Read button labels** to use physical names supplied by the controller. Expand the result to jump to a numbered line in **Buttons**. Reading labels does not edit a profile or send a configuration command. The names last for this connection.
+
+On the web, select the same device in the separate WebUSB picker. The browser or operating system can prevent opening the USB device even when ordinary WebHID configuration works. On desktop, a bundled native helper reads the same indices for an already granted product ID. Disconnect any other controller of that model if the choice would be ambiguous. Linux users may need the [optional USB rule](../app/README.md#linux-device-permissions).
+
+The reader requests platform (8), configuration status (10), generation (12), multi-device information (13), inventory (19) and profile descriptions (20–27), or physical button labels (100–199). It never requests the serial, email or product registration strings. The lower byte of a four-digit hex inventory prefixed with `#` is the occupied mask. The other byte is kept separately. `B#nn` in a label identifies the physical line, even when there are gaps. USB info is optional and depends on firmware. A reported status of **Verified** describes the device's configuration flag. It does not confirm any app feature was tested on that hardware.
+
+## Compare and import
+
+**Compare RAM** reads live settings and compares them with the last stored settings. **Read slot** temporarily selects an alternate profile, reads it and returns to the primary slot. It checks that the primary contents are unchanged even if reading the alternate failed. Close other tools and start with the primary slot active. If a restore cannot be verified, restart and reconnect before continuing.
+
+VKB Unleashed uses the zero-based slot index sent in the controller command. Slot 0 is primary and 1–7 are alternates. The Windows chooser calls these profiles 1–8. The experimental XT2 chooser requires firmware newer than 2.19.E. Some products do not support multiple profiles. Inventory suppresses reads of empty slots when available. Without inventory, a controller that ignores selection may return the primary settings for any slot.
+
+Use **Export .cfg** to archive a comparison or **Import settings** to merge it into the editor. The workspace keeps its existing baseline. Undo restores your previous draft.
+
+See [the command catalogue](COMMANDS.md) for the transfer sequence and generation flags. Onboard slot handling and the desktop string helper have automated tests with simulated devices. Physical device behavior remains to be confirmed.

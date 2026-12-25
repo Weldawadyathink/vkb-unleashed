@@ -74,7 +74,7 @@ export function extRegisters(block: Uint8Array, index: number): { type: number; 
 }
 
 /** Control names by 1-based line, for the lines this configuration's hardware is known to use. */
-export function wiring(block: Uint8Array, productId?: number): Map<number, Control> {
+export function wiring(block: Uint8Array, productId?: number, labels?: Map<number, string>): Map<number, Control> {
   const out = new Map<number, Control>();
   let registerOneFree = true, gripOnTwo = false;
   for (let k = 0; k < 8; k++) {
@@ -94,5 +94,9 @@ export function wiring(block: Uint8Array, productId?: number): Map<number, Contr
   const base = productId === undefined ? gripOnTwo : isGladiator(productId);
   if (base && registerOneFree)
     for (const [n, name] of Object.entries(GLADIATOR_BASE)) out.set(+n, { key: +n === 1 ? 'en.a' : +n === 2 ? 'en.b' : keyOf(name), name, owner: 'Base' });
+  if (labels) for (const [n, name] of labels) {
+    const known = out.get(n);
+    out.set(n, { key: known?.key ?? 'usb.' + n, owner: known?.owner ?? 'USB label', name });
+  }
   return out;
 }

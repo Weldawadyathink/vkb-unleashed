@@ -1,0 +1,65 @@
+import { test, expect, type Page } from '@playwright/test';
+import { virtualUsb, invoke } from './usbFixture';
+
+const button = (page: Page) => (name: string) => page.getByRole('button', { name, exact: true });
+async function start(page: Page) {
+  await virtualUsb(page);
+  await page.goto('/?tab=diagnostics');
+  await button(page)('Connect controller').click();
+  await expect(page.locator('.connection')).toHaveText('Connected');
+  return button(page);
+}
+const state = (page: Page) => page.evaluate(() => (window as any).stringTest.state());
+
+test('USB labels link to physical lines and never send controller commands', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 930 });
+  const get = await start(page);
+  await get('Read device info').click();
+  await expect(page.getByText('Cruise')).toBeVisible();
+  await expect(get('Read slot')).toBeDisabled();
+  expect(await state(page)).toEqual({ opened: false, reads: [0, 8, 10, 12, 13, 19, 20, 21, 22, 23, 24, 25, 26, 27] });
+  await get('Read button labels').click();
+  await page.getByText(/3 button labels/).click();
+  await page.screenshot({ fullPage: true, path: 'test-results/labels.png' });
+  expect(await page.evaluate(() => document.body.scrollWidth)).toBeLessThanOrEqual(390);
+  await get('10 · Fire missiles').click();
+  await expect(get('Line 10 Fire missiles')).toHaveAttribute('aria-pressed', 'true');
+  await expect(get('Line 57 Engine start')).toBeAttached();
+  expect((await state(page)).opened).toBe(false);
+  expect((await state(page)).reads).toHaveLength(115);
+  expect(await invoke(page, 'state')).toMatchObject({ writes: 0, commands: [], open: true });
+});
+
+test('USB denial, ambiguity and failures leave HID connected and close descriptor handles', async ({ page }) => {
+  const get = await start(page);
+  for (const [mode, expected] of [
+    ['cancel', 'No USB device selected'], ['other', 'same VKB product'], ['two', 'Multiple USB devices'],
+    ['busy', 'cannot open'], ['fail', 'interrupted'], ['empty', 'did not return'],
+  ]) {
+    await page.evaluate(mode => (window as any).stringTest.mode(mode), mode);
+    await get('Read device info').click();
+    const failure = page.getByRole('dialog', { name: /complete operation/ });
+    await expect(failure).toContainText(expected);
+    await failure.getByRole('button', { name: 'Close', exact: true }).click();
+    expect((await state(page)).opened).toBe(false);
+  }
+  expect(await invoke(page, 'state')).toMatchObject({ writes: 0, commands: [], open: true });
+});
+
+test('a stored configuration can be read, exported and imported into a draft', async ({ page }) => {
+  await page.goto('/?demo&tab=diagnostics');
+  const get = button(page);
+  await get('Read device info').click();
+  await expect(page.getByRole('combobox', { name: 'Slot', exact: true })).toHaveValue('2');
+  await get('Read slot').click();
+  await expect(page.getByRole('heading', { name: 'Slot 2' })).toBeVisible();
+  const download = page.waitForEvent('download');
+  await get('Export .cfg').click();
+  expect((await download).suggestedFilename()).toMatch(/slot-2.cfg$/);
+  await get('Import settings').click();
+  await get('Load into editor').click();
+  await expect(page.getByRole('button', { name: /^Review/ })).toBeVisible();
+  await page.getByRole('button', { name: /^Review/ }).click();
+  await get('Check now').click();
+  await expect(page.getByText('The controller matches the last read.')).toBeVisible();
+});

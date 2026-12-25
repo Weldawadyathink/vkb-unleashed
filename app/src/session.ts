@@ -2,6 +2,7 @@ import { blockCrcOk, cfgEncrypt, DiffRun, diffBlocks, loadBlockFile, looksLikeBl
 import { fromHex, hex } from './core/bytes';
 import { saveBackup } from './core/library';
 import { MockStick } from './core/mock';
+import type { Capability } from './core/metadata';
 import { sleep, STATUS_OK, Stick, Transport, WRITE_STATUS } from './core/protocol';
 import { grantedSticks, openGranted, requestStick, WebHidTransport } from './core/webhid';
 
@@ -13,6 +14,8 @@ export interface Session {
   original: Uint8Array;
   transport?: Transport;
   productId?: number;
+  capability?: Capability;
+  labels?: Map<number, string>;
   /** Local digest of the hardware UID. The serial itself never leaves the transport layer. */
   unit?: string;
   /** Simulate a browser losing the device grant on reboot. */
@@ -81,6 +84,9 @@ export async function connectDevice(existing?: HIDDevice): Promise<Session | nul
 export async function connectDemo(forgets = false, initial?: Uint8Array): Promise<Session> {
   const transport = new MockStick({ restartMs: 650, block: initial });
   const { block, unit } = await readDevice(transport);
+  const alternate = block.slice();
+  alternate[0x20c + 9 * 2] = 0x8b;
+  transport.slots.set(2, withFixedCrc(alternate));
   return { source: 'demo', name: 'Gladiator EVO R', original: block, unit, transport, forgets, productId: 0x0200,
     checked: { at: new Date(), how: 'read', ok: true } };
 }
@@ -146,6 +152,8 @@ export async function afterRestart(session: Session, unit: string, progress: Pro
     try {
       const { block } = await readDevice(candidate, unit);
       session.transport = candidate;
+      session.capability = undefined;
+      session.labels = undefined;
       if (candidate instanceof WebHidTransport) {
         session.name = candidate.name;
         session.productId = candidate.productId;
@@ -197,6 +205,8 @@ export async function checkStick(session: Session, candidate?: Transport): Promi
       if (t !== session.transport) {
         await session.transport!.close();
         session.transport = t;
+        session.capability = undefined;
+        session.labels = undefined;
         if (t instanceof WebHidTransport) {
           session.name = t.name;
           session.productId = t.productId;

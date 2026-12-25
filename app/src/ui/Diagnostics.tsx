@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Check, Download, Radio, Search } from 'lucide-react';
+import type { Editor } from '../App';
 import { blockCrcOk, cfgEncrypt, firmwareText, firmwareWord, typeId } from '../core/block';
 import { hex } from '../core/bytes';
 import { reportSummary, type Unit } from '../core/commands';
@@ -7,9 +8,11 @@ import { extDevice } from '../core/schema';
 import { WebHidTransport } from '../core/webhid';
 import { compareRam, enableStatistics, getUnits, inspectModule, readSlot } from '../maintenance';
 import { download, sameConfig, slug, type Session } from '../session';
+import { canReadStrings, readMetadata } from '../usbMetadata';
 import { Diff } from './Changes';
+import { Compare } from './Profiles';
 import { useLive } from './useLive';
-import { hexId, Notice, NumberField, range } from './shared';
+import { hexId, Modal, Notice, NumberField, range } from './shared';
 import type { DeviceActions } from './operations';
 
 export function HidView({ device }: { device: HIDDevice }) {
@@ -54,12 +57,53 @@ function Bus({ session, actions }: { session: Session; actions: DeviceActions })
   </section>;
 }
 
-export function Diagnostics({ session, actions }: { session: Session; actions: DeviceActions }) {
+type Props = { session: Session; actions: DeviceActions; ed: Editor };
+
+function Metadata({ session, actions, ed, select }: Props & { select: (n: number) => void }) {
+  const info = session.capability;
+  const labels = session.labels;
+  const read = (group: 'labels' | 'info') => actions.run(async progress => {
+    progress(group === 'labels' ? 'Reading button labels…' : 'Reading device information…');
+    await readMetadata(session, group);
+  }, () => {
+    const slots = session.capability?.slots;
+    if (group === 'info' && slots !== undefined)
+      select(range(8).find(n => n > 0 && (slots & (1 << n))) ?? 1);
+  });
+  return <section className="panel usb-strings">
+    <div className="spread"><h2>USB information</h2>
+      {canReadStrings(session) && <div className="row">
+        <button className="btn" onClick={() => read('info')}>Read device info</button>
+        <button className="btn" onClick={() => read('labels')}>Read button labels</button>
+      </div>}
+    </div>
+    <p className="dim">{!canReadStrings(session) ? 'Use the desktop app to read USB strings.' :
+      session.source === 'device' && !window.unleashed ? 'Choose the same controller in the USB picker. Some drivers restrict access. If this fails, try the desktop app.' :
+      'Read optional controller details and physical control names. Labels apply until you disconnect or restart.'}</p>
+    {info && <>
+      {Object.entries({ Platform: info.platform, Generation: info.generation, 'Configuration status': info.status, 'Multi-device': info.multi })
+        .map(([key, value]) => value && <div className="summary-row" key={key}><span>{key}</span><b>{value}</b></div>)}
+      {info.slots !== undefined ? <div className="summary-row"><span>Stored slots</span>
+        <b>{range(8).filter(n => info.slots! & (1 << n)).join(', ') || 'None reported'}</b></div> :
+        <p className="dim">No onboard slot inventory reported.</p>}
+      {info.profiles[0] && <div className="summary-row"><span>Slot 0 · primary</span><b>{info.profiles[0]}</b></div>}
+    </>}
+    {labels && (labels.size ? <details><summary>{labels.size} button labels · open a line in Buttons</summary>
+      <div className="row">{[...labels].sort(([a], [b]) => a - b).map(([n, name]) =>
+        <button className="btn" key={n} onClick={() => ed.go('buttons', n - 1)}>{n} · {name}</button>)}</div>
+    </details> : <p>No numbered button labels found.</p>)}
+  </section>;
+}
+
+export function Diagnostics({ session, actions, ed }: Props) {
   const [units, setUnits] = useState<Unit[]>();
   const [module, setModule] = useState<Awaited<ReturnType<typeof inspectModule>>>();
   const [index, select] = useState(1);
   const [compare, setCompare] = useState<{ name: string; data: Uint8Array }>();
   const [profile, setProfile] = useState(1);
+  const [loading, showLoad] = useState(false);
+  const info = session.capability;
+  const occupied = (n: number) => info?.slots === undefined || !!(info.slots & (1 << n));
   const b = session.original;
   const t = session.transport;
   return <>
@@ -70,6 +114,7 @@ export function Diagnostics({ session, actions }: { session: Session; actions: D
       ['Config size', b.length + ' B'], ['Checksum', blockCrcOk(b) ? 'Valid' : 'Invalid'],
     ].map(([label, value]) => <div className="stat" key={label}><div className="v">{value}</div><div className="k">{label}</div></div>)}</div>
     {!t ? <Notice>Open a USB controller to inspect reports and compare its active settings.</Notice> : <>
+      <Metadata session={session} actions={actions} ed={ed} select={setProfile}/>
       <Bus session={session} actions={actions}/>
       <section className="panel">
         <div className="spread"><h2>Configuration checks</h2>
@@ -80,13 +125,28 @@ export function Diagnostics({ session, actions }: { session: Session; actions: D
           <h3>Onboard profile slots <span className="pill unsure">Experimental</span></h3>
           <p className="dim">For XT2 firmware with multiple profiles. Temporarily selects a slot to read it, then returns to slot 0 and verifies that settings match. Use only when slot 0 is active.</p>
           <div className="row">
-            <NumberField label="Slot" value={profile} min={1} max={7} set={setProfile}/>
-            <button className="btn" onClick={() => actions.run(() => readSlot(session, profile), data => setCompare({ name: 'Slot ' + profile, data }))}>Read slot</button>
+            <label className="field onboard-slot">Slot
+              <select value={profile} onChange={e => setProfile(+e.target.value)}>
+                {range(7).map(i => <option key={i} value={i + 1}>{i + 1} · {occupied(i + 1)
+                  ? info?.profiles[i + 1] || (info?.slots !== undefined ? 'Stored' : 'Unknown') : 'Empty'}</option>)}
+              </select>
+            </label>
+            <button className="btn" disabled={!occupied(profile)} onClick={() => actions.run(() => readSlot(session, profile), data => setCompare({ name: 'Slot ' + profile, data }))}>Read slot</button>
           </div>
         </>}
         {compare && <>
           <div className="spread"><h3>{compare.name}</h3>
-            <button className="btn" onClick={() => download(slug(session.name + '-' + compare.name) + '.cfg', cfgEncrypt(compare.data))}><Download/>Export .cfg</button></div>
+            <div className="row">
+              <button className="btn" onClick={() => download(slug(session.name + '-' + compare.name) + '.cfg', cfgEncrypt(compare.data))}><Download/>Export .cfg</button>
+              <button className="btn" disabled={sameConfig(ed.block, compare.data)} onClick={() => showLoad(true)}>Import settings</button>
+            </div></div>
+          {loading && <Modal title={'Import ' + compare.name} onClose={() => showLoad(false)}>
+            <Compare session={session} current={ed.block} incoming={{ name: compare.name, block: compare.data }}
+              cancel={() => showLoad(false)} load={(name, block) => {
+                showLoad(false);
+                actions.importProfile(name, block);
+              }}/>
+          </Modal>}
           {sameConfig(b, compare.data) ? <p className="row"><Check size={16}/>Matches the stored configuration.</p> : <Diff before={b} after={compare.data}/>}
         </>}
       </section>

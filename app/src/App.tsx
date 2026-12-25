@@ -85,6 +85,8 @@ function Help({ close }: { close: () => void }) {
     <h3>Linux USB access</h3>
     <p>On a desktop with systemd-logind, add this line to <code>/etc/udev/rules.d/70-vkb.rules</code> with administrator access. Reload the rules, then reconnect the device.</p>
     <pre>SUBSYSTEM=="hidraw", ATTRS{'{idVendor}'}=="231d", TAG+="uaccess"</pre>
+    <p>For optional USB labels and slot information, the separate rule below grants the active local user raw access to VKB USB devices.</p>
+    <pre>SUBSYSTEM=="usb", ENV{'{DEVTYPE}'}=="usb_device", ATTR{'{idVendor}'}=="231d", TAG+="uaccess"</pre>
     <pre>sudo udevadm control --reload-rules</pre>
     <h3>Profiles and backups</h3>
     <p>Keep a .cfg copy of the original settings. The library, including automatic recovery copies, stays on this computer. Your browser and the desktop app have separate libraries.</p>
@@ -153,7 +155,7 @@ function Workspace({ initial, leave }: { initial: Session; leave: () => void }) 
   const [history, setHistory] = useState(() => draft(initial.original));
   const { present } = history;
   const { block } = present;
-  const controls = useMemo(() => wiring(block, session.productId), [block, session.productId]);
+  const controls = useMemo(() => wiring(block, session.productId, session.labels), [block, session.productId, session.labels]);
   const [page, setPage] = useState<Page>(() => {
     const t = new URLSearchParams(location.search).get('tab')?.toLowerCase();
     return PAGES.find(p => p.id === t && (p.id !== 'games' || window.unleashed && session.unit))?.id ?? (chartFits(controls) ? 'stick' : 'device');
@@ -247,6 +249,10 @@ function Workspace({ initial, leave }: { initial: Session; leave: () => void }) 
 
   const actions: DeviceActions = {
     run, notify,
+    importProfile(name, data) {
+      commit({ block: data, imported: name, experimental: present.experimental }); close();
+      notify('Loaded “' + name + '” into the editor.');
+    },
     replace(stored, message) {
       session.original = stored;
       setSession({ ...session });
@@ -326,10 +332,7 @@ function Workspace({ initial, leave }: { initial: Session; leave: () => void }) 
     </div>
     {notice && <div className="toast" role="status"><Check/>{notice}<button className="icon-btn" aria-label="Dismiss notification" onClick={() => notify('')}><X/></button></div>}
     {open === 'help' && <Help close={close}/>}
-    {open === 'library' && <Library session={session} block={block} onClose={close} load={(name, data) => {
-      commit({ block: data, imported: name, experimental: present.experimental }); close();
-      notify('Loaded “' + name + '” into the editor.');
-    }}/>}
+    {open === 'library' && <Library session={session} block={block} onClose={close} load={actions.importProfile}/>}
     {open === 'save' && <SaveProfile session={session} block={block} onClose={close} onSaved={msg => { markSaved(block); notify(msg); close(); }}/>}
     {open === 'review' && <Changes session={session} ed={ed} snapshot={present} actions={actions} count={count} close={close}
       discard={() => { commit({ block: session.original.slice() }); close(); notify('Changes discarded. Undo to restore.'); }}/>}
@@ -365,7 +368,7 @@ function PageView({ page, ed, session, actions, changed }: {
     case 'live': return <Live ed={ed} session={session}/>;
     case 'link': return <TLink ed={ed} session={session} actions={actions}/>;
     case 'calibrate': return <Calibration session={session} actions={actions} changed={changed}/>;
-    case 'diagnostics': return <Diagnostics session={session} actions={actions}/>;
+    case 'diagnostics': return <Diagnostics session={session} actions={actions} ed={ed}/>;
     case 'block': return <BlockMap ed={ed}/>;
   }
 }

@@ -106,3 +106,40 @@ Object.assign(window, { usbTest: {
   state: () => ({ writes: stick.writes, commands: stick.commands, link: [...stick.linked], sourceOpen: second.opened,
     open: normal.opened, bootOpen: loader.opened, prepared: boot.prepared, pages: boot.pages.length, restarted: boot.restarted }),
 } });
+
+// Optional WebUSB descriptors. No interface claim, serial or vendor request is available here.
+let stringMode = 'ok';
+const reads: number[] = [];
+const descriptors = {
+  vendorId: 0x231d, productId: 0x0200, opened: false,
+  async open() { if (stringMode === 'busy') throw new Error('Busy'); this.opened = true; },
+  async close() { this.opened = false; },
+  async controlTransferIn(setup: { value: number; request: number; requestType: string; recipient: string }) {
+    if (!this.opened || setup.request !== 6 || setup.requestType !== 'standard' ||
+      setup.recipient !== 'device' || setup.value >> 8 !== 3) throw new Error('Unexpected USB transfer');
+    const n = setup.value & 255;
+    reads.push(n);
+    if (stringMode === 'fail') throw new Error('USB string read interrupted');
+    if (!n) return { status: 'ok', data: view(Uint8Array.of(4, 3, 9, 4)) };
+    const values: Record<number, string> = { 8: 'NJoy32', 10: '*2', 12: 'XT2', 19: '#0101', 20: '00000190Cruise',
+      101: 'B#10 Fire missiles', 104: 'B#57 Engine start', 105: 'Unknown', 106: 'B#128 ' + 'X'.repeat(90) };
+    if (stringMode === 'empty' || !values[n]) return { status: 'stall' };
+    const data = [2 + 2 * values[n].length, 3];
+    for (const c of values[n]) data.push(c.charCodeAt(0), 0);
+    return { status: 'ok', data: view(Uint8Array.from(data)) };
+  },
+};
+Object.defineProperty(navigator, 'usb', { configurable: true, value: {
+  async requestDevice({ filters }: { filters: { vendorId: number; productId: number }[] }) {
+    if (filters.length !== 1 || filters[0].vendorId !== 0x231d || filters[0].productId !== 0x200)
+      throw new Error('Expected a device-specific filter.');
+    if (stringMode === 'cancel') throw new DOMException('', 'NotFoundError');
+    if (stringMode === 'other') return { ...descriptors, productId: 0x201 };
+    return descriptors;
+  },
+  getDevices: async () => stringMode === 'two' ? [descriptors, { ...descriptors }] : [descriptors],
+} });
+Object.assign(window, { stringTest: {
+  mode: (mode: string) => { stringMode = mode; },
+  state: () => ({ reads, opened: descriptors.opened }),
+} });

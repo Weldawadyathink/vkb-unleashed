@@ -25,6 +25,12 @@ select.full, input.full { width: 100%; min-width: 0; }
 .line-detail > .spread { gap: 8px; }
 .line-detail > .spread:first-child { margin-bottom: 14px; }
 .line-detail { min-width: 0; }
+.usb-strings, .line-detail h2 { overflow-wrap: anywhere; }
+.usb-strings .summary-row { padding-top: 10px; }
+.usb-strings .summary-row b { text-align: right; }
+.usb-strings button { max-width: 100%; }
+.onboard-slot { flex: 1 1 240px; max-width: 420px; min-width: 0; }
+.onboard-slot select { width: 100%; max-width: none; min-width: 0; }
 .line-detail .record-pick { gap: 4px; }
 .record-pick input[type=number] { width: 70px; }
 .setting-fields { margin-block: 8px; }
