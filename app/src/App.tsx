@@ -12,6 +12,7 @@ import { ToolBoundary } from './ui/ToolBoundary';
 
 export type { Editor, Page } from './Workspace';
 
+const AppUpdates = lazy(() => import('./ui/AppUpdates').then(m => ({ default: m.AppUpdates })));
 const Library = lazy(() => import('./ui/Profiles').then(m => ({ default: m.Library })));
 const MacroHome = lazy(() => import('./ui/MacroHome').then(m => ({ default: m.MacroHome })));
 const TesterHome = lazy(() => import('./ui/Tester').then(m => ({ default: m.TesterHome })));
@@ -35,6 +36,20 @@ export function App() {
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const starting = useRef(false);
+  const [updateState, setUpdateState] = useState<DesktopUpdateState>();
+  const [updatesOpen, setUpdatesOpen] = useState(false);
+  const updates = window.unleashed?.updates;
+  const showUpdates = updates ? () => setUpdatesOpen(true) : undefined;
+
+  useEffect(() => {
+    if (!updates) return;
+    let current = true;
+    const off = updates.subscribe(setUpdateState, () => {
+      if (!starting.current && !document.querySelector('dialog[open]')) setUpdatesOpen(true);
+    });
+    updates.get().then(value => { if (current) setUpdateState(value); }).catch(() => {});
+    return () => { current = false; off(); };
+  }, [updates]);
 
   function resume(id?: number) {
     show(null); setError(''); switchController(false); select(id);
@@ -121,9 +136,13 @@ export function App() {
   const attention = entries.some(e => e.id !== current && (e.attention || e.gone));
   return <>
     {entries.map(({ id, session, Workspace }) => <Workspace key={id} id={id} initial={session}
-      visible={id === current} attention={attention} onStatus={report} pauseGames={!!(busy || modal || switcher)}
+      visible={id === current} attention={attention} onStatus={report} pauseGames={!!(busy || modal || switcher || updatesOpen)}
+      updates={showUpdates} hasUpdate={!!updateState?.available}
       switchController={() => switchController(true)}
       leave={() => { setEntries(list => list.filter(entry => entry.id !== id)); resume(); }}/>)}
+    {updatesOpen && <ToolBoundary close={() => setUpdatesOpen(false)}><Suspense fallback={null}>
+      <AppUpdates state={updateState} set={setUpdateState} close={() => setUpdatesOpen(false)}/>
+    </Suspense></ToolBoundary>}
     {switcher && <Modal title="Switch controller" onClose={() => switchController(false)}>
       <WorkspaceList entries={entries} resume={resume} current={current} busy={!!busy}/>
       <p className="dim">Open controllers stay connected. Each workspace keeps its own edits and game rules. Switching stops live links and monitoring.</p>
@@ -141,6 +160,7 @@ export function App() {
     {current === undefined && modal !== 'tester' && modal !== 'macros' && modal !== 'v20' &&
       <Home connect={(device, size) => start(() => device ? Promise.resolve(device) : pickController(),
         (tools, picked) => picked ? tools.connectDevice(picked, size) : null, 'Reading device…')} demo={demo} file={file} macros={macros} v20={v20}
+        updates={showUpdates} hasUpdate={!!updateState?.available}
         tester={() => { show('tester'); window.scrollTo(0, 0); }}
         library={() => show('library')} recovery={() => show('recovery')} help={() => show('help')} busy={busy} error={error} setError={setError}>
         <WorkspaceList entries={entries} resume={resume} busy={!!busy}/>

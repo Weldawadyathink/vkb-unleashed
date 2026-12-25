@@ -6,6 +6,7 @@ const { readFile } = require('node:fs/promises');
 const { execFile } = require('node:child_process');
 const { promisify } = require('node:util');
 const { HOME, VENDOR, LINKS, isUnleashed, assetPath, hidOptions, processNames, validRequest } = require('./policy.cjs');
+const { registerUpdates } = require('./update-service.cjs');
 const { readStrings } = require('./usb-strings.cjs');
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'vkb', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
@@ -29,7 +30,7 @@ async function serve({ url, method }) {
   } catch { return new Response(null, { status: 404 }); }
 }
 
-let mainWindow;
+let mainWindow, updates;
 function trusted(frame) {
   return !!frame && !frame.isDestroyed() && frame === mainWindow?.webContents.mainFrame && isUnleashed(frame.url);
 }
@@ -142,7 +143,7 @@ function createWindow() {
       win.webContents.setBackgroundThrottling(true);
     }
   });
-  win.webContents.on('render-process-gone', () => { stopWatching(); finishFirmware(); });
+  win.webContents.on('render-process-gone', () => { stopWatching(); finishFirmware(); updates?.cancel(); });
   win.webContents.on('will-navigate', event => event.preventDefault());
   win.webContents.on('will-attach-webview', event => event.preventDefault());
   win.webContents.setWindowOpenHandler(({ url }) => {
@@ -156,14 +157,14 @@ function createWindow() {
   });
   win.once('ready-to-show', () => win.show());
   win.on('close', event => { if (firmwareBlocker !== undefined) event.preventDefault(); });
-  win.webContents.on('render-process-gone', finishFirmware);
-  win.on('closed', () => { finishFirmware(); stopWatching(); mainWindow = undefined; });
+  win.on('closed', () => { finishFirmware(); stopWatching(); updates?.cancel(); mainWindow = undefined; });
   void win.loadURL(HOME);
 }
 
 app.whenReady().then(() => {
   protocol.handle('vkb', serve);
   configureDevices(session.defaultSession);
+  updates = registerUpdates(trusted, () => mainWindow, () => firmwareBlocker !== undefined);
   let printing = false;
   ipcMain.handle('report:pdf', async event => {
     if (!trusted(event.senderFrame) || printing) throw new Error('This window cannot export a PDF right now.');
@@ -198,6 +199,9 @@ app.whenReady().then(() => {
     { role: 'fileMenu' }, { role: 'editMenu' },
     { label: 'View', submenu: [{ role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { role: 'togglefullscreen' }] },
     { role: 'windowMenu' },
+    { label: 'Help', submenu: [{ label: 'App Updates…', click() {
+      if (mainWindow && trusted(mainWindow.webContents.mainFrame)) mainWindow.webContents.send('updates:show');
+    } }] },
   ]));
   createWindow();
   app.on('activate', () => { if (!mainWindow) createWindow(); });

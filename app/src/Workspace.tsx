@@ -79,12 +79,14 @@ interface WorkspaceProps {
   visible: boolean;
   attention: boolean;
   pauseGames: boolean;
+  updates?: () => void;
+  hasUpdate: boolean;
   onStatus: (id: number, status: WorkspaceStatus) => void;
   switchController: () => void;
   leave: () => void;
 }
 
-export function Workspace({ id, initial, visible, attention, pauseGames, onStatus, switchController, leave }: WorkspaceProps) {
+export function Workspace({ id, initial, visible, attention, pauseGames, updates, hasUpdate, onStatus, switchController, leave }: WorkspaceProps) {
   const [session, setSession] = useState(initial);
   const refresh = useCallback(() => setSession(s => ({ ...s })), []);
   const { run, dialog, busy, active } = useOperation(session, refresh, visible ? undefined : session.name + ' · #' + id);
@@ -240,6 +242,8 @@ export function Workspace({ id, initial, visible, attention, pauseGames, onStatu
         <button onClick={() => { showNav(false); show('library'); }}><FolderOpen/>Profile library</button>
       </nav>
       <div className="side-end">
+        {updates && <button onClick={() => { showNav(false); updates(); }}><HardDriveDownload/>App updates
+          {hasUpdate && <span className="pill ok">New</span>}</button>}
         <button onClick={() => { showNav(false); show('help'); }}><CircleHelp/>Help</button>
         <button onClick={() => dirty ? show('leave') : void disconnect()}><ArrowLeft/>{leaveLabel}</button>
       </div>

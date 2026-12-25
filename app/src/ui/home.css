@@ -141,3 +141,11 @@
 .workspace-list button > svg:last-child { color: var(--fg-faint); }
 .workspace-list small { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; color: var(--fg-dim); }
 .workspace-list .needs-attention { color: var(--warn); }
+
+.app-release, .update-prefs { display: flex; flex-direction: column; gap: 12px; }
+.app-release { background: #0d1d23; border: 1px solid #26504b; border-radius: 10px; padding: 16px; }
+.app-release p, .app-release details { color: var(--fg-dim); font-size: 13px; }
+.app-release .btn, .app-release .link { align-self: flex-start; }
+.app-release code { display: block; margin-top: 8px; white-space: normal; word-break: break-all; }
+.app-release progress { width: 100%; accent-color: var(--accent); }
+.update-prefs { padding-top: 16px; border-top: 1px solid var(--line); }

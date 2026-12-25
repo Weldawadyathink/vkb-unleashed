@@ -1,6 +1,13 @@
 VKB Unleashed is an independent preview for VKB flight controllers. [Try it in your browser](https://weldawadyathink.github.io/vkb-unleashed/) or download a desktop archive below. Both versions support profiles, the control map, assignments, curves, detents, macros, lighting, calibration, diagnostics, T-Link and testing. Desktop adds process-based game profiles and direct PDF export.
 
-### What’s new in 0.3
+### What’s new in 0.4
+
+* Open [multiple controllers](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/PROFILES.md#switch-controllers) and move between them without losing drafts, undo history or active game rules.
+* Choose **App updates** on desktop to check GitHub, download the matching archive and verify its size and SHA-256. Daily checks are optional. [Installation is manual](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/UPDATES.md).
+* Follow guided calibration steps, measure noise across several axes and tune deadzones together. Expanded grip maps include SCG-M and SCG-U.
+* Read an experimental [V20 configuration pair](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/V20.md) or edit it offline. Writing this format to USB is disabled.
+
+### Also included from 0.3
 
 * Try [Z-Link](https://weldawadyathink.github.io/vkb-unleashed/?demo=gunfighter&tab=zlink) to route controls between two VKB devices. T-Link can check the target’s advertised support.
 * Switch between stored XT2 profiles, or use desktop game rules to activate a reviewed slot on the fly. The editor keeps its draft.

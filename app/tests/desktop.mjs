@@ -35,6 +35,30 @@ try {
     const helper = path.join(resources, process.platform === 'win32' ? 'usb-info.exe' : 'usb-info');
     assert.equal(execFileSync(helper, ['--check'], { encoding: 'ascii' }).trim(), '12 58005400');
   }
+  const initial = await win.evaluate(() => window.unleashed.updates.get());
+  assert.equal(initial.automatic, false);
+  assert.equal(initial.previews, true);
+  assert.equal(initial.checked, 0);
+  assert.equal(initial.target.cpu, await instance.evaluate(({ app }) => app.runningUnderARM64Translation ? 'arm64' : process.arch));
+  await win.getByRole('button', { name: 'App updates' }).click({ timeout: 6000 });
+  await win.getByRole('checkbox', { name: 'Include preview releases' }).uncheck();
+  await win.waitForFunction(async () => !(await window.unleashed.updates.get()).previews);
+  await win.getByRole('button', { name: 'Close dialog' }).click();
+  await instance.evaluate(({ Menu, session }) => {
+    // Simulate an offline response using the same partition as the main process.
+    // The packaged smoke test must never depend on a network connection.
+    const ses = session.fromPartition('unleashed-updates');
+    ses.webRequest.onBeforeRequest((_, callback) => callback({ cancel: true }));
+    Menu.getApplicationMenu().items.flatMap(item => item.submenu?.items ?? [])
+      .find(item => item.label === 'App Updates…').click();
+  });
+  await win.getByRole('button', { name: 'Check for updates' }).click({ timeout: 6000 });
+  await win.getByText(/Couldn’t check GitHub/).waitFor({ timeout: 6000 });
+  const offline = await win.evaluate(() => window.unleashed.updates.get());
+  assert.equal(offline.previews, false);
+  assert.equal(offline.checked, 0);
+  assert.match(offline.error, /GitHub/);
+  await win.getByRole('button', { name: 'Close dialog' }).click();
   await win.getByRole('button', { name: /Controller tester/ }).click();
   await win.getByRole('button', { name: 'Choose USB device' }).waitFor({ timeout: 6000 });
   await win.getByRole('button', { name: 'Home' }).click();

@@ -15,6 +15,8 @@ For a stick, throttle and pedals, click the controller name in the sidebar and c
 
 Use [Axes](docs/AXES.md) to measure resting travel and adjust a group of deadzones. Use [Buttons](docs/BUTTONS.md) to number contacts by pressing them, move ranges or configure individual outputs. Open the [macro editor](docs/MACROS.md) to work on a bank offline. Use **Device report** to print assignments, save a PDF or export CSV, JSON and a [MobiFlight controller definition](docs/MOBIFLIGHT.md). The [USB tester](docs/TESTER.md) works separately from the configuration editor. Use [T-Link](docs/LINK.md) for pedal controls and [Z-Link](docs/ZLINK.md) to route inputs between two controllers.
 
+Desktop 0.4 adds [app updates](docs/UPDATES.md). Check on demand or enable a daily check. Choose when to download, verify and install an archive. Earlier versions need a manual download.
+
 ## Hardware status
 
 This is **preview software**. The best-supported hardware is the Gladiator EVO with an SCG grip. Four illustrated control maps cover left and right sticks, standard and Omni Throttle. Other controllers with a compatible NJoy32 parameter block use the [module map](docs/CONTROL-MAPS.md) and table editors. Model-specific wiring, sensors and firmware revisions vary. A recognized profile does not establish that every setting is safe on that model.

@@ -1,5 +1,6 @@
 interface Window {
   unleashed?: {
+    updates?: DesktopUpdates;
     platform: 'linux' | 'darwin' | 'win32';
     reportPdf?: () => Promise<Uint8Array>;
     usbStrings?: (product: number, mode: 'info' | 'labels') => Promise<{ version: number; values: Record<number, string> }>;
@@ -8,4 +9,30 @@ interface Window {
     running: (executableNames: string[]) => Promise<string[]>;
     watch: (names: string[], callback: (matches: string[] | null) => void) => () => void;
   };
+}
+
+interface DesktopUpdateState {
+  version: string;
+  target: { os: 'macos' | 'windows' | 'linux'; cpu: 'arm64' | 'x64'; native: boolean };
+  automatic: boolean;
+  previews: boolean;
+  checking: boolean;
+  checked: number;
+  available: boolean;
+  error: string;
+  latest?: { version: string; preview: boolean; name?: string; size?: number; digest?: string };
+  progress?: number | 'preparing' | 'verifying';
+  downloaded?: string;
+  failure: string;
+}
+
+interface DesktopUpdates {
+  get(): Promise<DesktopUpdateState>;
+  check(): Promise<DesktopUpdateState>;
+  preferences(automatic: boolean, previews: boolean): Promise<DesktopUpdateState>;
+  download(): Promise<DesktopUpdateState>;
+  cancel(): Promise<DesktopUpdateState>;
+  reveal(): Promise<DesktopUpdateState>;
+  notes(): Promise<DesktopUpdateState>;
+  subscribe(changed: (state: DesktopUpdateState) => void, show: () => void): () => void;
 }

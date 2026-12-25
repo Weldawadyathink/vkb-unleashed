@@ -55,6 +55,8 @@ function Blueprint() {
 
 export interface HomeProps {
   children?: ReactNode;
+  updates?: () => void;
+  hasUpdate: boolean;
   connect: (device?: HIDDevice, size?: ProfileSize) => void;
   demo: (model?: DemoKey) => void;
   file: (name: string, block: Uint8Array) => void;
@@ -69,7 +71,7 @@ export interface HomeProps {
   busy: string;
 }
 
-export function Home({ children, connect, demo, file, library, macros, v20, help, recovery, tester, busy, error, setError }: HomeProps) {
+export function Home({ children, updates, hasUpdate, connect, demo, file, library, macros, v20, help, recovery, tester, busy, error, setError }: HomeProps) {
   const [devices, setDevices] = useState<HIDDevice[]>([]);
   const [choose, showDemos] = useState(false);
   const [format, selectFormat] = useState<ProfileSize>(BLOCK_SIZE);
@@ -94,8 +96,10 @@ export function Home({ children, connect, demo, file, library, macros, v20, help
       <Brand/>
       <nav>
         <button className="btn ghost" onClick={help}><CircleHelp/>Help</button>
-        {window.unleashed
-          ? <a className="btn subtle" href={REPO + '/releases'} target="_blank" rel="noreferrer"><Download/>Releases</a>
+        {updates
+          ? <button className={'btn ' + (hasUpdate ? 'primary' : 'subtle')} onClick={updates} disabled={!!busy}>
+            <Download/>{hasUpdate ? 'Update available' : 'App updates'}</button>
+          : window.unleashed ? <a className="btn subtle" href={REPO + '/releases'} target="_blank" rel="noreferrer"><Download/>Releases</a>
           : <button className="btn subtle" onClick={() => showDownloads(true)}><Monitor/>Get desktop app</button>}
       </nav>
     </div></header>
