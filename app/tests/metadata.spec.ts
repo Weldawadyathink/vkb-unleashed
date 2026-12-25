@@ -17,7 +17,8 @@ test('USB labels link to physical lines and never send controller commands', asy
   await get('Read device info').click();
   await expect(page.getByText('Cruise')).toBeVisible();
   await expect(get('Read slot')).toBeDisabled();
-  expect(await state(page)).toEqual({ opened: false, reads: [0, 8, 10, 12, 13, 19, 20, 21, 22, 23, 24, 25, 26, 27] });
+  expect(await state(page)).toEqual({ opened: false, reads: [0, 7, 8, 10, 12, 13, 19, 20, 21, 22, 23, 24, 25, 26, 27] });
+  await expect(page.getByText('Advertised', { exact: true })).toBeVisible();
   await get('Read button labels').click();
   await page.getByText(/3 button labels/).click();
   await page.screenshot({ fullPage: true, path: 'test-results/labels.png' });
@@ -26,7 +27,7 @@ test('USB labels link to physical lines and never send controller commands', asy
   await expect(get('Line 10 Fire missiles')).toHaveAttribute('aria-pressed', 'true');
   await expect(get('Line 57 Engine start')).toBeAttached();
   expect((await state(page)).opened).toBe(false);
-  expect((await state(page)).reads).toHaveLength(115);
+  expect((await state(page)).reads).toHaveLength(116);
   expect(await invoke(page, 'state')).toMatchObject({ writes: 0, commands: [], open: true });
 });
 
@@ -91,4 +92,24 @@ test('review cancellation, alternate write and readback through the WebHID trans
   await page.locator('header.workspace-bar').getByRole('button', { name: /^Review/ }).click();
   await get('Check now').click();
   await expect(page.getByText('The controller matches the last read.')).toBeVisible();
+});
+
+test('T-Link USB declaration informs the user and a conflicting declaration prevents output', async ({ page }) => {
+  await virtualUsb(page);
+  await page.goto('/?tab=link');
+  const get = button(page);
+  await get('Connect controller').click();
+  await get('Check T-Link support').click();
+  await expect(page.getByText(/controller advertises T-Link/)).toBeVisible();
+  await expect(get('Start link')).toBeDisabled();
+  await page.getByLabel(/My target supports T-Link/).check();
+  await expect(get('Start link')).toBeEnabled();
+  await page.getByLabel('Brake source').selectOption('key');
+  await expect(get('Start link')).toBeDisabled();
+  await page.evaluate(() => (window as any).stringTest.mode('unlinked'));
+  await get('Check T-Link support').click();
+  await expect(page.getByText(/does not advertise T-Link/)).toBeVisible();
+  await expect(get('Start link')).toBeDisabled();
+  await expect(page.getByLabel(/My target supports T-Link/)).toHaveCount(0);
+  expect(await invoke(page, 'state')).toMatchObject({ writes: 0, commands: [], open: true });
 });

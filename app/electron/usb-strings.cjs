@@ -4,7 +4,7 @@ const path = require('node:path');
 const { execFile } = require('node:child_process');
 const { promisify } = require('node:util');
 const run = promisify(execFile);
-const indices = new Set([8, 10, 12, 13, 19, 20, 21, 22, 23, 24, 25, 26, 27]);
+const indices = new Set([7, 8, 10, 12, 13, 19, 20, 21, 22, 23, 24, 25, 26, 27]);
 
 function helperArguments(product, mode, granted) {
   if (!Number.isInteger(product) || product < 0x100 || product > 0x41ff ||

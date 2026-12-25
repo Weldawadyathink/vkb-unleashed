@@ -128,7 +128,7 @@ const descriptors = {
     if (!n) return { status: 'ok', data: view(Uint8Array.of(4, 3, 9, 4)) };
     let mask = 1;
     for (const slot of stick.slots.keys()) mask |= 1 << slot;
-    const values: Record<number, string> = { 8: 'NJoy32', 10: '*2', 12: stick.flash.length === 4096 ? 'XT2' : stick.flash.length === 2048 ? 'XT' : 'Classic', 19: '#01' + mask.toString(16).padStart(2, '0'), 20: '00000190Cruise',
+    const values: Record<number, string> = { 7: stringMode === 'unlinked' ? 'Other' : 'T-Link', 8: 'NJoy32', 10: '*2', 12: stick.flash.length === 4096 ? 'XT2' : stick.flash.length === 2048 ? 'XT' : 'Classic', 19: '#01' + mask.toString(16).padStart(2, '0'), 20: '00000190Cruise',
       101: 'B#10 Fire missiles', 104: 'B#57 Engine start', 105: 'Unknown', 106: 'B#128 ' + 'X'.repeat(90) };
     if (stringMode === 'empty' || !values[n]) return { status: 'stall' };
     const data = [2 + 2 * values[n].length, 3];

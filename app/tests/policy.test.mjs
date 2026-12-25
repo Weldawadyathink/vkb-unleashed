@@ -57,6 +57,7 @@ test('native string records validate lengths, allowed indices and duplicate entr
   const h = 'version 220c\r\n';
   assert.deepEqual(usb.strings(h + record(12, 'XT2') + '\r\n' + record(19, '#0103'), 'info'),
     { version: 0x220c, values: { 12: 'XT2', 19: '#0103' } });
+  assert.deepEqual(usb.strings(h + record(7, 'T-Link'), 'info').values, { 7: 'T-Link' });
   const labels = usb.strings(h + record(100, 'B#02 Закрылки\u202E\u0000\t'), 'labels');
   assert.equal(labels.values[100], 'B#02 Закрылки');
   for (const item of ['9 0f', '19 42005', '19 0', '19 -123', record(3, 'X'), record(100, 'X'),

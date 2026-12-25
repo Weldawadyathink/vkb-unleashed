@@ -107,3 +107,11 @@ describe('T-Link virtual buttons', () => {
     expect(events).toEqual([0, 1, 0]);
   });
 });
+
+it('stops before any output if USB information conflicts with T-Link support', async () => {
+  const session = await connectDemo();
+  const { capabilities } = await import('./metadata');
+  session.capability = capabilities({ version: 0x220c, values: { 7: 'Other' } });
+  await expect(runLink(session, linkDefaults(session.original), () => {}, async () => undefined)).rejects.toThrow(/does not advertise/);
+  expect((session.transport as MockStick).linkReports).toBe(0);
+});

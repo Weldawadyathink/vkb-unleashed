@@ -3,6 +3,8 @@ export interface DeviceStrings { version: number; values: Record<number, string>
 export interface Capability {
   version: number;
   platform: string;
+  /** Missing string 7 leaves support undetermined. */
+  tLink?: boolean;
   generation: string;
   multi: string;
   status: string;
@@ -10,7 +12,7 @@ export interface Capability {
   available?: number;
   profiles: string[];
 }
-export const infoIndices = [8, 10, 12, 13, 19, 20, 21, 22, 23, 24, 25, 26, 27] as const;
+export const infoIndices = [7, 8, 10, 12, 13, 19, 20, 21, 22, 23, 24, 25, 26, 27] as const;
 const clean = (s: string | undefined) => (s ?? '').slice(0, 127)
   .replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g, '').trim();
 
@@ -24,7 +26,9 @@ export function capabilities({ values, version }: DeviceStrings): Capability {
     return entry.replace(/^[\da-f]{8}\s*/i, '').trim();
   });
   const status = clean(values[10]);
+  const link = clean(values[7]);
   return {
+    tLink: link ? /^T-Link(?:\s|$)/i.test(link) : undefined,
     version, platform: clean(values[8]), generation: clean(values[12]), multi: clean(values[13]),
     status: status.startsWith('*0') ? 'Default' : /^\*[12]/.test(status) ? 'Verified' : status,
     slots: mask ? parseInt(mask[2], 16) : undefined, available: mask ? parseInt(mask[1], 16) : undefined,

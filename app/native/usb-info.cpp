@@ -260,7 +260,7 @@ int main(int argc, char** argv) {
     if (labels) {
       for (unsigned n = 100; n < 200; ++n) found |= device.read(n);
     } else {
-      for (unsigned n : {8U, 10U, 12U, 13U, 19U, 20U, 21U, 22U, 23U, 24U, 25U, 26U, 27U}) found |= device.read(n);
+      for (unsigned n : {7U, 8U, 10U, 12U, 13U, 19U, 20U, 21U, 22U, 23U, 24U, 25U, 26U, 27U}) found |= device.read(n);
     }
     return found ? OK : NO_STRINGS;
   } catch (...) { return UNAVAILABLE; }

@@ -8,6 +8,7 @@ import {
 import { physicalFunction } from '../core/schema';
 import { axisInfo } from '../core/input';
 import { requestStick, type WebHidTransport } from '../core/webhid';
+import { canReadStrings, readMetadata } from '../usbMetadata';
 import { runLink } from '../tlink';
 import type { Session } from '../session';
 import type { DeviceActions } from './operations';
@@ -35,7 +36,9 @@ export function TLink({ ed, session, actions }: { ed: Editor; session: Session; 
   const usePad = routes.some(r => r.source === 'pad'), useVkb = routes.some(r => r.source === 'vkb');
   const selected = pad && pads.find(p => p.index === pad.index && p.id === pad.id);
   const demo = session.source === 'demo';
-  const refusal = linkUnsupported(session.original, session.transport);
+  const advertised = session.capability?.tLink;
+  const refusal = linkUnsupported(session.original, session.transport, advertised);
+  useEffect(() => { confirm(false); }, [config, session.transport, session.original, session.capability]);
   let issue = '';
   try {
     validateLink(config);
@@ -145,7 +148,16 @@ export function TLink({ ed, session, actions }: { ed: Editor; session: Session; 
       <p>Routes numbered joystick buttons from report 1. Keep the source connected while T-Link is active.</p>
     </section>}
     <section className="panel link-start">
-      <h3>Run T-Link</h3>
+      <div className="spread"><h3>Run T-Link</h3>
+        {!demo && canReadStrings(session) && <button className="btn" disabled={picking} onClick={() => actions.run(async progress => {
+          progress('Reading USB capabilities…');
+          await readMetadata(session, 'info');
+        }, () => warn(''))}>Check T-Link support</button>}
+      </div>
+      {!demo && advertised && <Notice kind="ok">The controller advertises T-Link over USB. Check that the stored profile uses your selected lines.</Notice>}
+      {!demo && !refusal && advertised === undefined && <p className="dim">{session.capability ?
+        'USB information did not include a T-Link capability. Verify support before starting.' :
+        'Optional USB information can confirm support. On the web, choose the same target in the second picker.'}</p>}
       <p>Your pedal profile determines how it responds. For differential braking, route Brake to the line that controls the virtual brake axis and check BrakeV on the two brake outputs.</p>
       <p>{window.unleashed ? 'The link can run in the background. Focused keys and on-screen buttons release when this window loses focus.' :
         'Keep this page visible while playing. Hiding it stops the link. Keys and on-screen buttons release when this window loses focus.'}</p>

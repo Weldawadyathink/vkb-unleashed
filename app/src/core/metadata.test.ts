@@ -75,3 +75,12 @@ describe('optional controller strings', () => {
     expect((s.transport as MockStick).slot).toBe(0);
   });
 });
+
+it('distinguishes an unavailable capability string from an explicit T-Link declaration', () => {
+  const testLink = (name: string) => capabilities({ version: 0x220c, values: { 7: name } }).tLink;
+  expect(testLink('')).toBeUndefined();
+  expect(testLink(' T-Link ')).toBe(true);
+  expect(testLink('T-Link 2.20')).toBe(true);
+  expect(testLink('Other')).toBe(false);
+  expect(testLink('No T-Link')).toBe(false);
+});

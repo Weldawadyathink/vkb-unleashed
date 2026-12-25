@@ -48,9 +48,10 @@ export function validateLink(c: LinkConfig) {
   return { register: c.register, routes: [copy(c.routes[0]), copy(c.routes[1])] } satisfies LinkConfig;
 }
 
-export function linkUnsupported(b: Uint8Array, transport?: Transport) {
+export function linkUnsupported(b: Uint8Array, transport?: Transport, advertised?: boolean) {
   if (!transport) return 'Open a T-Link compatible controller first.';
   if (firmwareWord(b) < 0x2101) return 'This protocol requires firmware 2.10.1 or later.';
+  if (advertised === false) return 'The controller’s USB capability string does not advertise T-Link.';
   if (!transport.sendLink || !transport.linkCapable) return 'This interface does not expose the VKB 0x58 output report.';
   return '';
 }

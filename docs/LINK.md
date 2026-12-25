@@ -22,7 +22,7 @@ This implementation follows the modern path in T-Link 0.7.8, `SendData2Target` a
 
 For a one-based register R and one-based button N the bit index is `8 × (R − 1) + N − 1`. The target profile's initial register comes from the low nibble at `0x018`, with zero meaning 16. Input from the second VKB device uses the 16 button bytes at offset 16 of joystick report 1.
 
-The app requires firmware word `0x2101` or newer, the output report in the HID descriptor and an explicit capability confirmation. The original utility also checks USB string descriptor 7. WebHID does not expose that string. A matching report ID alone cannot confirm T-Link support.
+The app requires firmware word `0x2101` or newer, the output report in the HID descriptor and an explicit capability confirmation. Choose **Check T-Link support** to read USB string 7, the capability checked by the original utility in `AssignPedals` at `0x00408348`. On the web this uses a separate WebUSB device picker. Desktop uses the bundled USB helper. If a nonempty string does not advertise T-Link, the app refuses output. If the string is missing or unavailable, verify support in the target documentation before confirming. A matching report ID alone cannot confirm T-Link support.
 
 Each session checks the target identity and re-reads its stored profile before sending the first neutral state. Output is serialized. A state change sends immediately, short presses stay ordered, and idle heartbeats are coalesced. An overflowing queue or a lost source stops the link. Stop drains an in-flight write, drops pending presses and sends one final neutral state. A USB fault or process termination can prevent that final delivery. If in doubt reconnect the target and verify its button state.
 

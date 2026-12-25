@@ -6,7 +6,7 @@ type Active = (stream: LinkStream, signal: AbortSignal) => Promise<string | unde
 export function runLink(session: Session, config: LinkConfig, progress: Progress, active: Active) {
   return exclusive(session, async () => {
     const settings = validateLink(config);
-    const refusal = linkUnsupported(session.original, session.transport);
+    const refusal = linkUnsupported(session.original, session.transport, session.capability?.tLink);
     if (refusal) throw new Error(refusal);
     progress('Checking the target controller…');
     const { stick } = await preflight(session);
