@@ -1,6 +1,7 @@
 import { blockCrcOk, cfgEncrypt, DiffRun, diffBlocks, loadBlockFile, looksLikeBlock, withFixedCrc, transferRefusal } from './core/block';
 import { fromHex, hex } from './core/bytes';
 import { saveBackup } from './core/library';
+import { sendShort } from './core/commands';
 import { MockStick } from './core/mock';
 import type { Capability } from './core/metadata';
 import { sleep, STATUS_OK, Stick, Transport, WRITE_STATUS } from './core/protocol';
@@ -16,6 +17,8 @@ export interface Session {
   productId?: number;
   capability?: Capability;
   labels?: Map<number, string>;
+  /** A slot command may have left the device addressing an alternate configuration. */
+  slotPending?: boolean;
   /** Local digest of the hardware UID. The serial itself never leaves the transport layer. */
   unit?: string;
   /** Simulate a browser losing the device grant on reboot. */
@@ -57,11 +60,15 @@ async function identify(token: Uint8Array) {
   return hex(new Uint8Array(await crypto.subtle.digest('SHA-256', token.slice(0, 12))), '');
 }
 
-export async function readDevice(t: Transport, expected?: string, target: 'flash' | 'ram' = 'flash') {
+export async function readDevice(t: Transport, expected?: string, target: 'flash' | 'ram' = 'flash', restorePrimary = false) {
   const stick = new Stick(t);
   const token = await stick.readToken();
   const unit = t instanceof MockStick && !globalThis.crypto?.subtle ? 'demo-' + hex(token, '') : await identify(token);
   if (expected && expected !== unit) throw new Error('This is a different physical controller. Select the original device.');
+  if (restorePrimary && expected) {
+    await sendShort(t, token, 'profile', 0);
+    if (t.pace) await sleep(50);
+  }
   const block = await stick.readBlock(token, target);
   if (!looksLikeBlock(block) || !blockCrcOk(block))
     throw new Error('Invalid configuration header or checksum. This device may use a different generation of NJoy32.');
@@ -102,6 +109,7 @@ export const sameConfig = (a: Uint8Array, b: Uint8Array) =>
 export async function preflight(session: Session) {
   if (!session.transport || session.source === 'file') throw new Error('No controller connected.');
   if (session.source === 'device' && !session.unit) throw new Error('Reconnect to identify this controller.');
+  if (session.slotPending) throw new Error('The primary profile needs verification. Restart the controller and use Check device.');
   const read = await readDevice(session.transport, session.unit);
   if (!sameConfig(read.block, session.original)) {
     session.checked = { at: new Date(), how: 'check', ok: false };
@@ -150,7 +158,8 @@ export async function afterRestart(session: Session, unit: string, progress: Pro
   progress('Waiting for the controller to restart…');
   const read = async (candidate: Transport) => {
     try {
-      const { block } = await readDevice(candidate, unit);
+      const { block } = await readDevice(candidate, unit, 'flash', session.slotPending);
+      session.slotPending = false;
       session.transport = candidate;
       session.capability = undefined;
       session.labels = undefined;
@@ -201,7 +210,7 @@ export async function checkStick(session: Session, candidate?: Transport): Promi
   return exclusive(session, async () => {
     const t = candidate ?? session.transport!;
     try {
-      const { block: stored } = await readDevice(t, session.unit);
+      const { block: stored } = await readDevice(t, session.unit, 'flash', session.slotPending);
       if (t !== session.transport) {
         await session.transport!.close();
         session.transport = t;
@@ -214,6 +223,7 @@ export async function checkStick(session: Session, candidate?: Transport): Promi
       }
       const drift = diffBlocks(session.original, stored);
       session.checked = { at: new Date(), how: 'check', ok: sameConfig(session.original, stored) };
+      if (session.checked.ok) session.slotPending = false;
       return { stored, drift };
     } catch (e) {
       if (t !== session.transport) await t.close();

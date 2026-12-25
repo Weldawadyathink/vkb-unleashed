@@ -1,4 +1,4 @@
-import { blockCrcOk, firmwareWord, writeRefusal } from './core/block';
+import { firmwareWord } from './core/block';
 import { parseUnits, sendShort, waitForReply } from './core/commands';
 import { u16 } from './core/input';
 import { sleep } from './core/protocol';
@@ -95,28 +95,4 @@ export const compareRam = (s: Session) => exclusive(s, async () => {
   return (await readDevice(s.transport!, unit, 'ram')).block;
 });
 
-/** Reads through the same firmware gate and restore path as the vendor XT2 profile chooser. */
-export function readSlot(s: Session, slot: number) {
-  if (firmwareWord(s.original) <= 0x219e || !Number.isInteger(slot) || slot < 1 || slot > 7)
-    throw new Error('This profile slot is unavailable.');
-  return exclusive(s, async () => {
-    const { token, stick } = await preflight(s);
-    const t = stick.transport;
-    try {
-      s.checked = { at: new Date(), how: 'check', ok: false };
-      await sendShort(t, token, 'profile', slot);
-      if (t.pace) await sleep(50);
-      const incoming = await stick.readBlock(token);
-      const refusal = writeRefusal(s.original, incoming);
-      if (refusal || !blockCrcOk(incoming)) throw new Error(refusal || 'The slot has no valid profile.');
-      return incoming;
-    } finally {
-      await sendShort(t, token, 'profile', 0);
-      if (t.pace) await sleep(50);
-      const restored = await stick.readBlock(token);
-      if (!blockCrcOk(restored) || !sameConfig(s.original, restored))
-        throw new Error('Could not verify the active profile. Restart the device and reconnect.');
-      s.checked = { at: new Date(), how: 'check', ok: true };
-    }
-  });
-}
+export { readSlot } from './slots';

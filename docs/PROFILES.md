@@ -23,4 +23,13 @@ VKB Unleashed uses the zero-based slot index sent in the controller command. Slo
 
 Use **Export .cfg** to archive a comparison or **Import settings** to merge it into the editor. The workspace keeps its existing baseline. Undo restores your previous draft.
 
+## Write an alternate
+
+1. Choose **Read device info**. The device must identify as XT2 and report a primary slot in its inventory. Select a slot from 1–7 and choose **Review slot write**.
+2. The app checks the primary settings, selects and reads the alternate, then returns to the primary and verifies it. A supposedly empty slot must return all zeroes or all ones. An occupied slot must contain a valid, compatible profile different from the primary. Matching the primary could mean the controller ignored selection.
+3. Review the entire draft against the existing contents. For an empty slot the comparison is with the primary. You can export an existing alternate here. Writing an exact copy of the primary prevents independent verification of which slot was read and blocks further writes to that alternate in this app.
+4. Confirm the slot. The app backs up the primary and any existing alternate in your local library, verifies both sources have stayed unchanged, writes the selected profile and checks both profiles after restart. A failed or interrupted write can leave slot selection uncertain. Reconnect the controller, check the primary settings, then check the alternate. Refresh the inventory after every restart.
+
+The current draft stays in the editor. The ordinary **Review** action still targets the primary configuration. This feature is experimental and has no physical hardware confirmation.
+
 See [the command catalogue](COMMANDS.md) for the transfer sequence and generation flags. Onboard slot handling and the desktop string helper have automated tests with simulated devices. Physical device behavior remains to be confirmed.

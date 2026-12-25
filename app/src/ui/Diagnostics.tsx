@@ -4,15 +4,19 @@ import type { Editor } from '../App';
 import { blockCrcOk, cfgEncrypt, firmwareText, firmwareWord, typeId } from '../core/block';
 import { hex } from '../core/bytes';
 import { reportSummary, type Unit } from '../core/commands';
+import { throttleFamily } from '../core/detents';
+import { foreignSigns } from '../core/identity';
+import { reviewIssues } from '../core/review';
 import { extDevice } from '../core/schema';
 import { WebHidTransport } from '../core/webhid';
 import { compareRam, enableStatistics, getUnits, inspectModule, readSlot } from '../maintenance';
 import { download, sameConfig, slug, type Session } from '../session';
+import { slotWriteRefusal, writeSlot, type SlotSnapshot } from '../slots';
 import { canReadStrings, readMetadata } from '../usbMetadata';
 import { Diff } from './Changes';
 import { Compare } from './Profiles';
 import { useLive } from './useLive';
-import { hexId, Modal, Notice, NumberField, range } from './shared';
+import { hexId, Issues, Modal, Notice, NumberField, range, Toggle } from './shared';
 import type { DeviceActions } from './operations';
 
 export function HidView({ device }: { device: HIDDevice }) {
@@ -58,6 +62,32 @@ function Bus({ session, actions }: { session: Session; actions: DeviceActions })
 }
 
 type Props = { session: Session; actions: DeviceActions; ed: Editor };
+
+function SlotReview({ session, target, wanted, done }: {
+  session: Session; target: SlotSnapshot; wanted: Uint8Array; done: (result: boolean) => void;
+}) {
+  const [confirmed, confirm] = useState(false);
+  const before = target.blank ? session.original : target.data;
+  const issues = reviewIssues(session.original, wanted, throttleFamily(session.productId, session.name));
+  const duplicate = sameConfig(session.original, wanted);
+  return <>
+    <p>{session.name} · Slot {target.slot} {target.blank ? 'appears empty. Comparing the draft with slot 0.' :
+      'will be replaced. Comparing the draft with this slot’s current settings.'}</p>
+    <Diff before={before} after={wanted}/>
+    <Issues list={issues}/>
+    {!target.blank && <button className="btn" onClick={() =>
+      download(slug(session.name + '-slot-' + target.slot) + '.cfg', cfgEncrypt(target.data))}><Download/>Export existing slot</button>}
+    {session.source === 'demo' ? <Notice>Only the simulated controller will change.</Notice> :
+      <Notice kind="warn">
+        <p>Experimental hardware command. Check the mappings, USB interfaces and calibration. Firmware may ignore the chosen slot or overwrite primary settings. The app saves local recovery copies before writing and checks both profiles after restart.</p>
+        {foreignSigns(session.original, wanted).map(sign => <p key={sign}>{sign}</p>)}
+      </Notice>}
+    {duplicate && <Notice kind="warn">This would duplicate slot 0. Identical contents prevent independent verification of slot selection and block future writes to this slot here.</Notice>}
+    <Toggle checked={confirmed} set={confirm} label={'I reviewed the settings and want to write slot ' + target.slot + '.'}/>
+    <div className="actions"><button className="btn" onClick={() => done(false)}>Cancel</button>
+      <button className="btn risky" disabled={!confirmed} onClick={() => done(true)}>Write slot {target.slot}</button></div>
+  </>;
+}
 
 function Metadata({ session, actions, ed, select }: Props & { select: (n: number) => void }) {
   const info = session.capability;
@@ -106,6 +136,16 @@ export function Diagnostics({ session, actions, ed }: Props) {
   const occupied = (n: number) => info?.slots === undefined || !!(info.slots & (1 << n));
   const b = session.original;
   const t = session.transport;
+  const slotsSupported = firmwareWord(b) > 0x219e && (!info?.generation || info.generation.startsWith('XT2'));
+  const refusal = slotsSupported && slotWriteRefusal(session, profile, ed.block);
+  const write = () => actions.run((progress, repick, interact) => writeSlot(session, profile, ed.block,
+    (target, wanted) => interact<boolean>('Review slot ' + profile, done =>
+      <SlotReview session={session} target={target} wanted={wanted} done={done}/>), progress, repick), result => {
+    if (!result) return;
+    setCompare({ name: 'Slot ' + result.slot, data: result.data });
+    actions.notify(sameConfig(result.data, b) ? 'Readback matches. The two profiles are identical.' :
+      'Slot ' + result.slot + ' verified. Primary settings unchanged.');
+  });
   return <>
     <div className="stats">{[
       ['Interface', session.source === 'device' ? 'WebHID' : session.source === 'demo' ? 'Simulated' : 'File'],
@@ -121,7 +161,7 @@ export function Diagnostics({ session, actions, ed }: Props) {
           <button className="btn" onClick={() => actions.run(() => compareRam(session), data => setCompare({ name: 'RAM', data }))}><Search/>Compare RAM</button>
         </div>
         <p className="dim">Compare live memory with the last stored settings, excluding unsaved edits.</p>
-        {firmwareWord(b) > 0x219e && <>
+        {slotsSupported && <>
           <h3>Onboard profile slots <span className="pill unsure">Experimental</span></h3>
           <p className="dim">For XT2 firmware with multiple profiles. Temporarily selects a slot to read it, then returns to slot 0 and verifies that settings match. Use only when slot 0 is active.</p>
           <div className="row">
@@ -132,7 +172,9 @@ export function Diagnostics({ session, actions, ed }: Props) {
               </select>
             </label>
             <button className="btn" disabled={!occupied(profile)} onClick={() => actions.run(() => readSlot(session, profile), data => setCompare({ name: 'Slot ' + profile, data }))}>Read slot</button>
+            <button className="btn" disabled={!!refusal} onClick={write}>Review slot write</button>
           </div>
+          <p className="dim">{refusal || 'Write the current draft to the selected slot. The editor keeps its changes.'}</p>
         </>}
         {compare && <>
           <div className="spread"><h3>{compare.name}</h3>

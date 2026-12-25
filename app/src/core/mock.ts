@@ -267,7 +267,8 @@ export class MockStick implements Transport {
     if (w.cmd === 0x24 && w.size === BLOCK_SIZE) {
       const plain = rc4(w.data, this.token.subarray(0, 15));
       plain.set(this.flash.subarray(0, 4));               // the stick keeps its own marker and type id
-      this.flash = withFixedCrc(plain);                   // and computes its own CRC
+      if (this.slot) this.slots.set(this.slot, withFixedCrc(plain));
+      else this.flash = withFixedCrc(plain);              // and computes its own CRC
       this.writes++;
     }
     this.status(0x0088a55a);                              // 0x25 (RAM) is acknowledged and ignored
