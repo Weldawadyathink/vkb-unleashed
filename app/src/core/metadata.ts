@@ -7,12 +7,14 @@ export interface Capability {
   tLink?: boolean;
   generation: string;
   multi: string;
+  /** VKB-Link prohibits profile activation on MD+ devices (USB string 15). */
+  multiDevice?: boolean;
   status: string;
   slots?: number;
   available?: number;
   profiles: string[];
 }
-export const infoIndices = [7, 8, 10, 12, 13, 19, 20, 21, 22, 23, 24, 25, 26, 27] as const;
+export const infoIndices = [7, 8, 10, 12, 13, 15, 19, 20, 21, 22, 23, 24, 25, 26, 27] as const;
 const clean = (s: string | undefined) => (s ?? '').slice(0, 127)
   .replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g, '').trim();
 
@@ -27,9 +29,13 @@ export function capabilities({ values, version }: DeviceStrings): Capability {
   });
   const status = clean(values[10]);
   const link = clean(values[7]);
+  const mode = clean(values[15]);
+  const multi = clean(values[13]);
+  const total = /#\d+\s*\/\s*(\d+)/.exec(multi);
   return {
     tLink: link ? /^T-Link(?:\s|$)/i.test(link) : undefined,
-    version, platform: clean(values[8]), generation: clean(values[12]), multi: clean(values[13]),
+    version, platform: clean(values[8]), generation: clean(values[12]), multi,
+    multiDevice: /MD\+/i.test(mode) || (total && Number(total[1]) > 1) ? true : mode ? false : undefined,
     status: status.startsWith('*0') ? 'Default' : /^\*[12]/.test(status) ? 'Verified' : status,
     slots: mask ? parseInt(mask[2], 16) : undefined, available: mask ? parseInt(mask[1], 16) : undefined,
     profiles,

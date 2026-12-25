@@ -1,8 +1,9 @@
+import { activeRestriction, slotStatus, waitForSlot } from './core/activeSlot';
 import { BLOCK_SIZE, blockCrcOk, firmwareWord, transferRefusal, withFixedCrc, writeRefusal } from './core/block';
 import { sendShort } from './core/commands';
 import { saveBackup } from './core/library';
 import { sleep, STATUS_OK, WRITE_STATUS } from './core/protocol';
-import { afterRestart, exclusive, preflight, sameConfig, type Progress, type Repick, type Session } from './session';
+import { afterRestart, exclusive, preflight, readDevice, sameConfig, type Progress, type Repick, type Session } from './session';
 
 type CheckedController = Awaited<ReturnType<typeof preflight>>;
 export interface SlotSnapshot {
@@ -25,7 +26,7 @@ export function slotWriteRefusal(s: Session, slot: number, draft: Uint8Array) {
   if (s.maskPending) return 'Restart and reconnect after the interrupted section write.';
   if (!s.unit || !s.transport || s.slotPending)
     return 'Verify the primary profile on the connected controller first.';
-  return transferRefusal(s.original, draft);
+  return activeRestriction(s.transport) || transferRefusal(s.original, draft);
 }
 
 async function select({ token, stick }: CheckedController, slot: number, wait = 50) {
@@ -133,4 +134,65 @@ export async function collectSlots(s: Session, checked: CheckedController, progr
     }
   }
   return profiles;
+}
+
+export type SwitchMode = 'temporary' | 'active';
+
+export function switchRefusal(s: Session, slot: number) {
+  const info = s.capability;
+  if (!s.transport?.onInput || !s.unit || s.source === 'file') return 'Connect a controller with live joystick reports.';
+  if (s.original.length !== BLOCK_SIZE || firmwareWord(s.original) <= 0x219e)
+    return 'Switching requires XT2 firmware with onboard profile support.';
+  if (!info?.generation.startsWith('XT2') || !((info.slots ?? 0) & 1)) return 'Read device info to verify the XT2 slot inventory.';
+  if (info.multiDevice) return 'Active profile switching is unavailable in MultiDevice mode.';
+  if (info.multiDevice === undefined) return 'The USB information did not confirm single-device mode.';
+  if (s.slotPending || s.maskPending) return 'An earlier transfer is unconfirmed. Restart and check the controller first.';
+  if (!Number.isInteger(slot) || slot < 0 || slot > 7 || !(info.slots! & (1 << slot))) return 'Select an occupied slot.';
+  if (slotStatus(s.transport).uncertain) return 'Check the active slot first.';
+  return '';
+}
+
+export function checkActiveSlot(s: Session) {
+  return exclusive(s, async () => {
+    const t = s.transport!;
+    const slot = await waitForSlot(t);
+    Object.assign(slotStatus(t), { reported: slot, uncertain: false });
+    return slot;
+  });
+}
+
+/** VKB-Link 0.8.2 Set_Profile_N. This changes the running profile independently of the
+ * plain 0x17 read/write selector. Never substitute a full configuration write. */
+export function switchSlot(s: Session, slot: number, mode: SwitchMode, progress: Progress) {
+  return exclusive(s, async () => {
+    const refusal = switchRefusal(s, slot);
+    if (refusal) throw new Error(refusal);
+    if (mode !== 'temporary' && mode !== 'active') throw new Error('Unknown switching mode.');
+    const t = s.transport!;
+    const status = slotStatus(t);
+    progress('Checking the running slot. Move a control if needed…');
+    const before = await waitForSlot(t);
+    status.reported = before;
+    if (before === slot && mode === 'temporary') return false;
+    progress('Checking controller identity and configuration…');
+    const { token, block } = await readDevice(t, s.unit, { size: s.original.length });
+    if (before === 0 && !sameConfig(s.original, block)) {
+      s.checked = { how: 'check', at: new Date(), ok: false };
+      throw new Error('The primary profile changed. Check the controller before switching.');
+    }
+    if (t.pace) await sleep(1000);
+    if (s.transport !== t || status.reported !== before) throw new Error('The active controller or slot changed during the check.');
+    const issue = switchRefusal(s, slot);
+    if (issue) throw new Error(issue);
+    progress('Waiting for slot ' + slot + ' in the live joystick report…');
+    status.uncertain = true;
+    await sendShort(t, token, 'profile', (mode === 'temporary' ? 0x50 : 0xa0) | slot);
+    status.reported = await waitForSlot(t, slot);
+    status.uncertain = false;
+    if (!slot) {
+      progress('Verifying the primary settings…');
+      await preflight(s);
+    }
+    return true;
+  });
 }

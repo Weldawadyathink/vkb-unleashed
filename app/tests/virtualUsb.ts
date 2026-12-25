@@ -118,6 +118,11 @@ Object.assign(window, { usbTest: {
   format: (size: 1024 | 2048) => { stick.flash = withFixedCrc(stick.flash.slice(0, size)); },
   cancel: () => { cancelled = true; },
   lostSource: () => disconnect(second),
+  onboard: () => {
+    const block = stick.flash.slice(); block[0x20c + 2] = 0x8b;
+    stick.slots.set(2, withFixedCrc(block));
+  },
+  active: () => ({ reported: stick.activeSlot, startup: stick.startupSlot, selector: stick.slot, writes: stick.writes }),
   drift: () => { stick.flash[0x60] ^= 1; stick.flash = withFixedCrc(stick.flash); },
   bootMode: () => { disconnect(normal); connect(loader); },
   wrongBoot: () => { boot.token[3] ^= 1; },
@@ -141,7 +146,7 @@ const descriptors = {
     if (!n) return { status: 'ok', data: view(Uint8Array.of(4, 3, 9, 4)) };
     let mask = 1;
     for (const slot of stick.slots.keys()) mask |= 1 << slot;
-    const values: Record<number, string> = { 7: stringMode === 'unlinked' ? 'Other' : 'T-Link', 8: 'NJoy32', 10: '*2', 12: stick.flash.length === 4096 ? 'XT2' : stick.flash.length === 2048 ? 'XT' : 'Classic', 19: '#01' + mask.toString(16).padStart(2, '0'), 20: '00000190Cruise',
+    const values: Record<number, string> = { 7: stringMode === 'unlinked' ? 'Other' : 'T-Link', 8: 'NJoy32', 10: '*2', 12: stick.flash.length === 4096 ? 'XT2' : stick.flash.length === 2048 ? 'XT' : 'Classic', 15: stringMode === 'multi' ? 'MD+' : 'MD-', 19: '#01' + mask.toString(16).padStart(2, '0'), 20: '00000190Cruise',
       101: 'B#10 Fire missiles', 104: 'B#57 Engine start', 105: 'Unknown', 106: 'B#128 ' + 'X'.repeat(90) };
     if (stringMode === 'empty' || !values[n]) return { status: 'stall' };
     const data = [2 + 2 * values[n].length, 3];

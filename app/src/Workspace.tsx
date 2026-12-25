@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Activity, ArrowLeft, Blocks, Cable, Check, CircleHelp, Cpu, FolderOpen, Gamepad2, Joystick, Lightbulb, ListRestart, Menu, Save, SlidersHorizontal, X } from 'lucide-react';
-import { BLOCK_SIZE, CLASSIC_SIZE, firmwareText, formatName, withFixedCrc } from './core/block';
+import { activeRestriction, observeSlot } from './core/activeSlot';
+import { BLOCK_SIZE, CLASSIC_SIZE, firmwareWord, firmwareText, formatName, withFixedCrc } from './core/block';
 import { changesByArea, draft, push, type History, type Snapshot } from './core/draft';
 import { type Control, wiring } from './core/wiring';
 import { type Session, sameConfig } from './session';
@@ -130,6 +131,13 @@ export function Workspace({ initial, leave }: { initial: Session; leave: () => v
     return () => navigator.hid.removeEventListener('disconnect', unplug);
   }, [session.transport]);
 
+  const slotWarning = activeRestriction(session.transport);
+  useEffect(() => {
+    const t = session.transport;
+    if (t && !legacy && firmwareWord(session.original) > 0x219e && (session.source === 'device' || session.capability?.slots))
+      return observeSlot(t, () => { if (!active.current) refresh(); });
+  }, [session.transport, session.original, session.capability?.slots, session.source, legacy, refresh]);
+
   const commit = (next: Snapshot, group?: string) => {
     const time = performance.now();
     const merge = !!group && lastGroup.current.key === group && (group.startsWith('gesture/') || time - lastGroup.current.at < 600);
@@ -236,6 +244,8 @@ export function Workspace({ initial, leave }: { initial: Session; leave: () => v
         {legacy && page === 'stick' && <Notice>{formatName(block.length)} · {block.length} bytes. Support for this generation is experimental. Keep a copy of your original profile.</Notice>}
         <LateWrite session={session}/>
         {session.checked?.ok === false && !gone && <Notice kind="warn">The controller settings need verification. <button className="link" onClick={() => show('review')}>Check now</button></Notice>}
+        {slotWarning && <Notice kind="warn">{slotWarning} {page !== 'diagnostics' &&
+          <button className="link" onClick={() => go('diagnostics')}>Open Diagnostics</button>}</Notice>}
         {session.maskPending && <Notice kind="warn">The firmware section mask is unconfirmed. Save your draft, restart the controller and reconnect before writing.</Notice>}
         {error && <Notice kind="warn">{error} <button className="link" onClick={() => warn('')}>Dismiss</button></Notice>}
         {games.banner}

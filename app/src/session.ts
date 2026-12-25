@@ -1,4 +1,5 @@
 import { BLOCK_SIZE, blockCrcOk, cfgEncrypt, descriptorSize, DiffRun, diffBlocks, loadBlockFile, looksLikeBlock, withFixedCrc, transferRefusal } from './core/block';
+import { activeRestriction } from './core/activeSlot';
 import { fromHex, hex } from './core/bytes';
 import { saveBackup } from './core/library';
 import { requestSections, sendShort } from './core/commands';
@@ -119,11 +120,15 @@ export const sameConfig = (a: Uint8Array, b: Uint8Array) =>
 export async function preflight(session: Session) {
   if (!session.transport || session.source === 'file') throw new Error('No controller connected.');
   if (session.source === 'device' && !session.unit) throw new Error('Reconnect to identify this controller.');
+  const restriction = activeRestriction(session.transport);
+  if (restriction) throw new Error(restriction);
   if (session.slotPending) throw new Error('The primary profile needs verification. Restart the controller and use Check device.');
   const size = session.original.length;
   const reported = descriptorSize(session.capability?.generation ?? '');
   if (reported && reported !== size) throw new Error('The USB generation and profile size disagree. Reconnect with the correct format.');
   const read = await readDevice(session.transport, session.unit, { size });
+  const active = activeRestriction(session.transport);
+  if (active) throw new Error(active);
   if (!sameConfig(read.block, session.original)) {
     session.checked = { at: new Date(), how: 'check', ok: false };
     throw new Error('The configuration changed since it was read. Check the controller and review the new settings before writing.');

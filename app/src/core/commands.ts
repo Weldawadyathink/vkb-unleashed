@@ -17,7 +17,7 @@ export function shortFrame(token: Uint8Array, name: Short, arg = 0) {
     name === 'defaults' ? arg < 255 :
     name === 'statistics' ? arg === 5 :
     name === 'cancel' ? arg >= 1 && arg <= 8 :
-    name === 'profile' ? arg <= 7 :
+    name === 'profile' ? arg <= 7 || (arg >= 0x50 && arg <= 0x57) || (arg >= 0xa0 && arg <= 0xa7) :
     name === 'units' ? arg === 0 || arg === 0x10 || (arg >= 0x20 && arg <= 0x28) : arg === 0;
   if (!valid) throw new Error('Invalid parameter for ' + name + '.');
   // The offsets in the vendor buffer include the report ID, which WebHID supplies separately.

@@ -15,7 +15,7 @@ In **Diagnostics**, choose **Read device info** for the platform, generation, co
 
 On the web, select the same device in the separate WebUSB picker. The browser or operating system can prevent opening the USB device even when ordinary WebHID configuration works. On desktop, a bundled native helper reads the same indices for an already granted product ID. Disconnect any other controller of that model if the choice would be ambiguous. Linux users may need the [optional USB rule](../app/README.md#linux-device-permissions).
 
-The reader requests [T-Link support](LINK.md) (7), platform (8), configuration status (10), generation (12), multi-device information (13), inventory (19) and profile descriptions (20–27), or physical button labels (100–199). It never requests the serial, email or product registration strings. The lower byte of a four-digit hex inventory prefixed with `#` is the occupied mask. The other byte is kept separately. `B#nn` in a label identifies the physical line, even when there are gaps. USB info is optional and depends on firmware. A reported status of **Verified** describes the device's configuration flag. It does not confirm any app feature was tested on that hardware.
+The reader requests [T-Link support](LINK.md) (7), platform (8), configuration status (10), generation (12), multi-device information (13 and 15), inventory (19) and profile descriptions (20–27), or physical button labels (100–199). It never requests the serial, email or product registration strings. The lower byte of a four-digit hex inventory prefixed with `#` is the occupied mask. The other byte is kept separately. `B#nn` in a label identifies the physical line, even when there are gaps. USB info is optional and depends on firmware. A reported status of **Verified** describes the device's configuration flag. It does not confirm any app feature was tested on that hardware.
 
 ## Compare and import
 
@@ -24,6 +24,17 @@ The reader requests [T-Link support](LINK.md) (7), platform (8), configuration s
 VKB Unleashed uses the zero-based slot index sent in the controller command. Slot 0 is primary and 1–7 are alternates. The Windows chooser calls these profiles 1–8. The experimental XT2 chooser requires firmware newer than 2.19.E. Some products do not support multiple profiles. Inventory suppresses reads of empty slots when available. Without inventory, a controller that ignores selection may return the primary settings for any slot.
 
 Use **Export .cfg** to archive a comparison or **Import settings** to merge it into the editor. The workspace keeps its existing baseline. Undo restores your previous draft.
+
+## Switch the running profile
+
+Use **Diagnostics → Read device info**. On an XT2 controller with an inventory and single-device status, **Running profile** lists the occupied slots. Choose a slot and review the selected mode before confirming. Check its bindings in advance, since switching can change axes, buttons and keyboard output immediately.
+
+- **On the fly** requests a live switch.
+- **Set active** may change the startup profile. The firmware may restart. The app cannot prove persistence without a restart.
+
+Both options use a short command. Neither uploads a configuration. The app checks the controller identity and listens for a fresh joystick report with the requested slot. If a command fails, use **Check active slot** and move a control if needed. Return to slot 0 before changing stored settings. An active alternate does not replace the editor’s draft.
+
+These controls follow VKB-Link 0.8.2. Its `ShowTargetProfile` at `0x00406668` reads USB string 15, and `RBClick` at `0x004098BC` blocks switching for devices reporting `MD+`. VKB Unleashed also blocks switching if the mode string is absent or the second multi-device string reports multiple devices. See [the command catalogue](COMMANDS.md) for the wire values. No physical switch has been tested here.
 
 ## Write an alternate
 

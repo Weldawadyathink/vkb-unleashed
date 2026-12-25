@@ -15,6 +15,8 @@ import { slotWriteRefusal, writeSlot, type SlotSnapshot } from '../slots';
 import { canReadStrings, readMetadata } from '../usbMetadata';
 import { Diff } from './Changes';
 import { Compare } from './Profiles';
+import { activeRestriction } from '../core/activeSlot';
+import { ActiveProfile } from './ActiveProfile';
 import { Recovery } from './Recovery';
 import { useLive } from './useLive';
 import { hexId, Issues, Modal, Notice, NumberField, range, Toggle } from './shared';
@@ -157,6 +159,7 @@ export function Diagnostics({ session, actions, ed }: Props) {
     ].map(([label, value]) => <div className="stat" key={label}><div className="v">{value}</div><div className="k">{label}</div></div>)}</div>
     {!t ? <Notice>Open a USB controller to inspect reports and compare its active settings.</Notice> : <>
       <Metadata session={session} actions={actions} ed={ed} select={setProfile}/>
+      {slotsSupported && <ActiveProfile session={session} actions={actions}/>}
       <Recovery session={session} actions={actions}/>
       <Bus session={session} actions={actions}/>
       <section className="panel">
@@ -174,7 +177,7 @@ export function Diagnostics({ session, actions, ed }: Props) {
                   ? info?.profiles[i + 1] || (info?.slots !== undefined ? 'Stored' : 'Unknown') : 'Empty'}</option>)}
               </select>
             </label>
-            <button className="btn" disabled={!occupied(profile)} onClick={() => actions.run(() => readSlot(session, profile), data => setCompare({ name: 'Slot ' + profile, data }))}>Read slot</button>
+            <button className="btn" disabled={!occupied(profile) || !!activeRestriction(t)} onClick={() => actions.run(() => readSlot(session, profile), data => setCompare({ name: 'Slot ' + profile, data }))}>Read slot</button>
             <button className="btn" disabled={!!refusal} onClick={write}>Review slot write</button>
           </div>
           <p className="dim">{refusal || 'Write the current draft to the selected slot. The editor keeps its changes.'}</p>

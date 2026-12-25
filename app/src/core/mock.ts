@@ -107,6 +107,8 @@ export class MockStick implements Transport {
   readonly lamps = new Map<number, Uint8Array>();
   readonly slots = new Map<number, Uint8Array>();
   slot = 0;
+  activeSlot = 0;
+  startupSlot = 0;
   sectionMask = 255;
   calibrationMask = 255;
   calibrating = false;
@@ -133,12 +135,13 @@ export class MockStick implements Transport {
   /** Synthetic contacts and simple shift/button mappings, never an emulation of firmware timing. */
   report() {
     if (!this.listeners.size || Date.now() < this.downUntil) return;
+    const profile = this.slots.get(this.activeSlot) ?? this.flash;
     const input = new Uint8Array(63), layers = new Uint8Array(63), sensors = new Uint8Array(63);
     sensors[0] = 0x37;
     // Demonstrate split braking using the virtual button sent by T-Link.
     const yaw = this.axes[0] * 2 - 1, brake = this.linked[0] & 1 || this.held.has(1) ? 1 : 0;
     for (let n = 0; n < 8; n++) {
-      const info = axisInfo(this.flash, n);
+      const info = axisInfo(profile, n);
       let value = this.axes[n];
       if (this.model === 'rudder') {
         if (n === 1) value = brake * Math.min(1, 1 - yaw);
@@ -154,18 +157,18 @@ export class MockStick implements Transport {
     }
     for (const i of [32, 34, 36, 38]) input[i] = 8;
     input[44] = (this.demoShifts & 3) | (this.demoShifts >> 6 & 252);
-    input[45] = this.demoShifts >> 7 & 128;
+    input[45] = this.demoShifts >> 7 & 128 | this.activeSlot;
     input[46] = 0xa5;
     const set = (b: Uint8Array, offset: number, n: number) => {
       if (n > 0 && n <= 128) b[offset + ((n - 1) >> 3)] |= 1 << ((n - 1) & 7);
     };
     for (const l of this.held) {
       set(input, 47, l);
-      const b = this.flash[physicalEntry(l - 1)];
-      if (b >> 3 === 9 && physicalOwner(this.flash, l - 1) === l - 1) input[44] |= b & 3;
+      const b = profile[physicalEntry(l - 1)];
+      if (b >> 3 === 9 && physicalOwner(profile, l - 1) === l - 1) input[44] |= b & 3;
     }
     for (const l of this.held) {
-      const out = rowSends(this.flash, l, input[44] & 1 ? 1 : input[44] & 2 ? 2 : 0);
+      const out = rowSends(profile, l, input[44] & 1 ? 1 : input[44] & 2 ? 2 : 0);
       if (out.text === 'nothing' || out.trimAxis) continue;
       set(layers, 0, out.via); set(layers, 16, out.via);
       if (out.hat) input[32 + 2 * (out.hat.n - 1)] = ['up', 'up-right', 'right', 'down-right', 'down', 'down-left', 'left', 'up-left'].indexOf(out.hat.dir);
@@ -174,7 +177,7 @@ export class MockStick implements Transport {
     for (let i = 0; i < 16; i++) layers[i] |= this.linked[i];
     for (const l of this.listeners) {
       l(1, input); l(12, layers); l(8, sensors);
-      if (this.flash[0x13] & 32) {
+      if (profile[0x13] & 32) {
         // A synthetic bus payload for routing exercises. It never reaches real hardware.
         const data = new Uint8Array(63);
         data[0] = 5; data.set(input.subarray(0, 4), 1); data[5] = input[16];
@@ -218,7 +221,15 @@ export class MockStick implements Transport {
     this.out = [];
     this.afterCpuid = false;
     if (name === 'statistics') { this.status(0x0516a55a); this.bus = true; this.report(); }
-    if (name === 'profile') this.slot = arg;
+    if (name === 'profile') {
+      const n = arg & 7;
+      if (arg < 8) this.slot = n;
+      else if (!n || this.slots.has(n)) {
+        this.activeSlot = n;
+        if (arg >= 0xa0) this.startupSlot = n;
+        this.report();
+      }
+    }
     if (name === 'sections') { this.sectionMask = arg; this.status(((arg ^ 255) << 16) | 0xa55a); }
     if (name === 'units' && arg >= 0x20) {
       const f = new Uint8Array(FRAME);
@@ -324,6 +335,8 @@ export class MockStick implements Transport {
   private restart() {
     this.lamps.clear(); this.linked.fill(0);
     this.calibrating = false; this.calibrationMask = 255;
+    if (!this.slots.has(this.startupSlot)) this.startupSlot = 0;
+    this.activeSlot = this.startupSlot;
     this.slot = 0; this.bus = false; this.sectionMask = 255;
     const ms = this.opts.restartMs ?? 0;
     setTimeout(() => {

@@ -15,9 +15,9 @@ test('USB labels link to physical lines and never send controller commands', asy
   await page.setViewportSize({ width: 390, height: 930 });
   const get = await start(page);
   await get('Read device info').click();
-  await expect(page.getByText('Cruise')).toBeVisible();
+  await expect(page.getByText('Cruise', { exact: true })).toBeVisible();
   await expect(get('Read slot')).toBeDisabled();
-  expect(await state(page)).toEqual({ opened: false, reads: [0, 7, 8, 10, 12, 13, 19, 20, 21, 22, 23, 24, 25, 26, 27] });
+  expect(await state(page)).toEqual({ opened: false, reads: [0, 7, 8, 10, 12, 13, 15, 19, 20, 21, 22, 23, 24, 25, 26, 27] });
   await expect(page.getByText('Advertised', { exact: true })).toBeVisible();
   await get('Read button labels').click();
   await page.getByText(/3 button labels/).click();
@@ -27,7 +27,10 @@ test('USB labels link to physical lines and never send controller commands', asy
   await expect(get('Line 10 Fire missiles')).toHaveAttribute('aria-pressed', 'true');
   await expect(get('Line 57 Engine start')).toBeAttached();
   expect((await state(page)).opened).toBe(false);
-  expect((await state(page)).reads).toHaveLength(116);
+  expect((await state(page)).reads).toEqual([
+    0, 7, 8, 10, 12, 13, 15, 19, 20, 21, 22, 23, 24, 25, 26, 27,
+    0, ...Array.from({ length: 100 }, (_, i) => i + 100),
+  ]);
   expect(await invoke(page, 'state')).toMatchObject({ writes: 0, commands: [], open: true });
 });
 
@@ -112,4 +115,44 @@ test('T-Link USB declaration informs the user and a conflicting declaration prev
   await expect(get('Start link')).toBeDisabled();
   await expect(page.getByLabel(/My target supports T-Link/)).toHaveCount(0);
   expect(await invoke(page, 'state')).toMatchObject({ writes: 0, commands: [], open: true });
+});
+
+test('switch onboard profiles through WebHID without redirecting edits or uploading flash', async ({ page }) => {
+  const get = await start(page);
+  await invoke(page, 'onboard');
+  await get('Read device info').click();
+  await expect(page.getByText('Active slot 0', { exact: true })).toBeVisible();
+  await get('Switch to slot 2').click();
+  await expect(get('Activate slot 2')).toBeDisabled();
+  await page.getByLabel(/I have checked this profile/).check();
+  await page.getByLabel('Switch mode').selectOption('active');
+  await expect(get('Activate slot 2')).toBeDisabled();
+  await page.getByLabel('Switch mode').selectOption('temporary');
+  await page.getByLabel(/I have checked this profile/).check();
+  await get('Activate slot 2').click();
+  await expect(page.getByText('Active slot 2', { exact: true })).toBeVisible();
+  await expect(get('Read slot')).toBeDisabled();
+  await expect(get('Review slot write')).toBeDisabled();
+  expect(await invoke(page, 'active')).toEqual({ reported: 2, startup: 0, selector: 0, writes: 0 });
+  await page.screenshot({ path: 'test-results/active-slot.png', fullPage: true });
+  await get('Axes').click();
+  await get('Open Diagnostics').click();
+  await get('Switch to slot 0').click();
+  await page.getByLabel('Switch mode').selectOption('active');
+  await page.getByLabel(/I have checked this profile/).check();
+  await get('Activate slot 0').click();
+  await expect(page.getByText('Active slot 0', { exact: true })).toBeVisible();
+  await expect(get('Review slot write')).toBeEnabled();
+  expect((await invoke(page, 'state')).commands).toEqual([{ name: 'profile', arg: 0x52 }, { name: 'profile', arg: 0xa0 }]);
+  expect(await invoke(page, 'active')).toEqual({ reported: 0, startup: 0, selector: 0, writes: 0 });
+});
+
+test('USB MultiDevice flag disables activating an onboard configuration', async ({ page }) => {
+  const get = await start(page);
+  await invoke(page, 'onboard');
+  await page.evaluate(() => (window as any).stringTest.mode('multi'));
+  await get('Read device info').click();
+  await expect(page.getByText(/unavailable in MultiDevice/)).toBeVisible();
+  await expect(get('Switch to slot 2')).toBeDisabled();
+  expect((await invoke(page, 'state')).commands).toEqual([]);
 });

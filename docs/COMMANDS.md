@@ -71,7 +71,8 @@ or erases (do not send casually); **disruptive** restarts the stick or alters ca
 | `0x15` | axis mask | Partial calibration (non-V20); `0xFF` means "skip", exact meaning not determined | `PartialCalibr` (`0x00412FA8`), from `btnSTARTClbClick` via `TForm18` | disruptive |
 | `0x16` | `0x05` | Enable error-statistics mode; needs flag `0x00F081C1` (firmware at least `0x182`) | `CMD_Error_STAT` (`0x0042A899`) | benign |
 | `0x17` | profile | Select profile; `profile & 0xF` on the write path, `profile & 7` on the read path | `btnWriteParamClick` (`0x0041096A`); `btnReadParamClick` (`0x00411503`; argument 0 at `0x00411D6B` when the profile was above 0) | benign |
-| `0x17` | `0xA0 \| profile` | *Inferred*: select and persist the profile | `btnSetProfileClick` (`0x0043F5B6`), "Set Active", hidden | disruptive |
+| `0x17` | `0x50 \| profile` | Switch the running profile on the fly | VKB-Link 0.8.2 `Set_Profile_N` at `0x00409598`, first radio button | disruptive |
+| `0x17` | `0xA0 \| profile` | Set active profile. Persistence is unconfirmed | VKB-Link 0.8.2 `Set_Profile_N`, second radio button. See also `btnSetProfileClick` (`0x0043F5B6`) | disruptive |
 | `0x18` | `0x00` | "Parking"; no effect described | `btnParkingClick` (`0x004325AC`), hidden and disabled | not classified |
 | `0x19` | `0x00` | Prepare the units configuration; followed by long read `0x19` (§2) | `sButton11Click` (`0x0043AA1F`), "Get UNITS" | benign |
 | `0x19` | `0x10` | Find the pressed input and auto-configure | `sBitBtn5Click` (`0x0043AFB5`), "FIND && AUTO CONFIG"; also called at the end of `btnReadParamClick` when block byte 3 is `0xA0`, bit 0 of byte `0x0B` is clear and a checkbox (`TMainForm+0x658`) is set | benign |
@@ -342,7 +343,7 @@ second at rest, and on every change.
 | `0x20`, `0x22`, `0x24`, `0x26` | hats 1–4: low nibble 0–7 clockwise from up, 8 = centred. Each is a 16-bit slot; the unused ones read 8 and are declared as padding | ***verified*** with two and four hats enabled |
 | `0x28`–`0x2B` | not read by the tool; `0x2A` is `01` at rest | unknown |
 | `0x2C` | bit 0 SHIFT1, bit 1 SHIFT2, bits 2–7 SubSHIFT 1–6 | ***verified*** for SHIFT1 and SubSHIFT 1 and 2 |
-| `0x2D` | bit 7 SubSHIFT 7; bit 4 drives a bus-status light in the tool | ***verified*** for bit 7 |
+| `0x2D` | bit 7 SubSHIFT 7, bit 4 drives a bus-status light in the tool, low nibble is the running slot in VKB-Link 0.8.2 (`HidCtlDeviceData` at `0x00408BB0`) | ***verified*** for bit 7 |
 | `0x2E` | `0xA5`: the tail is valid | ***verified*** |
 | `0x2F`–`0x3E` | 128-bit map of active **physical** lines, bit *i* = line *i* + 1: raw contacts, plus anything injected at that level — axis zones, replica buttons, complementary buttons, Boolean outputs to the physical layer | ***verified*** |
 

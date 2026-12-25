@@ -42,6 +42,13 @@ export function sameEditorReport(id: number, previous: Uint8Array | undefined, d
   return true;
 }
 
+/** The active onboard profile is independent of the read/write slot selector. */
+export function reportedSlot(data: Uint8Array) {
+  if (data.length !== 63 || data[46] !== 0xa5) return;
+  const slot = data[45] & 15;
+  if (slot < 8) return slot;
+}
+
 export function parseInput(data: Uint8Array, reports: number, after: Uint8Array | null = null) {
   if (data.length < 32) throw new Error('Incomplete joystick report.');
   const tail = data.length >= 63 && data[0x2e] === 0xa5;
@@ -49,7 +56,7 @@ export function parseInput(data: Uint8Array, reports: number, after: Uint8Array 
   const subShifts = Array.from({ length: 6 }, (_, i) => i + 1).filter(i => shifts & (2 << i));
   if (tail && data[0x2d] & 128) subShifts.push(7);
   return {
-    reports, tail, axes: Array.from({ length: 8 }, (_, i) => u16(data, i * 2)),
+    reports, tail, activeSlot: reportedSlot(data), axes: Array.from({ length: 8 }, (_, i) => u16(data, i * 2)),
     buttons: bits(data, 16),
     hats: [32, 34, 36, 38].map(at => data.length > at ? Math.min(8, data[at] & 15) : 8),
     lines: tail ? bits(data, 0x2f) : new Set<number>(),
