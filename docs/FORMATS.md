@@ -1,6 +1,16 @@
 # Choosing a profile format
 
-**Open a profile** detects the file size and verifies the checksum before opening the editor. To connect hardware, use **USB format** on the start screen and match the size of a known working profile for your controller. Leave XT2 selected for current devices. This choice applies to the next connection, including a previously granted device.
+**Open a profile** detects the file size and verifies the checksum before opening the editor. To connect hardware, use **USB format** on the start screen. The default is XT2. Your choice applies to the next connection, including a previously granted device.
+
+### Detect the USB generation
+
+Choose **USB format → Detect from USB**, then **Connect controller**. Use one controller of that model at a time. On the web, select the same controller a second time to allow WebUSB information access. The desktop app can read the USB information directly. Linux may need the optional [USB device rule](../app/README.md#linux-device-permissions).
+
+The app checks USB string 12 before sending a configuration request. It accepts a recognized Classic, XT or XT2 generation, then checks the response size, configuration checksum and firmware version when available. Diagnostics shows the resulting device information and profile inventory. If the device reports V20, open the [separate V20 tool](V20.md). Canceling, selecting an ambiguous product or receiving an unknown generation stops the connection.
+
+### Choose manually
+
+Some controllers omit the generation string and some drivers restrict descriptor access. In those cases match the size of a known working `.cfg` for your controller. An absent generation alone cannot identify a Classic device.
 
 | Format | Bytes | Settings available in this format |
 | --- | ---: | --- |

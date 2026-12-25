@@ -57,7 +57,7 @@ export interface HomeProps {
   children?: ReactNode;
   updates?: () => void;
   hasUpdate: boolean;
-  connect: (device?: HIDDevice, size?: ProfileSize) => void;
+  connect: (device?: HIDDevice, size?: ProfileSize | 'auto') => void;
   demo: (model?: DemoKey) => void;
   file: (name: string, block: Uint8Array) => void;
   library: () => void;
@@ -74,7 +74,8 @@ export interface HomeProps {
 export function Home({ children, updates, hasUpdate, connect, demo, file, library, macros, v20, help, recovery, tester, busy, error, setError }: HomeProps) {
   const [devices, setDevices] = useState<HIDDevice[]>([]);
   const [choose, showDemos] = useState(false);
-  const [format, selectFormat] = useState<ProfileSize>(BLOCK_SIZE);
+  const [format, selectFormat] = useState<ProfileSize | 'auto'>(BLOCK_SIZE);
+  const canDetect = !!window.unleashed?.usbStrings || 'usb' in navigator;
   const [downloads, showDownloads] = useState(() => !window.unleashed && new URLSearchParams(location.search).has('downloads'));
   const [formats, showFormats] = useState(false);
   const supported = webHidAvailable();
@@ -120,7 +121,7 @@ export function Home({ children, updates, hasUpdate, connect, demo, file, librar
           </div>
           {supported && <p className="usb-hint"><Cable/> Reading leaves settings intact.
             <button className="link" disabled={!!busy} onClick={() => showFormats(true)} aria-haspopup="dialog">
-              USB format · {formatName(format)}<ChevronDown/>
+              USB format · {format === 'auto' ? 'Auto' : formatName(format)}<ChevronDown/>
             </button></p>}
           {!supported && <Notice kind="warn">{browserFit() === 'not-chromium' ? 'USB access needs the desktop app or desktop Chrome or Edge.' :
             'WebHID is unavailable. Use the desktop app or open this site over HTTPS in desktop Chrome or Edge.'} You can still open files and try the demo.</Notice>}
@@ -155,7 +156,15 @@ export function Home({ children, updates, hasUpdate, connect, demo, file, librar
     </footer>
     {downloads && <Downloads close={() => showDownloads(false)}/>}
     {formats && <Modal title="USB profile format" onClose={() => showFormats(false)}>
-      <p>Use XT2 for modern controllers. For older NJoy32 devices, match the size of a .cfg saved by your controller. This choice applies to your next connection.</p>
+      <p>Use XT2 for modern controllers or match the size of a .cfg from this device. Your choice applies to the next connection.</p>
+      {canDetect && <>
+        <button className={'btn format-choice ' + (format === 'auto' ? 'primary' : '')}
+          aria-pressed={format === 'auto'} onClick={() => { selectFormat('auto'); showFormats(false); }}>
+          Detect from USB<span>Auto</span>
+        </button>
+        <p className="dim">Check the device’s USB generation before reading settings. {window.unleashed?.usbStrings ?
+          'Requires device information access.' : 'Select the same controller in both prompts.'} Older devices may need manual selection.</p>
+      </>}
       {profileSizes.map(size => <button key={size} className={'btn format-choice ' + (format === size ? 'primary' : '')}
         aria-pressed={format === size} onClick={() => { selectFormat(size); showFormats(false); }}>
         {formatName(size)} · {size} bytes<span>{size === BLOCK_SIZE ? 'Default' : 'Experimental'}</span>

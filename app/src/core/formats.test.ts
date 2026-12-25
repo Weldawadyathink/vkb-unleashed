@@ -112,6 +112,9 @@ describe.each([CLASSIC_SIZE, XT_SIZE])('legacy transport with %i bytes', size =>
 it('distinguishes the V20 descriptor from all supported single-block sizes', () => {
   expect(descriptorSize('xt2.0')).toBe(BLOCK_SIZE);
   expect(descriptorSize('xt')).toBe(XT_SIZE);
+  expect(descriptorSize(' XT2 Test ')).toBe(BLOCK_SIZE);
+  expect(descriptorSize('XT-Original')).toBe(XT_SIZE);
+  for (const name of ['XT3', 'XT20', 'XTended', 'Classic II']) expect(descriptorSize(name)).toBeUndefined();
   expect(descriptorSize('')).toBeUndefined();
   expect(() => new Stick(new MockStick(), descriptorSize('V20'))).toThrow(/size/);
   for (const n of [0, 1023, 2000, 3072, 4097, 6144]) expect(() => loadBlockFile(new Uint8Array(n))).toThrow(/bytes/);

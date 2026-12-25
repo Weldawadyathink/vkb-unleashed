@@ -4,6 +4,7 @@ import { pickController, WebHidTransport } from './core/webhid';
 import { demoKey, type DemoKey } from './core/demoCatalog';
 import type { MacroSource } from './ui/useMacroDraft';
 import type { Session } from './session';
+import type { Capability } from './core/metadata';
 import { Help } from './ui/Help';
 import { Home } from './ui/Home';
 import { WorkspaceList, type OpenWorkspace, type WorkspaceStatus } from './ui/WorkspaceList';
@@ -35,6 +36,7 @@ export function App() {
   const [pair, setPair] = useState<{ name: string; data: Uint8Array }>();
   const [macro, setMacro] = useState<MacroSource>();
   const [busy, setBusy] = useState('');
+  const [usbPrompt, prompt] = useState<{ name: string; check: () => void; cancel: () => void }>();
   const [error, setError] = useState('');
   const starting = useRef(false);
   const [updateState, setUpdateState] = useState<DesktopUpdateState>();
@@ -90,6 +92,19 @@ export function App() {
     finally { setBusy(''); starting.current = false; }
   }
 
+  async function detectFormat(t: WebHidTransport): Promise<Capability | null> {
+    setBusy('Checking USB format…');
+    const { readGeneration } = await import('./usbMetadata');
+    if (window.unleashed?.usbStrings) return readGeneration(t);
+    // The first WebHID grant consumes the browser's user activation. Request
+    // the independent WebUSB grant directly from a second click.
+    return new Promise((resolve, reject) => prompt({
+      name: t.name,
+      check() { prompt(undefined); readGeneration(t).then(resolve, reject); },
+      cancel() { prompt(undefined); resolve(null); },
+    }));
+  }
+
   const v20 = async (file?: File) => {
     if (starting.current) return;
     starting.current = true;
@@ -123,7 +138,7 @@ export function App() {
     const prevent = (e: DragEvent) => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault(); };
     const dropped = (e: DragEvent) => {
       prevent(e);
-      if (current !== undefined || modal || document.querySelector('dialog[open]') || !e.dataTransfer?.files.length) return;
+      if (starting.current || current !== undefined || modal || document.querySelector('dialog[open]') || !e.dataTransfer?.files.length) return;
       const f = e.dataTransfer.files[0];
       const files = Array.from(e.dataTransfer.files);
       if (files.some(file => /\.(csv|vkbtest)$/i.test(file.name))) {
@@ -145,6 +160,14 @@ export function App() {
       updates={showUpdates} hasUpdate={!!updateState?.available}
       switchController={() => switchController(true)}
       leave={() => { setEntries(list => list.filter(entry => entry.id !== id)); resume(); }}/>)}
+    {usbPrompt && <Modal title="Check USB format" onClose={usbPrompt.cancel}>
+      <p>Select <b>{usbPrompt.name}</b> again to read its USB generation and available profiles. Only one device of this model can be connected for detection.</p>
+      <p className="dim">If access is unavailable, cancel and choose the size of a known .cfg under USB format. No controller settings have been read or changed.</p>
+      <div className="actions">
+        <button className="btn" onClick={usbPrompt.cancel}>Cancel</button>
+        <button className="btn primary" onClick={usbPrompt.check}>Choose same device</button>
+      </div>
+    </Modal>}
     {updatesOpen && <ToolBoundary close={() => setUpdatesOpen(false)}><Suspense fallback={null}>
       <AppUpdates state={updateState} set={setUpdateState} close={() => setUpdatesOpen(false)}/>
     </Suspense></ToolBoundary>}
@@ -164,7 +187,7 @@ export function App() {
     </Suspense></ToolBoundary>}
     {current === undefined && modal !== 'tester' && modal !== 'macros' && modal !== 'v20' &&
       <Home connect={(device, size) => start(() => device ? Promise.resolve(device) : pickController(),
-        (tools, picked) => picked ? tools.connectDevice(picked, size) : null, 'Reading device…')} demo={demo} file={file} macros={macros} v20={v20}
+        (tools, picked) => picked ? tools.connectDevice(picked, size === 'auto' ? detectFormat : size) : null, 'Reading device…')} demo={demo} file={file} macros={macros} v20={v20}
         updates={showUpdates} hasUpdate={!!updateState?.available}
         tester={() => { show('tester'); window.scrollTo(0, 0); }}
         library={() => show('library')} recovery={() => show('recovery')} help={() => show('help')} busy={busy} error={error} setError={setError}>

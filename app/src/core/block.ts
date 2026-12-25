@@ -18,8 +18,9 @@ export function formatName(size: number) {
 }
 export function descriptorSize(value: string) {
   const generation = value.trim().toUpperCase();
-  if (generation.startsWith('XT2')) return BLOCK_SIZE;
-  if (generation.startsWith('XT')) return XT_SIZE;
+  // Do not infer the size of a future XT generation from its first two letters.
+  if (/^XT2(?:$|[ ._-])/.test(generation)) return BLOCK_SIZE;
+  if (/^XT(?:$|[ ._-])/.test(generation)) return XT_SIZE;
   if (generation === 'CLASSIC') return CLASSIC_SIZE;
   if (generation.startsWith('V20')) return NG_RECORD;
 }

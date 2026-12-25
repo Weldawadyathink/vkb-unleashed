@@ -83,7 +83,7 @@ async function prepareStrings(t: WebHidTransport, mode: StringGroup) {
   const desktop = globalThis.window?.unleashed?.usbStrings;
   const browser = !desktop ? webUsb() : undefined;
   const picked = browser ? await browser.requestDevice({ filters: [{ vendorId: VKB_VENDOR_ID, productId: pid }] }).catch(e => {
-    if (e?.name === 'NotFoundError') throw new Error('No USB device selected. Your HID session is still open.');
+    if (e?.name === 'NotFoundError') throw new Error('No USB device selected.');
     throw e;
   }) : undefined;
   return async () => {
@@ -99,7 +99,7 @@ async function prepareStrings(t: WebHidTransport, mode: StringGroup) {
   };
 }
 
-/** Identify the generation before reading either of the two NG records. */
+/** Identify the profile format before requesting a single block or either NG record. */
 export async function readGeneration(t: WebHidTransport) {
   return capabilities(await usbLock(await prepareStrings(t, 'info')));
 }

@@ -21,7 +21,7 @@ function reportVersion(firmware: number) {
   stick.flash.set([firmware & 255, firmware >> 8], 8);
   stick.flash = withFixedCrc(stick.flash);
 }
-let pair: V20Peer | undefined;
+let pair: V20Peer | undefined, features = 0;
 const report = (reportId: number, reportCount: number) => ({ reportId, items: [{ reportSize: 8, reportCount }] });
 const inputs = [{ reportId: 1, items: [
   { reportSize: 16, reportCount: 8, usages: Array.from({ length: 8 }, (_, i) => 0x10030 + i), logicalMinimum: 0, logicalMaximum: 4095 },
@@ -57,6 +57,7 @@ class Device extends EventTarget {
   }
   async sendFeatureReport(id: number, bytes: Uint8Array) {
     this.check(id);
+    features++;
     if (pair && this.peer === stick) return pair.send(bytes);
     await this.peer.send(bytes);
     if (this.peer === stick && bytes[0] === 165 && bytes[1] === 90 && bytes[2] === 85) {
@@ -107,6 +108,7 @@ Object.defineProperty(navigator, 'hid', { configurable: true, value: Object.assi
   },
 }) });
 Object.assign(window, { usbTest: {
+  features: () => features,
   v20: () => { pair = new V20Peer(); },
   v20Status: () => ({ open: normal.opened, writes: stick.writes, reads: pair?.reads, selectors: pair?.selected, commands: stick.commands }),
   disconnect: () => disconnect(normal), reconnect: () => connect(normal),
@@ -167,6 +169,7 @@ const descriptors = {
     for (const slot of stick.slots.keys()) mask |= 1 << slot;
     const values: Record<number, string> = { 7: stringMode === 'unlinked' ? 'Other' : 'T-Link', 8: 'NJoy32', 10: '*2', 12: pair ? 'V20 Test' : stick.flash.length === 4096 ? 'XT2' : stick.flash.length === 2048 ? 'XT' : 'Classic', 15: stringMode === 'multi' ? 'MD+' : 'MD-', 19: '#01' + mask.toString(16).padStart(2, '0'), 20: '00000190Cruise',
       101: 'B#10 Fire missiles', 104: 'B#57 Engine start', 105: 'Unknown', 106: 'B#128 ' + 'X'.repeat(90) };
+    if (stringMode === 'future') values[12] = 'XT3';
     if (stringMode === 'empty' || !values[n]) return { status: 'stall' };
     const data = [2 + 2 * values[n].length, 3];
     for (const c of values[n]) data.push(c.charCodeAt(0), 0);

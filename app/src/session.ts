@@ -1,4 +1,4 @@
-import { BLOCK_SIZE, blockCrcOk, cfgEncrypt, descriptorSize, DiffRun, diffBlocks, loadBlockFile, looksLikeBlock, withFixedCrc, transferRefusal } from './core/block';
+import { BLOCK_SIZE, blockCrcOk, cfgEncrypt, descriptorSize, DiffRun, diffBlocks, firmwareWord, isProfileSize, loadBlockFile, looksLikeBlock, NG_RECORD, withFixedCrc, transferRefusal } from './core/block';
 import { activeRestriction } from './core/activeSlot';
 import { fromHex, hex } from './core/bytes';
 import { saveBackup } from './core/library';
@@ -84,12 +84,31 @@ export async function readDevice(t: Transport, expected?: string, { size, target
   return { stick, token, unit, block };
 }
 
-export async function connectDevice(existing?: HIDDevice, size: number = BLOCK_SIZE): Promise<Session | null> {
+type DetectFormat = (transport: WebHidTransport) => Promise<Capability | null>;
+
+export async function connectDevice(existing?: HIDDevice, format: number | DetectFormat = BLOCK_SIZE): Promise<Session | null> {
   const transport = existing ? await openGranted(existing) : await requestStick();
   if (!transport) return null;
   const session: Session = { source: 'device', name: transport.name, original: new Uint8Array(), transport, productId: transport.productId };
   try {
+    let size: number;
+    if (typeof format === 'number') size = format;
+    else {
+      // Require positive identification before any HID feature command.
+      // The USB chooser needs a gesture, so wait outside the controller lock.
+      const info = await format(transport);
+      if (!info) { await transport.close(); return null; }
+      const detected = descriptorSize(info.generation);
+      if (detected === NG_RECORD)
+        throw new Error('This device reports V20. Choose USB format → V20 to read its two records.');
+      if (!detected || !isProfileSize(detected))
+        throw new Error('No recognized USB generation. Choose USB format and match the size of a known .cfg file.');
+      session.capability = info;
+      size = detected;
+    }
     const { block, unit } = await exclusive(session, () => readDevice(transport, undefined, { size }));
+    if (session.capability?.version && session.capability.version !== firmwareWord(block))
+      throw new Error('The USB firmware version and configuration disagree. Check the selected controller.');
     return { ...session, unit, original: block, checked: { at: new Date(), how: 'read', ok: true }, late: settleUnchecked(block, unit) };
   } catch (e) {
     await transport.close();
