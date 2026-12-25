@@ -1,0 +1,49 @@
+# Firmware and bootloader recovery
+
+**Experimental. No physical firmware update has been verified for VKB Unleashed.** These tests exercise the protocol against an in-memory device. A wrong image, interrupted update or protocol incompatibility can leave a controller unusable. Keep access to VKB’s official recovery tools and the hardware guide. If you are only adjusting mappings or calibrating, you do not need to flash firmware.
+
+## Supported files and controllers
+
+Use the original **2.20.C** firmware ZIP from [VKB downloads](https://vkbsimcontrollers.com/pages/downloads) or one of its 54 extracted `.vkb` files. The app compares SHA-256 digests with a pinned catalog. Filenames have no bearing on acceptance. When a ZIP is selected, the app checks the whole archive before expanding a single known member. The same check against the individual image digest follows extraction. Selecting a file does not start a USB transfer.
+
+The catalog covers VKB's first generation, Gladiator, Gladiator NXT and EVO, GNX USB, BlackBox MK1–MK3 and STECS directories. Catalog inclusion establishes which files were checked. Hardware support depends on the controller and bootloader protocols. The normal update path requires a readable 4,096-byte XT2 profile. Bootloader support is limited to USB vendor `231D`, product `0915` or `0916`, feature report `0x59` with exactly 272 data bytes. Legacy and external-module flashing are unsupported.
+
+Suggestions use the connected name and product ID. They cannot identify every grip, twist module, generation or installed adapter. Check the physical labels and the illustrated guides inside the ZIP. The controller also checks the image signature. Never assume that a passed signature check identifies the correct grip.
+
+## Normal update
+
+1. Try **Demo → Firmware → Rehearse update** first. Choose the synthetic transfer or an official file. All operations stay in the simulator.
+2. Save changes, disarm automatic game switching, export extra onboard slots, and close other controller utilities. Keep the selected controller on a reliable direct USB connection. Keep the app open and visible, and the computer powered.
+3. Connect the controller and open **Firmware**. Choose the image for the exact hardware. Review the warning. **Back up and start bootloader** rechecks the device and stored settings and verifies the active configuration backup in local storage. A .cfg file download is also requested. Supported macro banks are read and backed up separately. Any backup error stops the operation.
+4. After the device reappears, choose its bootloader. The app checks the same microcontroller identity in both modes. A different unit stops the operation. At the final confirmation, either restart without writing or type the displayed model to install.
+5. Leave the USB cable connected until verification finishes. The app waits for the controller's signature check, sends the records in the vendor's order, requires acknowledgements and checks the device's reported firmware checksum. It then restarts and checks the unit identity, firmware version and profile checksum. A browser may ask you to select the normal controller again.
+6. Review your settings, module inventory, calibration and inputs. Only load a profile compatible with the reported device type and firmware. Calibrate axes on the physical device.
+
+## If the unit already starts in bootloader mode
+
+On the home screen, choose **Firmware recovery**. With a known intact installation, **Restart without an update** sends only identity and reset commands. After restart, select the normal controller for verification.
+
+If a transfer was interrupted, the previous firmware may no longer start. Check the official recovery instructions for the hardware. The recovery installer accepts the same verified files and checks the bootloader identity again before programming. This mode cannot obtain a pre-update profile or compare against a previous normal-mode unit. Connect only the intended device, manually confirm the exact hardware and select the matching image.
+
+A failure after erasure is an unverified installation. The app does not resend a failed programming write or restart automatically after a failed checksum. Save the error and verify device state before deciding how to proceed. A cable disconnect, machine shutdown or process crash can interrupt the operation despite the desktop close guard and temporary power request.
+
+## Implementation and evidence
+
+The reference is **ZBootloader2 1.96**, specifically HID enumeration at `0x0040A550`, identity at `0x00405FA0`, programming at `0x00406E88`, final checksum at `0x00406790` and restart at `0x00406260`. VKBDevCfg-C 0.93.89 has corresponding identity and reset routines at `0x00479B08` and `0x00479F04`. The normal-device entry sequence uses the [two boot commands](COMMANDS.md) and switches to a separate WebHID interface.
+
+Each file in this pack has a 192-byte envelope followed by 272-byte transport records. The app verifies the complete file, checks the declared record count and the unique page address range, and leaves the vendor payload and page order intact. The first record has page address zero. Other addresses can be in any order. The simulated peer validates the command sequence, status, identity and checksum handling. This is an interoperability implementation. No firmware, proprietary executables, hardware tokens or bootloader options are distributed.
+
+### Reproduce the catalog and tests
+
+Run from `app/` with Node 24 or later, Python 3 and the original archive.
+
+```sh
+python3 scripts/firmware-catalog.py /absolute/path/to/v2_20_C.zip
+git diff --exit-code src/core/firmware-catalog.ts
+export VKB_FIRMWARE_ZIP=/absolute/path/to/v2_20_C.zip
+npm test
+npm run build
+npm run test:e2e -- firmware.spec.ts usb.spec.ts
+```
+
+The optional archive test checks all 54 files, compares the vendor container checksum, simulates each transfer, and compares all transmitted records byte for byte. The browser tests supply a virtual HID bus, including a bootloader with a different identity. The standalone rehearsal and fault tests need no vendor files. Tests never request physical USB devices.

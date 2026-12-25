@@ -28,6 +28,14 @@ export { grantedSticks };
 
 const inUse = new WeakSet<Transport>();
 
+export async function usbLock<T>(work: () => Promise<T>) {
+  if (typeof navigator === 'undefined' || !navigator.locks) return work();
+  return navigator.locks.request('vkb-unleashed:usb', { ifAvailable: true }, lock => {
+    if (!lock) throw new Error('Another operation is using the controller. Wait for it to finish.');
+    return work();
+  });
+}
+
 /** A sequence of feature reports is one transaction. Inputs may continue during it. */
 export async function exclusive<T>(session: Session, work: () => Promise<T>): Promise<T> {
   const t = session.transport;
@@ -36,13 +44,7 @@ export async function exclusive<T>(session: Session, work: () => Promise<T>): Pr
   if (inUse.has(t)) throw new Error(busy);
   inUse.add(t);
   try {
-    if (session.source === 'device' && typeof navigator !== 'undefined' && navigator.locks) {
-      return await navigator.locks.request('vkb-unleashed:usb', { ifAvailable: true }, lock => {
-        if (!lock) throw new Error(busy);
-        return work();
-      });
-    }
-    return await work();
+    return await (session.source === 'device' ? usbLock(work) : work());
   } finally {
     inUse.delete(t);
   }

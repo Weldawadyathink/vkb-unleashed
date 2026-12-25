@@ -1,0 +1,101 @@
+// Bundled only for Playwright's addInitScript. Exercises the actual WebHID branch without USB access.
+import { MockStick } from '../src/core/mock';
+import { VirtualLoader } from '../src/core/virtualLoader';
+import { FRAME } from '../src/core/protocol';
+import { withFixedCrc } from '../src/core/block';
+
+const bus = new EventTarget();
+const event = (type: string, values: object) => Object.assign(new Event(type), values);
+const stick = new MockStick({ restartMs: 320, onRestart: () => {
+  disconnect(normal);
+  setTimeout(() => connect(normal), 340);
+} });
+const source = new MockStick();
+source.token[0] ^= 2;
+const boot = new VirtualLoader(stick.token);
+let connected: Device[] = [], next: Device | undefined;
+let cancelled = false;
+const report = (reportId: number, reportCount: number) => ({ reportId, items: [{ reportSize: 8, reportCount }] });
+const view = (data: Uint8Array) => new DataView(data.buffer, data.byteOffset, data.byteLength);
+
+class Device extends EventTarget {
+  vendorId = 0x231d;
+  productId: number;
+  productName: string;
+  opened = false;
+  collections;
+  peer: MockStick | VirtualLoader;
+  off?: () => void;
+  constructor(name: string, peer: MockStick | VirtualLoader, pid: number) {
+    super(); this.peer = peer; this.productId = pid; this.productName = name;
+    const app = peer instanceof MockStick;
+    this.collections = [{ usagePage: 1, usage: 4, featureReports: [report(0x59, app ? FRAME : 272)],
+      inputReports: app ? [report(1, 63)] : [], outputReports: app ? [report(88, 63)] : [] }];
+  }
+  async open() {
+    if (!connected.includes(this)) throw new Error('Not connected.');
+    this.opened = true;
+    if (this.peer instanceof MockStick) this.off = this.peer.onInput((reportId, data) =>
+      this.dispatchEvent(event('inputreport', { reportId, data: view(data) })));
+  }
+  async close() { this.off?.(); this.opened = false; }
+  check(id: number, expected = 89) {
+    if (!this.opened || id !== expected) throw new Error('Wrong report or device closed.');
+  }
+  async sendFeatureReport(id: number, bytes: Uint8Array) {
+    this.check(id); await this.peer.send(bytes);
+    if (this.peer === stick && bytes[0] === 165 && bytes[1] === 90 && bytes[2] === 85) {
+      disconnect(normal); connect(loader);
+    }
+    if (this.peer === boot && boot.restarted) {
+      disconnect(loader); connect(normal);
+    }
+  }
+  async sendReport(id: number, bytes: Uint8Array) {
+    this.check(id, 88);
+    if (this.peer instanceof MockStick) await this.peer.sendLink(bytes);
+  }
+  async receiveFeatureReport(id: number) {
+    this.check(id);
+    const b = await this.peer.receive();
+    const buffer = new Uint8Array(b.length + 5);
+    buffer[2] = id; buffer.set(b, 3);
+    return new DataView(buffer.buffer, 2, b.length + 1);
+  }
+}
+
+const normal = new Device('Gladiator EVO R', stick, 0x0200);
+const second = new Device('Gladiator EVO L', source, 0x0201);
+const loader = new Device('VKB Bootloader', boot, 0x0916);
+function connect(device: Device) {
+  if (!connected.includes(device)) connected.push(device);
+  bus.dispatchEvent(event('connect', { device }));
+}
+function disconnect(device: Device) {
+  void device.close();
+  connected = connected.filter(d => d !== device);
+  bus.dispatchEvent(event('disconnect', { device }));
+}
+connect(normal);
+Object.defineProperty(navigator, 'hid', { configurable: true, value: Object.assign(bus, {
+  getDevices: async () => connected,
+  requestDevice: async ({ filters }: { filters: { productId?: number; vendorId: number }[] }) => {
+    if (cancelled) { cancelled = false; return []; }
+    const device = next ?? connected.find(item => filters.some(f =>
+      f.vendorId === item.vendorId && (!f.productId || f.productId === item.productId)));
+    next = undefined;
+    return device ? [device] : [];
+  },
+}) });
+Object.assign(window, { usbTest: {
+  disconnect: () => disconnect(normal), reconnect: () => connect(normal),
+  other: () => { connect(second); next = second; },
+  press: (state: boolean) => { if (state) source.held.add(10); else source.held.delete(10); source.report(); },
+  cancel: () => { cancelled = true; },
+  lostSource: () => disconnect(second),
+  drift: () => { stick.flash[0x60] ^= 1; stick.flash = withFixedCrc(stick.flash); },
+  bootMode: () => { disconnect(normal); connect(loader); },
+  wrongBoot: () => { boot.token[3] ^= 1; },
+  state: () => ({ writes: stick.writes, commands: stick.commands, link: [...stick.linked], sourceOpen: second.opened,
+    open: normal.opened, bootOpen: loader.opened, prepared: boot.prepared, pages: boot.pages.length, restarted: boot.restarted }),
+} });

@@ -4,7 +4,7 @@ import { pickAgain, type Session, type Repick, type Progress } from '../session'
 import type { Transport } from '../core/protocol';
 import { Modal, Notice, messageOf } from './shared';
 
-type Interact = <T>(title: string, render: (answer: (value: T) => void) => ReactNode) => Promise<T>;
+export type Interact = <T>(title: string, render: (answer: (value: T) => void) => ReactNode) => Promise<T>;
 export type Run = <T>(task: (progress: Progress, repick: Repick, interact: Interact) => Promise<T>, done: (result: T) => void, failed?: (reason: string) => void) => void;
 
 export interface DeviceActions {
@@ -13,7 +13,7 @@ export interface DeviceActions {
   notify: (message: string) => void;
 }
 
-export function useOperation(session: Session, refresh: () => void) {
+export function useOperation(session: Session | undefined, refresh: () => void) {
   const [status, progress] = useState('');
   const [error, setError] = useState('');
   const [pick, setPick] = useState<{ resolve: (t: Transport) => void; reject: (e: Error) => void } | null>(null);
@@ -40,6 +40,7 @@ export function useOperation(session: Session, refresh: () => void) {
   }, [refresh]);
 
   async function request() {
+    if (!session) return;
     choose(true); setError('');
     try {
       const candidate = await pickAgain(session);

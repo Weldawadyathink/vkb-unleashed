@@ -53,6 +53,12 @@ try {
   await win.getByRole('button', { name: 'Stop link' }).click();
   await win.getByText('T-Link stopped. Sent a neutral button report.').first().waitFor({ timeout: 6000 });
   assert.equal(await throttled(), true);
+  await win.getByRole('button', { name: 'Firmware', exact: true }).first().click();
+  await win.getByRole('button', { name: 'Rehearse update' }).click({ timeout: 6000 });
+  await win.getByRole('textbox', { name: 'Confirm firmware model' }).fill('DEMO', { timeout: 6000 });
+  await win.getByRole('button', { name: 'Run rehearsal' }).click();
+  await win.locator('.work-page').getByText(/Rehearsal passed/).first().waitFor({ timeout: 6000 });
+  assert.equal(await throttled(), true);
   assert.deepEqual(errors, []);
   console.log('Desktop smoke test passed', process.platform, process.arch);
 } finally {

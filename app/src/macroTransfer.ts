@@ -4,7 +4,7 @@ import { BANK_SIZE, macroProblems, macroSupport, sameBank, validateBank } from '
 import { longWriteFrames, sleep, type Stick } from './core/protocol';
 import { exclusive, preflight, type Progress, type Session } from './session';
 
-async function bank(stick: Stick, token: Uint8Array) {
+export async function readMacroBank(stick: Stick, token: Uint8Array) {
   const data = await stick.longRead(6, BANK_SIZE);
   return validateBank(rc4(data, token.subarray(0, 15)));
 }
@@ -12,7 +12,7 @@ async function bank(stick: Stick, token: Uint8Array) {
 async function check(session: Session) {
   if (!macroSupport(session.original)) throw new Error('This firmware uses earlier macro timings. Use the offline editor for conversion.');
   const { stick, token } = await preflight(session);
-  const read = await bank(stick, token);
+  const read = await readMacroBank(stick, token);
   return { stick, token, read };
 }
 
@@ -43,7 +43,7 @@ export async function writeMacros(session: Session, original: Uint8Array, draft:
       }
       progress('Reading all 1,024 bytes back…');
       if (t.pace) await sleep(150);
-      const verified = await bank(stick, token);
+      const verified = await readMacroBank(stick, token);
       if (!sameBank(verified, next)) throw new Error('The macro bank read back differently.');
       return verified;
     } catch (err) {

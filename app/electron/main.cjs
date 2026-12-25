@@ -1,6 +1,6 @@
 'use strict';
 
-const { app, BrowserWindow, dialog, ipcMain, Menu, protocol, session, shell } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, Menu, powerSaveBlocker, protocol, session, shell } = require('electron');
 const path = require('node:path');
 const { readFile } = require('node:fs/promises');
 const { execFile } = require('node:child_process');
@@ -109,6 +109,11 @@ function watchGames(event, id, names) {
   void tick();
 }
 
+let firmwareBlocker;
+function finishFirmware() {
+  if (firmwareBlocker !== undefined) powerSaveBlocker.stop(firmwareBlocker);
+  firmwareBlocker = undefined;
+}
 function createWindow() {
   const win = new BrowserWindow({
     width: 1440, height: 960, minWidth: 760, minHeight: 580, show: false, backgroundColor: '#0b1118',
@@ -120,6 +125,7 @@ function createWindow() {
   win.webContents.on('did-start-navigation', details => {
     if (details.isMainFrame && !details.isSameDocument) {
       stopWatching();
+      finishFirmware();
       win.webContents.setBackgroundThrottling(true);
     }
   });
@@ -135,7 +141,9 @@ function createWindow() {
       buttons: ['Keep open', 'Close anyway'], defaultId: 0, cancelId: 0 }) === 1) event.preventDefault();
   });
   win.once('ready-to-show', () => win.show());
-  win.on('closed', () => { stopWatching(); mainWindow = undefined; });
+  win.on('close', event => { if (firmwareBlocker !== undefined) event.preventDefault(); });
+  win.webContents.on('render-process-gone', finishFirmware);
+  win.on('closed', () => { finishFirmware(); stopWatching(); mainWindow = undefined; });
   void win.loadURL(HOME);
 }
 
@@ -149,6 +157,13 @@ app.whenReady().then(() => {
   ipcMain.handle('link:active', (event, active) => {
     if (!trusted(event.senderFrame) || typeof active !== 'boolean') throw new Error('Invalid link request.');
     // Only keep the USB heartbeat timer at full speed while virtual buttons are routed.
+    event.sender.setBackgroundThrottling(!active);
+  });
+  ipcMain.handle('firmware:active', (event, active) => {
+    if (!trusted(event.senderFrame) || typeof active !== 'boolean') throw new Error('Invalid firmware request.');
+    if (active) {
+      if (firmwareBlocker === undefined) firmwareBlocker = powerSaveBlocker.start('prevent-app-suspension');
+    } else finishFirmware();
     event.sender.setBackgroundThrottling(!active);
   });
   ipcMain.on('games:watch', watchGames);

@@ -186,3 +186,22 @@ select.full, input.full { width: 100%; min-width: 0; }
   .link-holds { gap: 8px; }
   .link-holds > :is(button,div) { padding: 12px; }
 }
+
+.firmware-grid { align-items: start; grid-template-columns: repeat(auto-fit,minmax(min(370px,100%),1fr)); }
+.firmware-grid ol { line-height: 1.55; margin: 4px 0; padding-left: 24px; }
+.firmware-grid li { padding: 4px 0 4px 4px; }
+.firmware-grid li::marker { font-weight: 700; color: var(--accent); }
+.firmware-picker, .firmware-summary, .firmware-type { overflow-wrap: anywhere; min-width: 0; }
+.firmware-picker .field { flex-wrap: wrap; gap: 7px; }
+.firmware-picker select { flex: 1 1 230px; width: 100%; max-width: 100%; min-width: 0; }
+.firmware-summary { padding: 14px; background: #0c1c23; border: 1px solid #24454b; border-radius: 10px; }
+.firmware-summary .pill { display: inline-flex; align-items: center; gap: 5px; }
+.firmware-summary p { font-size: .9rem; margin: 8px 0; }
+.firmware-summary code { white-space: normal; }
+.firmware-type input { display: block; margin-top: 9px; }
+.firmware-grid .panel > :is(.toggle,.notice + p,.toggle + .row), .firmware-picker .row + .field, .firmware-summary { margin-top: 14px; }
+.firmware-grid .firmware-picker .field select { max-width: 100%; }
+@media (max-width: 580px) {
+  .firmware-picker .field { align-items: stretch; flex-direction: column; margin-top: 10px; }
+  .firmware-picker .field select { flex-basis: auto; }
+}

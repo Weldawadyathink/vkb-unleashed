@@ -42,7 +42,7 @@ export function useMacroDraft() {
   const dirty = !sameBank(block, saved);
   const different = !device || !sameBank(device, block);
   return { block, original: device ?? saved, saved, device, dirty, different, history, step, edit, load, read, error, warn,
-    dialog, show, markSaved, row, select };
+    dialog, show, markSaved, row, select, clearBaseline: () => setDevice(undefined) };
 }
 
 export type MacroDraft = ReturnType<typeof useMacroDraft>;

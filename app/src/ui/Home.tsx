@@ -57,12 +57,13 @@ export interface HomeProps {
   file: (name: string, block: Uint8Array) => void;
   library: () => void;
   help: () => void;
+  recovery: () => void;
   error: string;
   setError: (message: string) => void;
   busy: string;
 }
 
-export function Home({ connect, demo, file, library, help, busy, error, setError }: HomeProps) {
+export function Home({ connect, demo, file, library, help, recovery, busy, error, setError }: HomeProps) {
   const [devices, setDevices] = useState<HIDDevice[]>([]);
   const supported = webHidAvailable();
   useEffect(() => {
@@ -122,6 +123,7 @@ export function Home({ connect, demo, file, library, help, busy, error, setError
       </div>
     </main>
     <footer><span>Independent software for VKB devices</span>
+      <button className="link" disabled={!!busy} onClick={recovery}>Firmware recovery</button>
       <a href={REPO} target="_blank" rel="noreferrer">Source code</a>
       <a href={REPO + '/tree/master/docs'} target="_blank" rel="noreferrer"><FileText size={14}/>Protocol notes</a>
     </footer>

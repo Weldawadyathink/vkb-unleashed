@@ -1,0 +1,78 @@
+import { expect, test, type Page } from '@playwright/test';
+import { invoke, virtualUsb } from './usbFixture';
+
+async function connect(page: Page, tab: string) {
+  await virtualUsb(page);
+  await page.goto('/?tab=' + tab);
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  await button('Connect controller').click();
+  await expect(page.locator('.connection')).toHaveText('Connected');
+  return button;
+}
+
+test('WebHID review detects drift, verifies a backed-up write and checks the same unit after restart', async ({ page }) => {
+  const button = await connect(page, 'axes');
+  const field = page.getByLabel('Anti-deadzone (%)', { exact: true });
+  await field.fill('4.5');
+  await page.locator('header.workspace-bar').getByRole('button', { name: /^Review/ }).click();
+  await invoke(page, 'drift');
+  await button('Write to controller').click();
+  const failure = page.getByRole('dialog', { name: /complete operation/ });
+  await expect(failure).toContainText('changed since it was read');
+  expect((await invoke(page, 'state')).writes).toBe(0);
+  await failure.getByRole('button', { name: 'Close', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Check now' }).click();
+  await button('Load controller settings').click();
+  await field.fill('4.5');
+  await page.locator('header.workspace-bar').getByRole('button', { name: /^Review/ }).click();
+  const download = page.waitForEvent('download');
+  await button('Write to controller').click();
+  expect((await download).suggestedFilename()).toMatch(/\.cfg$/);
+  await expect(page.getByText('Written and verified after restart.')).toBeVisible({ timeout: 12000 });
+  await expect(field).toHaveValue('4.5');
+  expect(await invoke(page, 'state')).toMatchObject({ writes: 1, open: true });
+  await button('Profile library').click();
+  await button('Backups (1)').click();
+  await expect(page.getByText(/Before write/).first()).toBeVisible();
+});
+
+test('WebHID reconnect refuses another unit, preserves the active draft, and checks the original', async ({ page }) => {
+  const button = await connect(page, 'axes');
+  const field = page.getByLabel('Anti-deadzone (%)', { exact: true });
+  await field.fill('8');
+  await invoke(page, 'disconnect');
+  await expect(page.locator('.connection')).toHaveText('Disconnected');
+  await button('Reconnect').click();
+  await invoke(page, 'other');
+  await page.getByRole('dialog').getByRole('button', { name: 'Reconnect' }).click();
+  const failure = page.getByRole('dialog', { name: /complete operation/ });
+  await expect(failure).toContainText('different physical controller');
+  expect((await invoke(page, 'state')).sourceOpen).toBe(false);
+  await failure.getByRole('button', { name: 'Close', exact: true }).click();
+  await invoke(page, 'lostSource'); await invoke(page, 'reconnect');
+  await page.getByRole('dialog').getByRole('button', { name: 'Reconnect' }).click();
+  await expect(page.getByText('The controller matches the last read.')).toBeVisible();
+  await button('Close dialog').click();
+  await expect(page.locator('.connection')).toHaveText('Connected');
+  await expect(field).toHaveValue('8');
+  expect((await invoke(page, 'state')).writes).toBe(0);
+});
+
+test('WebHID T-Link rejects a loopback and drives and releases from a second device', async ({ page }) => {
+  const button = await connect(page, 'link');
+  await page.getByLabel('Brake source').selectOption('vkb');
+  await button('Choose source device').click();
+  await expect(page.getByText(/Choose a different controller/)).toBeVisible();
+  await expect(button('Start link')).toBeDisabled();
+  await invoke(page, 'other');
+  await button('Choose source device').click();
+  await page.getByLabel(/My target supports T-Link/).check();
+  await button('Start link').click();
+  await expect(button('Stop link')).toBeVisible();
+  await invoke(page, 'press', true);
+  await expect(page.locator('.link-holds [role=status]')).toContainText('Pressed');
+  await expect.poll(async () => (await invoke(page, 'state')).link[1]).toBe(1);
+  await invoke(page, 'lostSource');
+  await expect(page.getByRole('dialog')).toContainText('Source controller disconnected.');
+  expect((await invoke(page, 'state')).link).toEqual(Array(16).fill(0));
+});

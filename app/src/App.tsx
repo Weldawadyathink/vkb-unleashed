@@ -15,9 +15,11 @@ import { useOperation, type DeviceActions } from './ui/operations';
 import { messageOf, Modal, Notice, REPO } from './ui/shared';
 import { WebHidTransport } from './core/webhid';
 import { GameProfiles, useGames } from './ui/Games';
-import { Crosshair, Link2, ListOrdered, Stethoscope } from 'lucide-react';
+import { Crosshair, HardDriveDownload, Link2, ListOrdered, Stethoscope } from 'lucide-react';
 import { useMacroDraft } from './ui/useMacroDraft';
 
+const Firmware = lazy(() => import('./ui/Firmware').then(m => ({ default: m.Firmware })));
+const Recovery = lazy(() => import('./ui/Firmware').then(m => ({ default: m.FirmwareRecovery })));
 const TLink = lazy(() => import('./ui/TLink').then(m => ({ default: m.TLink })));
 const Macros = lazy(() => import('./ui/Macros').then(m => ({ default: m.Macros })));
 
@@ -53,6 +55,7 @@ const PAGES = [
   { id: 'link', name: 'T-Link', icon: Link2 },
   { id: 'calibrate', name: 'Calibration', icon: Crosshair },
   { id: 'diagnostics', name: 'Diagnostics', icon: Stethoscope },
+  { id: 'firmware', name: 'Firmware', icon: HardDriveDownload },
   { id: 'block', name: 'Block map', icon: Blocks },
   { id: 'games', name: 'Game profiles', icon: ListRestart },
 ] as const;
@@ -90,7 +93,7 @@ function Help({ close }: { close: () => void }) {
 
 export function App() {
   const [session, setSession] = useState<Session | null>(null);
-  const [modal, show] = useState<'library' | 'help' | null>(null);
+  const [modal, show] = useState<'library' | 'help' | 'recovery' | null>(null);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const starting = useRef(false);
@@ -126,8 +129,11 @@ export function App() {
   if (session) return <Workspace initial={session} leave={() => setSession(null)}/>;
   return <>
     <Home connect={device => start(() => connectDevice(device), 'Reading device…')} demo={demo} file={file}
-      library={() => show('library')} help={() => show('help')} busy={busy} error={error} setError={setError}/>
+      library={() => show('library')} recovery={() => show('recovery')} help={() => show('help')} busy={busy} error={error} setError={setError}/>
     {modal === 'library' && <Library onClose={() => show(null)} load={file}/>}
+    {modal === 'recovery' && <ToolBoundary><Suspense fallback={<p role="status">Opening recovery…</p>}>
+      <Recovery close={() => show(null)}/>
+    </Suspense></ToolBoundary>}
     {modal === 'help' && <Help close={() => show(null)}/>}
   </>;
 }
@@ -301,6 +307,8 @@ function Workspace({ initial, leave }: { initial: Session; leave: () => void }) 
         <ToolBoundary key={page}>
           <Suspense fallback={<p className="dim" role="status">Opening {current.name}…</p>}>
             {page === 'games' ? <GameProfiles games={games} session={session}/> :
+              page === 'firmware' ? <Firmware session={session} changed={!!count || bank.dirty || games.armed}
+                actions={actions} after={bank.clearBaseline} calibrate={() => go('calibrate')}/> :
               macroPage ? <Macros bank={bank} ed={ed} session={session} actions={actions}/> :
               <PageView page={page} ed={ed} session={session} actions={actions} changed={!!count}/>}
           </Suspense>
