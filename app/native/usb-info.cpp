@@ -173,7 +173,8 @@ struct Device {
     CFRelease(v);
     CFRelease(p);
     io_iterator_t list = 0;
-    if (IOServiceGetMatchingServices(kIOMasterPortDefault, query, &list) != KERN_SUCCESS) return UNAVAILABLE;
+    // MACH_PORT_NULL requests the default IOKit port on every supported macOS SDK.
+    if (IOServiceGetMatchingServices(MACH_PORT_NULL, query, &list) != KERN_SUCCESS) return UNAVAILABLE;
     io_service_t first = IOIteratorNext(list), other = IOIteratorNext(list);
     IOObjectRelease(list);
     if (!first) return ABSENT;
