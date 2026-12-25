@@ -1,0 +1,116 @@
+import { crc32Stm32, hex, rc4 } from './bytes';
+import { CATALOG, PACK_SHA256, PACK_SIZE, PACK_VERSION } from './firmware-catalog';
+export { PACK_SHA256, PACK_SIZE, PACK_VERSION };
+
+export const RECORD_SIZE = 272;
+export const ENVELOPE = 192;
+
+export type FirmwareModel = Readonly<{
+  file: string;
+  family: string;
+  title: string;
+  size: number;
+  digest: string;
+  pages: number;
+}>;
+
+export const MODELS: readonly FirmwareModel[] = Object.freeze(CATALOG.map(([file, family, size, digest]) =>
+  Object.freeze({
+    file, family, size, digest, pages: (size - ENVELOPE) / RECORD_SIZE,
+    title: file.replace(/^_+|_v2_20_C\.vkb$/g, '').replaceAll('_', ' '),
+  })));
+
+export function modelCandidates(name: string, product?: number): readonly FirmwareModel[] {
+  const s = name.toLowerCase();
+  if (/stecs/.test(s)) return MODELS.filter(m => m.family === 'STECS');
+  if (/gladiator.*evo|gladiator.*omni/.test(s) || [0x0200, 0x0201, 0x3200, 0x3201].includes(product ?? -1)) {
+    const omni = /omni|\bota\b/.test(s) || product === 0x3200 || product === 0x3201;
+    return MODELS.filter(m => m.title.startsWith('Gladiator EVO') && m.title.includes('OTA') === omni);
+  }
+  if (/gladiator.*nxt/.test(s)) return MODELS.filter(m => m.title.startsWith('Gladiator NXT'));
+  if (/\bgnx\b|gnx usb/.test(s)) return MODELS.filter(m => m.title.startsWith('GNX USB'));
+  if (/gladiator/.test(s)) return MODELS.filter(m => /Gladiator/.test(m.title));
+  if (/black\s?box|\bbb\b|gun\s?fighter|t[ -]?rudder/.test(s))
+    return MODELS.filter(m => m.family.startsWith('BlackBox') || m.title === 'TinyBox');
+  return [];
+}
+
+/** Only the transport envelope is handled here. Preserve every vendor record and its order. */
+export type FirmwareData = Readonly<{ signature: Uint8Array; info: Uint8Array; records: Uint8Array }>;
+export function validateRecords(records: Uint8Array, count: number) {
+  if (!Number.isInteger(count) || count < 1 || count > 512 ||
+      records.length !== RECORD_SIZE * count || (records[5] | records[6] << 8) !== count)
+    throw new Error('Firmware record count does not match the file.');
+  const used = new Uint8Array(count);
+  for (let i = 0; i < count; i++) {
+    const p = records.subarray(i * RECORD_SIZE, i * RECORD_SIZE + 16);
+    const address = (p[1] ^ p[2] ^ p[8] ^ p[13]) | (p[0] ^ p[3] ^ p[7] ^ p[13]) << 8;
+    if (address >= count || used[address] || (!i && address !== 0)) throw new Error('Invalid firmware record address or order.');
+    used[address] = 1;
+  }
+}
+
+export async function sha256(data: Uint8Array) {
+  if (!globalThis.crypto?.subtle) throw new Error('Open the secure site or desktop app to verify firmware.');
+  return hex(new Uint8Array(await crypto.subtle.digest('SHA-256', data.slice())), '');
+}
+
+export type FirmwareImage = Readonly<{ model: FirmwareModel; version: number }>;
+const verified = new WeakMap<FirmwareImage, FirmwareData>();
+
+export function firmwareData(image: FirmwareImage): FirmwareData {
+  const data = verified.get(image);
+  if (!data) throw new Error('Choose a verified VKB image before connecting the bootloader.');
+  return { signature: data.signature.slice(), info: data.info.slice(), records: data.records.slice() };
+}
+
+async function checked(model: FirmwareModel, data: Uint8Array): Promise<FirmwareImage> {
+  if (!MODELS.includes(model) || data.length !== model.size || await sha256(data) !== model.digest)
+    throw new Error('Firmware does not match the selected VKB image.');
+  const wrapper = data.subarray(112, 144);
+  const records = rc4(data.subarray(ENVELOPE), wrapper);
+  validateRecords(records, model.pages);
+  const image = Object.freeze({ model, version: PACK_VERSION });
+  verified.set(image, {
+    signature: data.slice(176, 192),
+    info: rc4(wrapper, new Uint8Array(8).fill(0xa5)).slice(0, 24),
+    records,
+  });
+  return image;
+}
+
+export function infoRecord(info: Uint8Array, now: Date) {
+  if (info.length !== 24 || !Number.isFinite(now.getTime())) throw new Error('Invalid programming metadata.');
+  const bytes = new Uint8Array(36), view = new DataView(bytes.buffer);
+  bytes.set(info);
+  // TDateTime stores local days since 1899-12-30, including the fractional day.
+  view.setFloat64(24, 25569 + (now.getTime() - now.getTimezoneOffset() * 60000) / 86400000, true);
+  view.setUint32(32, crc32Stm32(bytes.subarray(0, 32)), true);
+  return bytes;
+}
+
+export type FirmwareChoice = { models: readonly FirmwareModel[]; select: (model: FirmwareModel) => Promise<FirmwareImage> };
+/** Only after authenticating the whole ZIP, inflate a single known member at its pinned offset. */
+export async function openFirmware(file: Blob): Promise<FirmwareChoice> {
+  if (file.size !== PACK_SIZE && !MODELS.some(m => m.size === file.size))
+    throw new Error('Choose the original VKB 2.20.C ZIP or an extracted .vkb image. Unexpected file size.');
+  const buffer = new Uint8Array(await file.arrayBuffer());
+  const digest = await sha256(buffer);
+  if (digest === PACK_SHA256) {
+    return {
+      models: MODELS,
+      async select(model) {
+        const entry = CATALOG[MODELS.indexOf(model)];
+        if (!entry) throw new Error('Unknown firmware.');
+        if (typeof DecompressionStream === 'undefined') throw new Error('Extract the ZIP first and open an individual .vkb file.');
+        const [, , , , offset, compressed] = entry;
+        const stream = new Blob([buffer.subarray(offset, offset + compressed)]).stream();
+        const bytes = await new Response(stream.pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer();
+        return checked(model, new Uint8Array(bytes));
+      },
+    };
+  }
+  const model = MODELS.find(m => m.digest === digest);
+  if (!model) throw new Error('SHA-256 mismatch. Use an unchanged 2.20.C image or the original ZIP from VKB.');
+  return { models: [model], select: m => checked(m, buffer) };
+}

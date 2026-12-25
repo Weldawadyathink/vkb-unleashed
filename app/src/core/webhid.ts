@@ -43,9 +43,9 @@ const ANSWER_MS = 1500;
  * device object goes on saying it is open. (Seen with a stick that restarted behind the page.) So nothing here waits
  * without a limit; an exchange with a live stick takes a few milliseconds.
  */
-function bounded<T>(work: Promise<T>): Promise<T> {
+export function bounded<T>(work: Promise<T>, timeout = ANSWER_MS): Promise<T> {
   return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('The stick stopped answering. It may have been unplugged, or restarted by another program.')), ANSWER_MS);
+    const timer = setTimeout(() => reject(new Error('The device stopped answering. It may have been unplugged or restarted.')), timeout);
     work.then((v) => { clearTimeout(timer); resolve(v); }, (e) => { clearTimeout(timer); reject(e); });
   });
 }
