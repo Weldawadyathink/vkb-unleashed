@@ -41,7 +41,7 @@ function processNames(output, platform) {
     const name = platform === 'win32'
       ? /^"([^"]+)","\d+",/.exec(line.trim())?.[1]
       : line.trim().split('/').pop();
-    if (name) found.add(name.toLowerCase());
+    if (name && name !== '-') found.add(name.toLowerCase());
   }
   return found;
 }

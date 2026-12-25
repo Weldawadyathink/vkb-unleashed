@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Activity, ArrowLeft, ArrowRight, Blocks, Cable, Check, CircleHelp, Cpu, FolderOpen, Gamepad2, Joystick, Lightbulb, Menu, Redo2, Save, SlidersHorizontal, Undo2, X } from 'lucide-react';
+import { Activity, ArrowLeft, ArrowRight, Blocks, Cable, Check, CircleHelp, Cpu, FolderOpen, Gamepad2, Joystick, Lightbulb, ListRestart, Menu, Redo2, Save, SlidersHorizontal, Undo2, X } from 'lucide-react';
 import { firmwareText, readProfile, withFixedCrc } from './core/block';
 import { changesByArea, draft, push, redo, undo, type History, type Snapshot } from './core/draft';
 import { type Control, wiring } from './core/wiring';
@@ -19,6 +19,7 @@ import { Library, SaveProfile } from './ui/Profiles';
 import { useOperation, type DeviceActions } from './ui/operations';
 import { messageOf, Modal, Notice, REPO } from './ui/shared';
 import { WebHidTransport } from './core/webhid';
+import { GameProfiles, useGames } from './ui/Games';
 
 const PAGES = [
   { id: 'stick', name: 'Control map', icon: Joystick, group: 'Configure' },
@@ -28,6 +29,7 @@ const PAGES = [
   { id: 'device', name: 'Device settings', icon: Cpu },
   { id: 'live', name: 'Input monitor', icon: Activity, group: 'Tools' },
   { id: 'block', name: 'Block map', icon: Blocks },
+  { id: 'games', name: 'Game profiles', icon: ListRestart },
 ] as const;
 export type Page = (typeof PAGES)[number]['id'];
 type Dialog = 'review' | 'library' | 'save' | 'help' | 'leave';
@@ -115,7 +117,7 @@ function Workspace({ initial, leave }: { initial: Session; leave: () => void }) 
   const controls = useMemo(() => wiring(block, session.productId), [block, session.productId]);
   const [page, setPage] = useState<Page>(() => {
     const t = new URLSearchParams(location.search).get('tab')?.toLowerCase();
-    return PAGES.find(p => p.id === t)?.id ?? (chartFits(controls) ? 'stick' : 'device');
+    return PAGES.find(p => p.id === t && (p.id !== 'games' || window.unleashed && session.unit))?.id ?? (chartFits(controls) ? 'stick' : 'device');
   });
   const [index, setIndex] = useState<number>();
   const [open, show] = useState<Dialog | null>(null);
@@ -205,8 +207,13 @@ function Workspace({ initial, leave }: { initial: Session; leave: () => void }) 
       close(); notify(message); warn('');
     },
   };
+  const games = useGames({ session, actions, changed: !!count, disconnected: gone,
+    busy: !!(active.current || pending || open || dialog || nav),
+    load: (name, next) => { commit({ block: next, imported: name }); show('review'); },
+  });
   const disconnect = async () => {
     if (active.current) return;
+    games.stop();
     await session.transport?.close().catch(() => {});
     leave();
   };
@@ -223,9 +230,10 @@ function Workspace({ initial, leave }: { initial: Session; leave: () => void }) 
         <b title={session.name}>{session.name}</b><small>Firmware {firmwareText(session.original)}</small>
       </div>
       <nav aria-label="Controller tools">
-        {PAGES.map(p => <div key={p.id}>
+        {PAGES.filter(p => p.id !== 'games' || window.unleashed && session.unit).map(p => <div key={p.id}>
           {'group' in p && <h4>{p.group}</h4>}
-          <button aria-current={page === p.id ? 'page' : undefined} onClick={() => go(p.id)}><p.icon/>{p.name}</button>
+          <button aria-current={page === p.id ? 'page' : undefined} onClick={() => go(p.id)}><p.icon/>{p.name}
+            {p.id === 'games' && games.armed && <span className="pill ok">On</span>}</button>
         </div>)}
         <button onClick={() => { showNav(false); show('library'); }}><FolderOpen/>Profile library</button>
       </nav>
@@ -252,7 +260,8 @@ function Workspace({ initial, leave }: { initial: Session; leave: () => void }) 
         <LateWrite session={session}/>
         {session.checked?.ok === false && !gone && <Notice kind="warn">The controller settings need verification. <button className="link" onClick={() => show('review')}>Check now</button></Notice>}
         {error && <Notice kind="warn">{error} <button className="link" onClick={() => warn('')}>Dismiss</button></Notice>}
-        <PageView page={page} ed={ed} session={session}/>
+        {games.banner}
+        {page === 'games' ? <GameProfiles games={games} session={session}/> : <PageView page={page} ed={ed} session={session}/>}
       </main>
     </div>
     {notice && <div className="toast" role="status"><Check/>{notice}<button className="icon-btn" aria-label="Dismiss notification" onClick={() => notify('')}><X/></button></div>}

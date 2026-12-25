@@ -108,7 +108,8 @@ export async function backUp(session: Session, reason: string) {
   download(backupName(session), entry.file);
 }
 
-export async function applyToStick(session: Session, next: Uint8Array, progress: Progress, repick?: Repick): Promise<Uint8Array> {
+export async function applyToStick(session: Session, next: Uint8Array, progress: Progress, repick?: Repick,
+  reason: 'manual' | 'game' = 'manual'): Promise<Uint8Array> {
   const refusal = writeRefusal(session.original, next);
   if (refusal) throw new Error(refusal);
   const wanted = withFixedCrc(next);
@@ -117,7 +118,8 @@ export async function applyToStick(session: Session, next: Uint8Array, progress:
     progress('Checking the controller and current settings…');
     const { stick, token, unit } = await preflight(session);
     progress('Saving a recovery copy…');
-    await backUp(session, 'Before write');
+    if (reason === 'game' && session.source === 'device') await saveBackup(session, session.original, 'Before game switch');
+    else await backUp(session, 'Before write');
     progress('Writing settings…');
     session.checked = { at: new Date(), how: 'write', ok: false };
     if (session.source === 'device') noteUnchecked({ wanted, at: Date.now() }, unit);

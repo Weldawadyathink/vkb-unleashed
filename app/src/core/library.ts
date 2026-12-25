@@ -1,6 +1,7 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 import { cfgEncrypt, loadBlockFile } from './block';
 import { hex } from './bytes';
+import { validateRules, type GameRule } from './games';
 
 export interface Profile {
   id: string;
@@ -13,10 +14,13 @@ export interface Profile {
   /** A local digest used to keep backups for different units separate. Never the USB token. */
   unit?: string;
   productId?: number;
+  /** Saved from an unchanged, verified device read. Content edits clear this flag. */
+  verified?: boolean;
   file: Uint8Array;
 }
 
 interface Library extends DBSchema {
+  rules: { key: string; value: GameRule[] };
   profiles: {
     key: string;
     value: Profile;
@@ -27,10 +31,13 @@ interface Library extends DBSchema {
 let connection: Promise<IDBPDatabase<Library>> | undefined;
 function db() {
   if (!connection) {
-    connection = openDB<Library>('vkb-unleashed', 1, {
-      upgrade(database) {
-        const profiles = database.createObjectStore('profiles', { keyPath: 'id' });
-        profiles.createIndex('updated', 'updated');
+    connection = openDB<Library>('vkb-unleashed', 2, {
+      upgrade(database, oldVersion) {
+        if (oldVersion < 1) {
+          const profiles = database.createObjectStore('profiles', { keyPath: 'id' });
+          profiles.createIndex('updated', 'updated');
+        }
+        if (oldVersion < 2) database.createObjectStore('rules');
       },
       blocking() {
         connection?.then(d => d.close());
@@ -62,7 +69,12 @@ export async function getProfile(id: string) {
 
 export const deleteProfile = async (id: string) => (await db()).delete('profiles', id);
 
-export type ProfileSource = { name: string; productId?: number; unit?: string };
+export const loadRules = async (unit: string) => validateRules((await (await db()).get('rules', unit)) ?? []);
+export const storeRules = async (unit: string, rules: GameRule[]) => (await db()).put('rules', validateRules(rules), unit);
+
+export type ProfileSource = {
+  name: string; productId?: number; unit?: string; original?: Uint8Array; checked?: { ok: boolean };
+};
 export const KEEP_BACKUPS = 20;
 
 /** A backup commits in the same transaction as removal of older backups for this unit. */
@@ -72,6 +84,8 @@ export async function saveProfile(source: ProfileSource, block: Uint8Array, name
     id: hex(crypto.getRandomValues(new Uint8Array(16)), ''),
     created: now, updated: now, name: cleanName(name), description: description.trim().slice(0, 2000),
     kind, device: source.name, productId: source.productId, unit: source.unit, file: cfgEncrypt(block),
+    verified: kind === 'profile' && !!source.unit && !!source.checked?.ok && source.original?.length === block.length &&
+      block.every((v, i) => v === source.original![i]),
   };
   const database = await db();
   const tx = database.transaction('profiles', 'readwrite', { durability: 'strict' });
@@ -95,7 +109,8 @@ export async function updateProfile(id: string, name: string, description: strin
   const tx = (await db()).transaction('profiles', 'readwrite');
   const old = await tx.store.get(id);
   if (!old || old.kind !== 'profile') throw new Error('Select an existing, editable profile.');
-  const profile = { ...old, updated: Date.now(), name: title, description: description.trim().slice(0, 2000), file: file ?? old.file };
+  const profile = { ...old, updated: Math.max(Date.now(), old.updated + 1), name: title, description: description.trim().slice(0, 2000),
+    file: file ?? old.file, verified: file ? false : old.verified };
   await tx.store.put(profile);
   await tx.done;
   return profile;

@@ -45,3 +45,9 @@ Run `sudo udevadm control --reload-rules`, then reconnect the controller. Run th
 Use `?demo` to load a simulated Gladiator EVO. Add `&forget` to exercise manual re-selection after restart. `&look=left-omni` changes the illustration for layout testing. Demo writes stay in memory.
 
 Keep vendor software, private device captures and personal profiles outside version control. Test new binary fields with boundary values, lossless preservation of unrelated bytes and malformed inputs. Record the evidence and device family for new protocol commands. Mark settings derived only from static analysis as experimental.
+
+## Desktop game profiles
+
+Connect the controller and save a named profile. In **Game profiles**, add the executable's file name, including the extension on Windows. Matching is case-insensitive. Move rules up to give them priority. An optional exit rule runs after all matched games close. Rules are stored per controller, and watching starts only when requested for the current session.
+
+The default action offers the matching profile for review. For automatic switching, first write, verify and save the desired profile on that controller. Profiles with changes to device interfaces, attached modules or unknown regions require review. The app checks every four seconds and requires two matching observations. Edits, dialogs, recent writes and disconnected controllers prevent automatic writes. Each automatic write saves a local backup, restarts the device and checks the result. Games may need to reacquire the controller. Any process with a matching name can trigger a rule, so only enable automatic writes in a trusted environment.

@@ -71,8 +71,7 @@ function configureDevices(ses) {
 
 // No renderer-controlled command or argument. Only names the user asked to match cross the bridge.
 let cached, refreshed = 0;
-async function running(event, names) {
-  if (!trusted(event.senderFrame) || !validRequest(names)) throw new Error('Invalid game request.');
+async function running(names) {
   if (!names.length) return [];
   if (!cached || Date.now() - refreshed > 2500) {
     const win = process.platform === 'win32', mac = process.platform === 'darwin';
@@ -87,6 +86,29 @@ async function running(event, names) {
   return names.filter(name => found.has(name.toLowerCase()));
 }
 
+// Poll in the main process only while armed. A minimized renderer may throttle its own timers.
+let gameWatch;
+function stopWatching() {
+  if (gameWatch) clearTimeout(gameWatch.timer);
+  gameWatch = undefined;
+}
+function watchGames(event, id, names) {
+  const frame = event.senderFrame;
+  if (!trusted(frame) || !Number.isSafeInteger(id) || !validRequest(names)) return;
+  stopWatching();
+  if (!names.length) return;
+  const watch = { id };
+  gameWatch = watch;
+  const tick = async () => {
+    const matches = await running(names).catch(() => null);
+    if (gameWatch !== watch || !trusted(frame)) return;
+    frame.send('games:match', id, matches);
+    if (matches) watch.timer = setTimeout(tick, 4000);
+    else stopWatching();
+  };
+  void tick();
+}
+
 function createWindow() {
   const win = new BrowserWindow({
     width: 1440, height: 960, minWidth: 760, minHeight: 580, show: false, backgroundColor: '#0b1118',
@@ -95,6 +117,9 @@ function createWindow() {
       nodeIntegration: false, webSecurity: true, webviewTag: false, devTools: !app.isPackaged },
   });
   mainWindow = win;
+  win.webContents.on('did-start-navigation', details => {
+    if (details.isMainFrame && !details.isSameDocument) stopWatching();
+  });
   win.webContents.on('will-navigate', event => event.preventDefault());
   win.webContents.on('will-attach-webview', event => event.preventDefault());
   win.webContents.setWindowOpenHandler(({ url }) => {
@@ -107,14 +132,21 @@ function createWindow() {
       buttons: ['Keep open', 'Close anyway'], defaultId: 0, cancelId: 0 }) === 1) event.preventDefault();
   });
   win.once('ready-to-show', () => win.show());
-  win.on('closed', () => { mainWindow = undefined; });
+  win.on('closed', () => { stopWatching(); mainWindow = undefined; });
   void win.loadURL(HOME);
 }
 
 app.whenReady().then(() => {
   protocol.handle('vkb', serve);
   configureDevices(session.defaultSession);
-  ipcMain.handle('games:running', running);
+  ipcMain.handle('games:running', (event, names) => {
+    if (!trusted(event.senderFrame) || !validRequest(names)) throw new Error('Invalid game request.');
+    return running(names);
+  });
+  ipcMain.on('games:watch', watchGames);
+  ipcMain.on('games:stop', (event, id) => {
+    if (trusted(event.senderFrame) && gameWatch?.id === id) stopWatching();
+  });
   Menu.setApplicationMenu(Menu.buildFromTemplate([
     ...(process.platform === 'darwin' ? [{ role: 'appMenu' }] : []),
     { role: 'fileMenu' }, { role: 'editMenu' },

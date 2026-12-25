@@ -95,4 +95,3 @@ which neither the protocol nor the file format can be described.
 VKB and VKBsim are trademarks of their respective owners. This is an independent,
 unaffiliated documentation and interoperability project, for configuring
 hardware you own.
-

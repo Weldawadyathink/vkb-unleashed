@@ -22,6 +22,7 @@ export function SaveProfile({ session, block, onClose, onSaved }: {
       setBusy(true);
       try {
         await saveProfile(session, block, name, notes);
+        window.dispatchEvent(new Event('profiles-changed'));
         onSaved('Saved “' + name + '” to the local library.');
       } catch (err) { setError(messageOf(err)); }
       finally { setBusy(false); }
@@ -61,7 +62,7 @@ export function Library({ session, block, onClose, load }: {
   };
   async function change(job: () => Promise<unknown>) {
     setBusy(true); setError('');
-    try { await job(); edit(null); await refresh(); }
+    try { await job(); window.dispatchEvent(new Event('profiles-changed')); edit(null); await refresh(); }
     catch (e) { setError(messageOf(e)); }
     finally { setBusy(false); }
   }

@@ -25,6 +25,16 @@ try {
     blocked: await fetch('/electron/main.cjs').then(r => r.status),
   }));
   assert.deepEqual(details, { secure: true, url: 'vkb://unleashed/', hid: true, node: 'undefined', platform: process.platform, matches: [], blocked: 404 });
+  const ownName = path.basename(await instance.evaluate(({ app }) => app.getPath('exe')));
+  const matches = await win.evaluate(name => new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('Game matcher did not respond')), 10000);
+    const stop = window.unleashed.watch([name, 'nothing-running-vkb-test'], names => {
+      clearTimeout(timer);
+      stop();
+      resolve(names);
+    });
+  }), ownName);
+  assert.deepEqual(matches, [ownName]);
   await win.getByRole('button', { name: /try (the )?demo/i }).first().click();
   await win.getByText(/Gladiator EVO R/).first().waitFor({ timeout: 8000 });
   await win.getByRole('button', { name: 'Axes', exact: true }).first().click();
