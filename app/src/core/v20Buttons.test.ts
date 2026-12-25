@@ -1,0 +1,94 @@
+import { describe, expect, it } from 'vitest';
+import { ngExample } from '../../tests/v20Peer';
+import { ngContact, ngDifferences, ngLayer } from './v20';
+import { buttonRecord, ngButtonFields, ngFunction, ngOptions, setNgFunction, type NgTable } from './v20Buttons';
+
+describe('V20 button tables', () => {
+  for (const table of ['contact', 'layer'] as const) it('keeps every known single-record edit inside the selected ' + table, () => {
+    for (const i of [0, 53, 127]) for (const key of ngOptions(table)) {
+      const b = ngExample(), before = b.slice(), at = buttonRecord(table, i);
+      expect(at).toBe(3072 + (table === 'contact' ? 2048 : 2528) + i * 3);
+      setNgFunction(b, table, i, key);
+      expect(ngFunction(b, table, i)).toBe(key);
+      const selected = b.slice();
+      setNgFunction(b, table, i, key);
+      expect(ngDifferences(b, selected)).toEqual([]);
+      for (const item of ngButtonFields(b, table, i)) {
+        const values = item.choices ? Object.keys(item.choices).map(Number) :
+          item.toggle ? [0, 1] : [item.min!, item.max!];
+        for (const n of values) {
+          const data = b.slice();
+          item.write(data, n);
+          expect(item.read(data), key + ' / ' + item.label).toBe(n);
+          expect(ngFunction(data, table, i)).toBe(key);
+          expect(ngDifferences(data, before).every(p => p >= at && p < at + 3)).toBe(true);
+        }
+        expect(() => item.write(b, -1)).toThrow();
+      }
+      expect(ngDifferences(b, before).every(p => p >= at && p < at + 3)).toBe(true);
+    }
+  });
+
+  const field = (b: Uint8Array, table: NgTable, line: number, label: string) =>
+    ngButtonFields(b, table, line).find(def => def.label === label)!;
+  it('uses active-low Shift flags and one-based destinations, preserving other bits', () => {
+    const b = ngExample(), at = ngContact(127);
+    b.set([0xff, 255, 127], at);
+    const set = (label: string, value: number) => field(b, 'contact', 127, label).write(b, value);
+    set('Use Shift 1', 1);
+    expect(b[at + 1]).toBe(127);
+    set('Shift 1 destination', 2);
+    set('Use Shift 2', 1);
+    set('Shift 2 destination', 128);
+    expect([...b.slice(at, at + 3)]).toEqual([0xfc, 1, 127]);
+    set('Use Shift 1', 0);
+    expect([...b.slice(at, at + 3)]).toEqual([0xfd, 1, 127]);
+    set('Use Shift 1', 1);
+    expect(() => set('Shift 1 destination', 129)).toThrow();
+    expect(b[at + 1]).toBe(1);
+  });
+
+  it('crosses the byte boundary for axis indices without touching the alternate flag', () => {
+    const b = ngExample(), at = ngLayer(5);
+    b.set([0x1d, 0, 0x80], at);
+    for (const [i, n] of [12, 21, 31].entries())
+      field(b, 'layer', 5, 'Axis ' + (i + 1) + ' index').write(b, n);
+    expect(b[at + 1] | b[at + 2] << 8).toBe(0x8000 | (31 << 10) | (21 << 5) | 12);
+    expect(field(b, 'layer', 5, 'Alternate action').read(b)).toBe(1);
+    setNgFunction(b, 'layer', 5, 'curves');
+    field(b, 'layer', 5, 'Curve 1').write(b, 8);
+    field(b, 'layer', 5, 'Axis 1 index').write(b, 23);
+    expect([...b.slice(at, at + 3)]).toEqual([0x68, 247, 0]);
+  });
+
+  it('distinguishes the 6-bit and 7-bit pulse values and preserves their multipliers', () => {
+    const b = ngExample(), at = ngContact(0);
+    setNgFunction(b, 'contact', 0, 'generator');
+    const set = (name: string, n: number) => field(b, 'contact', 0, name).write(b, n);
+    set('Multiplier', 1);
+    set('Generator value', 127);
+    expect(b[at + 1]).toBe(254);
+    set('Pulse mode', 4);
+    expect(b[at + 1]).toBe(0);
+    set('Multiplier', 1);
+    set('Generator value', 63);
+    expect(b[at + 1]).toBe(126);
+    expect(() => set('Generator value', 64)).toThrow();
+  });
+
+  it('protects encoder pairs, shared generator data, the reserved tail and unsupported destinations', () => {
+    const b = ngExample();
+    b.set([0x61, 5, 5, 5, 0, 1], ngContact(126));
+    b[ngContact(4)] = 0x20;
+    const before = b.slice();
+    expect(ngFunction(b, 'contact', 126)).toBe('encoder');
+    expect(ngFunction(b, 'contact', 127)).toBe('continuation');
+    expect(ngFunction(b, 'layer', 4)).toBe('storage');
+    for (const i of [4, 126, 127]) expect(() => setNgFunction(b, 'contact', i, 'button')).toThrow(/spans/);
+    expect(() => setNgFunction(b, 'layer', 4, 'button')).toThrow(/spans/);
+    expect(() => setNgFunction(b, 'layer', 0, 'shift')).toThrow(/function/);
+    expect(() => setNgFunction(b, 'layer', 128, 'profile')).toThrow();
+    expect(() => setNgFunction(b.subarray(0, 4096), 'contact', 0, 'none')).toThrow();
+    expect(ngDifferences(b, before)).toEqual([]);
+  });
+});

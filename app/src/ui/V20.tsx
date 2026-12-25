@@ -9,12 +9,14 @@ import { outputAt, outputFieldsAt, outputLabels, setOutputAt, type Output } from
 import { setting } from '../core/settings';
 import { checkPair, ngAdvanced, ngAxisFields, ngBinding, ngCurve, ngDifferences, ngLine, ngOutput,
   ngSlots, ngVirtualFields, openPair, readPair } from '../core/v20';
+import { buttonRecord, ngButtonFields, ngFunction, ngFunctionNames, ngLabel, ngOptions, ngProtected,
+  setNgFunction, type NgFunction, type NgTable } from '../core/v20Buttons';
 import { requestStick, webHidAvailable, type WebHidTransport } from '../core/webhid';
 import { download, slug, usbLock } from '../session';
 import { readGeneration } from '../usbMetadata';
 import { HistoryButtons, useEditorKeys, type Step } from './EditorTools';
 import { Sections, Settings } from './Settings';
-import { hexId, messageOf, Modal, Notice, NumberField, range } from './shared';
+import { hexId, messageOf, Modal, Notice, NumberField, range, Toggle } from './shared';
 
 type Pair = { name: string; data: Uint8Array };
 type Editable = Pick<Editor, 'block' | 'original' | 'edit'>;
@@ -220,35 +222,100 @@ function PairEditor({ pair, close, back }: { pair: Pair; close: () => void; back
 
 function Lines({ ed }: { ed: Editable }) {
   const [line, select] = useState(0);
-  const at = ngOutput(line), kind = outputAt(ed.block, at);
+  const [tab, switchTab] = useState(0);
+  const [search, filter] = useState('');
+  const [changed, edited] = useState(false);
+  const table: NgTable | undefined = tab === 1 ? 'contact' : tab === 2 ? 'layer' : undefined;
   const advanced = ngAdvanced.read(ed.block);
-  return <div className="cols">
-    <section className="panel">
-      <h2>Button records</h2>
+  const go = (next: number) => { switchTab(next); filter(''); edited(false); };
+  const rows = useMemo(() => range(128).map(i => {
+    const row = ngLine(ed.block, i);
+    const at = table ? buttonRecord(table, i) : ngOutput(i);
+    const bytes = table === 'contact' ? row.contact : table ? row.layer : row.output;
+    return { i, bytes, name: table ? ngLabel(ngFunction(ed.block, table, i)) : row.name,
+      note: table ? 'Output · ' + row.name : 'Contact ' + row.contact + (advanced ? ' · Layer ' + row.layer : ''),
+      changed: ed.block.subarray(at, at + (table ? 3 : 2)).some((v, n) => v !== ed.original[at + n]) };
+  }), [ed.block, ed.original, table, advanced]);
+  const visible = rows.filter(row => (!changed || row.changed) &&
+    (row.i + 1 + ' ' + row.name + ' ' + row.note + ' ' + row.bytes).toLowerCase().includes(search.toLowerCase().trim()));
+  const at = ngOutput(line), kind = outputAt(ed.block, at);
+  const label = table === 'contact' ? 'Physical contact' : table ? 'Virtual line' : 'Logical line';
+  return <>
+    <div className="spread ng-mode">
+      <Sections label="Button table" names={['Logical', 'Physical', 'Virtual']} selected={tab} select={go}/>
       <Settings ed={ed} fields={[ngAdvanced]}/>
-      <p className="dim">Contact and layer values are the original three-byte records. Choose a logical line to edit its two-byte output.</p>
-      <div className="ng-lines" role="group" aria-label="Logical lines">
-        {range(128).map(i => {
-          const row = ngLine(ed.block, i);
-          return <button key={i} aria-pressed={line === i} onClick={() => select(i)}>
-            <b>{i + 1}</b><span>{row.name}<small>Contact {row.contact}{!!advanced && ' · Layer ' + row.layer}</small></span>
-            <code>{row.output}</code></button>;
-        })}
-      </div>
-    </section>
-    <section className="panel">
-      <h2>Logical line {line + 1}</h2>
-      <NumberField label="Line" value={line + 1} min={1} max={128} set={n => select(n - 1)}/>
-      <label className="field">Output<select aria-label="Output" value={kind} onChange={e => {
-        const value = e.target.value as Output;
-        ed.edit(b => setOutputAt(b, at, value));
+    </div>
+    {table === 'layer' && !advanced && <Notice>Advanced mapping is off. Editing a virtual line does not turn it on.</Notice>}
+    <div className="cols">
+      <section className="panel">
+        <div className="spread"><h2>Button records</h2>
+          <Toggle label="Edited only" checked={changed} set={edited}/>
+        </div>
+        <input type="search" aria-label="Filter button records" className="search" value={search} onChange={e => filter(e.target.value)}
+          placeholder="Find a line, assignment or byte sequence"/>
+        <div className="ng-lines" role="group" aria-label={label + 's'}>
+          {visible.map(row => <button key={row.i} aria-pressed={line === row.i} onClick={() => select(row.i)}>
+            <b>{row.i + 1}</b><span>{row.name}{row.changed && ' · Edited'}<small>{row.note}</small></span>
+            <code>{row.bytes}</code></button>)}
+          {!visible.length && <p>No matching lines.</p>}
+        </div>
+      </section>
+      <section className="panel">
+        <div className="spread"><h2>{label} {line + 1}</h2><code>{rows[line].bytes}</code></div>
+        <NumberField label="Line" value={line + 1} min={1} max={128} set={n => select(n - 1)}/>
+        {table ? <NgFunctionEditor ed={ed} table={table} line={line} select={n => { select(n); go(advanced ? 2 : 0); }}/> : <>
+          <label className="field">Output<select aria-label="Output" value={kind} onChange={e => {
+            const value = e.target.value as Output;
+            ed.edit(b => setOutputAt(b, at, value));
+          }}>
+            {kind === 'unknown' && <option value="unknown">Stored value</option>}
+            {Object.entries(outputLabels).map(([value, text]) => <option key={value} value={value}>{text}</option>)}
+          </select></label>
+          <Settings ed={ed} fields={outputFieldsAt(ed.block, at)}/>
+        </>}
+        <div className="row">
+          {['Logical', 'Physical', 'Virtual'].map((name, i) => i === tab ? null :
+            <button key={name} className="btn" onClick={() => go(i)}>{name} {line + 1}</button>)}
+        </div>
+      </section>
+    </div>
+  </>;
+}
+
+function NgFunctionEditor({ ed, table, line, select }: {
+  ed: Editable; table: NgTable; line: number; select: (n: number) => void;
+}) {
+  const kind = ngFunction(ed.block, table, line);
+  const choices = ngOptions(table);
+  const protectedRecord = ngProtected(kind);
+  const at = buttonRecord(table, line);
+  const fields = ngButtonFields(ed.block, table, line);
+  const unsupported = !choices.includes(kind as NgFunction);
+  return <>
+    <label className="field">{table === 'contact' ? 'Contact function' : 'Virtual function'}
+      <select value={kind} disabled={protectedRecord} onChange={e => {
+        const value = e.target.value as NgFunction;
+        ed.edit(b => setNgFunction(b, table, line, value));
       }}>
-        {kind === 'unknown' && <option value="unknown">Stored value</option>}
-        {Object.entries(outputLabels).map(([value, text]) => <option key={value} value={value}>{text}</option>)}
-      </select></label>
-      <Settings ed={ed} fields={outputFieldsAt(ed.block, at)}/>
-    </section>
-  </div>;
+        {unsupported && <option value={kind}>{ngLabel(kind)} · preserved</option>}
+        {choices.map(k => <option key={k} value={k}>{ngFunctionNames[k]}</option>)}
+      </select>
+    </label>
+    {protectedRecord ? <Notice>This assignment uses more than one record. Its bytes are preserved.</Notice> :
+      unsupported ? <Notice kind="warn">The editor preserves this record. Choosing a new function replaces its three bytes.</Notice> :
+      <Settings ed={ed} fields={fields}/>}
+    {kind === 'button' && table === 'contact' && <div className="row">
+      {[0, 1].map(i => {
+        const target = ed.block[at + 1 + i];
+        return (ed.block[at] & (1 << i)) || target >= 128 || target === line ? null :
+          <button key={i} className="link" onClick={() => select(target)}>Go to Shift {i + 1} destination · {target + 1}</button>;
+      })}
+    </div>}
+    {kind === 'cyclic' && (ed.block[at + 2] & 127) + (ed.block[at + 1] & 7) > 128 &&
+      <Notice kind="warn">This range would extend past button 128.</Notice>}
+    {kind === 'dz' && (ed.block[at] & 7) === 7 && <p className="dim">The existing axis mask is preserved.</p>}
+    {table === 'layer' && <p className="dim">Check the corresponding physical function before use. Some functions share resources across layers.</p>}
+  </>;
 }
 
 function Differences({ data, baseline }: { data: Uint8Array; baseline: Uint8Array }) {

@@ -1,0 +1,176 @@
+import { NG_PAIR } from './block';
+import { ngContact, ngLayer } from './v20';
+import { boundedIndex, choice, computed, flag, packed, setting, type Setting } from './settings';
+
+// V20 TForm11 uses three consecutive bytes per contact, independently of
+// the XT2 physical/extension tables. Only the first 128 virtual lines are
+// addressable in SheetButtonsVirtualCreate. Preserve all remaining storage.
+export type NgTable = 'contact' | 'layer';
+export const ngFunctionNames = {
+  button: 'Momentary button', alt: 'Alternate latch', radio: 'Radio group', shift: 'Shift', sub: 'SubShift',
+  subButton: 'ButtonS · SubShift', dependent: 'ButtonD · dependent', buttonX: 'ButtonX · SubShift',
+  toggle: 'Toggle', cyclic: 'Cyclic switch', cycleButton: 'ButtonCS · cyclic switch', complement: 'Complementary switch',
+  profile: 'Profile switch', curves: 'Switch curves', dz: 'Deadzone switch', relative: 'Relative axes',
+  generator: 'Pulse generator', sync: 'Synchronize', none: 'No function',
+};
+export type NgFunction = keyof typeof ngFunctionNames;
+const preserved = {
+  encoder: 'Encoder · two contacts', continuation: 'Encoder continuation', genF: 'Axis generator',
+  storage: 'Axis generator data', mini: 'Mini-stick switch', hat: 'Micro POV switch',
+  aux: 'AUX axes', fix: 'Fix axes', trim: 'Trimmer', tempo: 'Tempo', virtualShift: 'Virtual SubShift',
+  unknown: 'Unrecognized assignment',
+};
+type FunctionCode = NgFunction | keyof typeof preserved;
+export const ngLabel = (key: FunctionCode) => Object.hasOwn(ngFunctionNames, key)
+  ? ngFunctionNames[key as NgFunction] : preserved[key as keyof typeof preserved];
+const physicalOnly = new Set<NgFunction>(['radio', 'shift', 'sub', 'subButton', 'dependent', 'buttonX', 'toggle', 'complement']);
+export const ngOptions = (table: NgTable) => (Object.keys(ngFunctionNames) as NgFunction[])
+  .filter(k => table === 'contact' || !physicalOnly.has(k));
+
+export function buttonRecord(table: NgTable, index: number) {
+  boundedIndex(index, 128);
+  if (table === 'contact') return ngContact(index);
+  if (table === 'layer') return ngLayer(index);
+  throw new Error('Choose a V20 button table.');
+}
+
+export function ngFunction(b: Uint8Array, table: NgTable, index: number): FunctionCode {
+  if (b.length !== NG_PAIR) throw new Error('Expected a complete V20 record pair.');
+  const at = buttonRecord(table, index);
+  const type = b[at], data = b[at + 1], sub = type & 7;
+  if (table === 'contact' && (index & 1) && b[at - 3] >> 3 === 12) return 'continuation';
+  if (table === 'layer' && b[ngContact(index)] >> 3 === 4) return 'storage';
+  switch (type >> 3) {
+    case 0: return 'aux';
+    case 1: return 'generator';
+    case 2: return 'fix';
+    case 3:
+      if (sub <= 1) return 'cyclic';
+      if (sub === 2) return 'profile';
+      if (sub === 3) return 'complement';
+      if (sub === 5 || sub === 7) return 'dz';
+      if (sub === 6) return 'mini';
+      break;
+    case 4: return 'genF';
+    case 5:
+      if (!sub) return 'sync';
+      if (sub === 4 || sub === 5) return 'relative';
+      if (sub === 7) return 'none';
+      break;
+    case 6: return 'trim';
+    case 7: if (sub === 4) return 'hat'; break;
+    case 9:
+      if (sub < 3) return 'shift';
+      if (sub === 4) return 'sub';
+      break;
+    case 10: return 'tempo';
+    case 11:
+      if (sub === 2) return 'toggle';
+      if (sub === 4) return data >> 5 === 7 ? 'alt' : 'radio';
+      break;
+    case 12: return 'encoder';
+    case 13: return 'curves';
+    case 14: if (table === 'layer') return 'virtualShift'; break;
+    case 30:
+      if (sub === 0) return 'subButton';
+      if (sub === 1) return 'cycleButton';
+      if (sub === 2) return 'buttonX';
+      if (sub === 4) return 'dependent';
+      break;
+    case 31: return 'button';
+  }
+  return 'unknown';
+}
+
+export const ngProtected = (key: FunctionCode) =>
+  key === 'encoder' || key === 'continuation' || key === 'storage' || key === 'genF';
+
+export function setNgFunction(b: Uint8Array, table: NgTable, index: number, key: NgFunction) {
+  const existing = ngFunction(b, table, index);
+  if (ngProtected(existing)) throw new Error('This assignment spans records. Keep both records intact.');
+  if (!ngOptions(table).includes(key)) throw new Error('This function does not belong to the selected layer.');
+  if (existing === key) return;
+  // Start selected functions with valid one-based targets, even on the
+  // last line. No part of another contact or the global record is reset.
+  const defaults: Record<NgFunction, number[]> = {
+    button: [table === 'contact' ? 0xfb : 0xf8, index, index],
+    alt: [0x5c, 0xff, 0xff], radio: [0x5c, 0, 0xff], shift: [0x49, 3, 0xff], sub: [0x4c, 1, 9],
+    subButton: [0xf0, index, 1], dependent: [0xf4, index ? 0 : 1, 0xff],
+    cycleButton: [0xf1, index, 0], buttonX: [0xf2, index, 1], toggle: [0x5a, index, 0xff],
+    cyclic: [0x18, 1, Math.min(126, index + 1)], complement: [0x1b, index ? 0 : 1, 0],
+    profile: [0x1a, 0, 0], curves: [0x68, 0, 0], dz: [0x1f, 0, 0],
+    relative: [0x2c, 0, 0], generator: [8, 0, 0], sync: [0x28, 0, 0xff], none: [0x2f, 0, 0xff],
+  };
+  b.set(defaults[key], buttonRecord(table, index));
+}
+
+const target = (label: string, at: number, max = 128) => setting(label, at, 0, 8, { offset: 1, max });
+const alternate = (at: number) => flag('Alternate action', at, 7);
+
+export function ngButtonFields(b: Uint8Array, table: NgTable, index: number): Setting[] {
+  const kind = ngFunction(b, table, index);
+  if (!ngOptions(table).includes(kind as NgFunction)) return [];
+  const at = buttonRecord(table, index), x = at + 1, y = at + 2;
+  switch (kind) {
+    case 'button':
+      if (table !== 'contact') return [];
+      return [0, 1].flatMap(bit => {
+        const on = computed('Use Shift ' + (bit + 1), d => +!(d[at] & (1 << bit)), (d, v) => {
+          if (v) {
+            d[at] &= ~(1 << bit);
+            if (d[x + bit] >= 128) d[x + bit] = index;
+          } else d[at] |= 1 << bit;
+        }, { toggle: true });
+        return on.read(b) ? [on, target('Shift ' + (bit + 1) + ' destination', x + bit)] : [on];
+      });
+    case 'shift': return [
+      choice('Shift number', at, 0, 3, { 1: 'Shift 1', 2: 'Shift 2', 0: 'Shift 0' }),
+      choice('Shift mode', x, 0, 2, { 3: 'Momentary', 0: 'Alternate', 1: 'Cyclic' }), flag('Track as button', x, 7),
+    ];
+    case 'sub': {
+      const options = ['As button', '1', '2', '3', '4', '5', '6', '7'];
+      return [choice('SubShift mode', x, 3, 1, ['Momentary', 'Alternate']), flag('Track as button', x, 7),
+        choice('Without Shift', x, 0, 3, options), choice('With Shift 1', y, 0, 3, options), choice('With Shift 2', y, 3, 3, options)];
+    }
+    case 'subButton': return [target('Virtual button', x), setting('SubShift number', y, 0, 7, { min: 1, max: 7 }),
+      choice('SubShift type', y, 7, 1, ['Single', 'Multi'])];
+    case 'buttonX': return [target('Virtual button', x), setting('SubShift number', y, 0, 6, { min: 1, max: 7 }),
+      flag('Use Shift 1', y, 6), flag('Use Shift 2', y, 7)];
+    case 'dependent': return [target('Master button', x)];
+    case 'radio': return [target('Radio group', x)];
+    case 'toggle': return [setting('Toggle button', x, 0, 7, { offset: 1 }), flag('Slave', x, 7)];
+    case 'cycleButton': return [target('First virtual button', x), target('Cyclic switch', y, 7)];
+    case 'complement': return [target('Complementary button', x), target('Switch number', y, 8)];
+    case 'cyclic': return [
+      computed('Switch direction', d => d[at] & 1 ? 2 : d[x] >> 7, (d, n) => {
+        d[at] = (d[at] & 0xf8) | +(n === 2);
+        d[x] = (d[x] & 0x7f) | (+(n === 1) << 7);
+      }, { choices: ['Up', 'Down', 'Reverse'] }),
+      setting('Positions', x, 0, 3, { offset: 1, min: 2 }), setting('Switch ID', x, 3, 4, { max: 9 }),
+      setting('First virtual button', y, 0, 7, { hint: '0 disables virtual button output.' }), flag('Static output', y, 7),
+    ];
+    case 'profile': return [setting('Profile number', x, 0, 4, { offset: 1, max: 9 }), alternate(y)];
+    case 'curves': return [choice('Curve mode', at, 0, 2, ['Crv1', 'Crv2']), flag('Alternate action', at, 2),
+      ...[x, y].flatMap((p, n) => [setting('Axis ' + (n + 1) + ' index', p, 0, 5),
+        setting('Curve ' + (n + 1), p, 5, 3, { offset: 1 })])];
+    case 'dz': {
+      const mode = choice('Deadzone selection', at, 0, 3, { 7: 'By mask', 5: 'By number' });
+      return [mode, ...((b[at] & 7) === 5 ? [0, 1, 2].map(i => setting('Axis ' + (i + 1) + ' index', x, i * 5, 5)) : []), alternate(y)];
+    }
+    case 'relative': return [choice('Relative function', at, 0, 3, { 4: 'Reset', 5: 'Set value' })];
+    case 'generator': {
+      const mode = b[at] & 7, bits = mode === 4 || mode === 5 ? 6 : 7;
+      const value = computed('Generator value', d => (d[x] + 1) & ((1 << bits) - 1), (d, v) => {
+        d[x] = (((d[x] + 1) & ~((1 << bits) - 1)) | v) - 1;
+      }, { min: 1, max: (1 << bits) - 1 });
+      const kind = computed('Pulse mode', d => d[at] & 7, (d, v) => {
+        d[at] = d[at] & 0xf8 | v;
+        d[x] = 0;
+      }, { choices: ['G1', 'G8', 'GT', 'GT+', 'GTR', 'GTR2', 'GTE', 'GTE+'], hint: 'Changing mode resets the value and multiplier.' });
+      return [kind, value, packed('Multiplier', x, bits, 8 - bits, { choices: ['1×', '10×'] })];
+    }
+    case 'sync': return [choice('Sync mode', x, 7, 1, ['Set', 'Synchronize']),
+      choice('Sync set', x, 3, 2, ['Set 1', 'Set 2', 'Set 3', 'All']), flag('Toggles', x, 0), flag('BA', x, 1)];
+    default: return [];
+  }
+}

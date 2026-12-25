@@ -287,7 +287,7 @@ dialog:has(.tune-rows) { scroll-padding-block: 72px; }
 .calibration-guide p { margin: 0; font-size: 13px; color: var(--fg-dim); }
 
 .v20-page { max-width: 1240px; overflow-wrap: anywhere; }
-.v20-page > .seg button { white-space: nowrap; }
+.v20-page .seg button { white-space: nowrap; }
 .v20-page > .seg, .v20-page > .cols { margin-bottom: 20px; }
 .v20-page .panel > .row, .v20-page .panel > .field { margin-block: 14px; }
 .ng-lines, .ng-changes { margin: 16px 0; max-height: 54vh; overflow-y: auto; }
@@ -304,3 +304,9 @@ dialog:has(.tune-rows) { scroll-padding-block: 72px; }
 .transfer-list .toggle span { min-width: 0; overflow-wrap: anywhere; }
 .transfer-list .toggle small { display: block; margin-top: 3px; }
 .transfer-list > p { padding: 16px; }
+.ng-mode { margin: 0 0 16px; gap: 12px; }
+.ng-mode .setting-fields { flex: 1 1 210px; max-width: 246px; }
+.v20-page .panel > .search { width: 100%; margin-top: 12px; }
+.ng-mode .field { min-height: 36px; }
+.ng-lines code { font-size: 11px; white-space: nowrap; }
+.ng-lines span { min-width: 0; }

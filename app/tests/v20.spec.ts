@@ -77,3 +77,48 @@ test('V20 USB generation gate rejects XT2, accepts a separate slot and releases 
   await button(page, 'Back to home').click();
   await expect(button(page, 'Try the demo')).toBeVisible();
 });
+
+for (const width of [1440, 390]) test('V20 physical shifts, virtual records and protected encoder storage at ' + width, async ({ page }) => {
+  await page.setViewportSize({ width, height: 930 });
+  await page.goto('/');
+  const source = sample();
+  const first = 3072 + 2048, lastVirtual = 3072 + 2528 + 127 * 3;
+  source.buffer.set([0x61, 0, 0, 0, 0, 0], first + 6);
+  await page.getByLabel('Choose profile file').setInputFiles(source);
+  const tap = (name: string) => button(page, name).click();
+  const field = (name: string) => page.getByLabel(name, { exact: true });
+  await tap('Buttons');
+  await field('Advanced mapping').check();
+  await tap('Physical');
+  await expect(button(page, 'Physical')).toHaveCSS('white-space', 'nowrap');
+  await field('Line').fill('4');
+  await expect(page.getByRole('combobox', { name: 'Contact function' })).toBeDisabled();
+  await expect(page.getByText(/assignment uses more than one/)).toBeVisible();
+  await field('Line').fill('1');
+  await page.getByRole('combobox', { name: 'Contact function' }).selectOption('button');
+  await field('Use Shift 1').check();
+  await field('Shift 1 destination').fill('128');
+  await field('Edited only').check();
+  await expect(page.getByRole('group', { name: 'Physical contacts' }).getByRole('button')).toHaveCount(1);
+  await tap('Go to Shift 1 destination · 128');
+  await expect(page.getByRole('heading', { name: 'Virtual line 128' })).toBeVisible();
+  await page.getByRole('combobox', { name: 'Virtual function' }).selectOption('profile');
+  await field('Profile number').fill('5');
+  await field('Alternate action').check();
+  await field('Filter button records').fill('profile switch');
+  await expect(page.getByRole('group', { name: 'Virtual lines' }).getByRole('button')).toHaveCount(1);
+  if (process.env.VKB_SCREENSHOTS)
+    await page.screenshot({ path: 'test-results/v20-layer-' + width + '.png', fullPage: true });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  await tap('Undo');
+  await expect(field('Alternate action')).not.toBeChecked();
+  await tap('Redo');
+  const event = page.waitForEvent('download');
+  await page.getByRole('button', { name: /^Export/ }).click();
+  const after = await readFile(await (await event).path());
+  const expected = Buffer.from(source.buffer);
+  expected[3072 + 12] = 1;
+  expected.set([0xfa, 127, 0], first);
+  expected.set([0x1a, 4, 0x80], lastVirtual);
+  expect(after).toEqual(expected);
+});
