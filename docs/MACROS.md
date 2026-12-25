@@ -1,0 +1,71 @@
+# Macro files and controller transfers
+
+The controller stores its macros separately from the 4 KiB profile. A profile
+maps a logical line to a macro number. Changing that mapping leaves the sequence
+itself intact. Back up both files when moving to a new controller.
+
+## Workflow
+
+1. Open **Macros** and select **Read macros**. Use **Read and keep draft** to
+   compare an imported file with the device without replacing your draft.
+2. Choose a numbered row and assign up to four actions. Select a timing set,
+   add a delay or link more rows. The preview estimates one pass without
+   generating host input. Check the virtual keyboard, media, system or mouse
+   settings in the main profile if a sequence uses those interfaces.
+3. Select **Assign to line** to map a logical button. Review this profile edit
+   in **Buttons**. Enable macros in the bank and review both changes separately.
+4. Save the bank through **Save bank** or export a `.mcr` file. **Macro files**
+   includes the local library and automatic recovery copies. Importing a file,
+   copying rows and clearing a range are undoable.
+5. Write only to a controller whose behavior you can test safely. A profile
+   write and a bank write each have their own review and verification.
+
+## Format
+
+Static evidence comes from VKBDevCfg-C v0.93.89. Protocol tests use a
+simulated device. These commands and timing interpretations still need
+physical validation for each firmware family.
+
+| Offset | Size | Meaning |
+| --- | --- | --- |
+| `000–3AF` | 944 | 118 rows of 4 two-byte logical actions |
+| `3B0–3BF` | 16 | Eight press and release time pairs |
+| `3C0–3FA` | 59 | Two complemented option nibbles per byte, low first |
+| `3FB` | 1 | Reserved |
+| `3FC` | 1 | Enabled `A5` or disabled `FF` |
+| `3FD–3FF` | 3 | Preserved |
+
+The file is the 1,024-byte bank. Load and save handlers at `0041F5A4` and
+`0041F5F4` pass the entire buffer to the file stream. `ShowSheetMacro`
+at `00719818` addresses each action as `8 × row + 2 × column`, with both
+indices starting at zero. See the [logical output table](BLOCK-BUTTONS.md)
+for the key, modifier, hat, mouse and macro call encodings. `FF FF` is an
+empty action. A delay stores `7C` followed by a literal count of 10 ms
+intervals in the low seven bits. Bit 7 multiplies it by ten. A count of zero
+uses the row's timing set. This follows `TForm13::Void_DelayChange` at
+`00478244`.
+
+In each timing byte, bits 0–6 store the number of 10 ms intervals, up to
+125 in the vendor editor. A clear bit 7 multiplies the interval by ten.
+After complementing a row's option nibble, bits 0–2 select the zero-based
+timing set and bit 3 continues into the next row. See `RefreshMacrosesConfig`
+at `0071C654`. The editor protects neighboring nibbles and rejects cycles.
+Group copies and moves keep explicit call targets and logical line assignments
+at their original numbers.
+
+Legacy banks use an enable marker at `3B0` and a different timing table at
+`3B8`. The tool checks for a marker at `3B0` when `3FC` is inactive
+(`CheckMacroOldFormat`, `0041FC78`). A modern press time of 370 ms can
+produce the same marker. Unleashed offers conversion on request, leaves the
+converted bank disabled and keeps an undo step. It uses the newer format
+for standard profiles with firmware words above `1986`.
+
+## Wire behavior
+
+The read command is `C6` and the write command is `87`, both at address
+zero. The vendor handlers at `0041FEF0` and `0042011C` use the same
+session encoding as the main block. See [protocol](PROTOCOL.md). The write
+handler does not check a status word. Unleashed checks the device identity,
+profile and previous bank under an exclusive lock. It saves and checks a
+local backup, then writes once and reads back all 1,024 bytes. If the readback
+fails, reconnect and use **Read and keep draft** before deciding what to do.

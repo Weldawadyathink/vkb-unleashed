@@ -166,6 +166,7 @@ function OutputPanel({ ed, n, on }: { ed: Editor; n: number; on?: boolean }) {
     <div className="output-summary"><CornerDownRight size={17}/>{outputName(b, n)}</div>
     {kind === 'key' && <KeyboardCapture apply={(key, mods) => ed.edit(d => keyboardShortcut(d, n, key, mods), 'static')}/>}
     <Settings ed={ed} fields={fieldsForOutput(b, n)}/>
+    {kind === 'macro' && <button className="btn" onClick={() => ed.go('macros', Math.max(0, Math.min(117, ((b[at + 1] + 1) & 127) - 1)))}>Open macro editor</button>}
     {needs && <Notice>Enable the {needs} in <button className="link" onClick={() => ed.go('device', kind === 'mouse' ? 3 : 0)}>Device settings</button> for this assignment.</Notice>}
     {kind === 'system' && <Notice kind="warn">System controls can suspend, shut down or restart your computer. Check the chosen command before writing.</Notice>}
     {kind === 'auto' && <p className="dim">This line sends joystick button {n + 1} when activated.</p>}

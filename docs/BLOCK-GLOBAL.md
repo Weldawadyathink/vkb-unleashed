@@ -586,11 +586,8 @@ Evidence: `dtnMakeActiveSetDtnClick` (`0x0043EE50`), `btnClearDetentSetClick`
 | `0xC00`–`0xD7F` | Extended-detent area, 0x180 bytes. All zero in the real block (detents unused). | medium |
 | `0xD80`–`0xDB1` | Extended-detent pool, 0x32 bytes: a zero-terminated list; `Get_TECS_Size_Detents_Pool` counts nonzero bytes up to 0x32. All zero in the real block. | medium |
 
-Macros: no macro storage was found in the block; `0xDB2`–`0xFFF` is zero in the
-real block with no code reference, and `RefreshMacrosesConfig` (`0x0071C654`)
-was not examined, so macros are presumably a separate long-read / long-write
-area (confidence low). [`COMMANDS.md`](COMMANDS.md) lists separate macro read
-and write commands.
+The [macro bank](MACROS.md) is a separate 1,024-byte transfer. The main
+block stores only references to its sequences.
 
 Also noted, outside the structures decoded here: `0x6BA` is referenced together
 with `0x4F0` and `0x4F4` by the functions at `0x0071F844` and `0x0071F968`; the
@@ -635,10 +632,7 @@ that is a plausibility check, not a test of behaviour.
   `0x02D`–`0x02F`.
 - The POV type and mode value-to-name tables (positions known, names not
   mapped).
-- The detent-set inner layout; macro storage (none found in the 4 KiB block;
-  `SheetMacroCreate` and `RefreshMacrosesConfig` at `0x0071C654` not
-  examined); the LED-event byte 4 semantics per event type; LED-event byte 5
-  bit 7.
+- The detent-set inner layout and physical verification of LED behavior.
 - USB VID / PID override fields: only the PID bias (`0x00F` bits 6–7, with bit 5)
   was found. No VID field, device name string or serial string exists in the
   header; the serial number is four digits at `0x32E`.

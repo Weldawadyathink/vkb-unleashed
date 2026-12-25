@@ -15,7 +15,10 @@ import { useOperation, type DeviceActions } from './ui/operations';
 import { messageOf, Modal, Notice, REPO } from './ui/shared';
 import { WebHidTransport } from './core/webhid';
 import { GameProfiles, useGames } from './ui/Games';
-import { Crosshair, Stethoscope } from 'lucide-react';
+import { Crosshair, ListOrdered, Stethoscope } from 'lucide-react';
+import { useMacroDraft } from './ui/useMacroDraft';
+
+const Macros = lazy(() => import('./ui/Macros').then(m => ({ default: m.Macros })));
 
 const Device = lazy(() => import('./ui/Device').then(m => ({ default: m.Device })));
 const Chart = lazy(() => import('./ui/Chart').then(m => ({ default: m.Chart })));
@@ -42,6 +45,7 @@ const PAGES = [
   { id: 'stick', name: 'Control map', icon: Joystick, group: 'Configure' },
   { id: 'axes', name: 'Axes', icon: SlidersHorizontal },
   { id: 'buttons', name: 'Buttons', icon: Gamepad2 },
+  { id: 'macros', name: 'Macros', icon: ListOrdered },
   { id: 'leds', name: 'Lighting', icon: Lightbulb },
   { id: 'device', name: 'Device settings', icon: Cpu },
   { id: 'live', name: 'Input monitor', icon: Activity, group: 'Tools' },
@@ -149,14 +153,21 @@ function Workspace({ initial, leave }: { initial: Session; leave: () => void }) 
   const [gone, setGone] = useState(false);
   const lastGroup = useRef({ key: '', at: 0 });
   const count = useMemo(() => changesByArea(session.original, block).reduce((n, g) => n + g.offsets.length, 0), [session.original, block]);
-  const dirty = count > 0 && !sameConfig(saved, block);
+  const bank = useMacroDraft();
+  const macroPage = page === 'macros';
+  const profileDirty = count > 0 && !sameConfig(saved, block);
+  const dirty = profileDirty || bank.dirty;
+  const activeHistory = macroPage ? bank.history : history;
+  const saveCurrent = () => macroPage ? bank.show('save') : show('save');
   const current = PAGES.find(p => p.id === page)!;
   const close = () => show(null);
 
   useEffect(() => {
     if (!notice) return;
-    const timer = setTimeout(() => notify(''), 5000);
-    return () => clearTimeout(timer);
+    const dismiss = () => notify('');
+    const timer = setTimeout(dismiss, 5000);
+    window.addEventListener('pointerdown', dismiss, { once: true });
+    return () => { clearTimeout(timer); window.removeEventListener('pointerdown', dismiss); };
   }, [notice]);
 
   useEffect(() => {
@@ -180,16 +191,16 @@ function Workspace({ initial, leave }: { initial: Session; leave: () => void }) 
       if (e.key === 'Escape') showNav(false);
       if (open || pending || dialog || document.querySelector('dialog[open]') || !(e.metaKey || e.ctrlKey) || e.altKey) return;
       const k = e.key.toLowerCase();
-      if (k === 's') { e.preventDefault(); show('save'); return; }
+      if (k === 's') { e.preventDefault(); saveCurrent(); return; }
       if (e.target instanceof HTMLElement && e.target.matches('input,textarea,[contenteditable]')) return;
       if (k === 'z' || k === 'y') {
         e.preventDefault(); lastGroup.current.key = '';
-        setHistory(k === 'y' || e.shiftKey ? redo : undo);
+        (macroPage ? bank.step : setHistory)(k === 'y' || e.shiftKey ? redo : undo);
       }
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
-  }, [open, pending, dialog]);
+  }, [open, pending, dialog, macroPage, bank.step]);
 
   const commit = (next: Snapshot, group?: string) => {
     const time = performance.now();
@@ -199,6 +210,7 @@ function Workspace({ initial, leave }: { initial: Session; leave: () => void }) 
   };
   const go = (target: Page, n?: number) => {
     if (active.current) return;
+    if (target === 'macros' && n !== undefined) bank.select(n);
     setPage(target); setIndex(n); showNav(false); lastGroup.current.key = '';
     window.scrollTo({ top: 0 });
   };
@@ -226,8 +238,8 @@ function Workspace({ initial, leave }: { initial: Session; leave: () => void }) 
       close(); notify(message); warn('');
     },
   };
-  const games = useGames({ session, actions, changed: !!count, disconnected: gone,
-    busy: !!(active.current || pending || open || dialog || nav),
+  const games = useGames({ session, actions, changed: !!count || bank.dirty, disconnected: gone,
+    busy: !!(active.current || pending || open || dialog || nav || bank.dialog),
     load: (name, next) => { commit({ block: next, imported: name }); show('review'); },
   });
   const disconnect = async () => {
@@ -238,7 +250,7 @@ function Workspace({ initial, leave }: { initial: Session; leave: () => void }) 
   };
   const leaveLabel = session.source === 'device' ? 'Disconnect' : 'Close workspace';
   const status = gone ? 'Disconnected' : session.source === 'device' ? 'Connected' : session.source === 'demo' ? 'Demo' : 'Offline file';
-  const historyStep = (action: (h: History) => History) => { lastGroup.current.key = ''; setHistory(action); };
+  const historyStep = (action: (h: History) => History) => { lastGroup.current.key = ''; (macroPage ? bank.step : setHistory)(action); };
 
   return <div className="unleashed">
     {nav && <button className="nav-cover" aria-label="Close navigation" onClick={() => showNav(false)}/>}
@@ -252,6 +264,7 @@ function Workspace({ initial, leave }: { initial: Session; leave: () => void }) 
         {PAGES.filter(p => p.id !== 'games' || window.unleashed && session.unit).map(p => <div key={p.id}>
           {'group' in p && <h4>{p.group}</h4>}
           <button aria-current={page === p.id ? 'page' : undefined} onClick={() => go(p.id)}><p.icon/>{p.name}
+            {p.id === 'macros' && bank.dirty && <i className="unsaved-dot" aria-label="Unsaved macros"/>}
             {p.id === 'games' && games.armed && <span className="pill ok">On</span>}</button>
         </div>)}
         <button onClick={() => { showNav(false); show('library'); }}><FolderOpen/>Profile library</button>
@@ -266,13 +279,16 @@ function Workspace({ initial, leave }: { initial: Session; leave: () => void }) 
         <button className="icon-btn menu" aria-label="Open navigation" onClick={() => showNav(true)}><Menu/></button>
         <h1>{current.name}</h1>
         <div className="history">
-          <button className="icon-btn" title="Undo (Ctrl/⌘ Z)" aria-label="Undo" disabled={!history.past.length} onClick={() => historyStep(undo)}><Undo2/></button>
-          <button className="icon-btn" title="Redo (Ctrl/⌘ Shift Z)" aria-label="Redo" disabled={!history.future.length} onClick={() => historyStep(redo)}><Redo2/></button>
+          <button className="icon-btn" title="Undo (Ctrl/⌘ Z)" aria-label="Undo" disabled={!activeHistory.past.length} onClick={() => historyStep(undo)}><Undo2/></button>
+          <button className="icon-btn" title="Redo (Ctrl/⌘ Shift Z)" aria-label="Redo" disabled={!activeHistory.future.length} onClick={() => historyStep(redo)}><Redo2/></button>
         </div>
-        <button className="btn" onClick={() => show('save')}><Save/>Save<span className="optional"> profile</span></button>
+        <button className="btn" onClick={saveCurrent}><Save/>Save<span className="optional">{macroPage ? ' bank' : ' profile'}</span></button>
+        {macroPage ? <button className={'btn ' + (bank.different && bank.device ? 'primary' : 'subtle')}
+          disabled={!session.transport || gone} onClick={() => bank.show(bank.device && bank.different ? 'write' : 'read')}>
+          <Cable/>{bank.device && bank.different ? 'Review' : 'Read'}<span className="optional"> macros</span></button> :
         <button className={'btn ' + (count ? 'primary' : 'subtle')} onClick={() => show('review')} disabled={!count && session.source === 'file'}>
           {count ? <>Review<span className="count">{count} B</span></> : <><Cable/>Check<span className="optional"> device</span></>}
-        </button>
+        </button>}
       </header>
       <main className="work-page">
         {gone && <Notice kind="warn">USB disconnected. You can still save edits. <button className="link" onClick={() => show('review')}>Reconnect</button></Notice>}
@@ -283,6 +299,7 @@ function Workspace({ initial, leave }: { initial: Session; leave: () => void }) 
         <ToolBoundary key={page}>
           <Suspense fallback={<p className="dim" role="status">Opening {current.name}…</p>}>
             {page === 'games' ? <GameProfiles games={games} session={session}/> :
+              macroPage ? <Macros bank={bank} ed={ed} session={session} actions={actions}/> :
               <PageView page={page} ed={ed} session={session} actions={actions} changed={!!count}/>}
           </Suspense>
         </ToolBoundary>
@@ -298,10 +315,11 @@ function Workspace({ initial, leave }: { initial: Session; leave: () => void }) 
     {open === 'review' && <Changes session={session} ed={ed} snapshot={present} actions={actions} count={count} close={close}
       discard={() => { commit({ block: session.original.slice() }); close(); notify('Changes discarded. Undo to restore.'); }}/>}
     {open === 'leave' && <Modal title="Unsaved changes" onClose={close}>
-      <p>Closing the workspace will discard your edits. Save them as a profile to use later.</p>
+      <p>Closing the workspace will discard unsaved {profileDirty && bank.dirty ? 'profile and macro edits' : bank.dirty ? 'macro edits' : 'profile edits'}.</p>
       <div className="actions"><button className="btn" onClick={close}>Keep editing</button>
         <button className="btn risky" onClick={disconnect}>Discard and close</button>
-        <button className="btn primary" onClick={() => show('save')}>Save profile</button></div>
+        {profileDirty && <button className="btn primary" onClick={() => show('save')}>Save profile</button>}
+        {bank.dirty && <button className="btn primary" onClick={() => { close(); go('macros'); bank.show('save'); }}>Save macros</button>}</div>
     </Modal>}
     {pending && <Modal title="Experimental setting" onClose={() => ask(null)}>
       <Notice kind="warn">This setting comes from analysis of VKB’s software. Its effect hasn’t been confirmed on a controller. A bad setting can cause loss of input or USB access.</Notice>

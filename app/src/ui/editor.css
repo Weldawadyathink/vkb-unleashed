@@ -149,3 +149,26 @@ select.full, input.full { width: 100%; min-width: 0; }
 @media (max-width: 380px) {
   .gain-values { grid-template-columns: repeat(3,minmax(0,1fr)); }
 }
+
+.unsaved-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--warn); margin-left: auto; }
+.bank-bar { border-bottom: 1px solid var(--line); padding-bottom: 14px; }
+.macro-strip { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 9px; }
+.macro-strip button { display: grid; align-content: start; gap: 8px; padding: 14px; text-align: left; background: var(--bg-2); border: 1px solid var(--line); border-radius: 10px; }
+.macro-strip button:hover { border-color: var(--accent); }
+.macro-strip button[aria-pressed=true] { background: #153533; border-color: #408a80; color: var(--accent); }
+.macro-strip button small { font: 11px var(--mono); }
+.macro-strip button b { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mapping-panels .full + .row { margin-top: 14px; }
+.macro-preview { max-height: 300px; overflow-y: auto; }
+.macro-preview:not(:empty) { margin-top: 12px; }
+.macro-preview button { width: 100%; padding: 10px 0; font-size: 13px; border-top: 1px solid var(--line); display: grid; gap: 10px; grid-template-columns: 85px 1fr auto 16px; align-items: center; text-align: left; }
+.macro-preview button code { color: var(--accent); }
+.macro-preview button:hover { color: var(--accent); }
+.bank-file { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 14px; }
+.bank-file b { font-size: 14px; overflow-wrap: anywhere; }
+.bank-file small { margin-top: 4px; display: block; }
+@media (max-width: 970px) {
+  .macro-strip { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .macro-strip button { padding: 12px; gap: 5px; }
+  .macro-preview button { grid-template-columns: 65px 1fr auto 16px; gap: 6px; }
+}

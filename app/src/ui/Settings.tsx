@@ -2,7 +2,9 @@ import type { Editor } from '../App';
 import type { Setting } from '../core/settings';
 import { Numeric } from './shared';
 
-export function SettingRow({ ed, def, disabled }: { ed: Editor; def: Setting; disabled?: boolean }) {
+type Editable = Pick<Editor, 'block' | 'original' | 'edit'>;
+
+export function SettingRow({ ed, def, disabled }: { ed: Editable; def: Setting; disabled?: boolean }) {
   const n = def.read(ed.block), before = def.read(ed.original);
   const set = (next: number) => ed.edit(b => def.write(b, next), def.conf ?? 'static',
     !def.choices && !def.toggle ? 'setting/' + (def.key ?? def.label) : undefined);
@@ -16,7 +18,7 @@ export function SettingRow({ ed, def, disabled }: { ed: Editor; def: Setting; di
   </label>;
 }
 
-export function Settings({ ed, fields, disabled }: { ed: Editor; fields: Setting[]; disabled?: boolean }) {
+export function Settings({ ed, fields, disabled }: { ed: Editable; fields: Setting[]; disabled?: boolean }) {
   return <div className="setting-fields">{fields.map((def, i) =>
     <SettingRow key={def.label + (def.key ?? i)} ed={ed} def={def} disabled={disabled}/>)}</div>;
 }
@@ -26,7 +28,7 @@ export function Sections({ names, selected, select, label }: { names: readonly s
     <button key={name} type="button" className={i === selected ? 'on' : ''} aria-pressed={i === selected} onClick={() => select(i)}>{name}</button>)}</div>;
 }
 
-export function SettingGroup({ ed, fields, title, caption }: { ed: Editor; fields: Setting[]; title: string; caption?: string }) {
+export function SettingGroup({ ed, fields, title, caption }: { ed: Editable; fields: Setting[]; title: string; caption?: string }) {
   return <section className="panel">
     <h3>{title}</h3>
     {caption && <p className="dim">{caption}</p>}

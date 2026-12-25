@@ -7,6 +7,7 @@ import { BLOCK_SIZE, withFixedCrc } from './block';
 import { CPUID_KEY, FRAME, Transport } from './protocol';
 import { LED_EVENTS_AT, logicalAxisBase, logicalEntry, physicalAxisBase, physicalEntry, curveBase } from './schema';
 import { rowSends } from './chart';
+import { BANK_SIZE, emptyBank } from './macros';
 import { axisInfo } from './input';
 import { shortFrame, type Short } from './commands';
 
@@ -65,6 +66,8 @@ export class MockStick implements Transport {
   private write: { cmd: number; size: number; crc: number; data: Uint8Array; got: number } | null = null;
   private downUntil = 0;
   writes = 0;
+  macroWrites = 0;
+  macros = emptyBank();
   readonly axes = [0.5, 0.5, 0.5, 0, 0.5, 0.5, 0, 0];
   readonly held = new Set<number>();
   private listeners = new Set<(reportId: number, data: Uint8Array) => void>();
@@ -225,6 +228,8 @@ export class MockStick implements Transport {
         const payload = rc4(stored.subarray(0, size), this.token.subarray(0, 15));
         this.lastTransfer = new Uint8Array(this.flash.subarray(0, 120));
         this.reply(cmd, addr, payload);
+      } else if (c === 6 && addr === 0 && size === BANK_SIZE) {
+        this.reply(cmd, addr, rc4(this.macros, this.token.subarray(0, 15)));
       } else if (c === 0x19) {
         const units = new Uint8Array(0x50);
         units.set([1, 0x82, 0x04, 7, 0x42, 0x02]);
@@ -242,6 +247,11 @@ export class MockStick implements Transport {
     const w = this.write!;
     this.write = null;
     if (crc16(w.data) !== w.crc) return this.status(0x22222222);
+    if (w.cmd === 7 && w.size === BANK_SIZE) {
+      this.macros.set(rc4(w.data, this.token.subarray(0, 15)));
+      this.macroWrites++;
+      return; // Separate bank. No status reply or reboot.
+    }
     if (w.cmd === 0x24 && w.size === BLOCK_SIZE) {
       const plain = rc4(w.data, this.token.subarray(0, 15));
       plain.set(this.flash.subarray(0, 4));               // the stick keeps its own marker and type id

@@ -1,5 +1,6 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 import { cfgEncrypt, loadBlockFile } from './block';
+import { sameBank, validateBank } from './macros';
 import { hex } from './bytes';
 import { validateRules, type GameRule } from './games';
 
@@ -19,7 +20,18 @@ export interface Profile {
   file: Uint8Array;
 }
 
+export interface MacroFile {
+  id: string;
+  name: string;
+  device: string;
+  unit?: string;
+  updated: number;
+  backup: boolean;
+  file: Uint8Array;
+}
+
 interface Library extends DBSchema {
+  macros: { key: string; value: MacroFile; indexes: { updated: number } };
   rules: { key: string; value: GameRule[] };
   profiles: {
     key: string;
@@ -31,13 +43,14 @@ interface Library extends DBSchema {
 let connection: Promise<IDBPDatabase<Library>> | undefined;
 function db() {
   if (!connection) {
-    connection = openDB<Library>('vkb-unleashed', 2, {
+    connection = openDB<Library>('vkb-unleashed', 3, {
       upgrade(database, oldVersion) {
         if (oldVersion < 1) {
           const profiles = database.createObjectStore('profiles', { keyPath: 'id' });
           profiles.createIndex('updated', 'updated');
         }
         if (oldVersion < 2) database.createObjectStore('rules');
+        if (oldVersion < 3) database.createObjectStore('macros', { keyPath: 'id' }).createIndex('updated', 'updated');
       },
       blocking() {
         connection?.then(d => d.close());
@@ -127,4 +140,33 @@ export async function saveBackup(source: ProfileSource, block: Uint8Array, reaso
     throw new Error('Could not save and verify the local backup. Check available storage and site permissions. ' +
       (error instanceof Error ? error.message : String(error)));
   }
+}
+
+export async function listBanks() {
+  return (await (await db()).getAllFromIndex('macros', 'updated')).reverse();
+}
+
+export const deleteBank = async (id: string) => (await db()).delete('macros', id);
+
+export async function saveBank(source: ProfileSource, file: Uint8Array, name: string, backup = false) {
+  const entry: MacroFile = {
+    id: hex(crypto.getRandomValues(new Uint8Array(16)), ''), name: cleanName(name), device: source.name,
+    unit: source.unit, backup, updated: Date.now(), file: validateBank(file).slice(),
+  };
+  const database = await db();
+  const tx = database.transaction('macros', 'readwrite', { durability: 'strict' });
+  if (backup && source.unit) {
+    let count = 0;
+    let cursor = await tx.store.index('updated').openCursor(null, 'prev');
+    while (cursor) {
+      const previous = cursor.value;
+      if (previous.backup && previous.unit === source.unit && ++count >= KEEP_BACKUPS) await cursor.delete();
+      cursor = await cursor.continue();
+    }
+  }
+  await tx.store.add(entry);
+  await tx.done;
+  const saved = await database.get('macros', entry.id);
+  if (!saved || !sameBank(saved.file, entry.file)) throw new Error('The local macro backup could not be verified.');
+  return saved;
 }

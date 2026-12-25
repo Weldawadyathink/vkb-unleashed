@@ -47,7 +47,13 @@ export const modifierIndex = (code: string) => modifierCodes.indexOf(code);
 export const usageForKey = (code: string) => keyCodes.includes(code) ? keyCodes.indexOf(code) + 4 : null;
 
 export function outputOf(b: Uint8Array, i: number): Output | 'unknown' {
-  const at = logicalEntry(boundedIndex(i, 128)), lo = b[at];
+  return outputAt(b, logicalEntry(boundedIndex(i, 128)));
+}
+
+/** Both a logical line and a macro step hold a two-byte output. */
+export function outputAt(b: Uint8Array, at: number): Output | 'unknown' {
+  boundedIndex(at, b.length - 1);
+  const lo = b[at];
   if (lo === 0xff) return b[at + 1] === 0xff ? 'auto' : 'unknown';
   if (lo & 128) return 'button';
   if (lo >= 3 && lo < 0x73) return 'key';
@@ -63,23 +69,39 @@ export function assignOutput(b: Uint8Array, i: number, kind: Output) {
   if (!Object.hasOwn(outputLabels, kind)) throw new Error('Unknown output function.');
   if (outputOf(b, i) === kind) return;
   if (kind === 'auto' || kind === 'none' || kind === 'button') return setLogical(b, i, kind, Math.min(i + 1, 127));
-  if (kind === 'key') b.set([3, 255], at);
-  else b.set([codes[kind], kind === 'hat' || kind === 'mouse' ? 255 : 0], at);
+  setOutputAt(b, at, kind);
+}
+
+export function setOutputAt(b: Uint8Array, at: number, kind: Output) {
+  if (!Object.hasOwn(outputLabels, kind)) throw new Error('Unknown output function.');
+  if (outputAt(b, at) === kind) return;
+  if (kind === 'auto') b.set([255, 255], at);
+  else if (kind === 'button') b.set([0x80, 255], at);
+  else if (kind === 'key') b.set([3, 255], at);
+  else b.set([codes[kind], kind === 'hat' || kind === 'mouse' || kind === 'none' ? 255 : 0], at);
 }
 
 export const maxMacro = (block: Uint8Array) => firmwareWord(block) >= 0x2000 ? 118 : 32;
 
 export function keyboardShortcut(b: Uint8Array, i: number, usage: number, mods: number) {
-  const at = logicalEntry(boundedIndex(i, 128));
+  shortcutAt(b, logicalEntry(boundedIndex(i, 128)), usage, mods, !!(b[0x10] & 128));
+}
+
+export function shortcutAt(b: Uint8Array, at: number, usage: number, mods: number, extended: boolean) {
+  boundedIndex(at, b.length - 1);
   if (!Number.isInteger(usage) || usage < 4 || usage > 115 || !Number.isInteger(mods) || mods < 0 || mods > 255)
     throw new Error('Unsupported keyboard shortcut.');
-  if (usage > 103 && !(b[0x10] & 128)) throw new Error('Enable extended keys for F13–F24 in Device settings first.');
+  if (usage > 103 && !extended) throw new Error('Enable extended keys for F13–F24 in Device settings first.');
   b.set([usage - 1, (mods - 1) & 255], at);
 }
 
 export function fieldsForOutput(b: Uint8Array, i: number): Setting[] {
-  const at = logicalEntry(boundedIndex(i, 128)), hi = at + 1;
-  const kind = outputOf(b, i);
+  return outputFieldsAt(b, logicalEntry(boundedIndex(i, 128)), b);
+}
+
+export function outputFieldsAt(b: Uint8Array, at: number, profile: Uint8Array): Setting[] {
+  const hi = at + 1;
+  const kind = outputAt(b, at);
   const v = (b[hi] + 1) & 255;
   switch (kind) {
     case 'button': return [
@@ -87,7 +109,7 @@ export function fieldsForOutput(b: Uint8Array, i: number): Setting[] {
       packed('Second button', hi, 0, 8, { max: 127, hint: '0 sends only one button', ...verified }),
     ];
     case 'key': return [
-      computed('Key', d => d[at] + 1, (d, n) => { d[at] = n - 1; }, { choices: keyboardChoices(!!(b[0x10] & 128)), key: 'key-' + i }),
+      computed('Key', d => d[at] + 1, (d, n) => { d[at] = n - 1; }, { choices: keyboardChoices(!!(profile[0x10] & 128)), key: 'key-' + at }),
       ...MODS.map((m, bit) => packed(m, hi, bit, 1, { toggle: true })),
     ];
     case 'hat': return [
@@ -95,7 +117,7 @@ export function fieldsForOutput(b: Uint8Array, i: number): Setting[] {
       packed('Direction', hi, 0, 3, { choices: DIRECTIONS, ...verified }),
       packed('Virtual controller', hi, 3, 3, { offset: 1 }),
     ];
-    case 'macro': return [packed('Macro number', hi, 0, 7, { min: 1, max: maxMacro(b) }), packed('Repeat while held', hi, 7, 1, { toggle: true })];
+    case 'macro': return [packed('Macro number', hi, 0, 7, { min: 1, max: maxMacro(profile) }), packed('Repeat while held', hi, 7, 1, { toggle: true })];
     case 'mouse': return [
       computed('Mouse action', d => (d[hi] + 1) >> 7 & 1, (d, n) => { d[hi] = n ? 0xbf : 0xff; }, { choices: ['Button or point', 'Scroll wheel'] }),
       ...(v & 128 ? [
@@ -113,10 +135,14 @@ export function fieldsForOutput(b: Uint8Array, i: number): Setting[] {
 }
 
 export function outputName(b: Uint8Array, i: number) {
-  const kind = outputOf(b, i), at = logicalEntry(i);
+  return outputNameAt(b, logicalEntry(boundedIndex(i, 128)), 'Auto · ' + (i + 1));
+}
+
+export function outputNameAt(b: Uint8Array, at: number, fallback = 'Empty') {
+  const kind = outputAt(b, at);
   const v = b[at + 1] + 1 & 255;
   switch (kind) {
-    case 'auto': return 'Auto · ' + (i + 1);
+    case 'auto': return fallback;
     case 'button': return 'Button ' + ((b[at] & 127) + 1) + (v ? ' + ' + v : '');
     case 'hat': return 'Hat ' + ((v >> 6) + 1) + ' · ' + DIRECTIONS[v & 7];
     case 'key': return [...MODS.filter((_, index) => v & 1 << index), keyName(b[at] + 1)].join(' + ');
