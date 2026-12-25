@@ -63,3 +63,11 @@
   .timing-stats > div { padding: 10px; }
   .timing-chart td, .timing-chart th { font-size: 12px; }
 }
+
+.input-lab .replay-open { display: flex; align-items: center; flex-wrap: wrap; gap: 16px; margin-top: 18px; }
+.replay-open > div { flex: 1 1 410px; }
+.replay-open p { max-width: 80ch; margin-top: 7px; color: var(--fg-dim); font-size: 14px; line-height: 1.6; }
+.replay-open .notice { margin-bottom: 0; }
+.replay-position { width: 100%; accent-color: var(--accent); margin: 16px 0; }
+.replay-clock { font-variant-numeric: tabular-nums; font-size: 14px; color: var(--fg-dim); }
+.lab-run .seg { max-width: 100%; flex-wrap: wrap; }

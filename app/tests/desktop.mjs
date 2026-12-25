@@ -61,6 +61,13 @@ try {
   await win.getByRole('button', { name: 'Close dialog' }).click();
   await win.getByRole('button', { name: /Controller tester/ }).click();
   await win.getByRole('button', { name: 'Choose USB device' }).waitFor({ timeout: 6000 });
+  // Verify the replay worker also runs under the packaged custom protocol and CSP.
+  await win.getByLabel('Choose input recording').setInputFiles({ name: 'flight.csv', mimeType: 'text/csv',
+    buffer: Buffer.from('time_ms,source,axes,button_levels\n0,Gamepad,0 1,0\n10,Gamepad,0.5 -1,1') });
+  await win.getByText('Offline replay').waitFor({ timeout: 6000 });
+  await win.getByRole('button', { name: 'Last sample' }).click();
+  await win.locator('button[aria-label="Button 1"][aria-pressed="true"]').waitFor({ timeout: 6000 });
+  await win.getByRole('button', { name: 'Controllers', exact: true }).click();
   await win.getByRole('button', { name: 'Home' }).click();
   const ownName = path.basename(await instance.evaluate(({ app }) => app.getPath('exe')));
   const matches = await win.evaluate(name => new Promise((resolve, reject) => {

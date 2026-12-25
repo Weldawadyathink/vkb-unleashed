@@ -17,6 +17,20 @@ One physical controller can expose several interfaces. If an interface lists onl
 4. Start **Capture**, reproduce a problem and stop. Save the CSV before resetting, leaving the tester or closing the window. Captures stay in memory and stop at 10,000 samples. USB files contain raw input bytes. Gamepad files contain sampled axes and button levels. The final state and capture remain available after unplugging.
 5. In **USB reports**, **Export descriptor** saves the product name, IDs and collections in JSON. It leaves out HID item strings and recorded data. Check what you share, especially raw reports.
 
+## Replay a recording
+
+In **Controller tester**, start **Capture**, move the controls, then **Stop capture → Save replay**. You can also save the last recording after disconnecting. A `.vkbtest` file keeps the timing, USB input layout and reports, or Gamepad axis values, levels and exact press flags. It leaves out USB serials, label strings, controller names and feature and output reports. Captures still reveal your inputs. Review the contents before sharing.
+
+Choose **Open recording** on the tester home screen or drop a recording onto the app home screen. No controller or USB permission is needed for playback.
+
+* Open a `.vkbtest` file by itself. For an older **Controller tester** USB CSV, select the CSV and its matching **Export descriptor** JSON together. A CSV alone opens as raw USB reports with timings.
+* Older Gamepad CSV files store levels and omit digital press flags. Replay treats levels of 50% or above as presses for these files only.
+* Open an **Input monitor** CSV from a configuration workspace to view joystick words, buttons, report bytes and service messages. This recording does not contain the profile’s axis resolution. The viewer shows the full 16-bit range. Input monitor logs may include virtual keyboard reports.
+
+Use **Next sample** and **Previous sample** to inspect individual reports, including several delivered at the same timestamp. The slider moves by sample. **Play** follows the original times at the selected speed. Going back reconstructs state and statistics from the start. The event log and **Timing** always use recorded times. The viewer does not drive a controller, virtual gamepad or keyboard.
+
+The reader accepts up to 10,000 tester samples or 20,000 Input monitor reports. It checks time order, column counts, USB layouts and value ranges in a worker. The file limit is 64 MiB with up to 512 KiB for the layout. There is no cloud upload.
+
 ## Measure timing
 
 Open **Timing** to see the time between consecutive input reports of one ID or between Gamepad samples. The top-line rate on **Controls** combines all accepted input reports. Choose a specific report in **Timing** to separate a joystick from a slower auxiliary stream.

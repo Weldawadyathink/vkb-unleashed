@@ -130,7 +130,7 @@ class Axis {
 }
 interface Button { name: string; level: number; held: boolean; hits: number; since: number; duration?: number }
 type Change = { seq: number; time: number; label: string; change: string; duration?: number };
-type Source = Pick<Gamepad, 'buttons' | 'axes'>;
+type Source = { buttons: ArrayLike<Pick<GamepadButton, 'value' | 'pressed'>>; axes: ArrayLike<number> };
 type Reader = { field: Field; write: (n: number, t: number) => void } | PackedButtons;
 type PackedButtons = { at: number; entries: { mask: number; button: Button }[] };
 type Packet = { bytes: Uint8Array; count: number; time: number };
@@ -152,6 +152,7 @@ export class Tester {
   private lastRate?: number;
   private windowCount = 0;
   readonly recording: string[] = [];
+  readonly pressed: string[] = [];
   capturing = false;
   frames = 0;
   rejected = 0;
@@ -282,8 +283,16 @@ export class Tester {
       if (button) this.button(this.buttons[i], button.pressed, button.value, time);
     }
     this.sample(time);
-    if (this.capturing) this.record(time, 'Gamepad', this.axes.map(a => a.value).join(' ') + ',' +
-      this.buttons.map(b => b.level).join(' '));
+    if (this.capturing) {
+      this.pressed.push(this.buttons.map(b => b.held ? '1' : '0').join(''));
+      this.record(time, 'Gamepad', this.axes.map(a => a.value).join(' ') + ',' +
+        this.buttons.map(b => b.level).join(' '));
+    }
+  }
+  startCapture() {
+    this.recording.length = 0;
+    this.pressed.length = 0;
+    this.capturing = true;
   }
   recent(limit = HISTORY) {
     return Array.from({ length: Math.min(limit, this.events.length) }, (_, i) => this.events[(this.changes - 1 - i) % HISTORY]);

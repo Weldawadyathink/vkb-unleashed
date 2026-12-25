@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Circle, Download, Gamepad2, Pause, Play, RotateCcw, Usb, Volume2 } from 'lucide-react';
 import { hex } from '../core/bytes';
+import { saveReplay, type ReplayCursor } from '../core/replay';
 import { MAX_RECORDS, reportFormats, Tester, type ReportFormat } from '../core/tester';
 import { BOOT_PIDS, bounded, openHidDevice, VKB_VENDOR_ID, webHidAvailable } from '../core/webhid';
 import { download } from '../session';
 import { Brand } from './Home';
+import { OpenReplay, Replay, type ReplayFile } from './Replay';
+import { Reports } from './Reports';
 import { TimingPanel } from './InputTiming';
 import { Sections } from './Settings';
 import { hexId, messageOf, Notice, range, SelectField, Toggle } from './shared';
@@ -52,12 +55,14 @@ function padTest(g: Gamepad): Active {
 }
 
 /** No feature requests, configuration handshakes or output packets. Keep the last state available after unplug. */
-export function TesterHome({ close }: { close: () => void }) {
+export function TesterHome({ close, initial }: { close: () => void; initial?: File[] }) {
+  const [dropped, setDropped] = useState(initial);
   const [pads, setPads] = useState<Game[]>([]);
   const [devices, setDevices] = useState<HIDDevice[]>([]);
   const [error, setError] = useState('');
   const [busy, wait] = useState(false);
   const [current, setCurrent] = useState<Active>();
+  const [replay, openReplay] = useState<ReplayFile>();
   const [, render] = useState(0);
   const redraw = useCallback(() => render(n => n + 1), []);
   const test = useRef<Active>();
@@ -65,6 +70,7 @@ export function TesterHome({ close }: { close: () => void }) {
   const hasUsb = webHidAvailable();
 
   useEffect(() => {
+    if (replay || dropped) return;
     let mounted = true;
     const scanUsb = () => {
       if (hasUsb) void bounded(navigator.hid.getDevices()).then(list => {
@@ -107,7 +113,7 @@ export function TesterHome({ close }: { close: () => void }) {
       window.removeEventListener('gamepaddisconnected', unplug);
       released(test.current);
     };
-  }, [hasUsb, redraw]);
+  }, [hasUsb, redraw, replay, dropped]);
 
   useEffect(() => {
     if (!current || current.paused || current.gone) return;
@@ -166,19 +172,21 @@ export function TesterHome({ close }: { close: () => void }) {
   }
   const back = () => {
     if (current?.reader.recording.length && !confirm('Leave and discard the capture? Save a CSV first to keep it.')) return;
-    if (current) enter();
+    if (replay) { openReplay(undefined); window.scrollTo(0, 0); }
+    else if (current) enter();
     else close();
   };
   return <div className="home input-lab">
     <header className="home-nav"><div>
-      <Brand/><button type="button" className="btn subtle" onClick={back}><ArrowLeft/>{current ? 'Controllers' : 'Home'}</button>
+      <Brand/><button type="button" className="btn subtle" onClick={back}><ArrowLeft/>{current || replay ? 'Controllers' : 'Home'}</button>
     </div></header>
     <main>
       <div className="spread">
-        <div><h1>Controller tester</h1><p className="dim">{current?.name ?? 'Check inputs without loading a profile.'}</p></div>
+        <div><h1>Controller tester</h1><p className="dim">{current?.name ?? replay?.name ?? 'Check inputs without loading a profile.'}</p></div>
         <span className="pill ok">Read only</span>
       </div>
-      {current ? <Running session={current} redraw={redraw}/> : <>
+      {current ? <Running session={current} redraw={redraw}/> : replay ?
+        <Replay file={replay}>{(player, playing) => <PlaybackViews player={player} playing={playing}/>}</Replay> : <>
         {error && <Notice kind="warn">{error}</Notice>}
         <div className="settings-grid">
           <section className="panel">
@@ -205,6 +213,7 @@ export function TesterHome({ close }: { close: () => void }) {
               <Notice>For direct USB access use the desktop app or a desktop Chromium browser over HTTPS.</Notice>}
           </section>
         </div>
+        <OpenReplay initial={dropped} consumed={() => setDropped(undefined)} busy={busy} wait={wait} open={file => { openReplay(file); setError(''); window.scrollTo(0, 0); }}/>
         <p className="dim">Game input sampling follows the display refresh rate. USB testing checks each incoming report, including taps that end between frames.</p>
       </>}
     </main>
@@ -236,6 +245,7 @@ function Running({ session: s, redraw }: { session: Active; redraw: () => void }
     }
     lastPress.current = presses;
   }, [presses, sound]);
+  const [saveError, setSaveError] = useState('');
   const [audioError, setAudioError] = useState('');
   const soundChange = (on: boolean) => {
     enableSound(on); setAudioError('');
@@ -260,17 +270,22 @@ function Running({ session: s, redraw }: { session: Active; redraw: () => void }
             const pad = s.pad === undefined ? undefined : navigator.getGamepads()[s.pad];
             if (s.pad !== undefined && !pad) return;
             s.reader = new Tester(t.source, s.formats, pad ?? undefined);
-            s.paused = false; bump(n => n + 1); redraw();
+            s.paused = false; setSaveError(''); bump(n => n + 1); redraw();
           }}><RotateCcw/>Reset test</button>
           <button className="btn" disabled={s.gone || s.paused} onClick={() => {
             if (t.capturing) t.capturing = false;
-            else if (!saved.length || confirm('Replace the previous capture?')) { saved.length = 0; t.capturing = true; }
+            else if (!saved.length || confirm('Replace the previous capture?')) { setSaveError(''); t.startCapture(); }
             redraw();
           }}><Circle fill={t.capturing ? 'currentColor' : 'none'}/>{t.capturing ? 'Stop capture' : 'Capture'}</button>
           {!!saved.length && <button className="btn" disabled={t.capturing} onClick={() =>
             download('controller-input.csv', new TextEncoder().encode(t.csv()), 'text/csv')}><Download/>CSV · {saved.length}</button>}
+          {!!saved.length && <button className="btn" disabled={t.capturing} onClick={() => {
+            try { download('controller-input.vkbtest', saveReplay(t, s.device?.collections)); }
+            catch (e) { setSaveError(messageOf(e)); }
+          }}><Download/>Save replay</button>}
         </div>
       </div>
+      {saveError && <Notice kind="warn">{saveError}</Notice>}
       <small>{s.gone ? 'Final readings are frozen. Save your capture before leaving.' :
         'Capture keeps up to ' + MAX_RECORDS.toLocaleString() + (s.device ? ' input reports' : ' samples') + ' in memory until you reset or leave.'}</small>
     </section>
@@ -423,12 +438,29 @@ function EventLog({ test: t }: { test: Tester }) {
   </section>;
 }
 
-function Inventory({ reader, device, formats }: { reader: Tester; formats: ReportFormat[]; device: HIDDevice }) {
+function PlaybackViews({ player, playing }: { player: ReplayCursor; playing: boolean }) {
+  const t = player.reader;
+  const [view, show] = useState(() => t.source === 'USB' && !t.axes.length && !t.buttons.length && !t.hats.length ? 3 : 0);
+  const names = ['Controls', 'Axis plots', 'Event log', ...(t.source === 'USB' ? ['USB reports'] : []),
+    ...(player.monitor ? ['Input monitor'] : []), 'Timing'];
+  return <>
+    <div className="spread"><Sections label="Replay tools" names={names} selected={view} select={show}/></div>
+    {view === 0 && <Controls test={t} reports={() => show(3)}/>}
+    {view === 1 && <Plots test={t}/>}
+    {view === 2 && <EventLog test={t}/>}
+    {view === 3 && t.source === 'USB' && <Inventory reader={t} formats={player.capture.formats}/>}
+    {view === 4 && player.monitor && <Reports live={player.monitor.snapshot()}/>}
+    {view === names.length - 1 && <TimingPanel test={t} stamp={playing ? Math.floor(performance.now() / 250) : -t.frames - 1}/>}
+  </>;
+}
+
+function Inventory({ reader, device, formats }: { reader: Tester; formats: ReportFormat[]; device?: HIDDevice }) {
   const [selected, select] = useState<number>();
   const ids = Array.from(reader.packets.keys());
-  const id = selected ?? ids[0];
+  const id = selected !== undefined && ids.includes(selected) ? selected : ids[0];
   const packet = reader.packets.get(id);
   const save = () => {
+    if (!device) return;
     const { productName, productId, vendorId, collections } = device;
     const json = JSON.stringify({ productName, productId, vendorId, collections }, (key, value) => key === 'strings' ? undefined : value, 2);
     download('vkb-usb-' + hexId(productId) + '.json', new TextEncoder().encode(json), 'application/json');
@@ -436,10 +468,10 @@ function Inventory({ reader, device, formats }: { reader: Tester; formats: Repor
   return <>
     <section className="panel">
       <div className="spread">
-        <h2>USB interface · {hexId(device.vendorId)} / {hexId(device.productId)}</h2>
-        <button className="btn" onClick={save}><Download/>Export descriptor</button>
+        <h2>{device ? 'USB interface · ' + hexId(device.vendorId) + ' / ' + hexId(device.productId) : 'Recorded USB inputs'}</h2>
+        {device && <button className="btn" onClick={save}><Download/>Export descriptor</button>}
       </div>
-      <p className="dim">Sizes exclude the report ID. The JSON lists the report descriptors exposed by WebHID. It excludes captured inputs and item strings.</p>
+      <p className="dim">Sizes exclude the report ID.{device && ' The JSON lists the report descriptors exposed by WebHID. It excludes captured inputs and item strings.'}</p>
       <div className="table-scroll"><table className="lines"><thead>
         <tr><th>Collection</th><th>Type</th><th>Report ID</th><th>Bytes</th><th>Controls</th><th>Received</th></tr>
       </thead><tbody>{formats.map((f, i) => <tr key={i}>

@@ -31,6 +31,7 @@ export function App() {
     setEntries(list => list.map(entry => entry.id === id ? { ...entry, ...status } : entry));
   }, []);
   const [modal, show] = useState<'library' | 'help' | 'recovery' | 'tester' | 'macros' | 'v20' | null>(null);
+  const [recording, setRecording] = useState<File[]>();
   const [pair, setPair] = useState<{ name: string; data: Uint8Array }>();
   const [macro, setMacro] = useState<MacroSource>();
   const [busy, setBusy] = useState('');
@@ -124,6 +125,10 @@ export function App() {
       prevent(e);
       if (current !== undefined || modal || document.querySelector('dialog[open]') || !e.dataTransfer?.files.length) return;
       const f = e.dataTransfer.files[0];
+      const files = Array.from(e.dataTransfer.files);
+      if (files.some(file => /\.(csv|vkbtest)$/i.test(file.name))) {
+        setRecording(files); show('tester'); window.scrollTo(0, 0); return;
+      }
       if (isPairFile(f)) { void v20(f); return; }
       if (/\.mcr$/i.test(f.name)) { void macros(f); return; }
       void start(() => readProfile(f), (tools, bytes) => tools.openFile(f.name, bytes), 'Opening profile…');
@@ -132,7 +137,7 @@ export function App() {
     return () => { window.removeEventListener('dragover', prevent); window.removeEventListener('drop', dropped); };
   }, [current, entries, modal]);
 
-  const close = () => { show(null); setMacro(undefined); setPair(undefined); };
+  const close = () => { show(null); setMacro(undefined); setPair(undefined); setRecording(undefined); };
   const attention = entries.some(e => e.id !== current && (e.attention || e.gone));
   return <>
     {entries.map(({ id, session, Workspace }) => <Workspace key={id} id={id} initial={session}
@@ -155,7 +160,7 @@ export function App() {
       <MacroHome initial={macro} close={close}/>
     </Suspense></ToolBoundary>}
     {modal === 'tester' && <ToolBoundary close={close}><Suspense fallback={<p role="status">Opening controller tester…</p>}>
-      <TesterHome close={close}/>
+      <TesterHome close={close} initial={recording}/>
     </Suspense></ToolBoundary>}
     {current === undefined && modal !== 'tester' && modal !== 'macros' && modal !== 'v20' &&
       <Home connect={(device, size) => start(() => device ? Promise.resolve(device) : pickController(),
