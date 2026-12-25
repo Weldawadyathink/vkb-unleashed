@@ -16,7 +16,11 @@ const source = new MockStick();
 source.token[0] ^= 2;
 const boot = new VirtualLoader(stick.token);
 let connected: Device[] = [], next: Device | undefined;
-let cancelled = false;
+let cancelled = false, versionAfterInstall = 0;
+function reportVersion(firmware: number) {
+  stick.flash.set([firmware & 255, firmware >> 8], 8);
+  stick.flash = withFixedCrc(stick.flash);
+}
 let pair: V20Peer | undefined;
 const report = (reportId: number, reportCount: number) => ({ reportId, items: [{ reportSize: 8, reportCount }] });
 const inputs = [{ reportId: 1, items: [
@@ -59,6 +63,7 @@ class Device extends EventTarget {
       disconnect(normal); connect(loader);
     }
     if (this.peer === boot && boot.restarted) {
+      if (versionAfterInstall && boot.pages.length) reportVersion(versionAfterInstall);
       disconnect(loader); connect(normal);
     }
   }
@@ -136,6 +141,8 @@ Object.assign(window, { usbTest: {
   },
   active: () => ({ reported: stick.activeSlot, startup: stick.startupSlot, selector: stick.slot, writes: stick.writes }),
   drift: () => { stick.flash[0x60] ^= 1; stick.flash = withFixedCrc(stick.flash); },
+  version: reportVersion,
+  nextVersion: (version: number) => { versionAfterInstall = version; },
   bootMode: () => { disconnect(normal); connect(loader); },
   wrongBoot: () => { boot.token[3] ^= 1; },
   state: () => ({ writes: stick.writes, commands: stick.commands, link: [...stick.linked], sourceOpen: second.opened,

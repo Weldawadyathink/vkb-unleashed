@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Check, ExternalLink, FileUp, HardDriveDownload, RotateCcw, Usb } from 'lucide-react';
-import { firmwareText, firmwareWord } from '../core/block';
+import { firmwareText, firmwareWord, formatFirmware } from '../core/block';
 import { requestBootloader } from '../core/bootHid';
-import { modelCandidates, openFirmware, type FirmwareChoice, type FirmwareImage, type FirmwareModel } from '../core/firmware';
+import { DEVELOPER_VERSION, modelCandidates, openFirmware, type FirmwareChoice, type FirmwareImage, type FirmwareModel } from '../core/firmware';
 import { requestStick, webHidAvailable } from '../core/webhid';
 import { readDevice, usbLock, type Session } from '../session';
 import { recoverFirmware, updateFirmware, updateRefusal, type BootPort } from '../updateFirmware';
@@ -18,7 +18,7 @@ function Picker({ session, selected, choose, disabled }: {
   const [family, filter] = useState('');
   const [busy, reading] = useState(false);
   const input = useRef<HTMLInputElement>(null);
-  const candidates = session ? modelCandidates(session.name, session.productId) : [];
+  const candidates = session ? modelCandidates(session.name, session.productId, undefined, session.capability?.platform) : [];
   const families = [...new Set(choice?.models.map(m => m.family))];
   const models = choice?.models.filter(m => !family || (family === 'match' ? candidates.includes(m) : m.family === family));
 
@@ -43,10 +43,10 @@ function Picker({ session, selected, choose, disabled }: {
   }
 
   return <section className="panel firmware-picker">
-    <div className="spread"><h3>VKB firmware 2.20.C</h3>
+    <div className="spread"><h3>Choose VKB firmware</h3>
       <a className="link row" target="_blank" rel="noreferrer" href={DOWNLOADS}>Official downloads <ExternalLink size={14}/></a>
     </div>
-    <p>Open the original ZIP or a single .vkb file. VKB Unleashed checks its SHA-256 digest locally against the 54 images from VKB’s 2.20.C release.</p>
+    <p>Open VKB’s 2.20.C ZIP or a single .vkb file. The app checks its SHA-256 locally against 54 release images and 57 developer images (2.22.9).</p>
     <div className="row">
       <input type="file" hidden ref={input} aria-label="Choose firmware file" accept=".zip,.vkb" disabled={busy || disabled}
         onChange={e => {
@@ -72,7 +72,12 @@ function Picker({ session, selected, choose, disabled }: {
     </>}
     {selected && <div className="firmware-summary">
       <div className="spread"><b>{selected.model.title}</b><span className="pill ok"><Check size={12}/> Digest matched</span></div>
-      <p>{selected.model.family} · {selected.model.pages} records · {selected.model.size.toLocaleString()} bytes</p>
+      <p>Firmware {formatFirmware(selected.version)} · {selected.model.family} · {selected.model.pages} records · {selected.model.size.toLocaleString()} bytes</p>
+      {selected.version === DEVELOPER_VERSION && <Notice kind="warn">
+        Developer firmware. Confirm that this build supports your hardware and profile format before installing.
+        {selected.model.title.endsWith('Unified MD') && ' This is the Unified MD variant. Check your intended BlackBox operating mode.'}
+      </Notice>}
+      {session?.source === 'device' && !candidates.length && <Notice kind="warn">This controller has no automatic family match. Check the exact hardware and model before proceeding.</Notice>}
       <details><summary>Image details</summary><p>{selected.model.file}</p><code>SHA-256 {selected.model.digest}</code></details>
     </div>}
     {error && <Notice kind="warn">{error}</Notice>}
@@ -97,8 +102,8 @@ function BootPicker({ resolve }: { resolve: (port?: BootPort) => void }) {
   </>;
 }
 
-function Confirm({ answer, name, recovery, image }: {
-  name: string; recovery: boolean; image?: FirmwareImage; answer: (value: boolean) => void;
+function Confirm({ answer, name, recovery, image, demo }: {
+  name: string; recovery: boolean; demo: boolean; image?: FirmwareImage; answer: (value: boolean) => void;
 }) {
   const [typed, type] = useState('');
   const restart = !image && recovery;
@@ -107,25 +112,26 @@ function Confirm({ answer, name, recovery, image }: {
   return <>
     <p><b>{name}</b> · {recovery ? 'Bootloader identified' : 'Controller identity matched'}</p>
     {restart ? <p>Send a restart command without writing an image. If a previous update was interrupted, the controller may return to bootloader mode.</p> : <>
-      <Notice kind="warn">{image ? 'Installing firmware erases the current application and may reset settings. Do not unplug, sleep, close or hide this window until verification finishes.' :
-        'Rehearsal only. The simulator will receive synthetic records. No USB device is used.'}</Notice>
-      {image && <p>Install <b>{image.model.file}</b> · {image.model.pages} records</p>}
+      {demo ? <Notice>Rehearsal only. The simulator will receive {image ? 'the selected image' : 'synthetic records'}. No USB device is used.</Notice> :
+        <Notice kind="warn">Installing firmware erases the current application and may reset settings. Do not unplug, sleep, close or hide this window until verification finishes.</Notice>}
+      {image && <p>{demo ? 'Rehearse with' : 'Install'} <b>{image.model.file}</b> · {image.model.pages} records
+        {image.version === DEVELOPER_VERSION && ' · Developer firmware'}</p>}
       <label className="firmware-type">Type <b>{exact}</b> to continue
         <input autoComplete="off" aria-label="Confirm firmware model" className="full" spellCheck={false} value={typed} onChange={e => type(e.target.value)}/>
       </label>
     </>}
     <div className="actions">
       <button className="btn" onClick={() => answer(false)}>{recovery ? 'Cancel' : 'Restart without installing'}</button>
-      <button className={'btn ' + (restart ? 'primary' : 'risky')} disabled={!restart && !valid} onClick={() => answer(true)}>
-        {restart ? 'Restart controller' : image ? 'Erase and install' : 'Run rehearsal'}
+      <button className={'btn ' + (restart || demo ? 'primary' : 'risky')} disabled={!restart && !valid} onClick={() => answer(true)}>
+        {restart ? 'Restart controller' : demo ? 'Run rehearsal' : 'Erase and install'}
       </button>
     </div>
   </>;
 }
 
-const confirmUpdate = (interact: Interact, recovery: boolean) => (name: string, image?: FirmwareImage) =>
+const confirmUpdate = (interact: Interact, recovery: boolean, demo = false) => (name: string, image?: FirmwareImage) =>
   interact<boolean>(recovery && !image ? 'Restart this device?' : 'Confirm firmware model',
-    answer => <Confirm name={name} recovery={recovery} image={image} answer={answer}/>);
+    answer => <Confirm name={name} recovery={recovery} demo={demo} image={image} answer={answer}/>);
 
 function Risk({ accepted, set, recovery }: { accepted: boolean; set: (v: boolean) => void; recovery?: boolean }) {
   return <>
@@ -147,9 +153,9 @@ export function Firmware({ session, changed, actions, after, calibrate }: {
     completed(''); accept(false);
     actions.run((progress, repick, interact) => updateFirmware(session, image, progress, repick,
       () => interact<BootPort | undefined>('Reconnect in bootloader mode', resolve => <BootPicker resolve={resolve}/>),
-      confirmUpdate(interact, false)), ({ stored, install }) => {
+      confirmUpdate(interact, false, demo)), ({ stored, install }) => {
       const message = install ? demo && !image ? 'Rehearsal passed. The simulator verified all 64 records and restarted.' :
-        demo ? 'Simulator verified the image and restarted.' : 'Firmware ' + firmwareText(stored) + ' verified after restart.' :
+        demo ? 'Rehearsal passed. The simulator verified the image. Its installed version is unchanged.' : 'Firmware ' + firmwareText(stored) + ' verified after restart.' :
         'Restarted without changing firmware.';
       actions.replace(stored, message);
       completed(message);
@@ -162,7 +168,7 @@ export function Firmware({ session, changed, actions, after, calibrate }: {
       <span className="pill">{demo ? 'Simulator' : 'ZBootloader 2'}</span>
     </div>
     {done && <Notice kind="ok">{done} Verify your inputs and calibration before flying. <button className="link" onClick={calibrate}>Open calibration <ArrowRight size={14}/></button></Notice>}
-    {demo && <Notice>Rehearse an update with synthetic records, or open an official image to simulate its transfer. Nothing is sent to USB.</Notice>}
+    {demo && <Notice>Rehearse an update with synthetic records, or open a verified image to simulate its transfer. Nothing is sent to USB.</Notice>}
     <div className="settings-grid firmware-grid">
       <Picker selected={image} session={session} choose={v => { choose(v); accept(false); completed(''); }}/>
       <section className="panel">

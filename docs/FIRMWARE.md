@@ -6,13 +6,15 @@
 
 Use the original **2.20.C** firmware ZIP from [VKB downloads](https://vkbsimcontrollers.com/pages/downloads) or one of its 54 extracted `.vkb` files. The app compares SHA-256 digests with a pinned catalog. Filenames have no bearing on acceptance. When a ZIP is selected, the app checks the whole archive before expanding a single known member. The same check against the individual image digest follows extraction. Selecting a file does not start a USB transfer.
 
+Individual **2.22.9** files from the [NJoy32 developer’s archive](https://alex-oz.strana.de/) are recognized separately. These 57 developer builds include three Unified MD variants. They are experimental and are never selected by opening the standard release ZIP. The warning on a recognized file identifies the development version. Check the exact hardware revision and intended operating mode. The normal update path refuses any version older than the installed one. Recovery has no access to the installed version.
+
 The catalog covers VKB's first generation, Gladiator, Gladiator NXT and EVO, GNX USB, BlackBox MK1–MK3 and STECS directories. Catalog inclusion establishes which files were checked. Hardware support depends on the controller and bootloader protocols. The normal update path requires a readable 4,096-byte XT2 profile. Bootloader support is limited to USB vendor `231D`, product `0915` or `0916`, feature report `0x59` with exactly 272 data bytes. Legacy and external-module flashing are unsupported.
 
-Suggestions use the connected name and product ID. They cannot identify every grip, twist module, generation or installed adapter. Check the physical labels and the illustrated guides inside the ZIP. The controller also checks the image signature. Never assume that a passed signature check identifies the correct grip.
+Suggestions use the connected name, product ID and the platform string when available. The app narrows the list when the controller explicitly reports a BlackBox revision. A custom name or product ID may change the match. They cannot identify every grip, twist module, generation or installed adapter. Check the physical labels and the illustrated guides inside the ZIP. The controller also checks the image signature. Never assume that a passed signature check identifies the correct grip.
 
 ## Normal update
 
-1. Try **Demo → Firmware → Rehearse update** first. Choose the synthetic transfer or an official file. All operations stay in the simulator.
+1. Try **Demo → Firmware → Rehearse update** first. Choose the synthetic transfer or a recognized file. The simulator checks the transfer and leaves its installed version unchanged.
 2. Save changes, disarm automatic game switching, export extra onboard slots, and close other controller utilities. Keep the selected controller on a reliable direct USB connection. Keep the app open and visible, and the computer powered.
 3. Connect the controller and open **Firmware**. Choose the image for the exact hardware. Review the warning. **Back up and start bootloader** rechecks the device and stored settings and verifies the active configuration backup in local storage. Choose **Read onboard inventory** first to include additional profiles. Supported macro banks are saved separately as well. The app requests a [recovery ZIP](PROFILES.md#recovery-archives-and-factory-resets) with individual configuration and macro files. Any backup error stops the operation.
 4. After the device reappears, choose its bootloader. The app checks the same microcontroller identity in both modes. A different unit stops the operation. At the final confirmation, either restart without writing or type the displayed model to install.
@@ -31,7 +33,9 @@ A failure after erasure is an unverified installation. The app does not resend a
 
 The reference is **ZBootloader2 1.96**, specifically HID enumeration at `0x0040A550`, identity at `0x00405FA0`, programming at `0x00406E88`, final checksum at `0x00406790` and restart at `0x00406260`. VKBDevCfg-C 0.93.89 has corresponding identity and reset routines at `0x00479B08` and `0x00479F04`. The normal-device entry sequence uses the [two boot commands](COMMANDS.md) and switches to a separate WebHID interface.
 
-Each file in this pack has a 192-byte envelope followed by 272-byte transport records. The app verifies the complete file, checks the declared record count and the unique page address range, and leaves the vendor payload and page order intact. The first record has page address zero. Other addresses can be in any order. The simulated peer validates the command sequence, status, identity and checksum handling. This is an interoperability implementation. No firmware, proprietary executables, hardware tokens or bootloader options are distributed.
+ZBootloader2 2.01 enumerates the same two product IDs at `0x0040A9E4`. Its programming routine at `0x00406F60` also uses the 272-byte record path. The older ZBootloader-C 1.18 enumerates product 0915 at `0x00405C5C` and sends a 273-byte Windows feature buffer including its report ID at `0x004045A4`. Sharing an ID or length does not establish file or bootloader compatibility. The updater only offers pinned complete images and still requires the controller to identify itself and accept the signature.
+
+Each file in these catalogs has a 192-byte envelope followed by 272-byte transport records. The app verifies the complete file, checks the declared record count and the unique page address range, and leaves the vendor payload and page order intact. The first record has page address zero. Other addresses can be in any order. The simulated peer validates the command sequence, status, identity and checksum handling. This is an interoperability implementation. No firmware, proprietary executables, hardware tokens or bootloader options are distributed.
 
 ### Reproduce the catalog and tests
 
@@ -46,4 +50,14 @@ npm run build
 npm run test:e2e -- firmware.spec.ts usb.spec.ts
 ```
 
-The optional archive test checks all 54 files, compares the vendor container checksum, simulates each transfer, and compares all transmitted records byte for byte. The browser tests supply a virtual HID bus, including a bootloader with a different identity. The standalone rehearsal and fault tests need no vendor files. Tests never request physical USB devices.
+Optionally reproduce the developer catalog with the original folder structure from `Firmware/v2_22_9_`. Set `VKB_FIRMWARE_NEXT` to that directory in the same shell to include the additional transfer and UI tests.
+
+```sh
+export VKB_FIRMWARE_NEXT=/absolute/path/to/v2_22_9_
+python3 scripts/firmware-catalog.py --developer "$VKB_FIRMWARE_NEXT"
+git diff --exit-code src/core/firmware-developer.ts
+npm test
+npm run test:e2e -- firmware.spec.ts
+```
+
+The developer test verifies 57 complete files, replays the records, and rejects a change to the last byte of each file. The optional archive test checks all 54 files, compares the vendor container checksum, simulates each transfer, and compares all transmitted records byte for byte. The browser tests supply a virtual HID bus, including a bootloader with a different identity. The standalone rehearsal and fault tests need no vendor files. Tests never request physical USB devices.

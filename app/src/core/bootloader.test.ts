@@ -1,11 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createHash } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
+import { join } from 'node:path';
 import { inflateRawSync } from 'node:zlib';
 import { Bootloader } from './bootloader';
 import { isLoader, requestBootloader } from './bootHid';
 import { crc32Stm32, fromHex } from './bytes';
-import { firmwareData, infoRecord, MODELS, modelCandidates, openFirmware, PACK_SIZE, sha256, validateRecords, type FirmwareImage } from './firmware';
+import { DEVELOPER_MODELS, DEVELOPER_VERSION, firmwareData, infoRecord, MODELS, modelCandidates, openFirmware,
+  PACK_SIZE, PACK_VERSION, sha256, validateRecords, type FirmwareImage } from './firmware';
 import { CATALOG } from './firmware-catalog';
 import { rehearsalImage, VirtualLoader } from './virtualLoader';
 import { isController } from './webhid';
@@ -26,6 +28,12 @@ describe('official firmware pack', () => {
     expect(modelCandidates('Gladiator Omni L', 0x3201).map(m => m.title)).toEqual(['Gladiator EVO OTA']);
     expect(modelCandidates('STECS Mk II')).toHaveLength(2);
     expect(modelCandidates('Unknown')).toHaveLength(0);
+    expect(modelCandidates('Gunfighter', 0x125, PACK_VERSION, 'BlackBox Mk.III').map(m => m.title)).toEqual(['BlackBox Mk3 Unified']);
+    expect(modelCandidates('VKBsim BB MK2').every(m => m.family === 'BlackBox MK2')).toBe(true);
+    expect(modelCandidates('VKBsim BB MK2')).toHaveLength(13);
+    expect(modelCandidates('Gladiator NXT', 0x200).map(m => m.title)).toEqual(['Gladiator NXT OTA', 'Gladiator NXT']);
+    expect(modelCandidates('Gladiator NXT EVO', 0x200).map(m => m.title)).toEqual(['Gladiator EVO']);
+    expect(modelCandidates('Black Mamba').map(m => m.title)).toEqual(['BlackMamba MCG Pro', 'BlackMamba']);
     await expect(openFirmware(new Blob([new Uint8Array(2)]))).rejects.toThrow('size');
     await expect(openFirmware(new Blob([new Uint8Array(MODELS[0].size)]))).rejects.toThrow('SHA-256');
     expect(() => firmwareData({ model: MODELS[0], version: 0x220c })).toThrow('verified');
@@ -78,6 +86,47 @@ describe('official firmware pack', () => {
     await expect(choice.select({ ...MODELS[0] })).rejects.toThrow(/Unknown/);
     zip[501] ^= 1;
     await expect(openFirmware(new Blob([zip]))).rejects.toThrow(/SHA-256/);
+  }, 45000);
+});
+
+describe('separate development firmware', () => {
+  it('identifies only known 2.22.9 variants and keeps them out of the retail ZIP picker', () => {
+    expect(DEVELOPER_MODELS).toHaveLength(57);
+    expect(new Set([...MODELS, ...DEVELOPER_MODELS].map(m => m.digest)).size).toBe(111);
+    expect(DEVELOPER_MODELS.every(m => m.version === 0x2229 && Number.isInteger(m.pages))).toBe(true);
+    expect(MODELS.every(m => m.version === PACK_VERSION)).toBe(true);
+    expect(DEVELOPER_MODELS.filter(m => m.title.endsWith('Unified MD')).map(m => m.family).sort())
+      .toEqual(['BlackBox MK1', 'BlackBox MK2', 'BlackBox MK3']);
+    const candidates = modelCandidates('Gladiator EVO R', 0x200, DEVELOPER_VERSION);
+    expect(candidates.map(m => m.title)).toEqual(['Gladiator EVO']);
+    expect(candidates[0].version).toEqual(DEVELOPER_VERSION);
+    expect(modelCandidates('Gladiator EVO R', 0x200, 0x2228)).toEqual([]);
+  });
+
+  const folder = process.env.VKB_FIRMWARE_NEXT;
+  it.skipIf(!folder)('checks and replays every pinned developer image byte for byte', async () => {
+    const files = (await readdir(folder!, { recursive: true })).filter(f => f.endsWith('.vkb'));
+    const seen = new Set();
+    for (const file of files) {
+      const data = Uint8Array.from(await readFile(join(folder!, file)));
+      const choice = await openFirmware(new Blob([data]));
+      expect(choice.models).toHaveLength(1);
+      const model = choice.models[0];
+      expect(DEVELOPER_MODELS).toContain(model);
+      expect(file.endsWith(model.file)).toBe(true);
+      const image = await choice.select(model);
+      expect(image.version).toEqual(0x2229);
+      const io = new VirtualLoader(token), loader = new Bootloader(io);
+      await loader.program(await unit(), image, () => {});
+      expect(io.restarted).toBe(true);
+      expect(io.pages).toHaveLength(model.pages);
+      expect(Buffer.compare(Buffer.concat(io.pages), firmwareData(image).records)).toBe(0);
+      seen.add(model.digest);
+      data[data.length - 1] ^= 1;
+      await expect(openFirmware(new Blob([data]))).rejects.toThrow(/SHA-256/);
+      await expect(choice.select(MODELS[0])).rejects.toThrow();
+    }
+    expect(seen.size).toBe(57);
   }, 45000);
 });
 

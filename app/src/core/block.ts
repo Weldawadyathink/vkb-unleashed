@@ -41,7 +41,9 @@ export function looksLikeBlock(b: Uint8Array) {
 export const typeId = (block: Uint8Array) => block[2];
 export const firmwareWord = (block: Uint8Array) => block[8] | (block[9] << 8);
 export function firmwareText(block: Uint8Array): string {
-  const fw = firmwareWord(block);
+  return formatFirmware(firmwareWord(block));
+}
+export function formatFirmware(fw: number): string {
   return `${(fw >> 12).toString(16)}.${((fw >> 4) & 0xff).toString(16).padStart(2, '0')}.${(fw & 0xf).toString(16).toUpperCase()}`;
 }
 

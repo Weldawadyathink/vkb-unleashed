@@ -28,6 +28,10 @@ for (const size of [1024, 2048]) test('native profile length across WebHID, back
   await expect(button('Axis 16')).toHaveCount(classic ? 0 : 1);
   await expect(nav('Lighting')).toHaveCount(classic ? 0 : 1);
   await expect(nav('Detents')).toHaveCount(0);
+  await nav('Firmware').click();
+  await expect(page.getByText(/This updater needs an XT2 controller/)).toBeVisible();
+  await expect(button('Back up and start bootloader')).toBeDisabled();
+  await nav('Axes').click();
   await field('Deadzone, centre / low (%)').fill('4');
   await button('Unlock and edit').click();
   await page.locator('header.workspace-bar').getByRole('button', { name: /^Review/ }).click();

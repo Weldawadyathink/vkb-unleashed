@@ -1,3 +1,4 @@
+import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { invoke, virtualUsb } from './usbFixture';
 
@@ -70,4 +71,71 @@ for (const different of [false, true]) test('regular WebHID update with the offi
     expect(await invoke(page, 'state')).toMatchObject({ prepared: true, restarted: true, pages: 303, open: true, bootOpen: false });
   }
   expect(errors).toEqual([]);
+});
+
+const folder = process.env.VKB_FIRMWARE_NEXT;
+const developer = (subdir = 'Gladiator_NXT_series', model = 'Gladiator_EVO') =>
+  join(folder!, subdir, '_' + model + '_v2_22_9.vkb');
+
+test('rehearse a newer firmware file without claiming it is installed', async ({ page }) => {
+  test.skip(!folder, 'Set VKB_FIRMWARE_NEXT to the 2.22.9 directory.');
+  await page.goto('/?demo&tab=firmware');
+  await page.getByLabel('Choose firmware file').setInputFiles(developer());
+  await expect(page.getByText(/Developer firmware\. Confirm/)).toBeVisible();
+  await expect(page.getByText(/Firmware 2.22.9 · Gladiator/)).toBeVisible();
+  await page.getByRole('button', { name: 'Rehearse update' }).click();
+  await expect(page.getByText(/Rehearsal only/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Erase and install' })).toHaveCount(0);
+  await page.getByRole('textbox', { name: 'Confirm firmware model' }).fill('Gladiator EVO');
+  await page.getByRole('button', { name: 'Run rehearsal' }).click();
+  await expect(page.locator('.work-page')).toContainText('Its installed version is unchanged.');
+  await expect(page.locator('.work-page')).toContainText('Installed 2.20.C');
+});
+
+test('refuses wrong devices and downgrades before sending any bootloader command', async ({ page }) => {
+  test.skip(!folder, 'Set VKB_FIRMWARE_NEXT to the 2.22.9 directory.');
+  await virtualUsb(page);
+  await page.goto('/?tab=firmware');
+  await invoke(page, 'version', 0x2229);
+  await page.getByRole('button', { name: 'Connect controller' }).click();
+  const input = page.getByLabel('Choose firmware file');
+  const start = page.getByRole('button', { name: 'Back up and start bootloader' });
+  await input.setInputFiles(developer('STECS', 'STECS_Unified'));
+  await expect(page.getByText(/does not match the connected controller family/)).toBeVisible();
+  await page.getByLabel(/I checked the hardware/).check();
+  await expect(start).toBeDisabled();
+  if (archive) {
+    await input.setInputFiles(archive);
+    await page.getByRole('combobox', { name: 'Firmware image', exact: true }).selectOption({ index: 1 });
+    await expect(page.getByText(/Downgrades are unavailable/)).toBeVisible();
+    await expect(start).toBeDisabled();
+  }
+  await input.setInputFiles(developer());
+  await expect(page.getByText(/Developer firmware\. Confirm/)).toBeVisible();
+  await expect(start).toBeDisabled();
+  await page.getByLabel(/I checked the hardware/).check();
+  await expect(start).toBeEnabled();
+  expect(await invoke(page, 'state')).toMatchObject({ prepared: false, restarted: false, pages: 0 });
+});
+
+for (const correct of [true, false]) test('checks a simulated firmware upgrade against the selected version, correct = ' + correct, async ({ page }) => {
+  test.skip(!folder, 'Set VKB_FIRMWARE_NEXT to the 2.22.9 directory.');
+  test.setTimeout(35000);
+  await virtualUsb(page);
+  await page.goto('/?tab=firmware');
+  await invoke(page, 'version', 0x2214);
+  await invoke(page, 'nextVersion', correct ? 0x2229 : 0x2228);
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  await button('Connect controller').click();
+  await page.getByLabel('Choose firmware file').setInputFiles(developer());
+  await expect(page.getByText(/Developer firmware\. Confirm/)).toBeVisible();
+  await page.getByLabel(/I checked the hardware/).check();
+  await button('Back up and start bootloader').click();
+  await button('Select bootloader').click();
+  await expect(page.getByRole('dialog').getByText(/Developer firmware/)).toBeVisible();
+  await page.getByRole('textbox', { name: 'Confirm firmware model' }).fill('Gladiator EVO');
+  await button('Erase and install').click();
+  if (correct) await expect(page.locator('.work-page')).toContainText('Firmware 2.22.9 verified after restart.', { timeout: 14000 });
+  else await expect(page.getByRole('dialog')).toContainText(/Firmware version after restart does not match/, { timeout: 14000 });
+  expect(await invoke(page, 'state')).toMatchObject({ prepared: true, restarted: true, pages: 308, bootOpen: false });
 });

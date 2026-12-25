@@ -1,12 +1,14 @@
 import { crc32Stm32, hex, rc4 } from './bytes';
 import { CATALOG, PACK_SHA256, PACK_SIZE, PACK_VERSION } from './firmware-catalog';
-export { PACK_SHA256, PACK_SIZE, PACK_VERSION };
+import { DEVELOPER_CATALOG, DEVELOPER_VERSION } from './firmware-developer';
+export { PACK_SHA256, PACK_SIZE, PACK_VERSION, DEVELOPER_VERSION };
 
 export const RECORD_SIZE = 272;
 export const ENVELOPE = 192;
 
 export type FirmwareModel = Readonly<{
   file: string;
+  version: number;
   family: string;
   title: string;
   size: number;
@@ -14,24 +16,45 @@ export type FirmwareModel = Readonly<{
   pages: number;
 }>;
 
-export const MODELS: readonly FirmwareModel[] = Object.freeze(CATALOG.map(([file, family, size, digest]) =>
-  Object.freeze({
-    file, family, size, digest, pages: (size - ENVELOPE) / RECORD_SIZE,
-    title: file.replace(/^_+|_v2_20_C\.vkb$/g, '').replaceAll('_', ' '),
+type CatalogEntry = readonly [string, string, number, string, ...number[]];
+function modelsFor(entries: readonly CatalogEntry[], version: number): readonly FirmwareModel[] {
+  return Object.freeze(entries.map(([file, family, size, digest]) => Object.freeze({
+    file, family, size, digest, version, pages: (size - ENVELOPE) / RECORD_SIZE,
+    title: file.replace(/^_+|_v2_[\da-f]{2}_[\da-f]\.vkb$/gi, '').replaceAll('_', ' '),
   })));
+}
 
-export function modelCandidates(name: string, product?: number): readonly FirmwareModel[] {
-  const s = name.toLowerCase();
-  if (/stecs/.test(s)) return MODELS.filter(m => m.family === 'STECS');
-  if (/gladiator.*evo|gladiator.*omni/.test(s) || [0x0200, 0x0201, 0x3200, 0x3201].includes(product ?? -1)) {
-    const omni = /omni|\bota\b/.test(s) || product === 0x3200 || product === 0x3201;
-    return MODELS.filter(m => m.title.startsWith('Gladiator EVO') && m.title.includes('OTA') === omni);
+export const MODELS = modelsFor(CATALOG, PACK_VERSION);
+export const DEVELOPER_MODELS = modelsFor(DEVELOPER_CATALOG, DEVELOPER_VERSION);
+const images = [...MODELS, ...DEVELOPER_MODELS];
+
+export function modelCandidates(name: string, product?: number, version: number = PACK_VERSION, platform = ''): readonly FirmwareModel[] {
+  const models = version === PACK_VERSION ? MODELS : version === DEVELOPER_VERSION ? DEVELOPER_MODELS : [];
+  const s = (name + ' ' + platform).toLowerCase();
+  // A controller can have a custom product ID. Prefer explicit family names
+  // and BlackBox revisions over the fallback product ID hints.
+  const revision = /(?:black[ -]?box|\bbb)[ ._-]*(?:mk[ ._-]*)?(iii|ii|i|[123])\b/.exec(s)?.[1];
+  if (revision) {
+    const number = revision[0] === 'i' ? revision.length : Number(revision);
+    return models.filter(m => m.family === 'BlackBox MK' + number);
   }
-  if (/gladiator.*nxt/.test(s)) return MODELS.filter(m => m.title.startsWith('Gladiator NXT'));
-  if (/\bgnx\b|gnx usb/.test(s)) return MODELS.filter(m => m.title.startsWith('GNX USB'));
-  if (/gladiator/.test(s)) return MODELS.filter(m => /Gladiator/.test(m.title));
-  if (/black\s?box|\bbb\b|gun\s?fighter|t[ -]?rudder/.test(s))
-    return MODELS.filter(m => m.family.startsWith('BlackBox') || m.title === 'TinyBox');
+  if (/stecs/.test(s)) return models.filter(m => m.family === 'STECS');
+  const evo = /gladiator.*evo|\bevo\b/.test(s);
+  if (!evo && /gladiator.*nxt|\bnxt\b/.test(s)) return models.filter(m => m.title.startsWith('Gladiator NXT'));
+  if (/\bgnx\b|gnx usb/.test(s)) return models.filter(m => m.title.startsWith('GNX USB'));
+  if (/black[ -]?box|\bbb\b|gun[ -]?fighter|t[ -]?rudder/.test(s))
+    return models.filter(m => m.family.startsWith('BlackBox') || m.title === 'TinyBox');
+  if (evo || /gladiator.*omni/.test(s) || [0x0200, 0x0201, 0x3200, 0x3201].includes(product ?? -1)) {
+    const omni = /omni|\bota\b/.test(s) || product === 0x3200 || product === 0x3201;
+    return models.filter(m => m.title.startsWith('Gladiator EVO') && m.title.includes('OTA') === omni);
+  }
+  if (/gladiator[ -]?k\b/.test(s)) return models.filter(m => m.title.startsWith('Gladiator-K'));
+  if (/gladiator[ -]?mk[ .-]?(2|ii)\b/.test(s)) return models.filter(m => m.title.startsWith('Gladiator-MK2'));
+  if (/gladiator/.test(s)) return models.filter(m => /Gladiator/.test(m.title));
+  if (/mamba|king[ -]?cobra|mkxxi|throttle[ -]?box|tiny[ -]?box/.test(s)) {
+    const key = s.replace(/[^a-z0-9]/g, '');
+    return models.filter(m => m.family === 'First generation' && key.includes(m.title.split(' ')[0].toLowerCase()));
+  }
   return [];
 }
 
@@ -65,12 +88,12 @@ export function firmwareData(image: FirmwareImage): FirmwareData {
 }
 
 async function checked(model: FirmwareModel, data: Uint8Array): Promise<FirmwareImage> {
-  if (!MODELS.includes(model) || data.length !== model.size || await sha256(data) !== model.digest)
+  if (!images.includes(model) || data.length !== model.size || await sha256(data) !== model.digest)
     throw new Error('Firmware does not match the selected VKB image.');
   const wrapper = data.subarray(112, 144);
   const records = rc4(data.subarray(ENVELOPE), wrapper);
   validateRecords(records, model.pages);
-  const image = Object.freeze({ model, version: PACK_VERSION });
+  const image = Object.freeze({ model, version: model.version });
   verified.set(image, {
     signature: data.slice(176, 192),
     info: rc4(wrapper, new Uint8Array(8).fill(0xa5)).slice(0, 24),
@@ -92,7 +115,7 @@ export function infoRecord(info: Uint8Array, now: Date) {
 export type FirmwareChoice = { models: readonly FirmwareModel[]; select: (model: FirmwareModel) => Promise<FirmwareImage> };
 /** Only after authenticating the whole ZIP, inflate a single known member at its pinned offset. */
 export async function openFirmware(file: Blob): Promise<FirmwareChoice> {
-  if (file.size !== PACK_SIZE && !MODELS.some(m => m.size === file.size))
+  if (file.size !== PACK_SIZE && !images.some(m => m.size === file.size))
     throw new Error('Choose the original VKB 2.20.C ZIP or an extracted .vkb image. Unexpected file size.');
   const buffer = new Uint8Array(await file.arrayBuffer());
   const digest = await sha256(buffer);
@@ -110,7 +133,7 @@ export async function openFirmware(file: Blob): Promise<FirmwareChoice> {
       },
     };
   }
-  const model = MODELS.find(m => m.digest === digest);
-  if (!model) throw new Error('SHA-256 mismatch. Use an unchanged 2.20.C image or the original ZIP from VKB.');
+  const model = images.find(m => m.digest === digest);
+  if (!model) throw new Error('SHA-256 mismatch. Use the original 2.20.C ZIP or an unchanged 2.20.C or 2.22.9 image.');
   return { models: [model], select: m => checked(m, buffer) };
 }

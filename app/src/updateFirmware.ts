@@ -1,8 +1,8 @@
-import { firmwareWord } from './core/block';
+import { BLOCK_SIZE, firmwareWord } from './core/block';
 import type { requestBootloader } from './core/bootHid';
 import { Bootloader } from './core/bootloader';
 import { sendShort } from './core/commands';
-import { firmwareData, modelCandidates, PACK_VERSION, type FirmwareImage } from './core/firmware';
+import { firmwareData, modelCandidates, type FirmwareImage } from './core/firmware';
 import { MockStick } from './core/mock';
 import { sleep } from './core/protocol';
 import { VirtualLoader } from './core/virtualLoader';
@@ -20,9 +20,11 @@ export function updateRefusal(session: Session, image?: FirmwareImage) {
   if (session.source === 'demo') return session.transport instanceof MockStick ? '' : 'No simulator attached.';
   if (!(session.transport instanceof WebHidTransport) || !session.transport.connected || !session.unit)
     return 'Reconnect the original controller before updating.';
-  if (firmwareWord(session.original) > PACK_VERSION) return 'This controller already has newer firmware. Downgrades are unavailable.';
+  if (session.original.length !== BLOCK_SIZE)
+    return 'This updater needs an XT2 controller. Classic and XT upgrades may change the profile format after restart.';
   if (!image) return 'Open firmware for your controller.';
-  const candidates = modelCandidates(session.name, session.productId);
+  if (firmwareWord(session.original) > image.version) return 'This controller already has newer firmware. Downgrades are unavailable.';
+  const candidates = modelCandidates(session.name, session.productId, image.version, session.capability?.platform);
   // Fitting or removing an Omni adapter changes the appropriate firmware within the same base family.
   const evoVariant = candidates.some(m => m.title.startsWith('Gladiator EVO')) && image.model.title.startsWith('Gladiator EVO');
   if (candidates.length && !candidates.includes(image.model) && !evoVariant)
@@ -85,7 +87,7 @@ export async function updateFirmware(session: Session, image: FirmwareImage | un
         await finish(loader, unit, image, progress, install);
       } finally { await loader.close(); }
       const stored = demo ? (await readDevice(t, unit, { size: session.original.length })).block : await afterRestart(session, unit, progress, repick);
-      if (install && image && firmwareWord(stored) !== image.version)
+      if (!demo && install && image && firmwareWord(stored) !== image.version)
         throw new Error('Firmware version after restart does not match the selected image. Reconnect and inspect the device.');
       session.checked = { how: 'check', ok: true, at: new Date() };
       return { stored, install };
