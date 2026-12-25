@@ -2,7 +2,7 @@ import { Download, ExternalLink } from 'lucide-react';
 import { Modal, REPO } from './shared';
 
 // Pin to a published preview. The package version changes before all six files are available.
-const release = '0.3.0';
+const release = '0.4.0';
 const directory = REPO + '/releases/download/v' + release + '/';
 const builds = [
   { id: 'macos', name: 'macOS', arch: [['arm64', 'Apple Silicon'], ['x64', 'Intel Mac']] },
@@ -13,7 +13,7 @@ const builds = [
 export function Downloads({ close }: { close: () => void }) {
   return <Modal title="Get the desktop app" onClose={close} wide>
     <p><b>VKB Unleashed {release}</b> <span className="pill">Preview</span></p>
-    <p>Choose your operating system and processor. Desktop adds game detection, background linking and direct PDF export.</p>
+    <p>Choose your operating system and processor. Desktop adds game detection, background linking, direct PDF export and optional daily app update checks.</p>
     <div className="downloads">{builds.map(os => <section key={os.id}>
       <h3>{os.name}</h3>
       {os.arch.map(([arch, label]) => {
