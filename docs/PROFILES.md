@@ -43,3 +43,15 @@ For example, changing a curve may also enable processing on the sensor. Both edi
 **Also request the firmware mask** adds an experimental XT2 partial-write command before sending the combined profile. The app derives a mask from the selected data and includes the physical sensor bit for a curve-enable change. It omits this option for detents, unclassified data and a mask covering all eight sections. The packet must be acknowledged before any profile frames are sent. A controller that responds differently may reject this option. If confirmation fails, save your draft, restart the controller and reconnect before using the normal write.
 
 The mask labels come from the configuration utility. Actual firmware coverage of individual fields can vary. A full profile readback checks selected and unselected settings.
+
+## Recovery archives and factory resets
+
+In **Diagnostics** use **Read device info** before choosing **Export recovery ZIP**. A fresh inventory includes each reported alternate profile. If your controller or driver cannot provide an inventory, the ZIP contains only slot 0 and, when selected and supported, the macro bank. The app reads stored data, so save any local edits separately. Keep this archive private. It includes controller settings and any recorded keystroke sequences.
+
+The ZIP contains one ordinary `slot-N.cfg` per stored profile, optional `macros.mcr`, and `manifest.json` with the source product, date and SHA-256 file digests. The app opens the new archive and verifies every profile and macro byte before offering the download. An interrupted or corrupt member stops import. Digests detect damage but cannot establish who made the file.
+
+Use **Profile library → Open recovery ZIP → Import copies** on the web or desktop. Preview the file list first. All profiles and the macro bank are added together as new local copies. Existing files and game rules remain intact. Find the bank in **Macros → Macro files**. Importing a ZIP never writes to hardware. Review settings and send each desired file separately. You can also extract the ZIP with a standard archive tool.
+
+Before starting a firmware update or factory reset, refresh the inventory in the review screen. When changing a real device the app saves verified local backups and requests a ZIP download. Additional profiles can only be included if the controller supplied an inventory. Recheck all other slots independently. The archive contains no firmware image.
+
+In **Calibration → Restore defaults**, full reset can erase every profile and macro. On XT2 with a valid inventory, **Selected slots** displays only populated profiles. An empty selection cannot be sent. If your firmware ignores the mask it could reset everything. Check the primary and refresh the inventory after restart. Actual reset behavior still needs hardware validation.

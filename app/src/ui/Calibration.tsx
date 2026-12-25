@@ -10,6 +10,8 @@ import { useLive } from './useLive';
 import { Modal, Notice, NumberField, range, Toggle } from './shared';
 import type { DeviceActions } from './operations';
 import { Diff } from './Changes';
+import { knownSlots } from '../recovery';
+import { Inventory, slotNumbers } from './Recovery';
 
 const titles = { calibrate: 'Start calibration', restart: 'Restart controller', discover: 'Find and auto-configure', defaults: 'Restore factory settings' };
 const descriptions = {
@@ -26,9 +28,12 @@ export function Calibration({ session, actions, changed }: { session: Session; a
   const [device, setDevice] = useState(1);
   const [typed, setTyped] = useState('');
   const [checked, check] = useState(false);
+  const [reset, target] = useState<number>();
   const [result, setResult] = useState<{ before: Uint8Array; stored: Uint8Array; message: string }>();
   const block = session.original;
-  const open = (task: Job) => { setTyped(''); check(false); ask(task); };
+  const occupied = knownSlots(session);
+  const chooseReset = (bits?: number) => { setTyped(''); check(false); target(bits); };
+  const open = (task: Job) => { chooseReset(); ask(task); };
   const real = session.source === 'device';
   const disabled = changed || !session.transport;
   const submit = () => {
@@ -46,9 +51,14 @@ export function Calibration({ session, actions, changed }: { session: Session; a
         action === 'cancel' ? 'Cancelled. Stored settings match the original.' :
         changed ? 'Calibration ended. Check the new measurements below.' : 'Calibration ended. No change detected in stored values.'));
     } else {
-      actions.run((progress, repick) => maintenance(session, job, progress, repick),
-        ({ stored, changed }) => complete(stored, job === 'restart' ? 'Reconnected. Stored settings match.' :
-          changed ? 'Settings reloaded. Review what changed below.' : 'Command sent. No change detected in stored settings.'));
+      const selection = job === 'defaults' && reset !== undefined ? { slots: reset } : undefined;
+      actions.run((progress, repick) => maintenance(session, job, progress, repick, selection),
+        ({ stored, changed }) => {
+          if (job === 'defaults') actions.clearMacroBaseline();
+          complete(stored, job === 'restart' ? 'Reconnected. Stored settings match.' : selection ?
+            'Reset requested for slots ' + slotNumbers(selection.slots).join(', ') + '. Primary profile reloaded. Check the other slots in Diagnostics.' :
+            changed ? 'Settings reloaded. Review what changed below.' : 'Command sent. No change detected in stored settings.');
+        });
     }
   };
   return <>
@@ -91,6 +101,21 @@ export function Calibration({ session, actions, changed }: { session: Session; a
     </section>
     {job && <Modal title={titles[job]} onClose={() => ask(undefined)}>
       <p>{descriptions[job]}</p>
+      {job === 'defaults' && <>
+        <Inventory session={session} actions={actions} onChange={() => chooseReset()}/>
+        {occupied !== undefined && <div className="seg">
+          <button className={reset === undefined ? 'on' : ''} onClick={() => chooseReset()}>Full factory reset</button>
+          <button className={reset !== undefined ? 'on' : ''} onClick={() => chooseReset(0)}>Selected slots</button>
+        </div>}
+        {reset !== undefined && occupied !== undefined && <div className="part-list">
+          {slotNumbers(occupied).map(slot =>
+            <Toggle key={slot} label={'Slot ' + slot + (slot === 0 ? ' · primary' : '')} checked={!!(reset & (1 << slot))}
+              set={() => chooseReset(reset ^ (1 << slot))}/>)}
+        </div>}
+        <Notice kind="warn">{reset === undefined ? 'Full reset can erase every slot and saved macros.' :
+          reset === 0 ? 'Select one or more profiles to reset.' : reset === 255 ? 'Use Full factory reset to reset all eight slots.' :
+            'Experimental reset for slots ' + slotNumbers(reset).join(', ') + '. Some firmware may reset all settings.'}</Notice>
+      </>}
       {job === 'calibrate' && <p>Selected sensors <b>{range(8).filter(n => mask & 1 << n).map(n => n + 1).join(', ')}</b></p>}
       {real && <>
         <Notice kind="warn">This command is based on VKB’s software and has not been validated on your hardware. Keep the controller connected.
@@ -99,7 +124,7 @@ export function Calibration({ session, actions, changed }: { session: Session; a
         {job === 'defaults' && <label className="stack">Type RESET to confirm<input autoComplete="off" value={typed} onChange={e => setTyped(e.target.value)}/></label>}
       </>}
       <div className="actions"><button className="btn" onClick={() => ask(undefined)}>Cancel</button>
-        <button className={'btn ' + (job === 'defaults' ? 'risky' : 'primary')} disabled={real && (!checked || (job === 'defaults' && typed !== 'RESET'))}
+        <button className={'btn ' + (job === 'defaults' ? 'risky' : 'primary')} disabled={reset === 0 || reset === 255 || real && (!checked || (job === 'defaults' && typed !== 'RESET'))}
           onClick={submit}>{titles[job]}</button></div>
     </Modal>}
   </>;

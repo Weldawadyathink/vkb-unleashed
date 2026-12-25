@@ -170,3 +170,23 @@ export async function saveBank(source: ProfileSource, file: Uint8Array, name: st
   if (!saved || !sameBank(saved.file, entry.file)) throw new Error('The local macro backup could not be verified.');
   return saved;
 }
+
+/** Archive imports are ordinary local copies. They never inherit verified-device or game-rule privileges. */
+export async function importRecovery(backup: import('./backup').ControllerBackup) {
+  const { name: device, productId, profiles, macros } = backup;
+  const title = (backup.simulated ? 'Demo · ' : '') + device.slice(0, 72);
+  const time = Date.now();
+  const id = () => hex(crypto.getRandomValues(new Uint8Array(16)), '');
+  const imported: Profile[] = [...profiles].map(([slot, block]) => ({
+    id: id(), created: time, updated: time, kind: 'profile', verified: false, device, productId,
+    name: cleanName(title + ' · Slot ' + slot), file: cfgEncrypt(block),
+    description: 'Imported from a controller backup made ' + new Date(backup.created).toLocaleString(),
+  }));
+  const bank: MacroFile | undefined = macros && {
+    id: id(), name: cleanName(title + ' · Macros'), device, backup: false, updated: time, file: validateBank(macros).slice(),
+  };
+  const tx = (await db()).transaction(['profiles', 'macros'], 'readwrite', { durability: 'strict' });
+  const jobs = imported.map(p => tx.objectStore('profiles').add(p));
+  if (bank) jobs.push(tx.objectStore('macros').add(bank));
+  await Promise.all([...jobs, tx.done]);
+}

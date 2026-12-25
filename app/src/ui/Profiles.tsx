@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { BookMarked, Check, Download, Folder, Pencil, Save, Trash2 } from 'lucide-react';
 import { blockCrcOk, cfgEncrypt, firmwareText, loadBlockFile, writeRefusal } from '../core/block';
 import { changesByArea, importSettings, PROFILE_PARTS, type ImportMode, type Part } from '../core/draft';
 import { foreignSigns } from '../core/identity';
-import { deleteProfile, listProfiles, saveProfile, updateProfile, type Profile } from '../core/library';
+import type { ControllerBackup } from '../core/backup';
+import { deleteProfile, importRecovery, listProfiles, saveProfile, updateProfile, type Profile } from '../core/library';
 import { download, profileName, slug, type Session } from '../session';
 import { messageOf, Modal, Notice, ProfileFile, Toggle } from './shared';
 
@@ -45,6 +46,9 @@ export function Library({ session, block, onClose, load }: {
   session?: Session; block?: Uint8Array; onClose: () => void; load: LoadProfile;
 }) {
   const [entries, setEntries] = useState<Profile[]>([]);
+  const chooseZip = useRef<HTMLInputElement>(null);
+  const [archive, preview] = useState<ControllerBackup>();
+  const [notice, notify] = useState('');
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
@@ -67,9 +71,30 @@ export function Library({ session, block, onClose, load }: {
     finally { setBusy(false); }
   }
 
-  return <Modal title={from ? 'Compare and load' : editing ? 'Edit profile' : 'Profile library'} onClose={onClose} locked={busy} wide>
+  async function inspect(file: File) {
+    setError(''); notify(''); setBusy(true);
+    try { preview(await (await import('../core/backup')).readArchive(file)); }
+    catch (err) { setError(messageOf(err)); }
+    finally { setBusy(false); }
+  }
+  return <Modal title={archive ? 'Import recovery archive' : from ? 'Compare and load' : editing ? 'Edit profile' : 'Profile library'} onClose={onClose} locked={busy} wide>
     {error && <Notice kind="warn">{error}</Notice>}
-    {from && session && block ? <Compare session={session} current={block} incoming={from} load={load} cancel={() => select(null)}/> :
+    {notice && <Notice kind="ok">{notice}</Notice>}
+    {archive ? <>
+      <h3>{archive.name} {archive.simulated && <span className="pill">Demo</span>}</h3>
+      <p className="dim">Firmware {firmwareText(archive.profiles.get(0)!)} · {new Date(archive.created).toLocaleString()}</p>
+      {[...archive.profiles.keys()].map(slot => <div className="summary-row" key={slot}>
+        <span>Slot {slot}{slot === 0 && ' · primary'}</span><code>slot-{slot}.cfg</code></div>)}
+      {archive.macros && <div className="summary-row"><span>Macro bank</span><code>macros.mcr</code></div>}
+      <p>Each file will be added as a new local copy. Existing items and connected hardware stay unchanged. Review imported keyboard and mouse actions before writing.</p>
+      <div className="actions"><button className="btn" disabled={busy} onClick={() => preview(undefined)}>Cancel</button>
+        <button className="btn primary" disabled={busy} onClick={() => change(async () => {
+          await importRecovery(archive);
+          notify(archive.macros ? 'Profiles imported. Find the bank in Macros → Macro files.' : 'Profiles imported.');
+          preview(undefined); setSearch(''); showBackups(false);
+        })}>Import copies</button>
+      </div>
+    </> : from && session && block ? <Compare session={session} current={block} incoming={from} load={load} cancel={() => select(null)}/> :
       editing ? <>
         <label className="stack">Name<input maxLength={120} value={editing.name} onChange={e => edit({ ...editing, name: e.target.value })}/></label>
         <label className="stack">Notes<textarea rows={3} maxLength={2000} value={editing.description} onChange={e => edit({ ...editing, description: e.target.value })}/></label>
@@ -83,7 +108,14 @@ export function Library({ session, block, onClose, load }: {
         <div className="spread">
           <div className="seg">{['Profiles', 'Backups'].map((name, i) =>
             <button key={name} className={backups === !!i ? 'on' : ''} onClick={() => showBackups(!!i)}>{name} ({entries.filter(p => (p.kind === 'backup') === !!i).length})</button>)}</div>
-          <ProfileFile label="Open from disk" load={open} onError={setError} disabled={busy}/>
+          <div className="row">
+            <ProfileFile label="Open from disk" load={open} onError={setError} disabled={busy}/>
+            <button className="btn" onClick={() => chooseZip.current?.click()} disabled={busy}>Open recovery ZIP</button>
+            <input hidden ref={chooseZip} type="file" accept=".zip" aria-label="Choose recovery ZIP" onChange={event => {
+              const file = event.currentTarget.files?.[0]; event.currentTarget.value = '';
+              if (file) void inspect(file);
+            }}/>
+          </div>
         </div>
         <input className="search" placeholder="Filter by name, device or notes" aria-label="Search profiles" value={search} onChange={e => setSearch(e.target.value)}/>
         {busy ? <p>Reading library…</p> : filtered.length === 0

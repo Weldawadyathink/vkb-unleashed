@@ -15,6 +15,7 @@ import { slotWriteRefusal, writeSlot, type SlotSnapshot } from '../slots';
 import { canReadStrings, readMetadata } from '../usbMetadata';
 import { Diff } from './Changes';
 import { Compare } from './Profiles';
+import { Recovery } from './Recovery';
 import { useLive } from './useLive';
 import { hexId, Issues, Modal, Notice, NumberField, range, Toggle } from './shared';
 import type { DeviceActions } from './operations';
@@ -155,6 +156,7 @@ export function Diagnostics({ session, actions, ed }: Props) {
     ].map(([label, value]) => <div className="stat" key={label}><div className="v">{value}</div><div className="k">{label}</div></div>)}</div>
     {!t ? <Notice>Open a USB controller to inspect reports and compare its active settings.</Notice> : <>
       <Metadata session={session} actions={actions} ed={ed} select={setProfile}/>
+      <Recovery session={session} actions={actions}/>
       <Bus session={session} actions={actions}/>
       <section className="panel">
         <div className="spread"><h2>Configuration checks</h2>

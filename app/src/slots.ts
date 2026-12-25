@@ -118,3 +118,19 @@ export async function writeSlot(s: Session, slot: number, draft: Uint8Array, app
     return result;
   });
 }
+
+/** The caller holds the USB transaction. Include only the inventory the user actually read. */
+export async function collectSlots(s: Session, checked: CheckedController, progress: Progress) {
+  const profiles = new Map<number, Uint8Array>([[0, checked.block.slice()]]);
+  const slots = s.capability?.slots;
+  if (slots !== undefined) {
+    for (let slot = 1; slot <= 7; slot++) {
+      if (!(slots & (1 << slot))) continue;
+      checkNumber(s, slot);
+      progress('Reading profile slot ' + slot + ' and verifying the primary…');
+      const { data } = await inspect(s, checked, slot);
+      profiles.set(slot, data);
+    }
+  }
+  return profiles;
+}

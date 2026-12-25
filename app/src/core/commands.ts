@@ -14,6 +14,7 @@ export function shortFrame(token: Uint8Array, name: Short, arg = 0) {
   if (!Object.hasOwn(commands, name) || !Number.isInteger(arg) || arg < 0 || arg > 255)
     throw new Error('Invalid controller command.');
   const valid = name === 'axes' || name === 'sections' ? arg > 0 && arg < 255 :
+    name === 'defaults' ? arg < 255 :
     name === 'statistics' ? arg === 5 :
     name === 'cancel' ? arg >= 1 && arg <= 8 :
     name === 'profile' ? arg <= 7 :

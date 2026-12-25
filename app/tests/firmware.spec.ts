@@ -57,7 +57,7 @@ for (const different of [false, true]) test('regular WebHID update with the offi
   if (different) await invoke(page, 'wrongBoot');
   const file = page.waitForEvent('download');
   await start.click();
-  expect((await file).suggestedFilename()).toContain('.cfg');
+  expect((await file).suggestedFilename()).toMatch(/-recovery-.*\.zip$/);
   await button('Select bootloader').click();
   if (different) {
     await expect(page.locator('dialog[open]')).toContainText(/another controller/);

@@ -2,25 +2,38 @@ import { firmwareWord } from './core/block';
 import { parseUnits, sendShort, waitForReply } from './core/commands';
 import { u16 } from './core/input';
 import { sleep } from './core/protocol';
+import { knownSlots, prepareRecovery } from './recovery';
 import { afterRestart, backUp, exclusive, preflight, readDevice, sameConfig, type Session, type Progress, type Repick } from './session';
 
 export type Maintenance = 'restart' | 'defaults' | 'discover';
 
-export async function maintenance(s: Session, task: Maintenance, progress: Progress, repick?: Repick) {
+export async function maintenance(s: Session, task: Maintenance, progress: Progress, repick?: Repick, reset?: { slots: number }) {
+  const mask = reset?.slots ?? 0;
+  if (reset !== undefined) {
+    const occupied = knownSlots(s);
+    if (task !== 'defaults' || !Number.isInteger(mask) || mask < 1 || mask > 254 ||
+      occupied === undefined || (mask & ~occupied))
+      throw new Error('Select at least one populated profile from a verified XT2 inventory.');
+  }
   return exclusive(s, async () => {
-    const { token, stick, unit } = await preflight(s);
-    if (task !== 'restart') {
+    const controller = await preflight(s);
+    const { token, stick, unit } = controller;
+    if (task === 'defaults') {
+      await prepareRecovery(s, controller, 'Before factory reset', progress);
+    } else if (task === 'discover') {
       progress('Saving and verifying a recovery profile…');
-      await backUp(s, task === 'defaults' ? 'Before factory reset' : 'Before module discovery');
+      await backUp(s, 'Before module discovery');
     }
     s.checked = { at: new Date(), how: 'check', ok: false };
     progress(task === 'discover' ? 'Detecting connected modules…' : 'Sending command…');
     if (task === 'discover') await sendShort(stick.transport, token, 'units', 0x10);
-    else await sendShort(stick.transport, token, task);
+    else await sendShort(stick.transport, token, task, mask);
     if (task === 'discover' && stick.transport.pace) await sleep(1800);
     const stored = await afterRestart(s, unit, progress, repick);
     if (task === 'restart' && !sameConfig(stored, s.original))
       throw new Error('The controller settings changed during restart. Use Check device to compare them.');
+    if (reset && !(mask & 1) && !sameConfig(stored, s.original))
+      throw new Error('Primary settings changed while resetting an alternate. Compare against the recovery backup.');
     s.checked = { at: new Date(), how: 'check', ok: true };
     return { stored, changed: !sameConfig(stored, s.original) };
   });

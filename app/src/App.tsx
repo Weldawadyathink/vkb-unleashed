@@ -249,6 +249,7 @@ function Workspace({ initial, leave }: { initial: Session; leave: () => void }) 
 
   const actions: DeviceActions = {
     run, notify,
+    clearMacroBaseline: bank.clearBaseline,
     importProfile(name, data) {
       commit({ block: data, imported: name, experimental: present.experimental }); close();
       notify('Loaded “' + name + '” into the editor.');

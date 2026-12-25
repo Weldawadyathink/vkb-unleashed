@@ -1,0 +1,66 @@
+import { firmwareWord } from './core/block';
+import { createArchive, readArchive, type ControllerBackup } from './core/backup';
+import { saveBackup, saveBank } from './core/library';
+import { macroSupport, sameBank } from './core/macros';
+import { readMacroBank } from './macroTransfer';
+import { download, exclusive, preflight, sameConfig, slug, type Progress, type Session } from './session';
+import { collectSlots } from './slots';
+
+type Controller = Awaited<ReturnType<typeof preflight>>;
+
+export function knownSlots(s: Session) {
+  const { capability } = s;
+  if (!capability?.generation.startsWith('XT2') || firmwareWord(s.original) <= 0x219e ||
+    capability.slots === undefined || !(capability.slots & 1)) return;
+  return capability.slots;
+}
+
+async function collect(s: Session, controller: Controller, progress: Progress, includeMacros: boolean) {
+  if (!s.productId) throw new Error('Reconnect to identify the controller.');
+  const profiles = await collectSlots(s, controller, progress);
+  let macros: Uint8Array | undefined;
+  if (includeMacros && macroSupport(s.original)) {
+    progress('Reading the macro bank…');
+    macros = await readMacroBank(controller.stick, controller.token);
+  }
+  const backup: ControllerBackup = {
+    name: s.name, productId: s.productId, created: new Date().toISOString(), simulated: s.source === 'demo',
+    inventory: knownSlots(s) !== undefined, profiles, macros,
+  };
+  progress('Checking the backup archive…');
+  const bytes = await createArchive(backup);
+  const verified = await readArchive(new Blob([bytes as BlobPart]));
+  for (const [n, b] of profiles) {
+    const copy = verified.profiles.get(n);
+    if (!copy || !sameConfig(copy, b)) throw new Error('Profile backup verification failed for slot ' + n + '.');
+  }
+  if (macros && (!verified.macros || !sameBank(macros, verified.macros))) throw new Error('Macro backup verification failed.');
+  return { bytes, backup };
+}
+
+function exportFile({ bytes, backup }: Awaited<ReturnType<typeof collect>>) {
+  const date = backup.created.slice(0, 19).replace(/[:T]/g, '-');
+  download('vkb-' + slug(backup.name) + '-recovery-' + date + '.zip', bytes, 'application/zip');
+}
+
+export function exportRecovery(s: Session, progress: Progress, includeMacros: boolean) {
+  return exclusive(s, async () => {
+    const saved = await collect(s, await preflight(s), progress, includeMacros);
+    exportFile(saved);
+    return saved.backup;
+  });
+}
+
+/** Back up every known profile and the separate macro bank before a destructive command. */
+export async function prepareRecovery(s: Session, controller: Controller, reason: string, progress: Progress) {
+  const saved = await collect(s, controller, progress, true);
+  const { profiles, macros } = saved.backup;
+  if (s.source === 'device') {
+    progress('Saving and verifying recovery copies in the library…');
+    for (const [slot, block] of profiles)
+      await saveBackup(s, block, reason + ' · slot ' + slot);
+    if (macros) await saveBank(s, macros, reason + ' · ' + new Date().toLocaleString(), true);
+    exportFile(saved);
+  }
+  return saved.backup;
+}

@@ -7,6 +7,7 @@ import { requestStick, webHidAvailable } from '../core/webhid';
 import { readDevice, usbLock, type Session } from '../session';
 import { recoverFirmware, updateFirmware, updateRefusal, type BootPort } from '../updateFirmware';
 import { useOperation, type DeviceActions, type Interact } from './operations';
+import { Inventory } from './Recovery';
 import { DOWNLOADS, messageOf, Modal, Notice, Toggle } from './shared';
 
 function Picker({ session, selected, choose, disabled }: {
@@ -172,7 +173,8 @@ export function Firmware({ session, changed, actions, after, calibrate }: {
           <li>Confirm the model, then install and check the firmware checksum.</li>
           <li>Reconnect and read the installed version and profile.</li>
         </ol>
-        {!demo && <p>Keep a separate copy of any additional onboard profile slots. After a firmware change, review your settings and recalibrate. A profile from another firmware version may be incompatible.</p>}
+        {session.transport && <Inventory session={session} actions={actions} onChange={() => accept(false)}/>}
+        {!demo && <p>Save the verified recovery ZIP. After a firmware change, review settings and recalibrate. A profile from another firmware version may be incompatible.</p>}
         {!demo && session.source === 'device' && <Risk accepted={accepted} set={accept}/>}
         {changed ? <Notice kind="warn">Resolve pending profile or macro edits and disarm game profiles first.</Notice> :
           refusal && <p className="dim">{refusal}</p>}

@@ -199,8 +199,12 @@ export class MockStick implements Transport {
       this.flash = withFixedCrc(this.flash);
     }
     if (name === 'defaults') {
-      const b = demoBlock(); b.set(this.flash.subarray(0, 10));
-      this.flash = withFixedCrc(b);
+      if (!arg || (arg & 1)) {
+        const b = demoBlock(); b.set(this.flash.subarray(0, 10));
+        this.flash = withFixedCrc(b);
+      }
+      for (const index of this.slots.keys()) if (!arg || (arg & (1 << index))) this.slots.delete(index);
+      if (!arg) this.macros = emptyBank();
     }
     if (name === 'restart' || name === 'defaults' || name === 'finish' || (name === 'units' && arg === 16))
       this.restart();

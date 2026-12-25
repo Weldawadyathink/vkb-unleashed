@@ -3,14 +3,12 @@ import type { requestBootloader } from './core/bootHid';
 import { Bootloader } from './core/bootloader';
 import { sendShort } from './core/commands';
 import { firmwareData, modelCandidates, PACK_VERSION, type FirmwareImage } from './core/firmware';
-import { saveBank } from './core/library';
-import { macroSupport } from './core/macros';
 import { MockStick } from './core/mock';
 import { sleep } from './core/protocol';
 import { VirtualLoader } from './core/virtualLoader';
 import { WebHidTransport } from './core/webhid';
-import { readMacroBank } from './macroTransfer';
-import { afterRestart, backUp, exclusive, preflight, readDevice, usbLock, type Progress, type Repick, type Session } from './session';
+import { prepareRecovery } from './recovery';
+import { afterRestart, exclusive, preflight, readDevice, usbLock, type Progress, type Repick, type Session } from './session';
 
 export type BootPort = NonNullable<Awaited<ReturnType<typeof requestBootloader>>>;
 export type AskLoader = () => Promise<BootPort | undefined>;
@@ -64,16 +62,11 @@ export async function updateFirmware(session: Session, image: FirmwareImage | un
   if (image) firmwareData(image);
   return exclusive(session, async () => {
     progress('Checking controller identity and settings…');
-    const { stick, token, unit } = await preflight(session);
+    const controller = await preflight(session);
+    const { stick, token, unit } = controller;
     const t = stick.transport;
     const demo = session.source === 'demo';
-    progress('Saving and verifying the profile backup…');
-    await backUp(session, 'Before firmware update');
-    if (macroSupport(session.original)) {
-      progress('Checking the macro bank…');
-      const bank = await readMacroBank(stick, token);
-      if (!demo) await saveBank(session, bank, 'Before firmware update · ' + new Date().toLocaleString(), true);
-    }
+    await prepareRecovery(session, controller, 'Before firmware update', progress);
     try {
       progress('Starting the bootloader…');
       session.checked = { how: 'check', ok: false, at: new Date() };
