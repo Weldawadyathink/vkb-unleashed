@@ -1,0 +1,51 @@
+import { expect, test } from '@playwright/test';
+
+for (const width of [1440, 390]) test('preview and undo a group of deadzones at ' + width, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 });
+  await page.goto('/?demo&tab=axes');
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  const field = (name: string) => page.getByLabel(name, { exact: true });
+  const modal = page.getByRole('dialog', { name: 'Tune deadzones' });
+  await button('Axis 2').click();
+  await field('Circular deadzone').selectOption('1');
+  await button('Tune deadzones').click();
+  await field('Centre amount').fill('-1.7');
+  await expect(button('Apply to draft')).toBeDisabled();
+  await field('Tune axis 1').check();
+  await expect(modal.getByText('Shared with 1')).toBeVisible();
+  await field('Ends').check();
+  await field('Ends amount').fill('0.1');
+  await expect(modal.getByText('→ 1.3%')).toHaveCount(2);
+  await expect(modal.getByText('→ 1.1%')).toHaveCount(2);
+  await button('Measure rest · 3 s').click();
+  await expect(modal.getByText(/reports. Ranges show/)).toBeVisible();
+  await expect(modal.getByText(/Observed 50.01–50.01%/).first()).toBeVisible();
+  expect(await modal.evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
+  await modal.evaluate(el => el.scrollTo(0, 0));
+  await page.screenshot({ path: 'test-results/tuner-' + width + '.png' });
+  await button('Apply to draft').click();
+  await expect(modal).toHaveCount(0);
+  await expect(field('Circular deadzone')).toHaveValue('1');
+  await expect(field('Deadzone, high (%)')).toHaveValue('1.1');
+  await button('Axis 1').click();
+  await expect(field('Deadzone, centre / low (%)')).toHaveValue('1.3');
+  await page.keyboard.press('Control+z');
+  await expect(field('Deadzone, centre / low (%)')).toHaveValue('3');
+  await button('Axis 2').click();
+  await expect(field('Deadzone, high (%)')).toHaveValue('1');
+  await expect(field('Circular deadzone')).toHaveValue('1');
+});
+
+test('uncentred axes receive both end adjustments by default', async ({ page }) => {
+  await page.goto('/?demo&tab=axes');
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  await button('Axis 4').click();
+  await page.getByLabel('Has a centre').uncheck();
+  await button('Tune deadzones').click();
+  await button('Set to').click();
+  await expect(page.getByLabel('Centre amount')).toBeDisabled();
+  await page.getByLabel('Ends amount').fill('2.5');
+  await button('Apply to draft').click();
+  await expect(page.getByLabel('Deadzone, centre / low (%)')).toHaveValue('2.5');
+  await expect(page.getByLabel('Deadzone, high (%)')).toHaveValue('2.5');
+});

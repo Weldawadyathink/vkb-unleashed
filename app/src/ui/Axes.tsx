@@ -9,6 +9,8 @@ import { gripControls, gripLines, gripWarnings, type GripInput } from '../core/g
 import { axisInfo, type LiveState } from '../core/input';
 import { outputName } from '../core/outputs';
 import { curveNumberAt, inputType, logicalAxisBase, physicalAxisBase, physicalAxisUnused, setBits } from '../core/schema';
+import type { Transport } from '../core/protocol';
+import { DeadzoneTuner } from './DeadzoneTuner';
 import { CurveEditor, CurveTools } from './CurveEditor';
 import { Sections, SettingGroup, SettingRow, Settings } from './Settings';
 import { Issues, Notice, range } from './shared';
@@ -21,7 +23,8 @@ function travel(b: Uint8Array, n: number, live: LiveState | null) {
   return info.enabled ? Math.min(100, live.axes[n] * 100 / info.max) : null;
 }
 
-export function Axes({ ed, live }: { ed: Editor; live: LiveState | null }) {
+export function Axes({ ed, live, transport }: { ed: Editor; live: LiveState | null; transport?: Transport }) {
+  const [tuning, setTuning] = useState(false);
   const [tab, show] = useState(0), [output, select] = useState(ed.index ?? 0);
   const b = ed.block;
   const available = slots.slice(0, axisCount(b));
@@ -83,6 +86,7 @@ export function Axes({ ed, live }: { ed: Editor; live: LiveState | null }) {
           output > 7 && <small>Outside the first eight live channels</small>}
       </div>
       <div className="row">
+        {tab === 0 && <button className="btn" onClick={() => setTuning(true)}>Tune deadzones</button>}
         {tab === 0 && axis.sensor < available.length && <>
           <button className="btn" onClick={() => jump(1)}>Sensor {axis.sensor + 1}<ArrowRight/></button>
           <button className="btn" onClick={() => jump(2)}>Tune response<ArrowRight/></button>
@@ -102,6 +106,7 @@ export function Axes({ ed, live }: { ed: Editor; live: LiveState | null }) {
         }, 'static')}><RotateCcw/>Restore {['output', 'sensor', '', 'zones'][tab]}</button>}
       </div>
     </div>
+    {tuning && <DeadzoneTuner ed={ed} output={output} transport={transport} close={() => setTuning(false)}/>}
     <div key={tab + '/' + index} className="settings-grid axis-edit">
       {tab === 0 && <Output ed={ed} n={output} select={pickOutput}/>}
       {tab === 1 && <Sensor ed={ed} n={sensor}/>}

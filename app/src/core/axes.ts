@@ -33,7 +33,7 @@ export function setPartner(b: Uint8Array, slot: number, primary: number | null) 
   if (primary === null) {
     if (current === null) return;
     b[at + 1] &= ~64;
-    b[at + 3] = current === slot || partner(b, current) !== null ? 0 : b[logicalAxisBase(current) + 3];
+    b[at + 3] = current === slot || current >= axisCount(b) || partner(b, current) !== null ? 0 : b[logicalAxisBase(current) + 3];
     return;
   }
   boundedIndex(primary, axisCount(b));
@@ -121,7 +121,7 @@ export function axisWarnings(b: Uint8Array) {
   for (const i of slots.slice(0, axisCount(b))) {
     const at = logicalAxisBase(i), axis = axisInfo(b, i), p = partner(b, i);
     if (axis.enabled && axis.sensor >= axisCount(b)) problems.push('Axis ' + (i + 1) + ' references an unavailable sensor.');
-    if (p !== null && (partner(b, p) !== null || !axisInfo(b, p).enabled))
+    if (p !== null && (p >= axisCount(b) || partner(b, p) !== null || !axisInfo(b, p).enabled))
       problems.push('Axis ' + (i + 1) + ' shares a deadzone with a disabled or dependent axis.');
     if (axis.enabled && (b[at + 2] & 15) < 8) problems.push('Axis ' + (i + 1) + ' has less than 8-bit precision.');
     if (axis.enabled && getBits(b, at + 5, 3, 4) && (b[at + 5] & 7) === i)

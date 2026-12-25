@@ -291,7 +291,7 @@ function PageView({ page, ed, session, actions, changed }: {
     case 'stick': return chartFits(ed.controls) && ed.index !== 1 ? <Chart ed={ed} session={session} live={live}/>
       : <ControlMap ed={ed} session={session} actions={actions} live={live}
           diagram={chartFits(ed.controls) ? () => ed.go('stick') : undefined}/>;
-    case 'axes': return <Axes ed={ed} live={live}/>;
+    case 'axes': return <Axes ed={ed} live={live} transport={session.transport}/>;
     case 'detents': return <Detents ed={ed} session={session}/>;
     case 'buttons': return <Buttons ed={ed} live={live}/>;
     case 'leds': return <Leds ed={ed} live={live} session={session} actions={actions}/>;
