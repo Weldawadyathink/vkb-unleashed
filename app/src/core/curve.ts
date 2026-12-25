@@ -3,10 +3,10 @@
 // The stick stores a curve as ten bytes, one per 10 % of travel. Each is a gain: output = input x byte / 128, so 0x80
 // means "unchanged". Between points the firmware interpolates the gain (seen on hardware). A curve applies to a
 // physical axis when its Eq bit is set; the axis uses the curve with its own number unless told otherwise.
-import { CURVE_POINTS, PHYSICAL_AXIS, curveBase, physicalAxisBase, readField, writeField } from './schema';
+import { AXIS_SLOTS, CURVE_COUNT, CURVE_POINTS, PHYSICAL_AXIS, curveBase, curveNumberAt, physicalAxisBase, readField, setBits, writeField } from './schema';
+import { boundedIndex, choice, flag, verified } from './settings';
 
 const EQ = PHYSICAL_AXIS.find((f) => f.key === 'eq')!;
-const curveNumberAt = (n: number) => 0x69a + 2 * n;          // low nibble: 0 = the axis's own curve
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
 /**
@@ -14,6 +14,7 @@ const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v
  * less, full travel still reaches full output); negative sharpens it; 0 is a straight line.
  */
 export function curvePoints(shape: number): number[] {
+  if (!Number.isInteger(shape) || Math.abs(shape) > 100) throw new RangeError('Select a curve strength from −100 to 100.');
   const k = (Math.abs(shape) / 100) * 0.9;
   return [...Array(CURVE_POINTS).keys()].map((i) => {
     const x = (i + 1) / CURVE_POINTS;
@@ -37,36 +38,110 @@ export function curveOutput(points: number[], x: number): number {
   return clamp((x * gain) / 128, 0, 1);
 }
 
-export interface CurveState {
-  on: boolean;
-  points: number[];
-  /** The shape these points are, if they are one of ours; null for anything else (a curve set by hand or by VKB). */
-  shape: number | null;
+// Cache names independently of sensor state. Live input may redraw the graph every frame.
+const shapes = new Map<string, number>();
+for (let s = -100; s <= 100; s++) shapes.set(curvePoints(s).join(), s);
+const indices = Array.from({ length: CURVE_COUNT }, (_, i) => i);
+
+export const curveChoice = (n: number) => choice('Assigned curve', curveNumberAt(n), 0, 4,
+  [n < CURVE_COUNT ? 'Auto · ' + (n + 1) : 'Auto · unassigned', ...indices.map(i => 'Curve ' + (i + 1))], verified);
+
+export const curveMode = (index: number) => flag('99% mode', 0xd, boundedIndex(index, CURVE_COUNT),
+  { hint: 'Stored per curve. The effect on output is unverified.' });
+
+/** A slot above eight cannot use its own number in a standard 4 KiB block. */
+export function curveSlot(b: Uint8Array, sensor: number) {
+  const assigned = b[curveNumberAt(sensor)] & 15;
+  const index = assigned ? assigned - 1 : sensor;
+  return index < CURVE_COUNT ? index : null;
 }
 
-export function curveState(block: Uint8Array, n: number): CurveState {
-  const on = !!readField(block, physicalAxisBase(n), EQ);
-  const points = [...block.subarray(curveBase(n), curveBase(n) + CURVE_POINTS)];
-  if (!on) return { on, points, shape: 0 };
-  let shape: number | null = null;
-  for (let s = -100; s <= 100 && shape === null; s++) if (s && curvePoints(s).every((v, i) => v === points[i])) shape = s;
-  return { on, points, shape };
+function selected(b: Uint8Array, sensor: number) {
+  const index = curveSlot(b, sensor);
+  if (index === null) throw new Error('Assign curve 1–8 before editing this sensor.');
+  return curveBase(index);
 }
 
-function enable(block: Uint8Array, n: number): void {
-  writeField(block, physicalAxisBase(n), EQ, 1);
-  block[curveNumberAt(n)] &= 0xf0;                           // use this axis's own curve
+export const curveOn = (b: Uint8Array, n: number) => !!readField(b, physicalAxisBase(n), EQ);
+export const setCurveOn = (b: Uint8Array, n: number, on: boolean) => {
+  if (on) selected(b, n);
+  writeField(b, physicalAxisBase(n), EQ, +on);
+};
+
+export function curveUsers(b: Uint8Array, index: number) {
+  boundedIndex(index, CURVE_COUNT);
+  return Array.from({ length: AXIS_SLOTS }, (_, i) => i).filter(i => curveOn(b, i) && curveSlot(b, i) === index);
 }
 
-/** Give physical axis `n` a curve of the given shape. 0 switches the curve off and leaves its points alone. */
-export function setCurveShape(block: Uint8Array, n: number, shape: number): void {
-  if (shape === 0) { writeField(block, physicalAxisBase(n), EQ, 0); return; }
-  enable(block, n);
-  block.set(curvePoints(shape), curveBase(n));
+export function curveState(b: Uint8Array, sensor: number) {
+  const index = curveSlot(b, sensor), on = curveOn(b, sensor);
+  const points = index === null ? [] : [...b.subarray(curveBase(index), curveBase(index) + CURVE_POINTS)];
+  return { index, on, points, shape: !on ? 0 : (shapes.get(points.join()) ?? null) };
 }
 
-/** Set one point by what it should do: at (i + 1) x 10 % of travel, give `output` (0–1 of full output). */
-export function setCurvePoint(block: Uint8Array, n: number, i: number, output: number): void {
-  enable(block, n);
-  block[curveBase(n) + i] = clamp(Math.round((128 * output) / ((i + 1) / CURVE_POINTS)), 0, 255);
+export function setGains(b: Uint8Array, n: number, points: number[]) {
+  if (!Array.isArray(points) || points.length !== CURVE_POINTS ||
+      Array.from(points).some(v => !Number.isInteger(v) || v < 0 || v > 255)) {
+    throw new Error('A curve needs ten integer gains from 0 to 255.');
+  }
+  const at = selected(b, n);
+  setCurveOn(b, n, true);
+  b.set(points, at);
+}
+
+/** Copy stored gains and the curve flag before switching the sensor to the new slot. */
+export function copyCurve(b: Uint8Array, n: number, target: number) {
+  const source = curveSlot(b, n);
+  if (source === null) throw new Error('Choose a source curve.');
+  const users = curveUsers(b, target);
+  if (users.length) throw new Error('Curve already active on sensor ' + users.map(i => i + 1).join(', ') + '.');
+  b.copyWithin(curveBase(target), curveBase(source), curveBase(source) + CURVE_POINTS);
+  setBits(b, 0xd, target, 1, (b[0xd] >> source) & 1);
+  curveChoice(n).write(b, target === n ? 0 : target + 1);
+}
+
+/** Change the assigned curve in place. A zero shape disables processing and keeps the stored points. */
+export function setCurveShape(b: Uint8Array, n: number, shape: number) {
+  if (shape === 0) setCurveOn(b, n, false);
+  else setGains(b, n, curvePoints(shape));
+}
+
+export function setGain(b: Uint8Array, sensor: number, point: number, value: number) {
+  const at = selected(b, sensor) + boundedIndex(point, CURVE_POINTS);
+  boundedIndex(value, 256);
+  setCurveOn(b, sensor, true);
+  b[at] = value;
+}
+
+export function setCurvePoint(b: Uint8Array, n: number, i: number, output: number) {
+  if (!Number.isFinite(output) || output < 0 || output > 1) throw new RangeError('Invalid curve output.');
+  const x = (boundedIndex(i, CURVE_POINTS) + 1) / CURVE_POINTS;
+  setGain(b, n, i, clamp(Math.round((128 * output) / x), 0, 255));
+}
+
+/** Sample a quadratic or cubic Bezier response with fixed endpoints and equally spaced X handles. */
+export function linkedCurve(first: number, second?: number) {
+  for (const v of second === undefined ? [first] : [first, second]) boundedIndex(v, 101);
+  return Array.from({ length: CURVE_POINTS }, (_, i) => {
+    const x = (i + 1) / CURVE_POINTS, t = 1 - x;
+    const gain = second === undefined ? 2 * t * first / 100 + x :
+      3 * t * t * first / 100 + 3 * t * x * second / 100 + x * x;
+    return clamp(Math.round(gain * 128), 0, 255);
+  });
+}
+
+export function gainCsv(points: number[]) {
+  return ['travel_percent,gain', ...points.map((v, i) => [(i + 1) * 10, v].join(','))].join('\r\n') + '\r\n';
+}
+
+export function parseGains(text: string) {
+  const rows = text.trim().split(/\r?\n/);
+  if (rows[0]?.trim() === 'travel_percent,gain') rows.shift();
+  if (rows.length !== CURVE_POINTS) throw new Error('Choose a CSV with ten travel and gain pairs.');
+  return rows.map((row, i) => {
+    const pair = row.trim().match(/^(\d+)\s*,\s*(\d+)$/);
+    if (!pair || +pair[1] !== (i + 1) * 10 || +pair[2] > 255)
+      throw new Error('Expected ' + (i + 1) * 10 + '% travel followed by a gain from 0 to 255.');
+    return +pair[2];
+  });
 }

@@ -1,3 +1,4 @@
+import { zoneInfo } from './axes';
 import { firmwareWord } from './block';
 import { boundedIndex, choice, computed, flag, packed, setting, verified, type Setting } from './settings';
 import { getBits, logicalEntry, physicalEntry, physicalFunction, setBits } from './schema';
@@ -281,8 +282,8 @@ export function referencedLines(b: Uint8Array) {
     else if (['subButton', 'modal', 'replica', 'dependent', 'buttonX', 'toggle', 'tempo'].includes(type)) mark((v & 127) + 1);
   }
   for (let i = 0; i < 8; i++) {
-    const at = 0x30c + 2 * i;
-    if (b[at] & 3) mark((b[at + 1] >> 1) + 1, Math.max(1, b[at] >> 2 & 15));
+    const { first, length } = zoneInfo(b, i);
+    if (length) mark(first, length);
     const module = 0x330 + i * 16;
     if (b[module + 2] & 31) mark(8 * ((b[module + 4] & 15 || 16) - 1) + 1, 8 * getBits(b, module + 4, 4, 5));
   }

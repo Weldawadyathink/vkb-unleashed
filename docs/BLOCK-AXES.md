@@ -212,28 +212,18 @@ Byte 5, bits 3–6.
 | 3 | Combi 1 | high |
 | 4 | Combi 2 | high |
 | 5 | BrakeV | high |
-| 6, 7, 8 | three further BrakeV variants — names unresolved, see below | codes high, names medium |
+| 6 | BrakeV 2 | high for the dialog |
+| 7 | BrakeV 3 | high for the dialog |
+| 8 | BrakeV 1 | high for the dialog |
 | 9 | Average | high |
 
-The Logical-tab combo (the older-firmware branch, ID `0xD9`) lists, in order:
-"- OFF -", "Dif 1", "Dif 2", "Combi 1", "Combi 2", "BrakeV", "BrakeV 2",
-"BrakeV 3", "BrakeV V1", "Average" (strings in
-`TMainForm::TabSheetLogicalAxesActivate`). The dialog maps its combo index to
-the stored code with the table `{0, 1, 2, 3, 4, 5, 8, 6, 7, 9}` at
-`0x00DDFFAC`, so stored codes 6, 7 and 8 correspond to dialog items 7, 8 and 6.
-
-The analysis gives two assignments for these three codes, and they disagree:
-
-| Code | Summary row of the analysis | Index-to-code table applied to the Logical-tab list in order |
-|---|---|---|
-| 6 | BrakeV 3 (?) | BrakeV 3 |
-| 7 | BrakeV 2 (?) | BrakeV V1 |
-| 8 | BrakeV (?) | BrakeV 2 |
-
-The second column assumes the dialog lists its items in the same order as the
-Logical-tab combo; the analysis records that order as unverified and states that
-the exact names of the middle three cannot be recovered from the strings alone.
-This document therefore does not assign names to codes 6, 7 and 8.
+The modern combine dialog builds its own menu at `0x004A5A3C`. After the
+plain BrakeV item, it appends the localized label with suffixes 1, 2 and 3
+at `0x00DE00ED`, `0x00DE00EF` and `0x00DE00F1`. Its OK handler at
+`0x004A6238` maps those menu indices through the ten 32-bit entries
+`0, 1, 2, 3, 4, 5, 8, 6, 7, 9` at `0x00DDFFAC`. The resulting stored codes
+are 8, 6 and 7 respectively. The older Logical tab lists these variants
+in a different order. Their behavior still needs confirmation on hardware.
 
 ---
 
@@ -392,6 +382,13 @@ The button side of the tool reads the same words as virtual-button definitions
 ([`BLOCK-BUTTONS.md`](BLOCK-BUTTONS.md)). Which axis index space the words use —
 logical or physical — was not determined; the association is by slot number.
 The "Axis" spin on the Aux tab (`ctl 0xFA`) is not in the dispatcher's table.
+
+The reverse mapping in `TForm42::Show_` at `0x004A9C28` uses a nonzero
+type with a zero count for the lower limit. Unleashed writes type 3 with
+count 0 for this option so it also works from a disabled slot. The active
+line map in `Get_ButtonsP_Active` at `0x00425AA4` reserves two lines for
+type 2 with count 0 or 1, one for the other active limit switches, and
+exactly NumZ lines for larger counts.
 
 Real block: slots 0–5 are identical — type OFF, 0 zones, 0 % hysteresis, first
 virtual button 2. Slots 6 and 7 have type OFF but non-zero zone counts (5 and
@@ -588,10 +585,9 @@ never been observed. By the standard used in this table it is not confirmed.
 
 The following were not determined, or only guessed.
 
-1. **Names of combine types 6, 7 and 8.** The dialog's index-to-code table is
-   `{0, 1, 2, 3, 4, 5, 8, 6, 7, 9}`; the names "BrakeV 2", "BrakeV 3" and
-   "BrakeV V1" come from the Logical-tab combo in an unverified order, and the
-   analysis's two assignments disagree (§2.2). Medium at best.
+1. **Behavior of combine types 6, 7 and 8.** The dialog labels and
+   encoding are known (§2.2). Their effects on each brake axis and the
+   correspondence to older firmware have yet to be checked on hardware.
 2. **Unknown bits.** Logical byte 1 bit 7, and the meaning of logical byte 1
    bit 5 (read only in `GetParDZ0` as the 2-D "mode 2" switch); physical bytes
    6–7 bits 13–15; byte 0 bits 4–7 of `0x69A + 2n`; word bits 10–15 and bytes +2,

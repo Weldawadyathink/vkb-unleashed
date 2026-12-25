@@ -21,6 +21,10 @@ export function demoBlock(): Uint8Array {
   const physical = ['97c96428', '93c96428', '97c96480', 'aae8c800', 'abe8c808', 'abe8c808', '9ac86408', '9ac86408'];
   const calib = ['b4b40000', 'b4b40000', 'b4b40000', '96960000', 'b0900000', 'b0900000', 'ffff0000', 'ffff0000'];
   physical.forEach((r, i) => b.set(fromHex(r + calib[i]), physicalAxisBase(i)));
+  for (let i = 8; i < 16; i++) {
+    b.set([0x80 + i, i, 12, 0, 0, 0, 0, 0], logicalAxisBase(i));
+    b.set(fromHex('9ac8c808ffff0000'), physicalAxisBase(i));
+  }
   for (let c = 0; c < 8; c++) b.fill(0x80, curveBase(c), curveBase(c) + 10);
   b.set(fromHex('3a424a515961697078 80'), curveBase(4));
   b.set(fromHex('3a424a515961697078 80'), curveBase(5));

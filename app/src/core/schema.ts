@@ -64,11 +64,17 @@ export function writeField(block: Uint8Array, base: number, f: FieldDef, shown: 
 
 // ---------------------------------------------------------------- axes ---
 
-export const AXIS_SLOTS = 8;
-export const logicalAxisBase = (n: number) => (n < 8 ? 0x3c + 8 * n : 0x61a + 8 * (n - 8));
-export const physicalAxisBase = (n: number) => (n < 8 ? 0x7c + 8 * n : 0x65a + 8 * (n - 8));
-export const curveBase = (n: number) => 0xbc + 10 * n;
+export const AXIS_SLOTS = 16;
+export const CURVE_COUNT = 8;
 export const CURVE_POINTS = 10;
+function slot(n: number, limit = AXIS_SLOTS) {
+  if (!Number.isInteger(n) || n < 0 || n >= limit) throw new RangeError('Slot is outside this table.');
+  return n;
+}
+export const logicalAxisBase = (n: number) => (slot(n) < 8 ? 0x3c + 8 * n : 0x61a + 8 * (n - 8));
+export const physicalAxisBase = (n: number) => (slot(n) < 8 ? 0x7c + 8 * n : 0x65a + 8 * (n - 8));
+export const curveBase = (n: number) => 0xbc + CURVE_POINTS * slot(n, CURVE_COUNT);
+export const curveNumberAt = (n: number) => 0x69a + 2 * slot(n);
 
 export const HID_USAGES = ['X', 'Y', 'Z', 'Rot X', 'Rot Y', 'Rot Z', 'Slider', 'Dial', 'Wheel', 'Rudder',
   'Throttle', 'Accelerator', 'Flaps', 'Aileron', 'Aileron trim', 'Elevator'];
@@ -103,8 +109,12 @@ export const PHYSICAL_AXIS: FieldDef[] = [
 
 /** Sensor type of a physical axis: three bits scattered over the record. */
 export function inputType(block: Uint8Array, n: number): string {
+  return INPUT_TYPES[sensorType(block, n)];
+}
+
+export function sensorType(block: Uint8Array, n: number) {
   const b = physicalAxisBase(n);
-  return INPUT_TYPES[getBits(block, b, 3, 1) | (getBits(block, b + 3, 3, 1) << 1) | (getBits(block, b + 3, 7, 1) << 2)];
+  return getBits(block, b, 3, 1) | (getBits(block, b + 3, 3, 1) << 1) | (getBits(block, b + 3, 7, 1) << 2);
 }
 
 /** A physical slot holding the factory template for "no sensor here". */

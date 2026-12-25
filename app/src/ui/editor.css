@@ -30,7 +30,7 @@ select.full, input.full { width: 100%; min-width: 0; }
 .setting-fields { margin-block: 8px; }
 .setting-fields .field { border-bottom: 1px solid #24364695; padding-block: 8px; min-height: 44px; }
 .setting-fields .field:last-child { border-bottom: none; }
-.setting-fields .field small { display: block; margin: 2px 0 0; font-size: 11px; }
+.field > span > small { display: block; margin: 2px 0 0; font-size: 11px; }
 .setting-fields .field input[type=number] { max-width: 46%; }
 .setting-fields .field select { max-width: 54%; min-width: 0; }
 .setting-fields .field:focus-within { color: var(--fg); }
@@ -114,4 +114,38 @@ select.full, input.full { width: 100%; min-width: 0; }
 .channel-grid td:nth-child(5), .channel-grid thead th:last-child { border-left: 1px solid var(--line); }
 @media (max-width: 700px) {
   .led-list { max-height: 164px; }
+}
+
+.axis-slots button { position: relative; overflow: hidden; }
+.axis-slots .inactive:not([aria-pressed=true]) { color: var(--fg-faint); }
+.axis-slots button i { position: absolute; height: 2px; left: 0; bottom: 0; background: var(--accent); }
+.axis-edit > div:not(.panel) > .panel + .panel { margin-top: 16px; }
+.axis-edit > * { min-width: 0; }
+.axis-edit .curve svg { max-height: 290px; margin-top: 10px; background: var(--bg); }
+.axis-edit .field + .row { margin-top: 14px; }
+.axis-edit .row + .field { margin-top: 20px; }
+.axis-edit .panel > summary { font-weight: 600; }
+.gain-values { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 18px 6px; margin: 18px 0; }
+.gain-values label { display: grid; justify-items: center; font: 12px var(--mono); gap: 6px; }
+.gain-values input[type=number] { padding-inline: 6px; text-align: center; width: 100%; min-width: 0; }
+.gain-values small { font-size: 11px; color: var(--accent); }
+.gain-values label.changed { color: var(--warn); }
+.import-data { position: relative; overflow: hidden; }
+.import-data input { position: absolute; opacity: 0; inset: 0; width: 100%; padding: 0; cursor: pointer; }
+.import-data:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.zone-routes button { width: 100%; padding: 14px 0; font-size: 13px; border-bottom: 1px solid var(--line); }
+.zone-routes button span { flex: 1; text-align: right; color: var(--accent); }
+.zone-routes button:hover { background: var(--bg-3); }
+.zone-preview { display: flex; gap: 2px; margin: 14px 0; }
+.zone-preview span { flex: 1; font: 12px var(--mono); padding: 14px 0; text-align: center; color: var(--accent); background: #153533; }
+.zone-preview .on { background: var(--accent); color: var(--bg); }
+@media (max-width: 860px) {
+  .axis-slots.module-list { grid-template-columns: repeat(4,minmax(0,1fr)); gap: 5px; }
+  .axis-slots.module-list button { display: block; padding: 7px 9px; }
+  .axis-slots.module-list button small:nth-child(3) { display: none; }
+  .axis-slots.module-list button b { font-size: 12px; }
+  .zone-preview span { font-size: 10px; }
+}
+@media (max-width: 380px) {
+  .gain-values { grid-template-columns: repeat(3,minmax(0,1fr)); }
 }

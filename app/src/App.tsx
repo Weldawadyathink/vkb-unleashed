@@ -193,7 +193,7 @@ function Workspace({ initial, leave }: { initial: Session; leave: () => void }) 
 
   const commit = (next: Snapshot, group?: string) => {
     const time = performance.now();
-    const merge = !!group && lastGroup.current.key === group && time - lastGroup.current.at < 600;
+    const merge = !!group && lastGroup.current.key === group && (group.startsWith('gesture/') || time - lastGroup.current.at < 600);
     lastGroup.current = { key: group || '', at: time };
     setHistory(h => push(h, next, merge)); warn(''); notify('');
   };
@@ -316,11 +316,11 @@ function Workspace({ initial, leave }: { initial: Session; leave: () => void }) 
 function PageView({ page, ed, session, actions, changed }: {
   page: Page; ed: Editor; session: Session; actions: DeviceActions; changed: boolean;
 }) {
-  const live = useLive(['stick', 'buttons', 'leds'].includes(page) ? session : null);
+  const live = useLive(['stick', 'axes', 'buttons', 'leds'].includes(page) ? session : null);
   switch (page) {
     case 'stick': return chartFits(ed.controls) ? <Chart ed={ed} session={session} live={live}/>
       : <><Overview ed={ed} session={session}/><button className="btn" onClick={() => ed.go('buttons')}>Explore button assignments<ArrowRight/></button></>;
-    case 'axes': return <Axes ed={ed}/>;
+    case 'axes': return <Axes ed={ed} live={live}/>;
     case 'buttons': return <Buttons ed={ed} live={live}/>;
     case 'leds': return <Leds ed={ed} live={live} session={session} actions={actions}/>;
     case 'device': return <Device ed={ed} session={session}/>;

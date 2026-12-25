@@ -1,43 +1,174 @@
+import { useMemo, useState } from 'react';
+import { ArrowRight, RotateCcw } from 'lucide-react';
 import type { Editor } from '../App';
-import { AXIS_SLOTS, HID_USAGES, LOGICAL_AXIS, PHYSICAL_AXIS, inputType, logicalAxisBase,
-  physicalAxisBase, physicalAxisUnused, readField } from '../core/schema';
-import { CurveEditor } from './CurveEditor';
-import { Field } from './Field';
+import { axisWarnings, outputSettings, partner, sensorSettings, slots, zoneBase, zoneInfo, zoneNames, zoneSettings } from '../core/axes';
+import { curveOn, curveSlot } from '../core/curve';
+import { restoreRange } from '../core/device';
+import { axisInfo, type LiveState } from '../core/input';
+import { outputName } from '../core/outputs';
+import { curveNumberAt, inputType, logicalAxisBase, physicalAxisBase, physicalAxisUnused, setBits } from '../core/schema';
+import { CurveEditor, CurveTools } from './CurveEditor';
+import { Sections, SettingGroup, Settings } from './Settings';
+import { Issues, Notice, range } from './shared';
 
-export function Axes({ ed }: { ed: Editor }) {
-  const f = (k: string) => LOGICAL_AXIS.find((d) => d.key === k)!;
-  return (
-    <>
-      <p className="intro">
-        Each axis has two halves. The <b>sensor</b> is the hardware: how it is filtered and calibrated.
-        The <b>output</b> is what the PC sees: which sensor feeds it, what it is called, its deadzones.
-      </p>
-      <div className="cards">
-        {[...Array(AXIS_SLOTS).keys()].map((n) => {
-          const lb = logicalAxisBase(n);
-          const src = readField(ed.block, lb, f('src')) - 1;
-          const on = !!readField(ed.block, lb, f('en'));
-          const sensor = src < AXIS_SLOTS ? src : n;
-          return (
-            <section key={n} className={`panel axis ${on ? '' : 'off'}`}>
-              <h2><span className="n">{n + 1}</span>{HID_USAGES[readField(ed.block, lb, f('usage'))]}
-                {!on && <em className="pill">disabled</em>}</h2>
-              <div className="cols">
-                <div>
-                  <h3>Output</h3>
-                  {LOGICAL_AXIS.map((d) => <Field key={d.key} ed={ed} base={lb} def={d} />)}
-                </div>
-                <div>
-                  <h3>Sensor {sensor + 1} <small>{physicalAxisUnused(ed.block, sensor) ? 'no sensor fitted' : inputType(ed.block, sensor)}</small></h3>
-                  {PHYSICAL_AXIS.filter((d) => d.key !== 'eq').map((d) => <Field key={d.key} ed={ed} base={physicalAxisBase(sensor)} def={d} />)}
-                  <h3>Response curve</h3>
-                  <CurveEditor ed={ed} n={sensor} />
-                </div>
-              </div>
-            </section>
-          );
-        })}
+const tabs = ['Outputs', 'Sensors', 'Response curves', 'Axis to buttons'];
+
+function travel(b: Uint8Array, n: number, live: LiveState | null) {
+  if (n > 7 || !live) return null;
+  const info = axisInfo(b, n);
+  return info.enabled ? Math.min(100, live.axes[n] * 100 / info.max) : null;
+}
+
+export function Axes({ ed, live }: { ed: Editor; live: LiveState | null }) {
+  const [tab, show] = useState(0), [output, select] = useState(ed.index ?? 0);
+  const b = ed.block;
+  const [sensor, read] = useState(axisInfo(b, output).sensor);
+  const warnings = useMemo(() => axisWarnings(b), [b]);
+  const isSource = tab === 1 || tab === 2;
+  const index = isSource ? sensor : output, axis = axisInfo(b, output);
+  const pickOutput = (i: number) => { select(i); read(axisInfo(b, i).sensor); };
+  const jump = (to: number) => {
+    if (to === 3 && output > 7) pickOutput(0);
+    if (isSource && to === 0 && axis.sensor !== sensor) {
+      const n = slots.find(i => axisInfo(b, i).sensor === sensor);
+      if (n !== undefined) select(n);
+    }
+    if (tab === 0 && (to === 1 || to === 2)) read(axis.sensor);
+    show(to);
+  };
+  const value = travel(ed.original, output, live);
+  const name = isSource ? 'Sensor ' + (sensor + 1) + ' · ' + inputType(b, sensor) : 'Axis ' + (output + 1) + ' · ' + axis.name;
+  const sourceUsers = slots.filter(i => axisInfo(b, i).sensor === sensor && axisInfo(b, i).enabled);
+  return <>
+    <div className="spread">
+      <Sections names={tabs} label="Axis tools" selected={tab} select={jump}/>
+      {tab !== 3 && <small>{isSource ? 'Select a physical input' : 'Select a logical output'}</small>}
+    </div>
+    <div className="axis-slots module-list">
+      {slots.slice(0, tab === 3 ? 8 : 16).map(i => {
+        const a = axisInfo(b, i);
+        const pct = isSource ? null : travel(ed.original, i, live);
+        const slot = curveSlot(b, i);
+        const title = isSource ? inputType(b, i) : a.name;
+        const desc = isSource ? curveOn(b, i) && slot !== null ? 'Curve ' + (slot + 1) :
+          physicalAxisUnused(b, i) ? 'Uncalibrated' : 'Curve off' : tab === 3 ? zoneNames[zoneInfo(b, i).mode] :
+          !a.enabled ? 'Disabled' : a.visible ? 'Sensor ' + (a.sensor + 1) : 'Hidden';
+        return <button key={i} onClick={() => isSource ? read(i) : pickOutput(i)} aria-pressed={index === i}
+          aria-label={(isSource ? 'Sensor ' : 'Axis ') + (i + 1)} className={!isSource && !a.enabled ? 'inactive' : ''}>
+          <small>{String(i + 1).padStart(2, '0')}</small>
+          <b>{title}</b><small>{desc}</small>
+          {pct !== null && <i style={{ width: pct + '%' }}/>}
+        </button>;
+      })}
+    </div>
+    <Issues list={warnings}/>
+    <div className="spread">
+      <div><h2>{name}</h2>
+        {isSource ? <small>{sourceUsers.length ? 'Used by enabled outputs ' + sourceUsers.map(i => i + 1).join(', ') :
+          'No enabled outputs use this sensor'}</small> :
+          value !== null ? <small>Controller output · {live!.axes[output]} · {value.toFixed(1)}%</small> :
+          output > 7 && <small>Outside the first eight live channels</small>}
       </div>
-    </>
-  );
+      <div className="row">
+        {tab === 0 && <>
+          <button className="btn" onClick={() => jump(1)}>Sensor {axis.sensor + 1}<ArrowRight/></button>
+          <button className="btn" onClick={() => jump(2)}>Tune response<ArrowRight/></button>
+        </>}
+        {tab === 1 && <button className="btn" onClick={() => ed.go('calibrate')}>Guided calibration<ArrowRight/></button>}
+        {tab !== 2 && <button className="btn" onClick={() => ed.edit(d => {
+          if (tab === 0) {
+            restoreRange(d, ed.original, logicalAxisBase(output), 8);
+            d[curveNumberAt(output) + 1] = ed.original[curveNumberAt(output) + 1];
+          } else if (tab === 1) {
+            restoreRange(d, ed.original, physicalAxisBase(sensor), 8);
+            restoreRange(d, ed.original, 0x790 + 4 * sensor, 4);
+            const at = curveNumberAt(sensor);
+            setBits(d, at, 0, 4, ed.original[at] & 15);
+          } else restoreRange(d, ed.original, zoneBase(output), 2);
+        }, 'static')}><RotateCcw/>Restore {['output', 'sensor', '', 'zones'][tab]}</button>}
+      </div>
+    </div>
+    <div key={tab + '/' + index} className="settings-grid axis-edit">
+      {tab === 0 && <Output ed={ed} n={output} select={pickOutput}/>}
+      {tab === 1 && <Sensor ed={ed} n={sensor}/>}
+      {tab === 2 && <>
+        <section className="panel">
+          <h3>Response · sensor {sensor + 1}</h3>
+          <CurveEditor ed={ed} n={sensor} full/>
+        </section>
+        <CurveTools ed={ed} n={sensor}/>
+      </>}
+      {tab === 3 && <Zones ed={ed} n={output} pct={value}/>}
+    </div>
+  </>;
+}
+
+function Output({ ed, n, select }: { ed: Editor; n: number; select: (i: number) => void }) {
+  const { main, deadzones, motion, combine } = outputSettings(ed.block, n);
+  const primary = partner(ed.block, n);
+  return <>
+    <SettingGroup title="Output to the PC" ed={ed} fields={main}/>
+    <div>
+      <section className="panel">
+        <h3>Deadzones</h3>
+        {primary !== null && <button className="link" onClick={() => select(primary)}>Adjust shared deadzone on axis {primary + 1} →</button>}
+        <Settings ed={ed} fields={deadzones}/>
+      </section>
+      <SettingGroup title="Combine axes" ed={ed} fields={combine}/>
+    </div>
+    <SettingGroup title="Relative mode and fixed value" ed={ed} fields={motion}/>
+  </>;
+}
+
+function Sensor({ ed, n }: { ed: Editor; n: number }) {
+  const { main, filter, trim, calibration } = sensorSettings(n);
+  return <>
+    <div>
+      <SettingGroup title="Sensor properties" ed={ed} fields={main}/>
+      <SettingGroup title="Filtering" ed={ed} fields={filter}/>
+    </div>
+    <div>
+      <SettingGroup title="Trim and virtual inputs" ed={ed} fields={trim}/>
+      <details className="panel">
+        <summary>Manual calibration values</summary>
+        <Notice kind="warn">Use values measured on this unit. Incorrect gains or offsets can leave an axis stuck at an endpoint.</Notice>
+        <Settings ed={ed} fields={calibration}/>
+      </details>
+    </div>
+  </>;
+}
+
+const descriptions = [
+  'Choose a conversion to activate virtual buttons from axis travel.',
+  'Pulse a button as the axis crosses a boundary.',
+  'Use a pair of buttons to distinguish opposite directions at a boundary.',
+  'Hold one button while the axis stays in its zone.',
+  'Activate one button at the top of travel.',
+  'Activate one button at the bottom of travel.',
+  'Use separate buttons at the two ends of travel.',
+];
+function Zones({ ed, n, pct }: { ed: Editor; n: number; pct: number | null }) {
+  const z = zoneInfo(ed.block, n);
+  const active = pct === null || z.mode !== 3 ? -1 : Math.min(z.count - 1, Math.floor(pct * z.count / 100));
+  return <>
+    <SettingGroup title="Axis conversion" caption={descriptions[z.mode]} fields={zoneSettings(ed.block, n)} ed={ed}/>
+    <section className="panel">
+      <h3>Virtual buttons</h3>
+      {!z.length && <p className="dim">Conversion is off for this slot.</p>}
+      {z.mode === 3 && <>
+        <div className="zone-preview">
+          {range(z.count).map(i => <span key={i} className={i === active ? 'on' : ''}>{z.first + i}</span>)}
+        </div>
+        <small>Preview uses even zones and the current controller output. Hysteresis affects the actual switching point.</small>
+      </>}
+      <div className="zone-routes">{range(z.length).map(i => {
+        const line = z.first + i;
+        return <button className="row" disabled={line > 128} key={line} onClick={() => ed.go('buttons', line - 1)}>
+          <b>Line {line}</b>
+          <span>{line > 128 ? 'Outside range' : outputName(ed.block, line - 1)}</span>
+          <ArrowRight size={14}/>
+        </button>;
+      })}</div>
+    </section>
+  </>;
 }

@@ -3,6 +3,7 @@ import type { Editor } from '../App';
 import { Choice, GroupDef, Layer, MINI_CLICK, MINI_STICK, MiniStick, RowDef, SCG_AXES, SCG_CHART, choiceOf, hatIncludes, miniStick, miniStickWay, roleOf,
   rowSends, setButton, setChoice, setMiniStick, shiftsInUse } from '../core/chart';
 import { stickModel } from '../core/identity';
+import { partner } from '../core/axes';
 import { HID_USAGES, LOGICAL_AXIS, logicalAxisBase, logicalEntry, logicalFunction, physicalEntry, physicalFunction, readField } from '../core/schema';
 import type { Session } from '../session';
 import { CurveEditor } from './CurveEditor';
@@ -297,11 +298,11 @@ export function Chart({ session, ed, live }: { session: Session; ed: Editor; liv
           {v !== undefined && on && <em className="pill">{Math.round((v / max) * 100)} %</em>}</h3>
         <div className="icols">
           <div>
-            {['en', 'inv', 'dzlo', 'dzhi', 'rel'].map((k) => <Field key={k} ed={ed} base={base} def={f(k)} />)}
+            {['en', 'inv', 'dzlo', 'dzhi', 'rel'].filter(k => k !== 'dzlo' || partner(ed.block, slot) === null).map((k) => <Field key={k} ed={ed} base={base} def={f(k)} />)}
             {axis?.note && <p className="dim small">{axis.note}</p>}
             <button className="btn" onClick={() => ed.go('axes', slot)}>All axis settings</button>
           </div>
-          {sensor >= 0 && sensor < 8 && <CurveEditor ed={ed} n={sensor} />}
+          <CurveEditor key={sensor} ed={ed} n={sensor} />
         </div>
       </>
     );

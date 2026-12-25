@@ -510,16 +510,16 @@ describe('response curves', () => {
     expect(curveOutput(curvePoints(-40), 0.2)).toBeGreaterThan(0.25);    // a sharp centre does more
     for (let x = 0.05; x < 1; x += 0.05) expect(curveOutput(p, x + 0.05)).toBeGreaterThan(curveOutput(p, x));   // never doubles back
   });
-  it('choosing a shape switches the curve on, for this axis\'s own curve, and can be read back', () => {
+  it('choosing a shape respects the assigned curve and disabling it retains the points', () => {
     const c = new Uint8Array(b); c[0x69a + 2 * 3] = 0x05;      // the axis was pointed at another curve
     expect(curveState(c, 3)).toMatchObject({ on: false, shape: 0 });
     setCurveShape(c, 3, 60);
     expect(curveState(c, 3)).toMatchObject({ on: true, shape: 60 });
-    expect(c[0x69a + 2 * 3] & 0x0f).toBe(0);
-    expect([...c.subarray(0xbc + 30, 0xbc + 40)]).toEqual(curvePoints(60));
+    expect(c[0x69a + 2 * 3] & 0x0f).toBe(5);
+    expect([...c.subarray(0xbc + 40, 0xbc + 50)]).toEqual(curvePoints(60));
     setCurveShape(c, 3, 0);
     expect(curveState(c, 3)).toMatchObject({ on: false });
-    expect([...c.subarray(0xbc + 30, 0xbc + 40)]).toEqual(curvePoints(60));   // switching off leaves the points alone
+    expect([...c.subarray(0xbc + 40, 0xbc + 50)]).toEqual(curvePoints(60));   // switching off leaves the points alone
   });
   it('dragging a point sets what the axis gives there, and makes the curve a custom one', () => {
     const c = new Uint8Array(b);
