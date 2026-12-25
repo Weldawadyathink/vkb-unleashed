@@ -8,6 +8,7 @@ import { CPUID_KEY, FRAME, Transport } from './protocol';
 import { LED_EVENTS_AT, logicalAxisBase, logicalEntry, physicalAxisBase, physicalEntry, curveBase } from './schema';
 import { rowSends } from './chart';
 import { axisInfo } from './input';
+import { shortFrame, type Short } from './commands';
 
 /** A plausible near-default Gladiator EVO configuration. Synthetic: no unit's calibration. */
 export function demoBlock(): Uint8Array {
@@ -65,6 +66,11 @@ export class MockStick implements Transport {
   private listeners = new Set<(reportId: number, data: Uint8Array) => void>();
   private timer?: ReturnType<typeof setInterval>;
   bus = false;
+  readonly commands: { name: Short; arg: number }[] = [];
+  readonly slots = new Map<number, Uint8Array>();
+  slot = 0;
+  calibrationMask = 255;
+  calibrating = false;
 
   constructor(private opts: MockOptions = {}) {
     this.flash = withFixedCrc(opts.block ?? demoBlock());
@@ -142,6 +148,41 @@ export class MockStick implements Transport {
     this.out = [f];
   }
 
+  private short(data: Uint8Array) {
+    const names: Record<number, Short> = { 0: 'restart', 1: 'defaults', 2: 'start', 3: 'finish', 4: 'cancel',
+      21: 'axes', 22: 'statistics', 23: 'profile', 25: 'units', 59: 'enterBoot', 85: 'confirmBoot' };
+    const name = names[data[2]], arg = data[3];
+    const expected = shortFrame(this.token, name, arg);
+    if (expected.some((v, i) => data[i] !== v)) throw new Error('Invalid command frame.');
+    this.commands.push({ name, arg });
+    this.out = [];
+    this.afterCpuid = false;
+    if (name === 'statistics') { this.status(0x0516a55a); this.bus = true; this.report(); }
+    if (name === 'profile') this.slot = arg;
+    if (name === 'units' && arg >= 0x20) {
+      const f = new Uint8Array(FRAME);
+      f.set([0x5a, 0x19, 1, 0]);
+      f.set([0x34, 0x12, 24], 12);
+      this.out = [f];
+    }
+    if (name === 'axes') this.calibrationMask = arg;
+    if (name === 'start') this.calibrating = true;
+    if (name === 'cancel') { this.calibrating = false; this.calibrationMask = 255; }
+    if (name === 'finish' && this.calibrating) {
+      for (let n = 0; n < 8; n++) if (this.calibrationMask & (1 << n)) {
+        const at = physicalAxisBase(n) + 4;
+        if (this.flash[at] !== 255) this.flash[at] ^= 1;
+      }
+      this.flash = withFixedCrc(this.flash);
+    }
+    if (name === 'defaults') {
+      const b = demoBlock(); b.set(this.flash.subarray(0, 10));
+      this.flash = withFixedCrc(b);
+    }
+    if (name === 'restart' || name === 'defaults' || name === 'finish' || (name === 'units' && arg === 16))
+      this.restart();
+  }
+
   async send(data: Uint8Array): Promise<void> {
     this.alive();
     if (this.write) {                                   // continuation of a long write
@@ -154,6 +195,7 @@ export class MockStick implements Transport {
     }
     if (data[0] !== 0xa5) return;
     const cmd = data[1], size = data[2] | (data[3] << 8), addr = data[4] | (data[5] << 8);
+    if (cmd === 0x5a) return this.short(data);
     if ((cmd & 0xc0) === 0xc0) {
       if (this.afterCpuid) {                            // the quirk: the next request gets a stale frame
         this.afterCpuid = false;
@@ -169,9 +211,14 @@ export class MockStick implements Transport {
         this.reply(cmd, addr, payload);
         this.afterCpuid = true;
       } else if (c === 2 || c === 3) {
-        const payload = rc4(this.flash.subarray(0, size), this.token.subarray(0, 15));
+        const stored = this.slot ? this.slots.get(this.slot) ?? new Uint8Array(BLOCK_SIZE) : this.flash;
+        const payload = rc4(stored.subarray(0, size), this.token.subarray(0, 15));
         this.lastTransfer = new Uint8Array(this.flash.subarray(0, 120));
         this.reply(cmd, addr, payload);
+      } else if (c === 0x19) {
+        const units = new Uint8Array(0x50);
+        units.set([1, 0x82, 0x04, 7, 0x42, 0x02]);
+        this.reply(cmd, addr, units);
       }
     } else if (cmd & 0x80) {
       const first = Math.min(FRAME - 8, size);
@@ -192,6 +239,12 @@ export class MockStick implements Transport {
       this.writes++;
     }
     this.status(0x0088a55a);                              // 0x25 (RAM) is acknowledged and ignored
+    this.restart();
+  }
+
+  private restart() {
+    this.calibrating = false; this.calibrationMask = 255;
+    this.slot = 0; this.bus = false;
     const ms = this.opts.restartMs ?? 0;
     setTimeout(() => {
       this.downUntil = Date.now() + ms;

@@ -225,3 +225,13 @@ dialog::backdrop { background: #03070dd9; }
 @media (prefers-reduced-motion: reduce) {
   *, *::after, *::before { animation-duration: .01ms !important; transition: none !important; }
 }
+
+.maintenance-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 18px; border-top: 1px solid var(--line); padding-block: 18px; }
+.maintenance-row div { flex: 1 1 290px; max-width: 760px; }
+.maintenance-row p { margin-top: 4px; }
+.panel details { margin-top: 14px; }
+.panel details summary { color: var(--accent-2); font-weight: 500; cursor: pointer; }
+.panel details[open] summary { margin-bottom: 12px; }
+.panel > .table-scroll + .row, .panel > .notice, .panel > .row + .table-scroll { margin-top: 14px; }
+.panel .spread h2 { margin-block: 4px; }
+.panel > .spread + p { margin-top: 12px; }

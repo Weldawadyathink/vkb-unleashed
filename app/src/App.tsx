@@ -21,6 +21,9 @@ import { useOperation, type DeviceActions } from './ui/operations';
 import { messageOf, Modal, Notice, REPO } from './ui/shared';
 import { WebHidTransport } from './core/webhid';
 import { GameProfiles, useGames } from './ui/Games';
+import { Calibration } from './ui/Calibration';
+import { Diagnostics } from './ui/Diagnostics';
+import { Crosshair, Stethoscope } from 'lucide-react';
 
 const PAGES = [
   { id: 'stick', name: 'Control map', icon: Joystick, group: 'Configure' },
@@ -29,6 +32,8 @@ const PAGES = [
   { id: 'leds', name: 'Lighting', icon: Lightbulb },
   { id: 'device', name: 'Device settings', icon: Cpu },
   { id: 'live', name: 'Input monitor', icon: Activity, group: 'Tools' },
+  { id: 'calibrate', name: 'Calibration', icon: Crosshair },
+  { id: 'diagnostics', name: 'Diagnostics', icon: Stethoscope },
   { id: 'block', name: 'Block map', icon: Blocks },
   { id: 'games', name: 'Game profiles', icon: ListRestart },
 ] as const;
@@ -262,7 +267,8 @@ function Workspace({ initial, leave }: { initial: Session; leave: () => void }) 
         {session.checked?.ok === false && !gone && <Notice kind="warn">The controller settings need verification. <button className="link" onClick={() => show('review')}>Check now</button></Notice>}
         {error && <Notice kind="warn">{error} <button className="link" onClick={() => warn('')}>Dismiss</button></Notice>}
         {games.banner}
-        {page === 'games' ? <GameProfiles games={games} session={session}/> : <PageView page={page} ed={ed} session={session}/>}
+        {page === 'games' ? <GameProfiles games={games} session={session}/> :
+          <PageView page={page} ed={ed} session={session} actions={actions} changed={!!count}/>}
       </main>
     </div>
     {notice && <div className="toast" role="status"><Check/>{notice}<button className="icon-btn" aria-label="Dismiss notification" onClick={() => notify('')}><X/></button></div>}
@@ -290,7 +296,9 @@ function Workspace({ initial, leave }: { initial: Session; leave: () => void }) 
   </div>;
 }
 
-function PageView({ page, ed, session }: { page: Page; ed: Editor; session: Session }) {
+function PageView({ page, ed, session, actions, changed }: {
+  page: Page; ed: Editor; session: Session; actions: DeviceActions; changed: boolean;
+}) {
   const live = useLive(['stick', 'buttons'].includes(page) ? session : null);
   switch (page) {
     case 'stick': return chartFits(ed.controls) ? <Chart ed={ed} session={session} live={live}/>
@@ -300,6 +308,8 @@ function PageView({ page, ed, session }: { page: Page; ed: Editor; session: Sess
     case 'leds': return <Leds ed={ed}/>;
     case 'device': return <Overview ed={ed} session={session}/>;
     case 'live': return <Live ed={ed} session={session}/>;
+    case 'calibrate': return <Calibration session={session} actions={actions} changed={changed}/>;
+    case 'diagnostics': return <Diagnostics session={session} actions={actions}/>;
     case 'block': return <BlockMap ed={ed}/>;
   }
 }

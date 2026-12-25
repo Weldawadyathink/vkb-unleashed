@@ -1,0 +1,70 @@
+import { rc4 } from './bytes';
+import { FRAME, receiveFrame, sleep, type Transport } from './protocol';
+import { u16 } from './input';
+
+// V0.93.89 TMainForm::ShortCMD, see docs/COMMANDS.md. Names constrain what the UI can send.
+const commands = {
+  restart: 0x00, defaults: 0x01, start: 0x02, finish: 0x03, cancel: 0x04,
+  axes: 0x15, statistics: 0x16, profile: 0x17, units: 0x19,
+  enterBoot: 0x3b, confirmBoot: 0x55,
+} as const;
+export type Short = keyof typeof commands;
+export function shortFrame(token: Uint8Array, name: Short, arg = 0) {
+  if (token.length !== 16) throw new Error('Missing controller identity.');
+  if (!Object.hasOwn(commands, name) || !Number.isInteger(arg) || arg < 0 || arg > 255)
+    throw new Error('Invalid controller command.');
+  const valid = name === 'axes' ? arg > 0 && arg < 255 :
+    name === 'statistics' ? arg === 5 :
+    name === 'cancel' ? arg >= 1 && arg <= 8 :
+    name === 'profile' ? arg <= 7 :
+    name === 'units' ? arg === 0 || arg === 0x10 || (arg >= 0x20 && arg <= 0x28) : arg === 0;
+  if (!valid) throw new Error('Invalid parameter for ' + name + '.');
+  // The offsets in the vendor buffer include the report ID, which WebHID supplies separately.
+  const frame = new Uint8Array(FRAME);
+  frame.set([0xa5, 0x5a, commands[name], arg]);
+  frame.set(token, 0x58 - 1);
+  frame.set(rc4(frame.subarray(4, 124), frame.subarray(0, 4)), 4);
+  return frame;
+}
+
+export const sendShort = (t: Transport, token: Uint8Array, action: Short, arg = 0) =>
+  t.send(shortFrame(token, action, arg));
+
+export async function waitForReply(t: Transport, prefix: number[], delay = 10) {
+  for (let i = 0; i < 3; i++) {
+    if (t.pace) await sleep(delay);
+    const reply = await receiveFrame(t);
+    if (prefix.every((v, j) => reply[j] === v)) return reply;
+  }
+  throw new Error('No matching acknowledgement. The firmware may not support this command.');
+}
+
+export interface Unit {
+  index: number; type: number; registers: number; leds: number; axes: number; raw: Uint8Array;
+}
+/** 24 packed triples as copied in TMainForm::sButton11Click. Preserve the three original bytes too. */
+export function parseUnits(bytes: Uint8Array): Unit[] {
+  if (bytes.length !== 0x50) throw new Error('Incomplete unit list.');
+  return Array.from({ length: 24 }, (_, index) => {
+    const raw = bytes.slice(index * 3, index * 3 + 3);
+    return { index, type: raw[0] & 0x3f, registers: (u16(raw, 1) >> 6) & 7, leds: raw[1] & 15, axes: (raw[2] >> 1) & 3, raw };
+  }).filter(x => x.type);
+}
+
+export interface HidReportSummary { group: number; usage: number; kind: 'input' | 'output' | 'feature'; id: number; bytes: number; items: number }
+export function reportSummary(collections: HIDCollectionInfo[]) {
+  const summary: HidReportSummary[] = [];
+  const walk = (c: HIDCollectionInfo) => {
+    for (const kind of ['input', 'output', 'feature'] as const) {
+      const infos = c[kind === 'input' ? 'inputReports' : kind === 'output' ? 'outputReports' : 'featureReports'];
+      for (const r of infos ?? []) {
+        const bits = r.items?.reduce((n, v) => n + (v.reportSize ?? 0) * (v.reportCount ?? 0), 0) ?? 0;
+        summary.push({ group: c.usagePage ?? 0, usage: c.usage ?? 0, kind, id: r.reportId ?? 0,
+          bytes: Math.ceil(bits / 8), items: r.items?.length ?? 0 });
+      }
+    }
+    c.children?.forEach(walk);
+  };
+  collections.forEach(walk);
+  return summary;
+}
