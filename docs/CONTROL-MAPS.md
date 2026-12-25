@@ -14,6 +14,7 @@ Use the arrow next to **Try the demo** or one of these links. Demo controllers a
 | --- | --- |
 | [Gladiator EVO R](https://weldawadyathink.github.io/vkb-unleashed/?demo) | Select the trigger and change its output. |
 | [Gladiator EVO Omni L](https://weldawadyathink.github.io/vkb-unleashed/?demo=omni) | Compare the illustrated stick and the full list. |
+| [SCG-M](https://weldawadyathink.github.io/vkb-unleashed/?demo=scgm) | Read the replaceable grip controls. Try selecting second-bank sensors in the simulated calibration dialog. |
 | [Gunfighter MCG Pro](https://weldawadyathink.github.io/vkb-unleashed/?demo=gunfighter) | Inspect the virtual folding trigger and brake lines, then open **Axes → Trigger & brake**. |
 | [Gunfighter F-14](https://weldawadyathink.github.io/vkb-unleashed/?demo=f14) | Follow the four weapon selector contacts. |
 | [STECS Standard](https://weldawadyathink.github.io/vkb-unleashed/?demo=stecs) | Read grip modules, press line 42 in **Demo controls** and open the corresponding BRK assignment. In **Detents**, measure a lever stop. |
@@ -42,6 +43,15 @@ The mapping in [wiring.ts](../app/src/core/wiring.ts) and [stecs.ts](../app/src/
 | `TForm36::FormCreate` and `0x00491718` | On firmware 2.17.8 and later, request module slot 2 with command `19 21`. The reply data at offset 12 after excluding the report ID starts with the little-endian version and contact count, then five packed insert types, or six above `1265` hex. Mismatched nibbles are reported. Older firmware returns eight-byte slots. The app avoids interpreting a ninth byte from an adjacent slot. |
 
 The [Gladiator notes](BLOCK-BUTTONS.md#91-which-control-is-on-which-line) include observed differences between the diagrams and a physical stick.
+
+## Identify an SCG-M or SCG-U grip
+
+A configured module with a matching type and address has a **Read grip** action on the control map. **Diagnostics → Inspect module** gives the raw data too. A successful read updates local labels without changing your profile. A restart discards the result.
+
+* **SCG-M** reports a mini-stick or 4-way hat at A1, and a push button with or without a hat at C1. The C1 directions and the appropriate A1 push are named after inspection. The module map uses the configured starting register. The extra brake axis is visible among the configured axes.
+* **SCG-U** reports a button count and five insert identifiers. The identifiers are shown in hexadecimal. Check the buttons on hardware, or read the USB labels to name the contacts. These IDs do not use the STECS interpretation.
+
+This support is experimental and based on VKBDevCfg-C 0.94.52. The utility associates external types 26/27 (MR/ML) and 28/29 (UR/UL) with different grip families. The inspection handler at `0x00440B84` selects SCG-V3 for masked addresses `0x1110`–`0x1111` and SCG-U for `0x1112`–`0x1113`. The response handlers at `0x0043FA78` and `0x0044024C` interpret the third payload byte differently. The first uses two option bits when the `0xA0` flags are both present. The second uses it as a button count, followed by the A1–A5 identifiers. The SCG-M contact positions match the stick and base tables at `0x004985F4` and `0x004AB524`. Do not use a grip’s module address alone to identify it.
 
 ## Use a switch as an axis
 

@@ -6,7 +6,7 @@ for (const width of [1440, 390]) test('choose a throttle, identify modular hats 
   const check = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   await page.goto('/');
   await button('Choose a demo controller').click();
-  await expect(page.locator('.demo-choices button')).toHaveCount(8);
+  await expect(page.locator('.demo-choices button')).toHaveCount(9);
   await check();
   await page.screenshot({ path: 'test-results/choose-' + width + '.png' });
   await button(/^STECS Standard/).click();
@@ -78,4 +78,24 @@ test('other grip families and the T-Rudder example have working input maps', asy
   await page.mouse.up();
   await expect(page.getByText('Z · 0', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Stop link' }).click();
+});
+
+for (const width of [1440, 390]) test('SCG-M insert read updates the map and diagnostics at ' + width, async ({ page }) => {
+  await page.setViewportSize({ width, height: 916 });
+  await page.goto('/?demo=scgm');
+  const button = (name: string | RegExp) => page.getByRole('button', { name, exact: typeof name === 'string' });
+  await expect(button(/^Edit line 29 C1 down/)).toHaveCount(0);
+  await button('Read SCG-M R grip').click();
+  await expect(page.getByText('A1 · Mini-stick + push')).toBeVisible();
+  await expect(page.getByText('C1 · 4-way hat + push')).toBeVisible();
+  await expect(button(/^Edit line 29 C1 down/)).toBeVisible();
+  await expect(button(/^Edit line 13 Mini-stick push/)).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  await page.screenshot({ path: 'test-results/scgm-' + width + '.png' });
+  if (width > 800) {
+    await button('Diagnostics').click();
+    await button('Inspect module').click();
+    await expect(page.getByText(/version 0x1320/)).toBeVisible();
+    await expect(page.getByText(/163 buttons/)).toHaveCount(0);
+  }
 });

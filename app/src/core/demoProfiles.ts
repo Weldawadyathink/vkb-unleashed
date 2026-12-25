@@ -14,8 +14,17 @@ export function demoProfile(key: DemoKey) {
   const b = demoBlock();
   const inserts = key === 'stecs' ? new Uint8Array([0x67, 0x12, 39, 0x55, 0x33, 0x55, 0x11, 0x77, 0x55]) : undefined;
   const extra = new Map<number, string>();
-  if (key === 'gladiator' || key === 'omni') {
+  if (key === 'gladiator' || key === 'omni' || key === 'scgm') {
     if (key === 'omni') b[0x332] = 0x49;
+    if (key === 'scgm') {
+      b[2] = 0xe0 + id;
+      b.set([0x14, 0x22], 8);
+      b.set([0x10, 0x11, 0x5a], 0x330);
+      setBits(b, 0x333, 5, 3, 5);
+      b[0x33c] = 0xe1;
+      b.set([0x37, 6, 12, 0, 10, 0, 0, 0], logicalAxisBase(7));
+      b.set([0x93, 0xc8, 100, 0x80, 160, 160, 0, 0], physicalAxisBase(7));
+    }
   } else {
     // Keep the invented configurations separate from actual hardware type IDs.
     b[2] = 0xe0 + id;
@@ -107,5 +116,6 @@ export function demoProfile(key: DemoKey) {
   const labels = new Map<number, string>(extra);
   const controls = wiring(b, pid, undefined, { inserts: inserts && stecsInserts(inserts) });
   if (key !== 'gladiator' && key !== 'omni') for (const [line, c] of controls) labels.set(line, c.name);
-  return { stock: withFixedCrc(b), inserts, labels };
+  const scg = key === 'scgm' ? Uint8Array.of(0x20, 0x13, 0xa3, 0, 0, 0, 0, 0) : undefined;
+  return { stock: withFixedCrc(b), inserts, labels, scg };
 }

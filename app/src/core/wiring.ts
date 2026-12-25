@@ -4,6 +4,7 @@
 // in the profile. A physical name supplied by the device takes precedence.
 import { stecsControls, type StecsInserts } from './stecs';
 import { gripLines } from './grip';
+import { matchesGrip, scgModule, type ScgConfiguration } from './scg';
 
 const EXT_AT = 0x330;
 
@@ -69,9 +70,18 @@ const STEM: Table = {
   21: 'EN1 push', 22: 'EN2 push', 23: 'Up', 24: 'Down',
 };
 
-export interface LayoutHints { inserts?: StecsInserts; verticalSEM?: number[] }
+export interface LayoutHints { inserts?: StecsInserts; scg?: Readonly<Record<number, ScgConfiguration | undefined>>; verticalSEM?: number[] }
 
-function moduleTable(type: number, address: number, vertical: boolean) {
+function moduleTable(type: number, address: number, vertical: boolean, info?: ScgConfiguration) {
+  if (type === 26 || type === 27) {
+    // SCG-M shares the standard contact table. Only name the optional contacts when present.
+    const table = { ...SCG };
+    const detected = info?.family === 'SCG-M' ? info : undefined;
+    if (!detected?.thumbHat) for (let i = 21; i <= 24; i++) delete table[i];
+    if (!detected || detected.miniStick) delete table[26];
+    if (!detected?.miniStick) delete table[5];
+    return { name: type === 26 ? 'SCG-M R' : 'SCG-M L', table };
+  }
   if (type === 13) return { name: 'SEM', table: vertical ? SEM_VERTICAL : SEM };
   if (type === 14) return address === 0x1b ? { name: 'THQ WWII', table: THQ_WW2 } : { name: 'THQ', table: THQ };
   if (type === 16) return { name: 'FSM-GA', table: FSM };
@@ -113,9 +123,11 @@ export function wiring(block: Uint8Array, productId?: number, labels?: Map<numbe
     const { type, first, count } = extRegisters(block, k);
     if (!type) continue;
     if (first === 1) registerOneFree = false;
-    const part = moduleTable(type, block[EXT_AT + 16 * k], !!hints?.verticalSEM?.includes(k));
+    const scg = hints?.scg?.[k];
+    const part = moduleTable(type, block[EXT_AT + 16 * k], !!hints?.verticalSEM?.includes(k),
+      scg && matchesGrip(scgModule(block, k), scg) ? scg : undefined);
     if (!part) continue;
-    if (first === 2 && GRIPS[type]) gripOnTwo = true;
+    if (first === 2 && (GRIPS[type] || type === 26 || type === 27)) gripOnTwo = true;
     const base = 8 * (first - 1), limit = base + 8 * count;
     for (const [n, name] of Object.entries(part.table)) {
       const line = base + +n;

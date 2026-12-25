@@ -261,7 +261,8 @@ export const ledCss = ([r, g, b]: [number, number, number]) =>
 export const EXT_TYPES: Record<number, string> = { 0: 'None', 1: 'Generic device', 2: 'TRudder', 3: 'KG12', 4: 'KG12 Twist',
   5: 'GF Base L', 6: 'GF Base', 7: 'MCG', 8: 'SCG', 9: 'SCG-L', 10: 'TMW Adapter', 11: 'F14 Stick', 12: 'MCG Ultimate',
   13: 'SEM', 14: 'THQ', 15: 'FSM.DIY', 16: 'FSM.GA', 17: 'FSM.XX', 18: 'STEM', 19: 'MTG-R', 20: 'MTG-L', 21: 'MTS-R',
-  22: 'MTS-L', 23: 'TR3', 24: 'RP', 25: 'LP', 31: 'NXT Joker' };
+  22: 'MTS-L', 23: 'TR3', 24: 'RP', 25: 'LP',
+  26: 'SCG-M R', 27: 'SCG-M L', 28: 'SCG-U R', 29: 'SCG-U L', 31: 'NXT Joker' };
 
 export interface ExtDevice { index: number; type: number; name: string; registers: number; leds: number; firstLed: number; port: number }
 

@@ -43,7 +43,7 @@ export interface Model { hand: 'left' | 'right' | null; mount: 'standard' | 'omn
 export function stickModel(block: Uint8Array, productId?: number): Model {
   const grip = extDevice(block, 0).type;
   const gladiator = productId !== undefined && (productId < 0x600 || productId === 0x3200 || productId === 0x3201) && productId >= 0x200;
-  const hand = grip === 8 ? 'right' : grip === 9 ? 'left' : gladiator ? (productId! & 1 ? 'left' : 'right') : null;
+  const hand = [8, 26, 28].includes(grip) ? 'right' : [9, 27, 29].includes(grip) ? 'left' : gladiator ? (productId! & 1 ? 'left' : 'right') : null;
   const mount = productId === 0x3200 || productId === 0x3201 ? 'omni' : gladiator ? 'standard' : null;
   return { hand, mount };
 }

@@ -212,7 +212,9 @@ export function Diagnostics({ session, actions, ed }: Props) {
           <NumberField label="Module slot" value={index} min={1} max={8} set={select}/>
           <button className="btn" onClick={() => actions.run(() => inspectModule(session, index - 1), setModule)}>Inspect module</button>
         </div>
-        {module && <p>Slot {module.slot + 1} · version 0x{hexId(module.version)} · {module.buttons} buttons · <code>{hex(module.bytes)}</code></p>}
+        {module && <p>Slot {module.slot + 1} · version 0x{hexId(module.version)} {module.buttons !== undefined && <>· {module.buttons} buttons </>}· <code>{hex(module.bytes)}</code></p>}
+        {module?.scg && <div className="row"><b>{module.scg.name}</b>
+          {module.scg.entries.map(e => <span key={e.name} className="pill">{e.name} · {e.value}</span>)}</div>}
       </section>
       {t instanceof WebHidTransport && <HidView device={t.device}/>}
     </>}

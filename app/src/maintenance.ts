@@ -1,6 +1,7 @@
 import { firmwareWord } from './core/block';
 import { allSensors, calibrationSelection, parseUnits, sendShort, waitForReply } from './core/commands';
 import { u16 } from './core/input';
+import { scgConfiguration, scgModule } from './core/scg';
 import { sleep } from './core/protocol';
 import { stecsInserts, stecsLayout } from './core/stecs';
 import { knownSlots, prepareRecovery } from './recovery';
@@ -103,6 +104,8 @@ export function inspectModule(s: Session, slot: number) {
   if (!Number.isInteger(slot) || slot < 0 || slot >= 8) throw new Error('Invalid module slot.');
   return exclusive(s, async () => {
     const { token, stick } = await preflight(s);
+    const grip = scgModule(s.original, slot);
+    if (s.layout?.scg?.[slot]) s.layout = { ...s.layout, scg: { ...s.layout.scg, [slot]: undefined } };
     const modern = firmwareWord(s.original) >= 0x2178;
     await sendShort(stick.transport, token, 'units', modern ? 0x20 + slot : 0x28);
     if (stick.transport.pace) await sleep(10);
@@ -111,11 +114,13 @@ export function inspectModule(s: Session, slot: number) {
     const throttle = slot === 1 && stecsLayout(s.productId)?.handle === 'standard';
     const version = u16(reply, start);
     const bytes = reply.slice(start, start + (throttle && version > 0x1265 ? 9 : 8));
-    if (throttle) {
+    const scg = grip ? scgConfiguration(grip, bytes) : undefined;
+    if (scg) s.layout = { ...s.layout, scg: { ...s.layout?.scg, [slot]: scg } };
+    if (throttle && !scg) {
       s.layout = { ...s.layout, inserts: undefined };
       if (modern || version <= 0x1265) s.layout.inserts = stecsInserts(bytes);
     }
-    return { slot, version, buttons: reply[start + 2], bytes };
+    return { slot, version, buttons: scg?.family === 'SCG-M' ? undefined : reply[start + 2], bytes, scg };
   });
 }
 

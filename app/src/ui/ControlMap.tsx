@@ -7,12 +7,13 @@ import { mapGroups, type MapGroup } from '../core/controlMap';
 import { axisCount } from '../core/block';
 import { axisInfo, type LiveState } from '../core/input';
 import { inputType } from '../core/schema';
+import { matchesGrip, scgModule } from '../core/scg';
 import { stecsLayout } from '../core/stecs';
 import { inspectModule } from '../maintenance';
 import type { DeviceActions } from './operations';
 import { DemoPad } from './DemoPad';
 import { SwitchAxes } from './SwitchAxes';
-import { Notice, range, Toggle } from './shared';
+import { hexId, Notice, range, Toggle } from './shared';
 import './control-map.css';
 
 interface Props {
@@ -21,6 +22,26 @@ interface Props {
   actions: DeviceActions;
   live: LiveState | null;
   diagram?: () => void;
+}
+
+function ScgInfo({ session, actions }: Pick<Props, 'session' | 'actions'>) {
+  if (!session.transport) return null;
+  return range(8).map(i => {
+    const grip = scgModule(session.original, i);
+    if (!grip) return null;
+    const detected = session.layout?.scg?.[i];
+    const info = matchesGrip(grip, detected) ? detected : undefined;
+    return <div className="grip-info" key={i}>
+      <div className="row">
+        <button className="btn" onClick={() => actions.run(() => inspectModule(session, i), () => {})}>
+          <Cable/>{info ? 'Refresh' : 'Read'} {grip.name} grip</button>
+        {info ? <>
+          <small>Version 0x{hexId(info.version)}</small>
+          {info.entries.map(entry => <span className="pill ok" key={entry.name}>{entry.name} · {entry.value}</span>)}
+        </> : <small>Module {i + 1} · {grip.family === 'SCG-M' ? 'Identify the A1 and C1 controls.' : 'Read the five insert IDs.'}</small>}
+      </div>
+    </div>;
+  });
 }
 
 export function GripInfo({ session, actions }: Pick<Props, 'session' | 'actions'>) {
@@ -62,6 +83,7 @@ export function ControlMap({ ed, session, live, actions, diagram }: Props) {
       </div>
     </div>
     <DemoPad session={session}/>
+    <ScgInfo session={session} actions={actions}/>
     <GripInfo session={session} actions={actions}/>
     {!!axes.length && <section className="map-axes" aria-label="Configured axes">
       {axes.map(a => {

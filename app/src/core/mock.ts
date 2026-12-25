@@ -60,6 +60,7 @@ export interface MockOptions {
   unitId?: number;
   model?: DemoKey;
   inserts?: Uint8Array;
+  scg?: Uint8Array;
   labels?: Map<number, string>;
   /** Called when the stick "restarts"; the transport then fails until `restartMs` has passed. */
   onRestart?: () => void;
@@ -236,7 +237,8 @@ export class MockStick implements Transport {
     if (name === 'units' && arg >= 0x20) {
       const f = new Uint8Array(FRAME);
       f.set([0x5a, 0x19, 1, 0]);
-      f.set(arg === 0x21 && this.opts.inserts ? this.opts.inserts : [0x34, 0x12, 24], 12);
+      const config = arg === 0x21 ? this.opts.inserts : arg === 0x20 ? this.opts.scg : undefined;
+      f.set(config ?? [0x34, 0x12, 24], 12);
       this.out = [f];
     }
     if (name === 'axes') this.calibrationMask = arg;
