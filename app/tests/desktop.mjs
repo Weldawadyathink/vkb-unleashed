@@ -26,6 +26,9 @@ try {
     blocked: await fetch('/electron/main.cjs').then(r => r.status),
   }));
   assert.deepEqual(details, { secure: true, url: 'vkb://unleashed/', hid: true, node: 'undefined', platform: process.platform, matches: [], blocked: 404 });
+  const notices = await win.evaluate(() => fetch('/licenses.txt').then(r => r.text()));
+  assert.ok(notices.includes('Sumeet Padavala'));
+  assert.ok(notices.includes('fflate\n\nMIT License'));
   await assert.rejects(win.evaluate(() => window.unleashed.usbStrings(0x200, 'info')), /USB picker/);
   if (executablePath) {
     const resources = await instance.evaluate(() => process.resourcesPath);
@@ -78,6 +81,11 @@ try {
   });
   assert.equal(pdf.header, '%PDF-');
   assert.ok(pdf.length > 10000);
+  await win.getByRole('button', { name: 'Close workspace' }).click();
+  await win.getByRole('button', { name: 'Choose a demo controller' }).click();
+  await win.getByRole('button', { name: /^STECS Standard/ }).click();
+  await win.getByRole('button', { name: 'Read grip modules' }).click({ timeout: 6000 });
+  await win.getByRole('button', { name: /^Edit line 42 BRK up/ }).waitFor({ timeout: 6000 });
   assert.deepEqual(errors, []);
   console.log('Desktop smoke test passed', process.platform, process.arch);
 } finally {

@@ -33,7 +33,9 @@ images.forEach((image, i) => {
 await writeFile('build/icon.ico', Buffer.concat([ico, ...images]));
 
 const licenses = [await readFile('../LICENSE', 'utf8')];
-for (const name of ['react', 'react-dom', 'scheduler', 'idb', 'lucide-react', '@fontsource-variable/inter', '@fontsource-variable/space-grotesk']) {
+const { dependencies } = JSON.parse(await readFile('package.json', 'utf8'));
+const runtime = new Set([...Object.keys(dependencies), 'scheduler', 'loose-envify', 'js-tokens']);
+for (const name of [...runtime].sort()) {
   const file = 'node_modules/' + name + '/LICENSE';
   const text = await readFile(file, 'utf8').catch(() => readFile(file + '.md', 'utf8'));
   licenses.push(name + '\n\n' + text);

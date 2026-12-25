@@ -73,19 +73,40 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            app/package.json
+            docs/PREVIEW.md
+          sparse-checkout-cone-mode: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           pattern: desktop-*
           merge-multiple: true
           path: artifacts
-      - name: Publish archives with SHA-256 checksums
+      - name: Check every archive and publish with SHA-256 checksums
         working-directory: artifacts
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          set -euo pipefail
+          version=$(jq -r .version ../app/package.json)
+          test "v$version" = "$GITHUB_REF_NAME"
           test "$(find . -type f | wc -l)" -eq 6
+          for arch in x64 arm64; do
+            root="VKB-Unleashed-$version"
+            unzip -tq "$root-windows-$arch.zip"
+            unzip -Z1 "$root-windows-$arch.zip" > "$RUNNER_TEMP/windows.txt"
+            grep -Fx "VKB Unleashed-win32-$arch/VKB Unleashed.exe" "$RUNNER_TEMP/windows.txt"
+            unzip -tq "$root-macos-$arch.zip"
+            unzip -Z1 "$root-macos-$arch.zip" > "$RUNNER_TEMP/macos.txt"
+            grep -Fx "VKB Unleashed.app/Contents/MacOS/VKB Unleashed" "$RUNNER_TEMP/macos.txt"
+            tar -tzf "$root-linux-$arch.tar.gz" > "$RUNNER_TEMP/linux.txt"
+            grep -Fx "VKB Unleashed-linux-$arch/VKB Unleashed" "$RUNNER_TEMP/linux.txt"
+          done
           sha256sum VKB-Unleashed-* > SHA256SUMS.txt
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
             --title "VKB Unleashed $GITHUB_REF_NAME" --prerelease \
-            --notes "Independent preview build. Download and extract the archive for your OS and CPU. These builds are unsigned and have no vendor endorsement. Read the hardware support notes and back up your settings before using a controller." \
+            --notes-file ../docs/PREVIEW.md \
             VKB-Unleashed-* SHA256SUMS.txt

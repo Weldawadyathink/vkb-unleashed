@@ -1,0 +1,54 @@
+name: Controller compatibility
+description: Report a hardware observation, connection problem or unexpected behavior
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This is a public issue.** Leave out hardware serials, account details, profile files, raw captures and macros. Please do not repeat a failing write, flash or reset just to reproduce it.
+  - type: input
+    id: hardware
+    attributes:
+      label: Controller and modules
+      description: Give the base, grip, handedness, adapter and modules where applicable. For a demo, give its name.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Firmware and USB product ID
+      description: Include only the firmware version and four-digit product ID if known.
+  - type: input
+    id: platform
+    attributes:
+      label: Operating system and app version
+      description: Include your desktop release and CPU type or your web browser and version.
+    validations:
+      required: true
+  - type: dropdown
+    id: workflow
+    attributes:
+      label: Which operation were you using?
+      options:
+        - Connection or device information
+        - Control map or button assignment
+        - Axis editing or calibration
+        - Profile import, read or write
+        - Module setup or lighting
+        - Macro editing or transfer
+        - Testing or T-Link
+        - Firmware or recovery
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: observed
+    attributes:
+      label: What happened?
+      description: Explain the steps, expected result and observed result. Include exact error text after removing identifiers.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Current controller state
+      description: For an interrupted transfer, mention the last completed step and whether the controller still appears in USB or bootloader mode.
