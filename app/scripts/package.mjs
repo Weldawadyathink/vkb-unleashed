@@ -1,0 +1,30 @@
+import { packager } from '@electron/packager';
+import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { execFileSync } from 'node:child_process';
+import path from 'node:path';
+
+const manifest = JSON.parse(await readFile('package.json', 'utf8'));
+const dir = path.resolve('build/stage');
+const platform = process.env.TARGET_PLATFORM || process.platform;
+const arch = process.env.TARGET_ARCH || process.arch;
+if (!['darwin', 'win32', 'linux'].includes(platform) || !['x64', 'arm64'].includes(arch)) throw new Error('Unsupported target');
+await rm(dir, { recursive: true, force: true });
+await mkdir(dir, { recursive: true });
+for (const asset of ['dist', 'electron', 'build/icon.png']) {
+  await cp(asset, path.join(dir, asset), { recursive: true });
+}
+const { name, productName, version, main, license } = manifest;
+await writeFile(path.join(dir, 'package.json'), JSON.stringify({ name, productName, version, main, license }));
+const [out] = await packager({
+  dir, platform, arch, out: 'release', overwrite: true, asar: true, prune: false,
+  appBundleId: 'io.github.weldawadyathink.vkbstudio',
+  electronVersion: manifest.devDependencies.electron, name: productName,
+  icon: path.resolve('build/icon'), executableName: 'VKB Studio', appVersion: version,
+  win32metadata: { ProductName: productName, FileDescription: 'VKB controller configuration and diagnostics' },
+});
+if (platform === 'darwin' && process.platform === 'darwin') {
+  const bundle = path.join(out, productName + '.app');
+  execFileSync('/usr/bin/codesign', ['--force', '--deep', '--sign', '-', bundle], { stdio: 'inherit' });
+  execFileSync('/usr/bin/codesign', ['--verify', '--strict', '--deep', bundle], { stdio: 'inherit' });
+}
+console.log('Built', out);

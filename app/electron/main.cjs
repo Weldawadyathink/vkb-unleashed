@@ -1,0 +1,127 @@
+'use strict';
+
+const { app, BrowserWindow, dialog, ipcMain, Menu, protocol, session, shell } = require('electron');
+const path = require('node:path');
+const { readFile } = require('node:fs/promises');
+const { execFile } = require('node:child_process');
+const { promisify } = require('node:util');
+const { HOME, VENDOR, LINKS, isStudio, assetPath, hidOptions, processNames, validRequest } = require('./policy.cjs');
+
+protocol.registerSchemesAsPrivileged([{ scheme: 'vkb', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
+app.setName('VKB Studio');
+
+const root = path.join(__dirname, '..', 'dist');
+const mime = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.svg': 'image/svg+xml',
+  '.woff2': 'font/woff2', '.png': 'image/png', '.webp': 'image/webp', '.txt': 'text/plain' };
+
+async function serve({ url, method }) {
+  const asset = assetPath(url);
+  if (!asset || method !== 'GET') return new Response(null, { status: 404 });
+  try {
+    return new Response(await readFile(path.join(root, asset)), {
+      headers: {
+        'Content-Type': mime[path.extname(asset)],
+        'X-Content-Type-Options': 'nosniff',
+        'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; connect-src 'self'",
+      },
+    });
+  } catch { return new Response(null, { status: 404 }); }
+}
+
+let mainWindow;
+function trusted(frame) {
+  return !!frame && !frame.isDestroyed() && frame === mainWindow?.webContents.mainFrame && isStudio(frame.url);
+}
+
+function configureDevices(ses) {
+  // Remember the selected product only in this window. The renderer verifies the physical UID after a reboot.
+  const granted = new Set();
+  ses.setPermissionCheckHandler((contents, permission, origin, details) =>
+    permission === 'hid' && contents === mainWindow?.webContents && isStudio(details.securityOrigin || origin));
+  ses.setPermissionRequestHandler((contents, permission, callback, details) => {
+    callback(permission === 'hid' && contents === mainWindow?.webContents && isStudio(details.requestingUrl));
+  });
+  ses.setDevicePermissionHandler(({ deviceType, device, origin }) =>
+    deviceType === 'hid' && isStudio(origin) && device.vendorId === VENDOR && granted.has(device.productId));
+  ses.on('hid-device-revoked', (_event, { device }) => granted.delete(device.productId));
+  ses.on('select-hid-device', async (event, details, callback) => {
+    event.preventDefault();
+    if (!trusted(details.frame)) return callback('');
+    const options = hidOptions(details.deviceList);
+    let id = '';
+    try {
+      if (!options.length) {
+        await dialog.showMessageBox(mainWindow, { type: 'info', message: 'No VKB devices found',
+          detail: 'Connect a controller directly over USB and try again. On Linux, check the hidraw permissions.' });
+      } else {
+        const { response } = await dialog.showMessageBox(mainWindow, {
+          type: 'question', title: app.name, message: 'Choose a VKB device',
+          detail: 'Allow access to this product for this session. You will review configuration changes before writing.',
+          buttons: [...options.map(o => o.label), 'Cancel'], cancelId: options.length, defaultId: options.length,
+        });
+        if (options[response] && trusted(details.frame)) {
+          granted.add(options[response].product);
+          id = options[response].id;
+        }
+      }
+    } finally { callback(id); }
+  });
+  app.on('window-all-closed', () => granted.clear());
+}
+
+// No renderer-controlled command or argument. Only names the user asked to match cross the bridge.
+let cached, refreshed = 0;
+async function running(event, names) {
+  if (!trusted(event.senderFrame) || !validRequest(names)) throw new Error('Invalid game request.');
+  if (!names.length) return [];
+  if (!cached || Date.now() - refreshed > 2500) {
+    const win = process.platform === 'win32', mac = process.platform === 'darwin';
+    const command = win ? path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tasklist.exe') : mac ? '/bin/ps' : '/usr/bin/ps';
+    const args = win ? ['/fo', 'csv', '/nh'] : mac ? ['-ax', '-o', 'comm='] : ['-e', '-o', 'exe='];
+    refreshed = Date.now();
+    cached = promisify(execFile)(command, args, { windowsHide: true, timeout: 3000, maxBuffer: 4 * 1024 * 1024 })
+      .then(({ stdout }) => processNames(stdout, process.platform))
+      .catch(() => { cached = null; throw new Error('Unable to check running games.'); });
+  }
+  const found = await cached;
+  return names.filter(name => found.has(name.toLowerCase()));
+}
+
+function createWindow() {
+  const win = new BrowserWindow({
+    width: 1440, height: 960, minWidth: 760, minHeight: 580, show: false, backgroundColor: '#0b1118',
+    title: app.name, autoHideMenuBar: true, icon: path.join(__dirname, '..', 'build', 'icon.png'),
+    webPreferences: { preload: path.join(__dirname, 'preload.cjs'), sandbox: true, contextIsolation: true,
+      nodeIntegration: false, webSecurity: true, webviewTag: false, devTools: !app.isPackaged },
+  });
+  mainWindow = win;
+  win.webContents.on('will-navigate', event => event.preventDefault());
+  win.webContents.on('will-attach-webview', event => event.preventDefault());
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (LINKS.has(url)) void shell.openExternal(url);
+    return { action: 'deny' };
+  });
+  win.webContents.on('will-prevent-unload', event => {
+    if (dialog.showMessageBoxSync(win, { type: 'warning', message: 'Close VKB Studio?',
+      detail: 'There are unsaved changes or a device operation in progress. Closing during a transfer can interrupt it.',
+      buttons: ['Keep open', 'Close anyway'], defaultId: 0, cancelId: 0 }) === 1) event.preventDefault();
+  });
+  win.once('ready-to-show', () => win.show());
+  win.on('closed', () => { mainWindow = undefined; });
+  void win.loadURL(HOME);
+}
+
+app.whenReady().then(() => {
+  protocol.handle('vkb', serve);
+  configureDevices(session.defaultSession);
+  ipcMain.handle('games:running', running);
+  Menu.setApplicationMenu(Menu.buildFromTemplate([
+    ...(process.platform === 'darwin' ? [{ role: 'appMenu' }] : []),
+    { role: 'fileMenu' }, { role: 'editMenu' },
+    { label: 'View', submenu: [{ role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { role: 'togglefullscreen' }] },
+    { role: 'windowMenu' },
+  ]));
+  createWindow();
+  app.on('activate', () => { if (!mainWindow) createWindow(); });
+});
+app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });

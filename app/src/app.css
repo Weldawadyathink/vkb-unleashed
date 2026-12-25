@@ -1,13 +1,12 @@
 /* VKB Config — same cockpit palette as the site. */
-@import url("https://fonts.googleapis.com/css2?family=Michroma&family=Sintony:wght@400;700&family=Share+Tech+Mono&display=swap");
 
 :root {
   --bg: #050403; --bg-2: #0d0a06; --bg-3: #171008; --line: #3a2408; --line-2: #6b3d08;
   --fg: #f3dcc0; --fg-dim: #c39a6b; --fg-faint: #8a6a45;
   --accent: #ff7100; --accent-hot: #ffae3b; --accent-2: #2fb4ff; --ok: #5ed16a; --warn: #ffc400; --bad: #ff3b30;
-  --mono: "Share Tech Mono", ui-monospace, Menlo, Consolas, monospace;
-  --sans: "Sintony", "Segoe UI", system-ui, sans-serif;
-  --caps: "Michroma", "Eurostile", "Segoe UI", sans-serif;
+  --mono: ui-monospace, Menlo, Consolas, monospace;
+  --sans: "Inter", "Segoe UI", system-ui, sans-serif;
+  --caps: "Space Grotesk", "Eurostile", "Segoe UI", sans-serif;
   --cut: 12px;
 }
 * { box-sizing: border-box; }

@@ -1,25 +1,37 @@
 {
-  "name": "vkb-config",
+  "name": "vkb-studio",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && node scripts/build-assets.mjs",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run src && node --test tests/*.test.mjs",
+    "desktop": "npm run build && electron .",
+    "package": "npm run build && node scripts/package.mjs",
+    "test:e2e": "playwright test",
+    "test:desktop": "node tests/desktop.mjs",
+    "archive": "node scripts/archive.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/inter": "^6.0.0",
+    "@fontsource-variable/space-grotesk": "^6.0.0",
     "idb": "^8.0.4",
+    "lucide-react": "^1.96.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },
   "devDependencies": {
+    "@electron/packager": "20.3.1",
+    "@playwright/test": "1.66.1",
+    "@resvg/resvg-js": "2.6.2",
     "@types/node": "^24",
     "@types/react": "^18.3.3",
     "@types/react-dom": "^18.3.0",
     "@types/w3c-web-hid": "^1.0.6",
     "@vitejs/plugin-react": "^6.4.0",
+    "electron": "45.8.2",
     "fake-indexeddb": "^6.2.9",
     "jpeg-js": "^0.4.4",
     "pngjs": "^7.0.0",
@@ -29,5 +41,8 @@
   },
   "engines": {
     "node": "^22.12.0 || ^24 || >=26"
-  }
+  },
+  "productName": "VKB Studio",
+  "license": "MIT",
+  "main": "electron/main.cjs"
 }
