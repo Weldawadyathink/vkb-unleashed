@@ -1,6 +1,7 @@
 interface Window {
   unleashed?: {
     platform: 'linux' | 'darwin' | 'win32';
+    usbStrings?: (product: number, mode: 'info' | 'labels') => Promise<{ version: number; values: Record<number, string> }>;
     linkActive?: (active: boolean) => Promise<void>;
     firmwareActive?: (active: boolean) => Promise<void>;
     running: (executableNames: string[]) => Promise<string[]>;

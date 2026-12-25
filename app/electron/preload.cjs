@@ -3,6 +3,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 let nextWatch = 0;
 contextBridge.exposeInMainWorld('unleashed', {
   platform: process.platform,
+  usbStrings: (product, mode) => ipcRenderer.invoke('device:strings', product, mode),
   linkActive: active => ipcRenderer.invoke('link:active', active),
   firmwareActive: active => ipcRenderer.invoke('firmware:active', active),
   running: names => ipcRenderer.invoke('games:running', names),

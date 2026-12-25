@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { tmpdir } from 'node:os';
+import { execFileSync } from 'node:child_process';
 
 const data = await mkdtemp(path.join(tmpdir(), 'vkb-unleashed-smoke-'));
 const binary = { linux: 'VKB Unleashed', darwin: 'VKB Unleashed.app/Contents/MacOS/VKB Unleashed', win32: 'VKB Unleashed.exe' };
@@ -25,6 +26,15 @@ try {
     blocked: await fetch('/electron/main.cjs').then(r => r.status),
   }));
   assert.deepEqual(details, { secure: true, url: 'vkb://unleashed/', hid: true, node: 'undefined', platform: process.platform, matches: [], blocked: 404 });
+  await assert.rejects(win.evaluate(() => window.unleashed.usbStrings(0x200, 'info')), /USB picker/);
+  if (executablePath) {
+    const resources = await instance.evaluate(() => process.resourcesPath);
+    const helper = path.join(resources, process.platform === 'win32' ? 'usb-info.exe' : 'usb-info');
+    assert.equal(execFileSync(helper, ['--check'], { encoding: 'ascii' }).trim(), '12 58005400');
+  }
+  await win.getByRole('button', { name: /Controller tester/ }).click();
+  await win.getByRole('button', { name: 'Choose USB device' }).waitFor({ timeout: 6000 });
+  await win.getByRole('button', { name: 'Home' }).click();
   const ownName = path.basename(await instance.evaluate(({ app }) => app.getPath('exe')));
   const matches = await win.evaluate(name => new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error('Game matcher did not respond')), 10000);

@@ -6,6 +6,7 @@ const { readFile } = require('node:fs/promises');
 const { execFile } = require('node:child_process');
 const { promisify } = require('node:util');
 const { HOME, VENDOR, LINKS, isUnleashed, assetPath, hidOptions, processNames, validRequest } = require('./policy.cjs');
+const { readStrings } = require('./usb-strings.cjs');
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'vkb', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
 app.setName('VKB Unleashed');
@@ -36,6 +37,8 @@ function trusted(frame) {
 function configureDevices(ses) {
   // Remember the selected product only in this window. The renderer verifies the physical UID after a reboot.
   const granted = new Set();
+  ipcMain.handle('device:strings', readStrings(app.isPackaged ? process.resourcesPath : path.resolve(__dirname, '../build'),
+    granted, trusted));
   ses.setPermissionCheckHandler((contents, permission, origin, details) =>
     permission === 'hid' && contents === mainWindow?.webContents && isUnleashed(details.securityOrigin || origin));
   ses.setPermissionRequestHandler((contents, permission, callback, details) => {

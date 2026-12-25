@@ -31,3 +31,28 @@ test('game matcher uses executable names and preserves spaces', () => {
     assert.equal(validRequest(invalid), false);
   }
 });
+
+import usb from '../electron/usb-strings.cjs';
+
+test('indexed strings require a VKB grant and a fixed request shape', async () => {
+  const allowed = new Set([0x200, 0x916, 0x5000]);
+  assert.deepEqual(usb.helperArguments(0x200, 'info', allowed), ['0200', 'info']);
+  assert.deepEqual(usb.helperArguments(0x200, 'labels', allowed), ['0200', 'labels']);
+  for (const pid of [0x916, 0x5000, 0x201, '0200', 0, -1, [], NaN, 1.3])
+    assert.equal(usb.helperArguments(pid, 'info', allowed), undefined);
+  for (const mode of ['-help', 'profile', [], null, 'info\n']) assert.equal(usb.helperArguments(0x200, mode, allowed), undefined);
+  await assert.rejects(usb.readStrings('/', allowed, () => false)({}, 0x200, 'info'), /picker/);
+  await assert.rejects(usb.readStrings('/', allowed, () => true)({}, 0x201, 'info'), /picker/);
+});
+
+test('native string records validate lengths, allowed indices and duplicate entries', () => {
+  const record = (n, label) => n + ' ' + Buffer.from(label, 'utf16le').toString('hex');
+  const h = 'version 220c\r\n';
+  assert.deepEqual(usb.strings(h + record(12, 'XT2') + '\r\n' + record(19, '#0103'), 'info'),
+    { version: 0x220c, values: { 12: 'XT2', 19: '#0103' } });
+  const labels = usb.strings(h + record(100, 'B#02 Закрылки\u202E\u0000\t'), 'labels');
+  assert.equal(labels.values[100], 'B#02 Закрылки');
+  for (const item of ['9 0f', '19 42005', '19 0', '19 -123', record(3, 'X'), record(100, 'X'),
+    record(8, 'X') + '\n' + record(8, 'Y')]) assert.throws(() => usb.strings(h + item, 'info'));
+  assert.throws(() => usb.strings(h + record(12, 'X'), 'labels'));
+});

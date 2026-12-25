@@ -4,7 +4,7 @@ One React and TypeScript app runs in a browser and in a sandboxed Electron windo
 
 ## Commands
 
-Run from this directory using Node.js 24. Install dependencies with `npm ci`.
+Run from this directory using Node.js 24. Install dependencies with `npm ci`. Building the desktop USB helper also requires C++17, using the Visual Studio C++ tools on Windows, Xcode command line tools on macOS or a C++ compiler and Linux headers on Linux. The web build has no native compilation step.
 
 | Command | Result |
 | --- | --- |
@@ -15,6 +15,7 @@ Run from this directory using Node.js 24. Install dependencies with `npm ci`.
 | `npm run preview` | Local preview of the most recent build |
 | `npx playwright install chromium` | Browser for the UI tests |
 | `npm run test:e2e` | Playwright tests against the built renderer |
+| `npm run native` | Build and self-test the read-only USB string reader |
 | `npm run desktop` | Build and launch Electron |
 | `npm run package` | Locally packaged Electron app in `release/` |
 | `npm run test:desktop` | Launch and exercise Electron after building |
@@ -32,12 +33,19 @@ SUBSYSTEM=="hidraw", ATTRS{idVendor}=="231d", TAG+="uaccess"
 
 Run `sudo udevadm control --reload-rules`, then reconnect the controller. Run the application as a normal user.
 
+The optional indexed USB strings on Linux need separate access to the USB device node. For this feature only, add the following second rule, reload and reconnect as above. This grants your active local session access to the raw USB device. The configuration and testing paths use the hidraw rule independently.
+
+```udev
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="231d", TAG+="uaccess"
+```
+
 ## Code map
 
 - [core](src/core/) contains the transport protocol, binary codecs, local profile library, schema, wiring and simulator. It has no React dependencies.
 - [session.ts](src/session.ts) owns USB transactions, checks the controller identity, creates backups and verifies writes after restart. The device must still match the last read immediately before a write.
 - [App.tsx](src/App.tsx) manages immutable drafts and undo history. [ui](src/ui/) contains the editors, input display and confirmation dialogs.
 - [electron](electron/) serves bundled assets under the secure `vkb://unleashed/` origin. The renderer has no Node access. A narrow preload bridge exposes native capabilities.
+- [native/usb-info.cpp](native/usb-info.cpp) reads a fixed set of USB capability strings on desktop. The helper refuses ambiguous matches and accepts only a VKB product ID and a fixed operation.
 - [dev](dev/) contains the upstream tools used to trace the Gladiator control diagrams and locate their callouts from VKB’s fill-in charts. Only the resulting vector data is bundled.
 
 ## Exercise a change

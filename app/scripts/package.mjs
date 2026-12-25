@@ -2,6 +2,7 @@ import { packager } from '@electron/packager';
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
+import { buildHelper } from './native.mjs';
 
 const manifest = JSON.parse(await readFile('package.json', 'utf8'));
 const dir = path.resolve('build/stage');
@@ -14,9 +15,10 @@ for (const asset of ['dist', 'electron', 'build/icon.png']) {
   await cp(asset, path.join(dir, asset), { recursive: true });
 }
 const { name, productName, version, main, license, author, description } = manifest;
+const helper = await buildHelper(platform, arch);
 await writeFile(path.join(dir, 'package.json'), JSON.stringify({ name, productName, version, main, license, author, description }));
 const [out] = await packager({
-  dir, platform, arch, out: 'release', overwrite: true, asar: true, prune: false,
+  dir, platform, arch, out: 'release', overwrite: true, asar: true, prune: false, extraResource: [helper],
   appBundleId: 'io.github.weldawadyathink.vkbunleashed',
   electronVersion: manifest.devDependencies.electron, name: productName,
   icon: path.resolve('build/icon'), executableName: 'VKB Unleashed', appVersion: version,
