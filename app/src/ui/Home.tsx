@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowRight, BookOpen, Cable, ChevronRight, CircleHelp, Download, FileText, FolderOpen, Gamepad2, Monitor, Play, Usb } from 'lucide-react';
+import { Activity, ArrowRight, Cable, ChevronRight, CircleHelp, Download, FileText, FolderOpen, Gamepad2, Monitor, Play, Usb } from 'lucide-react';
 import { browserFit, webHidAvailable } from '../core/webhid';
 import { grantedSticks } from '../session';
 import { artSize, spot, StickArt } from './StickArt';
@@ -57,13 +57,14 @@ export interface HomeProps {
   file: (name: string, block: Uint8Array) => void;
   library: () => void;
   help: () => void;
+  tester: () => void;
   recovery: () => void;
   error: string;
   setError: (message: string) => void;
   busy: string;
 }
 
-export function Home({ connect, demo, file, library, help, recovery, busy, error, setError }: HomeProps) {
+export function Home({ connect, demo, file, library, help, recovery, tester, busy, error, setError }: HomeProps) {
   const [devices, setDevices] = useState<HIDDevice[]>([]);
   const supported = webHidAvailable();
   useEffect(() => {
@@ -117,12 +118,13 @@ export function Home({ connect, demo, file, library, help, recovery, busy, error
         <button className="tool-action" onClick={library} disabled={!!busy}>
           <FolderOpen/><span><b>Profile library</b><small>Saved setups and backups</small></span><ChevronRight/>
         </button>
-        <button className="tool-action" onClick={help}>
-          <BookOpen/><span><b>Getting started</b><small>USB setup and device support</small></span><ChevronRight/>
+        <button className="tool-action" disabled={!!busy} onClick={tester}>
+          <Activity/><span><b>Controller tester</b><small>Game inputs and USB reports</small></span><ChevronRight/>
         </button>
       </div>
     </main>
     <footer><span>Independent software for VKB devices</span>
+      <button className="link" onClick={help}>Getting started</button>
       <button className="link" disabled={!!busy} onClick={recovery}>Firmware recovery</button>
       <a href={REPO} target="_blank" rel="noreferrer">Source code</a>
       <a href={REPO + '/tree/master/docs'} target="_blank" rel="noreferrer"><FileText size={14}/>Protocol notes</a>

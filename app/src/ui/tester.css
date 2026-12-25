@@ -1,0 +1,43 @@
+.input-lab main { width: var(--container); margin: 32px auto 56px; }
+.input-lab main > .spread { margin-bottom: 24px; overflow-wrap: anywhere; }
+.input-lab h1 { font-size: clamp(23px, 3.3vw, 36px); margin-bottom: 6px; letter-spacing: -.04em; }
+.input-lab h2 { display: flex; align-items: center; gap: 9px; }
+.input-lab h2 .lucide { width: 22px; color: var(--accent); }
+.input-lab .settings-grid .panel { height: 100%; }
+.input-lab main > .dim, .input-lab .settings-grid .btn { margin-top: 20px; }
+.input-lab .panel > .dim, .input-lab main > .dim { font-size: 14px; line-height: 1.6; }
+.input-lab .notice { margin-block: 16px; }
+.tester-choice { margin-top: 12px; display: flex; align-items: center; width: 100%; border-radius: 8px; text-align: left;
+  background: var(--bg-3); padding: 13px 14px; gap: 12px; border: 1px solid var(--line-2); }
+.tester-choice:hover { border-color: var(--accent); }
+.tester-choice span { font-weight: 550; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.tester-choice small { display: block; margin-top: 4px; font-weight: 400; }
+.tester-choice .lucide { width: 16px; color: var(--accent); }
+.tester-empty { margin: 20px 0; color: var(--fg-faint); font-size: 14px; }
+.lab-run > .spread { margin: 22px 0; }
+.lab-run > .panel { padding-block: 15px; }
+.lab-run > .panel > small { display: block; margin-top: 8px; font-size: 12px; }
+.lab-run .connection { font-size: 13px; }
+.lab-run .history-plot { margin-top: 0; }
+.lab-run .history-plot svg { height: 195px; }
+.lab-run .plot-key { margin: 12px 0; font-size: 13px; }
+.lab-run .travel-stats, .lab-run .table-scroll, .lab-run .axis-bars { margin-top: 16px; }
+.lab-run .signal { grid-template-columns: minmax(74px, 15%) 1fr minmax(70px, max-content) 60px; }
+.lab-run .signal code { font-size: 12px; }
+.lab-run .seg + .row { color: var(--fg-faint); }
+.lab-run .axis-bars { gap: 8px; }
+@media (min-width: 1180px) {
+  .test-controls.two-panes { display: grid; grid-template-columns: 1fr 1.18fr; gap: 16px; align-items: start; }
+  .test-controls.two-panes .panel + .panel { margin-top: 0; }
+  .test-controls.two-panes .tester button { min-height: 31px; }
+  .test-controls.two-panes .tester { gap: 4px; }
+}
+@media (max-width: 740px) {
+  .input-lab main { margin-top: 20px; }
+  .input-lab main > .spread { margin-bottom: 18px; }
+  .lab-run > .spread { margin-block: 16px; }
+  .lab-run .signal { grid-template-columns: minmax(60px, 21%) 1fr minmax(50px, max-content) 46px; }
+  .lab-run .signal code { font-size: 11px; }
+  .lab-run .panel .btn { font-size: 12px; padding: 7px 10px; }
+  .lab-run .panel .row { gap: 6px; }
+}

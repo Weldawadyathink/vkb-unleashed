@@ -3,7 +3,7 @@ import { checkLinkFrame, LINK_ID } from './link';
 import { FRAME, REPORT_ID, Transport } from './protocol';
 
 export const VKB_VENDOR_ID = 0x231d;
-export const webHidAvailable = () => typeof navigator !== 'undefined' && 'hid' in navigator;
+export const webHidAvailable = () => typeof navigator !== 'undefined' && !!navigator.hid;
 export const BOOT_PIDS = [0x0912, 0x0913, 0x0915, 0x0916];
 
 export function hasReport(collections: HIDCollectionInfo[], reportId: number): boolean {

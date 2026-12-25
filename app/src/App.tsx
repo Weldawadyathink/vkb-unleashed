@@ -20,6 +20,7 @@ import { throttleFamily } from './core/detents';
 import { useMacroDraft } from './ui/useMacroDraft';
 
 const Detents = lazy(() => import('./ui/Detents').then(m => ({ default: m.Detents })));
+const TesterHome = lazy(() => import('./ui/Tester').then(m => ({ default: m.TesterHome })));
 const Firmware = lazy(() => import('./ui/Firmware').then(m => ({ default: m.Firmware })));
 const Recovery = lazy(() => import('./ui/Firmware').then(m => ({ default: m.FirmwareRecovery })));
 const TLink = lazy(() => import('./ui/TLink').then(m => ({ default: m.TLink })));
@@ -96,7 +97,7 @@ function Help({ close }: { close: () => void }) {
 
 export function App() {
   const [session, setSession] = useState<Session | null>(null);
-  const [modal, show] = useState<'library' | 'help' | 'recovery' | null>(null);
+  const [modal, show] = useState<'library' | 'help' | 'recovery' | 'tester' | null>(null);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const starting = useRef(false);
@@ -130,8 +131,12 @@ export function App() {
   }, [session, modal]);
 
   if (session) return <Workspace initial={session} leave={() => setSession(null)}/>;
+  if (modal === 'tester') return <ToolBoundary><Suspense fallback={<p role="status">Opening controller tester…</p>}>
+    <TesterHome close={() => show(null)}/>
+  </Suspense></ToolBoundary>;
   return <>
     <Home connect={device => start(() => connectDevice(device), 'Reading device…')} demo={demo} file={file}
+      tester={() => { show('tester'); window.scrollTo(0, 0); }}
       library={() => show('library')} recovery={() => show('recovery')} help={() => show('help')} busy={busy} error={error} setError={setError}/>
     {modal === 'library' && <Library onClose={() => show(null)} load={file}/>}
     {modal === 'recovery' && <ToolBoundary><Suspense fallback={<p role="status">Opening recovery…</p>}>

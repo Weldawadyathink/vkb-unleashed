@@ -16,6 +16,12 @@ const boot = new VirtualLoader(stick.token);
 let connected: Device[] = [], next: Device | undefined;
 let cancelled = false;
 const report = (reportId: number, reportCount: number) => ({ reportId, items: [{ reportSize: 8, reportCount }] });
+const inputs = [{ reportId: 1, items: [
+  { reportSize: 16, reportCount: 8, usages: Array.from({ length: 8 }, (_, i) => 0x10030 + i), logicalMinimum: 0, logicalMaximum: 4095 },
+  { reportSize: 1, reportCount: 128, isRange: true, usageMinimum: 0x90001, usageMaximum: 0x90080 },
+  { reportSize: 16, reportCount: 4, usages: [0x10039], logicalMinimum: 0, logicalMaximum: 7, hasNull: true },
+  { reportSize: 8, reportCount: 23, isConstant: true },
+] }];
 const view = (data: Uint8Array) => new DataView(data.buffer, data.byteOffset, data.byteLength);
 
 class Device extends EventTarget {
@@ -30,7 +36,7 @@ class Device extends EventTarget {
     super(); this.peer = peer; this.productId = pid; this.productName = name;
     const app = peer instanceof MockStick;
     this.collections = [{ usagePage: 1, usage: 4, featureReports: [report(0x59, app ? FRAME : 272)],
-      inputReports: app ? [report(1, 63)] : [], outputReports: app ? [report(88, 63)] : [] }];
+      inputReports: app ? inputs : [], outputReports: app ? [report(88, 63)] : [] }];
   }
   async open() {
     if (!connected.includes(this)) throw new Error('Not connected.');
@@ -90,6 +96,7 @@ Object.defineProperty(navigator, 'hid', { configurable: true, value: Object.assi
 Object.assign(window, { usbTest: {
   disconnect: () => disconnect(normal), reconnect: () => connect(normal),
   other: () => { connect(second); next = second; },
+  trigger: (state: boolean) => { if (state) stick.held.add(10); else stick.held.delete(10); stick.report(); },
   press: (state: boolean) => { if (state) source.held.add(10); else source.held.delete(10); source.report(); },
   cancel: () => { cancelled = true; },
   lostSource: () => disconnect(second),
