@@ -2,10 +2,10 @@ import 'fake-indexeddb/auto';
 import { describe, it, expect } from 'vitest';
 import { connectDemo } from '../session';
 import { withFixedCrc } from './block';
-import { matcher, forGame, validateRules, needsReview, type GameRule, WRITE_INTERVAL } from './games';
+import { matcher, forGame, validateRules, needsReview, type LibraryRule, WRITE_INTERVAL } from './games';
 import { loadRules, saveProfile, storeRules, updateProfile } from './library';
 
-const rule = (game: string, profile = 'p1'): GameRule => ({ game, enabled: true, automatic: false, profile, version: 100 });
+const rule = (game: string, profile = 'p1'): LibraryRule => ({ game, enabled: true, automatic: false, profile, version: 100 });
 const one = rule('DCS.exe'), two = rule('X-Plane'), exit = rule('');
 
 describe('game switching', () => {

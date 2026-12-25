@@ -4,14 +4,14 @@ import { foreignSigns } from './identity';
 import type { Profile } from './library';
 import type { Session } from '../session';
 
-export type GameRule = {
+type RuleBase = {
   /** Empty matches the transition back to no recognized game running. */
   game: string;
-  profile: string;
-  version: number;
-  automatic: boolean;
   enabled: boolean;
 };
+export type LibraryRule = RuleBase & { slot?: undefined; profile: string; version: number; automatic: boolean };
+export type SlotRule = RuleBase & { slot: number; fingerprint: string; automatic: true };
+export type GameRule = LibraryRule | SlotRule;
 
 export const MAX_RULES = 64;
 export const WRITE_INTERVAL = 120000;
@@ -22,9 +22,15 @@ export function validateRules(rules: GameRule[]) {
   for (const r of rules) {
     if (!r || typeof r.game !== 'string' || r.game.length > 128 || r.game !== r.game.trim() ||
       /[\\/:\x00-\x1f]/.test(r.game) || ['.', '..'].includes(r.game) ||
-      !r.profile || typeof r.profile !== 'string' || !Number.isSafeInteger(r.version) ||
       typeof r.automatic !== 'boolean' || typeof r.enabled !== 'boolean')
       throw new Error('Use the executable name only, without a path or arguments.');
+    if (r.slot === undefined) {
+      if (!r.profile || typeof r.profile !== 'string' || !Number.isSafeInteger(r.version) || 'fingerprint' in r)
+        throw new Error('Missing or invalid library profile.');
+    } else if (!Number.isInteger(r.slot) || r.slot < 0 || r.slot > 7 || !r.automatic ||
+               typeof r.fingerprint !== 'string' || !/^[a-f0-9]{64}$/i.test(r.fingerprint) || 'profile' in r || 'version' in r) {
+      throw new Error('Invalid onboard slot rule.');
+    }
     if (names.has(r.game.toLowerCase())) throw new Error('A rule already exists for this game or exit action.');
     names.add(r.game.toLowerCase());
   }
@@ -49,7 +55,7 @@ export function matcher(rules: GameRule[]) {
 }
 
 export function forGame(session: Session, profile: Profile, rule: GameRule) {
-  if (!session.unit || profile.kind !== 'profile' || profile.id !== rule.profile || profile.updated !== rule.version)
+  if (rule.slot !== undefined || !session.unit || profile.kind !== 'profile' || profile.id !== rule.profile || profile.updated !== rule.version)
     throw new Error('This profile changed. Recreate the rule to review the new version.');
   const block = loadBlockFile(profile.file);
   const refusal = writeRefusal(session.original, block);
@@ -58,11 +64,15 @@ export function forGame(session: Session, profile: Profile, rule: GameRule) {
   if (rule.automatic) {
     if (!profile.verified || profile.unit !== session.unit || session.productId !== profile.productId)
       throw new Error('Automatic writes require a profile saved from this controller after verification.');
-    if (foreignSigns(session.original, next).length || changesByArea(session.original, next).some(r =>
-      [0x00a, 0x31c, 0x330, 0x5e0, 0x732, 0xdb2].includes(r.start)))
+    if (unsafeAutomatic(session.original, next))
       throw new Error('Device, interface or unknown settings differ. Use a review rule for this profile.');
   }
   return next;
+}
+
+export function unsafeAutomatic(current: Uint8Array, next: Uint8Array) {
+  return !!foreignSigns(current, next).length || changesByArea(current, next).some(r =>
+    [0x00a, 0x31c, 0x330, 0x5e0, 0x732, 0xdb2].includes(r.start));
 }
 
 export type SwitchGuard = { busy: boolean; changed: boolean; disconnected: boolean; checked: boolean; lastAttempt: number };

@@ -7,7 +7,7 @@ Choose [the correct USB format](FORMATS.md) for older controllers. The library s
 - **Save** keeps a named profile in this browser or desktop app. **Export .cfg** saves a portable file. The library lives in local site data and can be cleared. Keep your own copy of the original before making changes.
 - Open **Profile library** to compare a profile, backup or file with your current draft. **Keep calibration** retains the local sensor calibration, controller address, serial and interface visibility. **Select sections** lets you copy a subset. **Entire profile** includes module and calibration settings.
 - Loading settings updates the draft. Review the changes before writing. On a device write, VKB Unleashed checks the same physical unit, verifies the last configuration, saves a recovery file locally and compares the settings after restart. Firmware, controller type and interface checks still apply to imported files.
-- The library retains up to 20 recent automatic configuration backups per unit. Desktop game rules only use the desktop library. [Macro banks](MACROS.md) are separate files and have their own read, save and write actions.
+- The library retains up to 20 recent automatic configuration backups per unit. [Desktop game rules](../app/README.md#desktop-game-profiles) can use the desktop library or switch between onboard slots. [Macro banks](MACROS.md) are separate files and have their own read, save and write actions.
 
 ## Read optional USB strings
 
@@ -31,6 +31,8 @@ Use **Diagnostics → Read device info**. On an XT2 controller with an inventory
 
 - **On the fly** requests a live switch.
 - **Set active** may change the startup profile. The firmware may restart. The app cannot prove persistence without a restart.
+
+On desktop, **Game profiles** can request an on-the-fly switch when a game starts or closes. The app reads and fingerprints the reviewed slots, then verifies them before each session. It disables automatic activation for changes to the controller’s interfaces, modules, calibration or unrecognized settings. A restart or new inventory invalidates the session’s checks.
 
 Both options use a short command. Neither uploads a configuration. The app checks the controller identity and listens for a fresh joystick report with the requested slot. If a command fails, use **Check active slot** and move a control if needed. Return to slot 0 before changing stored settings. An active alternate does not replace the editor’s draft.
 

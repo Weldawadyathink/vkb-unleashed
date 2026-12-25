@@ -81,6 +81,26 @@ try {
   });
   assert.equal(pdf.header, '%PDF-');
   assert.ok(pdf.length > 10000);
+
+  // Use a process we know is running on every platform to exercise the real desktop watcher.
+  const button = name => win.getByRole('button', { name, exact: true });
+  await button('Game profiles').click();
+  await button('Read onboard profiles').click();
+  await win.getByText('2 stored profiles').waitFor({ timeout: 6000 });
+  await button('Add rule').click();
+  await win.getByLabel('Executable name').fill(ownName);
+  await win.locator('dialog select').selectOption('slot:2');
+  await button('Verify slot 2').click();
+  await button('Save rule').click();
+  await button('Start watching').click();
+  await button('Enable for this session').click();
+  await win.getByText(ownName + ' · Slot 2 is active.', { exact: true }).waitFor({ timeout: 19000 });
+  await button('Stop watching').click();
+  await button('Open Diagnostics').click();
+  await button('Switch to slot 0').click();
+  await win.getByLabel(/I have checked this profile/).check();
+  await button('Activate slot 0').click();
+  await win.getByText('Active slot 0', { exact: true }).waitFor({ timeout: 6000 });
   await win.getByRole('button', { name: 'Close workspace' }).click();
   await win.getByRole('button', { name: 'Choose a demo controller' }).click();
   await win.getByRole('button', { name: /^STECS Standard/ }).click();
