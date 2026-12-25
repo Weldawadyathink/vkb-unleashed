@@ -119,11 +119,16 @@ export async function grantedSticks(): Promise<HIDDevice[]> {
 }
 
 /** Ask the user to pick a stick. Must be called from a click. Null if they dismissed the chooser. */
-export async function requestStick(current?: Transport): Promise<WebHidTransport | null> {
+export async function pickController() {
   if (!webHidAvailable()) throw new Error('WebHID is unavailable. Use the desktop app or a secure desktop Chromium page.');
   const devices = await navigator.hid.requestDevice({ filters: [{ vendorId: VKB_VENDOR_ID }] });
   if (!devices.length) return null;
-  const picked = devices.find(isController) ?? devices[0];
+  return devices.find(isController) ?? devices[0];
+}
+
+export async function requestStick(current?: Transport): Promise<WebHidTransport | null> {
+  const picked = await pickController();
+  if (!picked) return null;
   // A new wrapper around a still-open device would close the very same HID handle
   // when checkStick retires its old transport.
   if (current instanceof WebHidTransport && current.device === picked && current.connected) return current;

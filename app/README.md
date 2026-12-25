@@ -43,7 +43,7 @@ SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="231d", TAG+="uacc
 
 - [core](src/core/) contains the transport protocol, binary codecs, local profile library, schema, wiring and simulator. It has no React dependencies.
 - [session.ts](src/session.ts) owns USB transactions, checks the controller identity, creates backups and verifies writes after restart. The device must still match the last read immediately before a write.
-- [App.tsx](src/App.tsx) manages immutable drafts and undo history. [ui](src/ui/) contains the editors, input display and confirmation dialogs.
+- [App.tsx](src/App.tsx) opens the start screen and loads the [workspace](src/Workspace.tsx) on demand. The workspace owns immutable drafts and undo history. [ui](src/ui/) contains the editors, input display and confirmation dialogs.
 - [electron](electron/) serves bundled assets under the secure `vkb://unleashed/` origin. The renderer has no Node access. A narrow preload bridge exposes native capabilities.
 - [native/usb-info.cpp](native/usb-info.cpp) reads a fixed set of USB capability strings on desktop. The helper refuses ambiguous matches and accepts only a VKB product ID and a fixed operation.
 - [dev](dev/) contains the upstream tools used to trace the Gladiator control diagrams and locate their callouts from VKB’s fill-in charts. Only the resulting vector data is bundled.

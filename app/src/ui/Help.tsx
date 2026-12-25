@@ -1,0 +1,23 @@
+import { Modal, REPO } from './shared';
+
+export function Help({ close }: { close: () => void }) {
+  return <Modal title="Getting started" onClose={close} wide>
+    <h3>Connect a controller</h3>
+    <p>Plug it directly into USB. Close other configuration utilities, then select <b>Connect controller</b> and choose your device. On the web, use Chrome or Edge on a desktop computer over HTTPS or localhost.</p>
+    <p>VKB Unleashed reads the device first. Edits stay local until you review and write them. After a restart you may need to choose the same unit again.</p>
+    <h3>Hardware coverage</h3>
+    <p>Configuration uses the 4,096-byte NJoy32 XT2 format. The original project tested Gladiator EVO R and Omni L on firmware 2.20.C. Other XT2 devices can use the tables when their configuration passes the checks. Experimental settings require confirmation on real hardware.</p>
+    <h3>Linux USB access</h3>
+    <p>On a desktop with systemd-logind, add this line to <code>/etc/udev/rules.d/70-vkb.rules</code> with administrator access. Reload the rules, then reconnect the device.</p>
+    <pre>SUBSYSTEM=="hidraw", ATTRS{'{idVendor}'}=="231d", TAG+="uaccess"</pre>
+    <p>For optional USB labels and slot information, the separate rule below grants the active local user raw access to VKB USB devices.</p>
+    <pre>SUBSYSTEM=="usb", ENV{'{DEVTYPE}'}=="usb_device", ATTR{'{idVendor}'}=="231d", TAG+="uaccess"</pre>
+    <pre>sudo udevadm control --reload-rules</pre>
+    <h3>Profiles and backups</h3>
+    <p>Keep a .cfg copy of the original settings. The library, including automatic recovery copies, stays on this computer. Your browser and the desktop app have separate libraries.</p>
+    <div className="row">
+      <a className="btn" href="https://weldawadyathink.github.io/vkb-unleashed/guide/guide.html" rel="noreferrer" target="_blank">Pilot’s guide</a>
+      <a className="btn" href={REPO + '/issues'} rel="noreferrer" target="_blank">Report an issue</a>
+    </div>
+  </Modal>;
+}

@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Activity, ArrowRight, Cable, ChevronRight, CircleHelp, Download, FileText, FolderOpen, Gamepad2, Monitor, Play, Usb } from 'lucide-react';
-import { browserFit, webHidAvailable } from '../core/webhid';
-import { grantedSticks } from '../session';
+import { browserFit, grantedSticks, webHidAvailable } from '../core/webhid';
 import { artSize, spot, StickArt } from './StickArt';
 import { hexId, Notice, ProfileFile, range, REPO } from './shared';
 
