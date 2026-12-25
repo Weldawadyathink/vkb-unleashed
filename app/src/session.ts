@@ -1,4 +1,4 @@
-import { blockCrcOk, cfgEncrypt, DiffRun, diffBlocks, loadBlockFile, looksLikeBlock, withFixedCrc, writeRefusal } from './core/block';
+import { blockCrcOk, cfgEncrypt, DiffRun, diffBlocks, loadBlockFile, looksLikeBlock, withFixedCrc, transferRefusal } from './core/block';
 import { fromHex, hex } from './core/bytes';
 import { saveBackup } from './core/library';
 import { MockStick } from './core/mock';
@@ -110,7 +110,7 @@ export async function backUp(session: Session, reason: string) {
 
 export async function applyToStick(session: Session, next: Uint8Array, progress: Progress, repick?: Repick,
   reason: 'manual' | 'game' = 'manual'): Promise<Uint8Array> {
-  const refusal = writeRefusal(session.original, next);
+  const refusal = transferRefusal(session.original, next);
   if (refusal) throw new Error(refusal);
   const wanted = withFixedCrc(next);
   if (sameConfig(wanted, session.original)) throw new Error('No changes to write.');

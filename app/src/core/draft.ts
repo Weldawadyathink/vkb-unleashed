@@ -42,8 +42,11 @@ export type ImportMode = 'full' | 'preserve' | Part[];
 /** Preserve the measured gains, bias, sensor geometry, scale, calibration flags and per-axis auto options. */
 function keepCalibration(from: Uint8Array, to: Uint8Array) {
   const copy = (offset: number, mask: number) => { to[offset] = (from[offset] & mask) | (to[offset] & ~mask); };
-  copy(0xb, 1);
+  copy(0xb, 3);
   copy(0xc, 0xff);
+  // System address and user-defined serial stay with the receiving controller.
+  // Explicit full restore is still available for a backup of that device.
+  to.set(from.subarray(0x32c, 0x330), 0x32c);
   for (let i = 0; i < 16; i++) {
     const at = physicalAxisBase(i);
     copy(at, 3);

@@ -286,6 +286,14 @@ export function referencedLines(b: Uint8Array) {
     const module = 0x330 + i * 16;
     if (b[module + 2] & 31) mark(8 * ((b[module + 4] & 15 || 16) - 1) + 1, 8 * getBits(b, module + 4, 4, 5));
   }
+  for (let i = 0; i < 4; i++) {
+    const at = i < 2 ? 0x34 + 4 * i : 0x600 + 4 * (i - 2);
+    const mode = (b[at + 1] >> 6) | ((b[at + 2] & 32) >> 3);
+    if (mode === 1 || mode === 2) mark((b[at + 3] & 127) + 1, [4, 4, 8, 6][b[at] & 7] ?? 8);
+  }
+  if (b[0x321] & 128) mark(1 + (b[0x31d] >> 1), 4);
+  if (b[0x328] & 1) mark(1 + (b[0x328] >> 1), 3);
+  for (let i = 0; i < 16; i++) if (getBits(b, 0x20, i, 1)) mark(1 + 8 * i, 8);
   for (let i = 0; i < 30; i++) {
     const at = 0x4f0 + 8 * i;
     if (!getBits(b, at + 5, 6, 5)) continue;

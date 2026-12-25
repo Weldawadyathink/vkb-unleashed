@@ -17,6 +17,7 @@ import { WebHidTransport } from './core/webhid';
 import { GameProfiles, useGames } from './ui/Games';
 import { Crosshair, Stethoscope } from 'lucide-react';
 
+const Device = lazy(() => import('./ui/Device').then(m => ({ default: m.Device })));
 const Chart = lazy(() => import('./ui/Chart').then(m => ({ default: m.Chart })));
 const Buttons = lazy(() => import('./ui/Buttons').then(m => ({ default: m.Buttons })));
 const Axes = lazy(() => import('./ui/Axes').then(m => ({ default: m.Axes })));
@@ -322,7 +323,7 @@ function PageView({ page, ed, session, actions, changed }: {
     case 'axes': return <Axes ed={ed}/>;
     case 'buttons': return <Buttons ed={ed} live={live}/>;
     case 'leds': return <Leds ed={ed}/>;
-    case 'device': return <Overview ed={ed} session={session}/>;
+    case 'device': return <Device ed={ed} session={session}/>;
     case 'live': return <Live ed={ed} session={session}/>;
     case 'calibrate': return <Calibration session={session} actions={actions} changed={changed}/>;
     case 'diagnostics': return <Diagnostics session={session} actions={actions}/>;

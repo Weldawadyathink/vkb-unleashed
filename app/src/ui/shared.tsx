@@ -92,3 +92,9 @@ export function SelectField({ label, value, set, choices, disabled, start = 0 }:
     {choices.map((name, i) => <option key={i} value={i + start}>{name}</option>)}
   </select></label>;
 }
+
+export function Issues({ list }: { list: string[] }) {
+  return list.length ? <Notice kind="warn">{list.slice(0, 5).map(issue => <p key={issue}>{issue}</p>)}
+    {list.length > 5 && <details><summary>{list.length - 5} more warnings</summary>
+      {list.slice(5).map(issue => <p key={issue}>{issue}</p>)}</details>}</Notice> : null;
+}

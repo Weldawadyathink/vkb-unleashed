@@ -150,9 +150,10 @@ function PhysicalPanel({ ed, n, select, owner, on }: { ed: Editor; n: number; se
 function OutputPanel({ ed, n, on }: { ed: Editor; n: number; on?: boolean }) {
   const [copy, setCopy] = useState(false), [from, choose] = useState(n > 0 ? n : 2);
   const b = ed.block, at = logicalEntry(n), kind = outputOf(b, n);
-  const needs = kind === 'key' && !(b[0xb] & 4) ? 'virtual keyboard' :
+  const needs = kind === 'key' && (b[0xb] & 12) !== 12 ? 'virtual keyboard and logical mapping' :
     kind === 'mouse' && !(b[0x2a] & 3) ? 'mouse' :
-    ['media', 'app', 'audio', 'system'].includes(kind) && !(b[0x17] & 2) ? 'multimedia interface' : '';
+    kind === 'system' && !(b[0x17] & 1) ? 'system controls' :
+    ['media', 'app', 'audio'].includes(kind) && !(b[0x17] & 2) ? 'multimedia interface' : '';
   return <section className="panel">
     <h3>Logical output <span className={'pill ' + (on ? 'ok' : '')}>{on ? 'Active' : 'Output'}</span></h3>
     <select className="full" value={kind} aria-label="Logical output" onChange={e => {
@@ -165,7 +166,7 @@ function OutputPanel({ ed, n, on }: { ed: Editor; n: number; on?: boolean }) {
     <div className="output-summary"><CornerDownRight size={17}/>{outputName(b, n)}</div>
     {kind === 'key' && <KeyboardCapture apply={(key, mods) => ed.edit(d => keyboardShortcut(d, n, key, mods), 'static')}/>}
     <Settings ed={ed} fields={fieldsForOutput(b, n)}/>
-    {needs && <Notice>Enable the {needs} in <button className="link" onClick={() => ed.go('device')}>Device settings</button> for this assignment.</Notice>}
+    {needs && <Notice>Enable the {needs} in <button className="link" onClick={() => ed.go('device', kind === 'mouse' ? 3 : 0)}>Device settings</button> for this assignment.</Notice>}
     {kind === 'system' && <Notice kind="warn">System controls can suspend, shut down or restart your computer. Check the chosen command before writing.</Notice>}
     {kind === 'auto' && <p className="dim">This line sends joystick button {n + 1} when activated.</p>}
     {kind === 'button' && n === 127 && <p className="dim">Use Auto to send button 128. Explicit numbers stop at 127.</p>}

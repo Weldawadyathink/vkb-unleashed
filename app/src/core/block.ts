@@ -94,3 +94,12 @@ export function writeRefusal(current: Uint8Array, next: Uint8Array): string | nu
     return `This configuration is for firmware ${firmwareText(next)}; the stick runs ${firmwareText(current)}.`;
   return null;
 }
+
+/** Merging a file is safe; actually disabling the interface we need to verify a write isn't. */
+export function transferRefusal(current: Uint8Array, next: Uint8Array) {
+  const reason = writeRefusal(current, next);
+  if (reason) return reason;
+  if ((next[0xb] & 2) && !(current[0xb] & 2))
+    return 'This profile hides the vendor interface used to reconnect. Use Keep calibration when importing this profile.';
+  return null;
+}

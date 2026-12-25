@@ -129,7 +129,7 @@ export function Compare({ session, current, incoming, load, cancel }: {
           {(Object.keys(PROFILE_PARTS) as Part[]).map(key =>
             <Toggle key={key} label={PROFILE_PARTS[key]} checked={mode.includes(key)} set={on => setMode(on ? [...mode, key] : mode.filter(v => v !== key))}/>)}
         </div>}
-        <p>{mode === 'full' ? 'Includes the saved calibration and module settings.' : 'Retains your measured sensor gains, bias and calibration flags.'} Review the differences before loading.</p>
+        <p>{mode === 'full' ? 'Includes the saved calibration and module settings.' : 'Keeps sensor calibration, controller address, serial number and interface visibility.'} Review the differences before loading.</p>
         {signs.map(s => <Notice kind="warn" key={s}>{s}</Notice>)}
         {changes && changes.length > 0 ? changes.map(g => <div key={g.start} className="summary-row"><span>{g.name}</span><b>{g.offsets.length} B</b></div>) :
           <Notice>No differences in the selected settings.</Notice>}

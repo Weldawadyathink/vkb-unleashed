@@ -1,16 +1,24 @@
 import { useState } from 'react';
 import { ArrowRight, CheckCheck, Download, RotateCcw, Usb } from 'lucide-react';
 import type { Editor } from '../App';
-import { cfgEncrypt, writeRefusal } from '../core/block';
+import { cfgEncrypt, transferRefusal } from '../core/block';
 import { changesByArea, type Snapshot } from '../core/draft';
 import { foreignSigns } from '../core/identity';
+import { changedAssignments, reviewIssues } from '../core/review';
 import { applyToStick, checkStick, download, pickAgain, profileName, sameConfig, type Session } from '../session';
-import { hexId, Modal, Notice, Toggle } from './shared';
+import { hexId, Issues, Modal, Notice, Toggle } from './shared';
 import type { DeviceActions } from './operations';
 
 export function Diff({ before, after }: { before: Uint8Array; after: Uint8Array }) {
   const groups = changesByArea(before, after);
+  const assignments = changedAssignments(before, after);
   return <div className="diff-list">
+    {!!assignments.length && <details open={assignments.length <= 8}>
+      <summary>Button assignments <code>{assignments.length}</code></summary>
+      {assignments.map(row => <div className="assignment-diff" key={row.n}>
+        <code>{row.n}</code><span>{row.from}</span><ArrowRight size={14}/><b>{row.to}</b>
+      </div>)}
+    </details>}
     {groups.map(g => <details key={g.start}>
       <summary>{g.name} <code>{g.offsets.length} B</code></summary>
       <div className="diff-grid">
@@ -26,11 +34,12 @@ export function Changes({ session, ed, snapshot, actions, close, discard, count 
   const [confirmed, confirm] = useState(false);
   const [drift, setDrift] = useState<Uint8Array | null>(null);
   const [checked, setChecked] = useState(false);
-  const refusal = writeRefusal(session.original, ed.block);
+  const refusal = transferRefusal(session.original, ed.block);
   const file = session.source === 'file';
   const device = session.source === 'device';
   const signs = device && count ? foreignSigns(session.original, ed.block) : [];
-  const requiresAck = device && (signs.length > 0 || snapshot.experimental || snapshot.imported);
+  const issues = count ? reviewIssues(session.original, ed.block) : [];
+  const requiresAck = device && (signs.length > 0 || issues.length > 0 || snapshot.experimental || snapshot.imported);
   const canWrite = !!count && !file && !refusal && !drift && (!requiresAck || confirmed);
   const check = (repick: boolean) => actions.run(async () => {
     const candidate = repick ? await pickAgain(session) : undefined;
@@ -47,6 +56,7 @@ export function Changes({ session, ed, snapshot, actions, close, discard, count 
     {count > 0 && <>
       <h3>{count} {count === 1 ? 'byte' : 'bytes'} changed{snapshot.imported && ' · ' + snapshot.imported}</h3>
       <Diff before={session.original} after={ed.block}/>
+      <Issues list={issues}/>
       {refusal && <Notice kind="warn">{refusal}</Notice>}
       {device && <p>Writing replaces all settings and restarts <b>{session.name}</b>. VKB Unleashed saves and verifies a local backup first, then reads the settings back after restart.</p>}
       {requiresAck && <Notice kind="warn">

@@ -1,0 +1,58 @@
+import { outputName, outputOf } from './outputs';
+import { povWarnings } from './device';
+import { moduleWarnings, portWarnings } from './modules';
+import { logicalEntry, physicalEntry, physicalFunction } from './schema';
+import { owners } from './physical';
+
+/** Only surface conflicts introduced by this draft. Informational warnings for an imported
+ * profile already on the device must not obscure the current edit. */
+function conflicts(b: Uint8Array) {
+  const issues = [...moduleWarnings(b), ...portWarnings(b)];
+  for (let i = 0; i < 4; i++) for (const warning of povWarnings(b, i)) issues.push('Hat ' + (i + 1) + ' · ' + warning);
+  let keyboard = false, media = false, system = false, mouse = false, extended = false;
+  for (let i = 0; i < 128; i++) {
+    const k = outputOf(b, i);
+    if (k === 'key') {
+      keyboard = true;
+      if (b[logicalEntry(i)] >= 103) extended = true;
+    }
+    if (k === 'system') system = true;
+    if (k === 'mouse') mouse = true;
+    if (k === 'media' || k === 'app' || k === 'audio') media = true;
+  }
+  if (keyboard && (b[0xb] & 12) !== 12) issues.push('Keyboard shortcuts need logical mapping and a virtual keyboard.');
+  if (extended && !(b[0x10] & 128)) issues.push('A key binding uses F13–F24 but extended keys are disabled.');
+  if (media && !(b[0x17] & 2)) issues.push('Media commands require the multimedia interface.');
+  if (system && !(b[0x17] & 1)) issues.push('System commands require the system control interface.');
+  if (mouse && !(b[0x2a] & 3)) issues.push('Mouse assignments need a virtual mouse.');
+  return issues;
+}
+
+export function reviewIssues(original: Uint8Array, block: Uint8Array) {
+  const old = new Set(conflicts(original));
+  const issues = conflicts(block).filter(s => !old.has(s));
+  if ((block[0x2a] & 3) && (block[0x2a] & 4) && original[0x2a] !== block[0x2a])
+    issues.push('Always-on mouse control can move the pointer unexpectedly.');
+  if ((block[0xf] ^ original[0xf]) & 0xe0 || original[0x32e] !== block[0x32e] || original[0x32f] !== block[0x32f])
+    issues.push('USB identity settings changed. You may need to select the controller again and update your game bindings.');
+  return issues;
+}
+
+export function changedAssignments(original: Uint8Array, block: Uint8Array) {
+  const before = owners(original), now = owners(block);
+  const lines: { n: number; from: string; to: string }[] = [];
+  for (let i = 0; i < 128; i++) {
+    const p = physicalEntry(i), l = logicalEntry(i);
+    const physical = original[p] !== block[p] || original[p + 1] !== block[p + 1] || before[i] !== now[i];
+    const logical = original[l] !== block[l] || original[l + 1] !== block[l + 1];
+    if (!physical && !logical) continue;
+    const name = (b: Uint8Array, owner: number) => {
+      const fn = physicalFunction(b, i);
+      const job = owner === i ? [fn.kind, fn.detail].filter(Boolean).join(' · ') : 'Pair with line ' + (owner + 1);
+      return [physical && job, logical && outputName(b, i)].filter(Boolean).join(' / ');
+    };
+    const from = name(original, before[i]), to = name(block, now[i]);
+    if (from !== to) lines.push({ n: i + 1, from, to });
+  }
+  return lines;
+}

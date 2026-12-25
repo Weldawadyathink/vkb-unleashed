@@ -5,26 +5,9 @@ import { assignPhysical, extensionEntry, functions, owners, physicalOf, physical
 import { assignOutput, fieldsForOutput, keyboardShortcut, outputLabels, outputName, outputOf, usageForKey, type Output } from './outputs';
 import { clearLogic, logicBase, logicExtension, logicFields, logicTarget, logicType, OPERATIONS, setLogicType } from './logic';
 import { getBits, logicalEntry, physicalEntry, setBits, setLogical } from './schema';
-import { packed, setting, type Setting } from './settings';
+import { packed, setting } from './settings';
 
-function field(defs: Setting[], name: string) {
-  const found = defs.find(f => f.label === name);
-  if (!found) throw new Error('Missing field ' + name);
-  return found;
-}
-
-function checkValues(b: Uint8Array, defs: Setting[]) {
-  for (const def of defs) {
-    const choices = def.choices ? Object.keys(def.choices).map(Number) : [def.min ?? 0, def.max ?? 1];
-    for (const n of choices) {
-      const copy = b.slice();
-      def.write(copy, n);
-      expect(def.read(copy), def.label).toBe(n);
-    }
-    expect(() => def.write(b, NaN)).toThrow();
-    expect(() => def.write(b, Infinity)).toThrow();
-  }
-}
+import { checkValues, field } from './testFields';
 
 describe('binary settings', () => {
   it('round trips even unaligned unsigned 32-bit values without touching either side', () => {

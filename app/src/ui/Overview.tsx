@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { Editor } from '../App';
 import { blockCrcOk, firmwareText, typeId } from '../core/block';
-import { AXIS_SLOTS, HID_USAGES, LED_EVENT_MAX, LINES, LOGICAL_AXIS, extDevice, ledEvent, logicalAxisBase,
+import { HID_USAGES, LED_EVENT_MAX, LINES, LOGICAL_AXIS, extDevice, ledEvent, logicalAxisBase,
   logicalFunction, readField } from '../core/schema';
 import { Session, forgetUnchecked } from '../session';
 import { stickModel } from '../core/identity';
@@ -26,7 +26,7 @@ export function LateWrite({ session }: { session: Session }) {
 export function Overview({ session, ed }: { session: Session; ed: Editor }) {
   const b = ed.block;
   const f = (k: string) => LOGICAL_AXIS.find((d) => d.key === k)!;
-  const axes = [...Array(AXIS_SLOTS).keys()].filter((n) => readField(b, logicalAxisBase(n), f('en')))
+  const axes = [...Array(16).keys()].filter((n) => readField(b, logicalAxisBase(n), f('en')))
     .map((n) => HID_USAGES[readField(b, logicalAxisBase(n), f('usage'))]);
   const buttons = [...Array(LINES).keys()].filter((l) => { const f = logicalFunction(b, l); return f.button !== null && !f.auto; }).length;
   const leds = [...Array(LED_EVENT_MAX).keys()].filter((i) => !ledEvent(b, i).empty).length;
@@ -46,26 +46,20 @@ export function Overview({ session, ed }: { session: Session; ed: Editor }) {
       </div>
 
       <section className="panel">
-        <h2>What this stick is set up to do</h2>
-        {model.hand && <p><b>Stick:</b> {model.hand}-handed{model.mount === 'omni' ? ', on an Omni Throttle adapter' : model.mount === 'standard' ? ', standard mount' : ''}</p>}
-        <p><b>Axes:</b> {axes.join(' · ') || 'none enabled'}</p>
-        <p><b>Attached:</b> {ext.length ? ext.map((d) => { const r = extRegisters(b, d.index); return `${d.name} (lines ${8 * (r.first - 1) + 1}–${8 * (r.first - 1 + r.count)}, ${d.leds} LEDs)`; }).join(' · ') : 'no grip or module records'}</p>
-        <p><b>Source:</b> {session.source === 'device' ? 'read from the stick over USB' : session.source === 'demo' ? 'a simulated stick' : `the file ${session.name}`}</p>
+        <h2>Controller configuration</h2>
+        {model.hand && <p>{model.hand === 'left' ? 'Left' : 'Right'}-handed grip{model.mount === 'omni' ? ', on an Omni Throttle adapter' : model.mount === 'standard' ? ', standard mount' : ''}</p>}
+        <p>{axes.length ? 'Enabled axes include ' + axes.join(' · ') : 'No axes enabled'}</p>
+        <p>{ext.length ? ext.map(d => {
+          const r = extRegisters(b, d.index);
+          return d.name + ' (' + (r.count ? 'lines ' + (8 * r.first - 7) + '–' + (8 * (r.first - 1 + r.count)) + ', ' : '') + d.leds + ' LEDs)';
+        }).join(' · ') : 'No grip or module records'}</p>
+        <p className="dim">{session.source === 'device' ? 'Read over USB' : session.source === 'demo' ? 'Simulated controller' : 'Opened from ' + session.name}</p>
       </section>
-
       <section className="panel">
-        <h2>How editing works here</h2>
-        <ol>
-          <li>Click a control on the chart, or press it on the stick, and choose what it does. The other tabs have the
-            settings the chart does not show. Nothing is sent while you edit.</li>
-          <li><b>Review &amp; write</b> shows exactly which bytes will change, saves a backup, and writes once.</li>
-          <li>The stick restarts for about three seconds, then the tool reads it back to check.</li>
-        </ol>
-        <p className="dim">
-          Most settings here have been changed on a real stick and their effect seen. The few marked
-          <em className="pill unsure">unverified</em> come only from reading the vendor tool’s code, and changing one asks
-          you first. The stick does not check what it is given — this tool is the only guard.
-        </p>
+        <h2>Before writing</h2>
+        <p>Editing changes a local draft. Save your current configuration to keep a copy. Review the changes and write when you’re ready.</p>
+        <p>When writing to USB, VKB Unleashed backs up the original profile and checks the result after restart.</p>
+        <p className="dim">Hardware coverage varies by device and firmware. Experimental fields follow the vendor software’s data format and may behave differently on your hardware.</p>
       </section>
     </div>
   );
