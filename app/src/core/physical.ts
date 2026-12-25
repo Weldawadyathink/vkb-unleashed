@@ -1,5 +1,6 @@
 import { zoneInfo } from './axes';
 import { firmwareWord } from './block';
+import { gripLines } from './grip';
 import { boundedIndex, choice, computed, flag, packed, setting, verified, type Setting } from './settings';
 import { getBits, logicalEntry, physicalEntry, physicalFunction, setBits } from './schema';
 
@@ -292,8 +293,7 @@ export function referencedLines(b: Uint8Array) {
     const mode = (b[at + 1] >> 6) | ((b[at + 2] & 32) >> 3);
     if (mode === 1 || mode === 2) mark((b[at + 3] & 127) + 1, [4, 4, 8, 6][b[at] & 7] ?? 8);
   }
-  if (b[0x321] & 128) mark(1 + (b[0x31d] >> 1), 4);
-  if (b[0x328] & 1) mark(1 + (b[0x328] >> 1), 3);
+  for (const { active, line } of [...gripLines(b, 'trigger'), ...gripLines(b, 'brake')]) if (active) mark(line);
   for (let i = 0; i < 16; i++) if (getBits(b, 0x20, i, 1)) mark(1 + 8 * i, 8);
   for (let i = 0; i < 30; i++) {
     const at = 0x4f0 + 8 * i;

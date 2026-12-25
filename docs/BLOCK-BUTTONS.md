@@ -558,9 +558,9 @@ External devices: 8 records of 16 bytes at `0x330`. Per record: `(rec[2] AND 0x1
 registers; `rec[4] AND 0xF` = first register 1–16 (0 = 16). Each active record
 claims lines `(first register − 1) × 8` for 8 × the number of registers, and
 flags them `0x80` + device number. Observed in `Get_ButtonsP_Active`; the field
-names are medium. These records are not decoded further here. The trigger and
-brake records (`TMainForm::Trigger_VBUT1Change`, `0x00514DA4`;
-`TMainForm::Brake_VBUT1Change`, `0x00514E54`) are not decoded here either.
+names are medium. These records are not decoded further here. For the trigger and
+brake records, including the fixed order of their virtual button lines, see
+[`BLOCK-GLOBAL.md`](BLOCK-GLOBAL.md) §2.3.
 
 ### 9.1 Which control is on which line
 

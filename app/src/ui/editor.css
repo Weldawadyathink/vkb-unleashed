@@ -241,3 +241,8 @@ select.full, input.full { width: 100%; min-width: 0; }
   .detent-list h3 { grid-column: 1/-1; }
   .detent-select { padding: 6px 4px; gap: 6px; margin: 0; }
 }
+
+.grip-threshold { margin-top: 12px; }
+.grip-threshold input[type=range] { margin: 10px 0 4px; width: 100%; }
+.zone-routes + details { margin-top: 16px; }
+.zone-routes button:disabled { opacity: .65; }

@@ -84,218 +84,41 @@ Neighbouring regions are in [`BLOCK-AXES.md`](BLOCK-AXES.md) and
 | `0x025`–`0x029` | 5 B | – | Never referenced; zero in the real block (§1) |
 | `0x02A`–`0x033` | 10 B | 1 | Mouse block (§2.1) |
 | `0x034`–`0x03B` | 4 B | 2 | POV records 0 and 1 (§2.2) |
-| `0x31C`–`0x323` | 8 B | 1 | `Trigger_VBUT1` virtual-button record (§2.3) |
-| `0x327` | 1 B | 1 | Key delay and one further combo (§2.3) |
-| `0x328`–`0x32A` | 3 B | 1 | `Brake_VBUT` virtual-button record (§2.3) |
-| `0x32C`–`0x32D` | 1 B | 2 | System address low / high (§2.3) |
-| `0x32E`–`0x32F` | 2 B | 1 | Serial number field (§2.3) |
-| `0x330`–`0x3AF` | 16 B | 8 | External-device records (§3) |
-| `0x3B0`–`0x3B7` | 1 B | 8 | LED channel masks (§4.1) |
-| `0x3B8`–`0x4EF` | 6 B | up to 52 | LED events (§4.2–§4.5); 12, 32 or 52 depending on device flags |
-| `0x5E0` (and `0x5EE`–`0x5EF`) | 1 B | – | Global-option extension: release time, LED brightness (§5.1) |
-| `0x600`, `0x604` | 4 B | 2 | POV records 2 and 3 (§2.2, §5.2) |
-| `0x7D0`–`0x7FF` | 12 B | 4 | LED gauge (linear indicator) records (§5.3) |
-| `0xB00`–`0xB0F` | 16 B | 1 | Detent header (§5.4) |
-| `0xB10`–`0xBFF` | 24 B | 10 | Detent sets (§5.4) |
-| `0xC00`–`0xD7F` | 0x180 B | – | Extended-detent area (§5.4) |
-| `0xD80`–`0xDB1` | 0x32 B | – | Extended-detent pool (§5.4) |
-
----
-
-## 1. Header and global options, `0x000`–`0x03B`
-
-Real-block values are decoded in the subsection after the table.
-
-| Byte | Bits | Field | Encoding / values | Confidence | Evidence |
-|---|---|---|---|---|---|
-| `0x000`–`0x001` | all | unused? | `FF FF` in the real block. No code reference to these bytes individually was found; the only reference to `0x000` is the block base address. | low (unknown) | – |
-| `0x002` | all | device / profile type id | Copied into the global at `0x00F08194` after a read. Before a write, `btnWriteParamClick` compares that global with `block[2]` and, when the global at `0x00F08988` is 0, shows a warning beginning "Attention! This profile is not c…" (the rest of the string was not transcribed). `0x11` on the Gladiator EVO R. | high; ***verified*** (value) | `btnReadParamClick` `0x0041133C`; `btnWriteParamClick` `0x00410814` |
-| `0x003` | all | marker / unlock byte | `0xA0` makes the function at `0x0070FF7C` enable two extra UI controls and makes `btnReadParamClick` take a different branch. A hidden key combination writes `0xA1` here: `btnWriteParamClick` polls `GetAsyncKeyState(0xA1)` (`VK_RSHIFT`), a "device level" of 5 and the global at `0x00F081C1`; whether Ctrl is part of it is queried, not settled. `0xFF` in the real block (read as default / none). | medium (existence) / low (meaning) | `btnWriteParamClick` `0x00410814`; `0x0070FF7C` |
-| `0x004`–`0x007` | u32 | CRC-32 | STM32 hardware CRC of `block[8:4096]`. The block→UI case shows it as 8 hex digits. Real block: `5F 08 87 0E`, i.e. `0x0E87085F`. | high; ***verified*** | `ctl 0x2` (case at `0x005154F6`); `btnReadParamClick` `0x0041133C` |
-| `0x008`–`0x009` | u16 LE | firmware / profile version | `0C 22` = `0x220C` = firmware 2.20.C. Compared with the thresholds `0x2178`, `0x2181`, `0x2186` and `0x219D`, which gate controls on the settings pages. | high; ***verified*** (value) | `SheetOption0Activate` `0x00505140`; `TForm36::FormCreate` `0x00489D8C` |
-| `0x00A` | all | unknown (`ctl 0x4`) | The whole byte is stored for any control class; no settings page registers `ctl 0x4` in the global lists. `0xC4` in the real block. | medium (field) / low (meaning) | `ctl 0x4` (cases at `0x00546601`, `0x00515543`) |
-| `0x00B` | 0 | **Cal** (calibration status) | Checkbox "Calibration". `btnReadParamClick` tests `block[0x00B] & 1 == 0` (not calibrated) to decide whether to prompt for auto-calibration. | high | `ctl 0x3E7` (case at `0x0056EC71`, in `TabSheetStandardActivate`) |
-| `0x00B` | 1 | **Hide** | Checkbox, caption "Hide", hint "Vendor-device" (hides the device). | high | `ctl 0x6` (case at `0x00546C57`) |
-| `0x00B` | 2 | **virtual keyboard enabled** | ***Verified*** that it adds a keyboard (report `0x09`) to the HID descriptor; no key report was ever seen. `cmbKeyboardType`: item index 0 gives bit 2 = 0; any other index gives bit 2 = 1 and sets bit 3 of `0x01C` to `(index − 1) & 1`. `POVChange` and the function at `0x00515124` test this bit. | high | `ctl 0x7` (case at `0x0054741E`; instructions `0x00547B8A`–`0x00547BBA`); `POVChange` `0x0042CFFC` |
-| `0x00B` | 3 | **Map** | Checkbox "Mapping of logical layer (Option2)". | high | `ctl 0x8` (case at `0x00547BBF`) |
-| `0x00B` | 4 | **Eco** | Checkbox "Eco". Its hint reads "allows to control virtual keyboard connection time" (VKB manual §2.3.1); the localisation key of the hint is `POWER_OFF_IN_SUSPEND_MODE`. | high | `ctl 0x9` (case at `0x00548390`) |
-| `0x00B` | 5 | mixing-curve type | Combo, 1 bit; hint "Type of mixing curve", caption "Tr.Mix.Curve". | medium | `ctl 0x31` (case at `0x00559920`) |
-| `0x00B` | 6 | **DF** dynamic filter | Checkbox "Dynamic filter". | high | `ctl 0x3E6` (case at `0x0056E4A0`) |
-| `0x00B` | 7 | unknown | Never written by the dispatcher. | — | – |
-| `0x00C` | bitmask | per-axis "calibrated" flag | Bit *i* = axis *i*. Set and cleared with `1 << idx` in the axis dialogs. `0xFF` in the real block. Determined in the axes decode, see [`BLOCK-AXES.md`](BLOCK-AXES.md) §7. | high | references at `0x0061E899`, `0x006128EE`, `0x005F1AA9` |
-| `0x00D` | bitmask | per-curve "99 % mode" | Bit-per-curve mask; no absolute references. See [`BLOCK-AXES.md`](BLOCK-AXES.md) §5, which rates the bit position high. | medium | – |
-| `0x00E` | 0–3 | spin 0–15 | `CreateSpinEditBox` with maximum 15; stored as `(block[0x00E] & 0xF0) \| (v & 0xF)`. Label unresolved; the VKB manual's glossary has `AClTime` (auto-calibration time, with an "Always" value), which the analysis noted but did not tie to this field. | medium (field) / low (name) | `ctl 0x25` (case at `0x00553CD0`) |
-| `0x00E` | 4–5 | **FL Mode** | Combo; hint "Forced limit Mode for related axis". | high | `ctl 0x3D` (case at `0x0055E63A`) |
-| `0x00E` | 6–7 | mode select (caption not found) | Combo, stored as `(v & 3) << 6`. `btnReadParamClick` sets the global at `0x00F08998` to `(block[0x00E] & 0xC0) != 0`. | medium | `ctl 0x3E1` (case at `0x0056C56D`); `btnReadParamClick` |
-| `0x00F` | 0–1 | **MIN FPS** | Combo (firmware above `0x219D`); items printed as 12 / 2 / 1/2 / 0. For firmware below `0x2181` (when the flags at `0x00F081A4` and `0x00F081D4` are set) the same `ctl 0x3E0` is a checkbox "W10S / WIN10 v20H Sleep if inactive" that writes the same two bits. | medium | `ctl 0x3E0` (case at `0x0056BDBA`); `SheetOption0Activate` `0x00505140` |
-| `0x00F` | 2–3 | MPL combo | The "MPL" combo of this layout variant; stored `(v & 3) << 2`. | medium | `ctl 0x27` (case at `0x00554C54`) |
-| `0x00F` | 4 | MODE (FA0 mode), high bit | Combo "MODE", items M1–M4, 2 bits: the low bit is `0x01A` bit 7, the high bit is this bit. | medium | `ctl 0xB` (case at `0x00549AD2`; instructions `0x00549A9E`–`0x00549ACD`) |
-| `0x00F` | 5 | Product-ID group mode | Combo; hint "Auto/Basic Product ID", caption "Product ID". Tried on the stick with and without a bias of 1: the product ID did not change, so this pair of fields is not understood. | medium | `ctl 0x3E3` (case at `0x0056D4FE`) |
-| `0x00F` | 6–7 | **PID bias** | Spin 0–3; hint "Bias Product ID", caption "Bias". VKB manual §2.4.12: USB PID = base + bias (example given: 2234 + 3). | medium | `ctl 0x3E4` (case at `0x0056DCCF`) |
-| `0x010` | 0–2 | Tr.Auto Rate | Combo (an edit in the alternate layout); hint "Declination rate Trimmer Auto function". | medium | `ctl 0x2A` (case at `0x00556327`) |
-| `0x010` | 3 | serial-LED chain: reset pulse | Spin 0/1, "Reset pulse 1=50/0=300 uS" (external sheet). | medium | `ctl 0x38` (case at `0x0055C04E`) |
-| `0x010` | 4 | serial-LED chain: timing | Spin 0/1, "Timing". | medium | `ctl 0x39` (case at `0x0055C7D9`) |
-| `0x010` | 5 | serial-LED chain: sequence | Spin 0/1, "Sequence: GBR/RGB". | medium | `ctl 0x3A` (case at `0x0055CF6A`) |
-| `0x010` | 6 | unknown | – | — | – |
-| `0x010` | 7 | **Ext keys** | `cb_Ext_Keys`. `btnReadParamClick` also sets the global at `0x00F081DE` to `0x74` or `0x67` depending on this bit when the global at `0x00F081C7` is set. | high | `ctl 0xA` (case at `0x00548B61`); `btnReadParamClick` |
-| `0x011` | 0–2 | **SPI1 port mode** | Combo, hint "SPI1 port mode"; modes OFF / S-But / S-Led / LCD…. Value 1 enables "Invert data" (bit 6 of `0x013`); value 2 is LCD according to `ShowSheetExternal`. | medium | `ctl 0xF` (case at `0x0054A2C1`); `ctl 0x3B`; `ShowSheetExternal` `0x0071704C` |
-| `0x011` | 3–7 | **Number of connected registers** (SPI1) | Spin 0–16, stored `v & 0x1F`. | high | `ctl 0x10` (case at `0x0054AA74`) |
-| `0x012` | 0–2 | **SPI2 port mode** | Combo, hint "SPI2 port mode"; items include AD5415 and XmaSLeds. | medium | `ctl 0x11` (case at `0x0054B245`) |
-| `0x012` | 3–7 | SPI2 register / LED count − 1 | Spin 1–64, stored `(v − 1) & 0x1F`. The spin range exceeds what five bits hold; how values above 32 are handled was not determined. | medium | `ctl 0x12` (case at `0x0054B9F8`) |
-| `0x013` | 0 | unknown | `v & 1`; the control was not found. | low | `ctl 0x13` (case at `0x0054C1C5`) |
-| `0x013` | 1 | **Enable Fix Axes** | Checkbox. | high | `ctl 0x14` (case at `0x0054C978`) |
-| `0x013` | 2–4 | **D.Rate** | Combo "Rate value for 'double rate' function"; items 1:2, 1:3, 1:4, 2:3, 3:4. | high | `ctl 0x15` (case at `0x0054D13F`) |
-| `0x013` | 5 | **Virtual BUS over USB** | Checkbox `cbVrtualBUS` on the external sheet. ***Verified***: with it set the stick streams report `0x08` subtype `0x13` (encoder status) and report `0x0B` ([`COMMANDS.md`](COMMANDS.md) §5). The tool also uses it, in `ExtRegsShowEnable`, to decide whether to show register captions. | high | `ctl 0x389` (case at `0x00569B31`); `ExtRegsShowEnable` `0x0042C99C` |
-| `0x013` | 6 | "Invert data", SPI1 | Checkbox; active only when SPI1 port mode is 1. | high | `ctl 0x3B` (case at `0x0055D6FC`; store at `0x0055DE79`) |
-| `0x013` | 7 | "Invert data", SPI2 | Checkbox; active only when SPI2 port mode is 1. | high | `ctl 0x3C` (case at `0x0055DE98`) |
-| `0x014` | u8 ms | **T_Tgl** | Time of toggle pulse; track 0–255. `0x32` (50 ms) in the real block. ***Verified***: Toggle and Tempo pulses measured 51 ms, and 119 ms with the field at 120. | high | `ctl 0x18` (case at `0x0054D910`) |
-| `0x015` | u8 ms | **T_Enc** | Time of encoder pulse. 50 in the real block. | high | `ctl 0x19` (case at `0x0054E05F`) |
-| `0x016` | u8 ms | **T_Gen** | Time of generator pulse. 50 in the real block. ***Verified***: a G8 generator's period is twice this value, at 50, 100 and 250. | high | `ctl 0x1A` (case at `0x0054E7AE`) |
-| `0x017` | 0 | **System control** keys | `cb_System_control`. | high | `ctl 0x1B` (case at `0x0054EEFD`) |
-| `0x017` | 1 | **Multimedia** keys | `cb_Multimedia`. ***Verified*** that it adds a consumer-control collection (report `0x12`) to the HID descriptor. | high | `ctl 0x1C` (case at `0x0054F6B0`) |
-| `0x017` | 2–4 | key-matrix size (rows) | Spin 0–5; hint "Matrix size(rows)". | high | `ctl 0x1D` (case at `0x0054FE77`) |
-| `0x017` | 5–7 | key-matrix width (columns) − 1 | Spin 1–8; hint "Matrix width (columnS)"; stored `(v − 1) & 7`, the write masks the old value with `0x1F`. Bits 0–1 of this byte are also read by the function at `0x0071FA18`, which was not examined. | medium | `ctl 0x1E` (case at `0x00550648`) |
-| `0x018` | 0–3 | Basic virtual register | Spin 1–16, stored `v & 0xF` (16 becomes 0). | medium | `ctl 0x1F` (case at `0x00550DD3`) |
-| `0x018` | 4–6 | **FA0** time of transition | Combo; items 30, 50, 100, 150, 200, 250, 300 ms. | medium | `ctl 0x20` (case at `0x00551587`) |
-| `0x018` bit 7 + `0x019` bits 0–1 | 3 bits | **FA1** time of transition | A u16 at `0x018`, bits 7–9. | medium | `ctl 0x21` (case at `0x00551D59`) |
-| `0x019` | 2–4 | **FA2** | – | medium | `ctl 0x22` (case at `0x00552579`) |
-| `0x019` | 5–7 | **FA3** | – | medium | `ctl 0x23` (case at `0x00552D4B`) |
-| `0x01A` | 0–1 | **SD** delay of start controller | Edit, `StrToInt & 3`; hint "Delay of start controller" (0–3). | high | `ctl 0x24` (case at `0x0055351D`) |
-| `0x01A` | 2 | Use Global SHIFTs | – | medium | `ctl 0x384` (case at `0x00567B93`) |
-| `0x01A` | 3 | Use Global SubSHIFTs | – | medium | `ctl 0x385` (case at `0x00568364`) |
-| `0x01A` | 4–6 | **TEMPO** function time | Combo "Tempo function Time, ms"; items 100, 150, 200, 250, 300, 400, 500, 1000. ***Verified*** at index 0 and 4: a 295 ms press is long at 100 ms and short at 300. | high | `ctl 0x26` (case at `0x00554483`) |
-| `0x01A` | 7 | MODE (FA0 mode), low bit | See `0x00F` bit 4. | medium | `ctl 0xB` |
-| `0x01B` | all | **User profile ID** | Edit, 0–255. Shown by `TForm36::FormCreate` as "ProfileID" and passed to `GetUserProfileName`. | high | `ctl 0x28` (case at `0x00555425`); `0x0070FF7C`; `TForm36::FormCreate` `0x00489D8C` |
-| `0x01C` | 0–2 | **MAX FPS** (polling frequency) | Combo, hint "Polling frequency, Hz"; items 250, 125, 83, 62, 50, 40, 33, 25. | high | `ctl 0x29` (case at `0x00555B74`); item list in `SheetOption0Activate` |
-| `0x01C` | 3 | keyboard Classic (0) / Modified (1) | Set from `cmbKeyboardType` (`0x00B` bit 2). | medium | `ctl 0x7` |
-| `0x01C` | 4–6 | TimeDR | "Time of transition Axis(Fix,Double Rate), mS". | medium | `ctl 0x2B` (case at `0x00556ADA`) |
-| `0x01D` | all | **#But** number of logical buttons | Track 0–128. Also copied into the global at `0x00DAB43C` after a read. `0x80` (128) in the real block. | high | `ctl 0x2D` (case at `0x00557A7C`); `btnReadParamClick` |
-| `0x01E` | 0–2 | **#POV** number of HATs | Spin 0–4. ***Verified***: each hat adds a hat switch to the HID descriptor; the report always has four 16-bit hat slots. | high | `ctl 0x2E` (case at `0x005581CB`) |
-| `0x01E` | 3–5 | **VC** virtual HID controllers | Combo: No, 1, 2, 3. | high | `ctl 0x2F` (case at `0x0055897E`) |
-| `0x01F` | 0 | "GNX MOD" checkbox | Shown when the globals at `0x00F081AA` and `0x00F081D2` are set. | low–medium | `ctl 0x3E2` (case at `0x0056CD3E`) |
-| `0x01F` | 1–6 | spin 8–40 (n − 1) | External sheet; shown when the global at `0x00F081D6` is set. | low–medium | `ctl 0x3E` (case at `0x0055EE0B`; store at `0x0055F586`) |
-| `0x01F` | 7 | Trimmer mode, Time / Rate | Combo. | medium | `ctl 0x32` (case at `0x0055A0F1`) |
-| `0x020`–`0x021` | u16 mask | register-enable mask | Bit *i* = shift register *i*. `LabelRegNClick` toggles a bit and stores the mask (global `0x00F08E08`, which is block `0x020`) when `ExtRegsShowEnable()` is true. | high | `LabelRegNClick` `0x0042CA30` |
-| `0x022`, `0x023`, `0x024` | u8 each | serial-port config, USART1 / USART2 / USART3 | Bits 0–2 are the port mode; value 2 enables register display. `ExtRegsShowEnable` tests `(b & 7) == 2` for each. `ShowSheetExternal` warns "SPI2 S-LED mode / USART1" if `block[0x022] & 7` is nonzero while SPI2 is in S-LED or AD5415 mode, and "SPI1 LCD mode / USART3" if `block[0x024] & 7` is nonzero while SPI1 is mode 2. In the real block `0x023` is `0x41` (mode 1 plus bit 6) and the other two are 0; USART2 is the internal grip bus, matching the external-device port index 1 (§3). | medium (roles) / low (other bits) | `ExtRegsShowEnable` `0x0042C99C`; `ShowSheetExternal` `0x0071704C` |
-| `0x025`–`0x029` | 5 B | unused | Never referenced; all 0 in the real block. | — | – |
-| `0x02A`–`0x033` | 10 B | mouse block | §2.1 | | |
-| `0x034`–`0x03B` | 2 × 4 B | POV 0 and POV 1 | §2.2 | | |
-
-Left unresolved in this range: the meaning of `0x003`, `0x00A`, `0x00B` bit 7,
-`0x010` bit 6, and `0x025`–`0x029`.
-
-### Real block, header decode
-
-Read from the Gladiator EVO R block. The other unit's profiles are identical in
-this whole range except for the CRC word.
-
-| Byte | Value | Reading |
-|---|---|---|
-| `0x000`–`0x003` | `FF FF 11 FF` | type id `0x11`; marker `0xFF` (none) |
-| `0x004`–`0x007` | `5F 08 87 0E` | CRC-32 `0x0E87085F` |
-| `0x008`–`0x009` | `0C 22` | `0x220C`, firmware 2.20.C |
-| `0x00A` | `C4` | meaning unknown |
-| `0x00B` | `59` | Cal = 1, Hide = 0, virtual keyboard off, Map = 1, Eco = 1, mixing curve 0, DF = 1 |
-| `0x00C` | `FF` | all eight axes flagged calibrated |
-| `0x00D` | `00` | no curve in 99 % mode |
-| `0x00E`–`0x013` | `00` | spin at `0x00E` = 0 (label unresolved), FL Mode 0, MIN FPS index 0, MPL 0, Product-ID mode 0, bias 0, SPI1 and SPI2 off, no registers, no Fix Axes, D.Rate index 0 |
-| `0x014`–`0x016` | `32 32 32` | T_Tgl, T_Enc, T_Gen = 50 ms each |
-| `0x017` | `00` | no system or multimedia keys, no key matrix |
-| `0x018`–`0x019` | `02 00` | basic virtual register 2; FA0–FA3 index 0 (FA0 = 30 ms) |
-| `0x01A` | `42` | SD = 2; global SHIFT and SubSHIFT flags 0; TEMPO index 4 (300 ms) |
-| `0x01B` | `00` | user profile ID 0 |
-| `0x01C` | `00` | MAX FPS index 0 (250 Hz); keyboard "Classic" (although the keyboard is off) |
-| `0x01D` | `80` | 128 logical buttons |
-| `0x01E` | `01` | one POV; virtual controllers "No" |
-| `0x01F`–`0x022` | `00` | – |
-| `0x023` | `41` | USART2 port byte: mode 1, bit 6 set — the internal grip bus |
-| `0x024`–`0x029` | `00` | – |
-
-This reads as a sensible, close-to-default configuration: calibrated, all axes
-flagged, 50 ms pulse times, 128 buttons, one hat, no mouse, no keyboard, no SPI
-peripherals, and the one serial port in use is the one the external-device table
-(§3) says carries the grip. One point does not line up: the header says one POV
-(`0x01E` bits 0–2), yet two POV records are filled in (§2.2).
-
-A compact hex rendering of this header made during the analysis has one zero
-byte fewer between `0x00C` and `0x014` than the field-by-field reading above.
-The table follows the field-by-field reading; the zero bytes in
-`0x00D`–`0x013` should be re-checked against a block.
-
----
-
-## 2. Mouse, POV records, and `0x31C`–`0x32F`
-
-### 2.1 Mouse block, `0x02A`–`0x033`
-
-Page: `MouseBox_Activate` (`0x00502FE4`). The whole block is zero in the real
-block, which is the mouse switched off.
-
-| Byte | Bits | Field | Encoding / values | Confidence | Evidence |
-|---|---|---|---|---|---|
-| `0x02A` | 0–1 | Mouse usage | Off / Relative / Absolute / R+A. | medium–high | `ctl 0x50`, instructions `0x00560200`–`0x00560217` |
-| `0x02A` | 2 | Active mode | Combo. | medium | `ctl 0x51`, instructions `0x005609D8`–`0x005609F8` |
-| `0x02A` | 3 | unknown | – | — | – |
-| `0x02A` | 4 | Forced Limit "FL" | Checkbox. | not rated | `ctl 0x54` (case at `0x00561C70`) |
-| `0x02A` | 5–7 | relative-mode pointer speed | 0–7. | not rated | `ctl 0x52` (case at `0x00560CEC`) |
-| `0x02B` | all | not referenced | – | — | – |
-| `0x02C` | 0–3 | "Bind Curve Axis #" | – | not rated | `ctl 0x53` (case at `0x005614BD`) |
-| `0x02D`–`0x02F` | 24 bits | two 12-bit values | `ctl 0x64` is the u16 at `0x02D`, bits 0–11; `ctl 0x6E` is the u16 at `0x02E`, bits 4–15. (`ctl 0x6E` is also the number of the "Number of encoders" spin of the external-device record dispatcher, §3.) | low (meaning) | `ctl 0x64` (case at `0x00563BEB`); `ctl 0x6E` (case at `0x005643EE`) |
-| `0x030`–`0x032` | 24 bits | Screen Width, Screen Height | Width is the u16 at `0x030`, bits 0–11 (`ctl 0x5E`). Height is the u16 at `0x031` shifted right by 4 (`ctl 0x5F`). | high | `ctl 0x5E`, `ctl 0x5F` |
-| `0x033` | all | Scale | Combo, stored as item index − 1. | not rated | `ctl 0x55` (case at `0x00562441`) |
-
-### 2.2 POV records
-
-Four bytes each. Record *i* (0 or 1) is at `0x034 + 4i`. When the globals at
-`0x00F081A4` and `0x00F081CE` are both set, records 2 and 3 are at
-`0x5F8 + 4i`, that is `0x600` and `0x604`. In the real block `0x600` and `0x604`
-both read `00 00 00 7F`, an unused record, and `0x603` and `0x607` are `0x7F`.
-
-Evidence: POV record dispatcher `0x0067A55C` (control IDs 0x105–0x11F; the
-record pointer is computed in the instructions at `0x006837E8`–`0x00683886`);
-the page is `TabSheetPOVActivate` (`0x004FC9A8`); `POVChange` (`0x0042CFFC`).
-
-Confidence: field positions **high**; the meaning of the type and mode *values*
-**low** (no value-to-name table was mapped). Bit 3 of byte 0 is not covered.
-
-| Byte | Bits | Field | ctl | Notes |
-|---|---|---|---|---|
-| 0 | 0–2 | POV Type (0–6) | 0x10C | Types 4, 5 and 6 force the 3-bit mode to 0 (`POVChange`). |
-| 0 | 4 | Inversion | 0x10A | |
-| 0 | 5–6 | Virtual Controller − 1 | 0x105 | Spin 1–4. |
-| 0 | 7 | "2-axes mode" | 0x106 | |
-| 1 | 0–2 | X axis − 1 | 0x107 | |
-| 1 | 3–5 | Y axis − 1 | 0x108 | |
-| 1 bits 6–7, 2 bit 5 (shifted left by 2) | 3 bits | mode / output (Buttons … Numpad … Mouse) | 0x11B | `POVChange`: mode 3 warns "POV tracked as Numpad, but virtual keyboard is not activated" if `block[0x00B] & 4` is 0; modes 4 and 5 warn "Virtual Mouse is not activated" if `block[0x02A] & 3` is 0. |
-| 2 | 0–3 | deadband (DZ), value − 4 | 0x10B | For types 4 and 5; other types take another branch. Partly decoded. |
-| 2 | 4 | Deadband type | 0x11A | |
-| 2 | 6 | combo / "Lock" checkbox | 0x119 / 0x11D | Both controls bind the same bit. |
-| 2 | 7 | Active mode | 0x11C | |
-| 3 | 0–6 | type-dependent | 0x10D, 0x118, 0x11E, 0x11F | Spin 1–128 (value − 1); combo (`ctl 0x118`); spin 1–24 on bits 0–4 (`ctl 0x11F`); "Modificators" on bit 6 (`ctl 0x11E`). The uses overlap per type. `0x7F` in the real block. |
-| 3 | 7 | "Center" | 0x10E | |
-
-Real block: POV 0 is `82 2C C6 7F` — type 2, virtual controller 1, 2-axes
-mode on, X = axis 5, Y = axis 6, byte 2 `0xC6`. POV 1 is `A0 0A 86 7F` — type 0,
-virtual controller 2, 2-axes mode on, X = axis 3, Y = axis 2. The header's
-`#POV` is 1 although both records are filled in.
-
-### 2.3 `0x31C`–`0x32F`
-
-| Byte | Field | Detail | Confidence | Evidence |
-|---|---|---|---|---|
-| `0x31C`–`0x323` | `Trigger_VBUT1` virtual-button record (8 B) | `Trigger_VBUT1Change` writes `block[0x31D] = (spin − 1) * 2 \| (block[0x31D] & 1)`. The dispatcher reads: byte 0 bits 0–2, bits 3–4, and a 16-bit value at bits 5–8 (count / mode fields); byte 1 bits 1–7, read with +1, +2, +3 and +4 offsets (the analysis calls these four thresholds); bytes 2 and 3 (flags); the u16 at byte 4, bits 0–12; byte 5 bits 5–6 and bit 7; byte 6 bits 0–2, 3–5, bit 6 and bit 7; byte 7 bits 0–1. Captions were not resolved. | medium (layout) / low (meaning) | `Trigger_VBUT1Change` `0x00514DA4`; VBUT dispatcher `0x006DAA74` (control IDs 0x12C–0x14A, list at global `0x00F08C98`) |
+| `0x31C`–`0x323` | Folding trigger | Axis, four virtual button positions and two thresholds (below) | static | `Trigger_VBUT1Change` `0x00514DA4` |
 | `0x324`–`0x326` | unknown | – | not rated | – |
 | `0x327` | key delay | Low nibble is the `cmbKeyDelay` / "Dly" combo (`block[0x327] & 0x0F`, `ctl 0x387`); bits 5–7 are the combo with `ctl 0x36`. Bit 4 unknown. | medium | `ctl 0x387` |
-| `0x328`–`0x32A` | `Brake_VBUT` virtual-button record (3 B) | Byte 0 bit 0 and bits 1–7 (+1 to +3); byte 1 bits 0–2 and 3–5; byte 2 bits 0–4; byte 1 bits 6–7. Captions not resolved. | medium (layout) / low (meaning) | VBUT dispatcher `0x006DAA74` |
+| `0x328`–`0x32A` | Brake lever | Axis, threshold and three virtual buttons (below) | static | `Brake_VBUT1Change` `0x00514E54` |
 | `0x32B` | not described | – | not rated | – |
 | `0x32C`, `0x32D` | **System Address Low / High** | The controller's own address (`AdrL` / `AdrH`) on the serial bus; the external sheet captions are "System Adress Low/High" (sic). Real block: `..` and `..`. | high | `ctl 0x33`, `ctl 0x34` |
 | `0x32E`–`0x32F` | **Serial number** | A u16 entered in an edit box captioned "SN:", four digits 0000–9999, parsed as hex. Real block: `..`. | high | `ctl 0x35` |
 
-[`BLOCK-BUTTONS.md`](BLOCK-BUTTONS.md) §9 reads parts of the same two records as
-line claims: for the trigger record the enable is byte `0x321` bit 7 and the
-first register is byte `0x31D` >> 1; for the brake record the enable is byte
-`0x328` bit 0 and the first register is byte `0x328` >> 1. These agree with the
-byte and bit positions above.
+The control builder at `0x004F60F4`, display dispatcher at `0x006DAA74`,
+writer at `0x006F96D0` and line ownership routine at `0x00425AA4` agree
+on the MCG layout. Control IDs run from `0x12C` to `0x14A`.
+
+| Offset | Bits | Function |
+|---|---|---|
+| `0x31C` | 0–4 | Trigger axis, stored from zero. Before 2.14 this splits into 3 axis bits and 2 virtual-controller bits. |
+| `0x31C` | 5–8 | Armed threshold, 1–15 |
+| `0x31D` | 1–7 | First trigger line minus one |
+| `0x31E`, `0x31F` | 0–7 | KdHi and KdLo |
+| `0x320` | 0–12 | Signed bias |
+| `0x321` | 5–6, 7 | Base, trigger enable |
+| `0x322` | 0, 1, 2 | Safe, Fire 1, Fire 2 enable flags |
+| `0x322` | 3–5, 6, 7 | Fire threshold (1–7), Armed enable, pulse on Safe and Armed |
+| `0x323` | 0–1 | Fire mode M0, M1 or M2 |
+| `0x328` | 0, 1–7 | Brake enable, first brake line minus one |
+| `0x329` | 0, 1, 2 | Pulse, low limit, high limit |
+| `0x329` | 3–5 | Brake threshold, 1–7 |
+| `0x329` | 6–7 | Brake axis bank, each bank spans 8 axes |
+| `0x32A` | 0–4 | Zero-based brake axis within the bank. The editor writes 0–7 and preserves the top three bits. |
+
+For a first trigger line of N the four positions are Safe at N,
+Fire 1 at N+1, Fire 2 at N+2 and Armed at N+3. Disabled positions leave
+holes. The brake threshold uses its first line and the low and high
+limits use the next two. The XT2 editor follows the utility in hiding
+the legacy trigger calibration for firmware 2.14.0 and later and the
+axis selectors from 2.19.F onward. Newer profiles retain those bytes.
 
 The real block's `0x31C`–`0x32B` reads `20 00 00 00 00 00 08 00 | 00 00 00 10 |
 FE 18 00 00`: the trigger record, `0x324`–`0x327`, and the brake record plus

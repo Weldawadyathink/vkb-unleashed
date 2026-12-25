@@ -2,6 +2,7 @@ import { axisWarnings } from './axes';
 import { outputName, outputOf } from './outputs';
 import { povWarnings } from './device';
 import { detentReview, type Throttle } from './detents';
+import { gripWarnings } from './grip';
 import { moduleWarnings, portWarnings } from './modules';
 import { logicalEntry, physicalAxisBase, physicalEntry, physicalFunction } from './schema';
 import { owners } from './physical';
@@ -9,7 +10,7 @@ import { owners } from './physical';
 /** Only surface conflicts introduced by this draft. Informational warnings for an imported
  * profile already on the device must not obscure the current edit. */
 function conflicts(b: Uint8Array, throttle?: Throttle) {
-  const issues = [...moduleWarnings(b), ...portWarnings(b), ...axisWarnings(b), ...detentReview(b, throttle)];
+  const issues = [...moduleWarnings(b), ...portWarnings(b), ...axisWarnings(b), ...gripWarnings(b), ...detentReview(b, throttle)];
   for (let i = 0; i < 4; i++) for (const warning of povWarnings(b, i)) issues.push('Hat ' + (i + 1) + ' · ' + warning);
   let keyboard = false, media = false, system = false, mouse = false, extended = false;
   for (let i = 0; i < 128; i++) {

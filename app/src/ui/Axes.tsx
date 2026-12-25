@@ -4,14 +4,15 @@ import type { Editor } from '../App';
 import { axisWarnings, outputSettings, partner, sensorSettings, slots, zoneBase, zoneInfo, zoneNames, zoneSettings } from '../core/axes';
 import { curveOn, curveSlot } from '../core/curve';
 import { restoreRange } from '../core/device';
+import { gripControls, gripLines, gripWarnings, type GripInput } from '../core/grip';
 import { axisInfo, type LiveState } from '../core/input';
 import { outputName } from '../core/outputs';
 import { curveNumberAt, inputType, logicalAxisBase, physicalAxisBase, physicalAxisUnused, setBits } from '../core/schema';
 import { CurveEditor, CurveTools } from './CurveEditor';
-import { Sections, SettingGroup, Settings } from './Settings';
+import { Sections, SettingGroup, SettingRow, Settings } from './Settings';
 import { Issues, Notice, range } from './shared';
 
-const tabs = ['Outputs', 'Sensors', 'Response curves', 'Axis to buttons'];
+const tabs = ['Outputs', 'Sensors', 'Response curves', 'Axis to buttons', 'Trigger & brake'];
 
 function travel(b: Uint8Array, n: number, live: LiveState | null) {
   if (n > 7 || !live) return null;
@@ -36,6 +37,15 @@ export function Axes({ ed, live }: { ed: Editor; live: LiveState | null }) {
     if (tab === 0 && (to === 1 || to === 2)) read(axis.sensor);
     show(to);
   };
+  if (tab === 4) return <>
+    <Sections names={tabs} label="Axis tools" selected={tab} select={jump}/>
+    <p className="intro">Map the MCG folding trigger and brake lever to button lines. Choose a line below to edit its output. Turning off a position keeps the other line numbers in place.</p>
+    <Issues list={gripWarnings(b)}/>
+    <div className="settings-grid">
+      <GripPanel ed={ed} live={live} input="trigger"/>
+      <GripPanel ed={ed} live={live} input="brake"/>
+    </div>
+  </>;
   const value = travel(ed.original, output, live);
   const name = isSource ? 'Sensor ' + (sensor + 1) + ' · ' + inputType(b, sensor) : 'Axis ' + (output + 1) + ' · ' + axis.name;
   const sourceUsers = slots.filter(i => axisInfo(b, i).sensor === sensor && axisInfo(b, i).enabled);
@@ -171,4 +181,41 @@ function Zones({ ed, n, pct }: { ed: Editor; n: number; pct: number | null }) {
       })}</div>
     </section>
   </>;
+}
+
+function GripPanel({ ed, live, input }: { ed: Editor; live: LiveState | null; input: GripInput }) {
+  const { enable, fields, thresholds, axis, start, size, supported } = gripControls(ed.block, input);
+  const isTrigger = input === 'trigger';
+  const active = !!enable.read(ed.block);
+  if (!supported) return <Notice>This firmware predates the {input} settings.</Notice>;
+  return <section className="panel">
+    <div className="spread"><h3>{isTrigger ? 'Folding trigger' : 'Brake lever'}</h3>
+      <button className="btn ghost" onClick={() => ed.edit(d => restoreRange(d, ed.original, start, size), 'static')}>
+        <RotateCcw/>Restore {input}</button></div>
+    <SettingRow ed={ed} def={enable}/>
+    <p className="dim">{isTrigger ? 'Safe is folded forward. Armed is down. Fire 1 and Fire 2 can switch during travel.' :
+      'The first line follows the lever threshold. The next two are for the ends of travel.'}</p>
+    <Settings ed={ed} fields={fields}/>
+    {thresholds.map(def => {
+      const value = def.read(ed.block);
+      return <div key={def.label} className="grip-threshold">
+        <SettingRow ed={ed} def={def}/>
+        <input type="range" min={def.min} max={def.max} value={value} aria-label={def.label + ' slider'}
+          onChange={e => ed.edit(d => def.write(d, +e.target.value), 'static', 'setting/' + def.key)}/>
+      </div>;
+    })}
+    <div className="zone-routes">{gripLines(ed.block, input).map(route =>
+      <button type="button" className="row" key={route.line} disabled={!route.active || route.line > 128}
+        onClick={() => ed.go('buttons', route.line - 1)}>
+        <b>{route.line} · {route.label}</b>
+        {route.active && live?.lines.has(route.line) && <i className="pill ok">On</i>}
+        <span>{!route.active ? 'Off' : route.line > 128 ? 'Outside range' : outputName(ed.block, route.line - 1)}</span>
+        <ArrowRight size={14}/>
+      </button>)}</div>
+    {!active && <p className="dim">Enable the {input} to use these assignments.</p>}
+    {!!axis.length && <details><summary>Axis settings</summary>
+      <p className="dim">Keep the default axis and calibration unless you know the sensor layout of this grip.</p>
+      <Settings ed={ed} fields={axis}/>
+    </details>}
+  </section>;
 }

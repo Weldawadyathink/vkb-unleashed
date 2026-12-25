@@ -65,3 +65,36 @@ for (const width of [1440, 390]) test('edit output, linked sensor, curves and ax
   await page.getByRole('button', { name: /Line 102/ }).click();
   await expect(page.getByRole('heading', { name: /Line 102/i })).toBeVisible();
 });
+
+for (const width of [1280, 390]) test('MCG positions, warnings and preserved blank lines at ' + width, async ({ page }) => {
+  await page.setViewportSize({ width, height: 870 });
+  await page.goto('/?demo&tab=axes');
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  const field = (name: string) => page.getByLabel(name, { exact: true });
+  await button('Trigger & brake').click();
+  await field('Enable folding trigger').check();
+  await field('First trigger line').fill('82');
+  await field('Safe').check();
+  await field('Armed').check();
+  await field('Fire 1').check();
+  await field('Fire mode').selectOption('2');
+  await field('Fire threshold').fill('6');
+  await field('Armed threshold').fill('4');
+  await field('Enable brake lever').check();
+  await field('High limit').check();
+  await field('Brake threshold').fill('5');
+  await field('First brake line').fill('85');
+  await expect(page.getByText(/Brake shares line 85 with Armed/)).toBeVisible();
+  await field('First brake line').fill('86');
+  await expect(page.getByText(/Brake shares line/)).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /84 · Fire 2/ })).toBeDisabled();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.screenshot({ path: 'test-results/grip-' + width + '.png', fullPage: true });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  await button('Restore brake').click();
+  await expect(field('Enable brake lever')).not.toBeChecked();
+  await button('Undo').click();
+  await expect(field('Enable brake lever')).toBeChecked();
+  await page.getByRole('button', { name: /85 · Armed/ }).click();
+  await expect(field('Line number')).toHaveValue('85');
+});
