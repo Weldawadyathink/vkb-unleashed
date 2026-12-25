@@ -17,13 +17,14 @@ import { useOperation, type DeviceActions } from './ui/operations';
 import { messageOf, Modal, Notice } from './ui/shared';
 import { WebHidTransport } from './core/webhid';
 import { GameProfiles, useGames } from './ui/Games';
-import { Crosshair, FileText, HardDriveDownload, Link2, SlidersVertical, ListOrdered, Stethoscope } from 'lucide-react';
+import { Crosshair, FileText, HardDriveDownload, Link2, Network, SlidersVertical, ListOrdered, Stethoscope } from 'lucide-react';
 import { throttleFamily } from './core/detents';
 import { HistoryButtons, useEditorKeys } from './ui/EditorTools';
 import { useMacroDraft } from './ui/useMacroDraft';
 
 const Detents = lazy(() => import('./ui/Detents').then(m => ({ default: m.Detents })));
 const Firmware = lazy(() => import('./ui/Firmware').then(m => ({ default: m.Firmware })));
+const ZLink = lazy(() => import('./ui/ZLink').then(m => ({ default: m.ZLink })));
 const TLink = lazy(() => import('./ui/TLink').then(m => ({ default: m.TLink })));
 const Macros = lazy(() => import('./ui/Macros').then(m => ({ default: m.Macros })));
 
@@ -50,6 +51,7 @@ const PAGES = [
   { id: 'live', name: 'Input monitor', icon: Activity, group: 'Tools' },
   { id: 'report', name: 'Device report', icon: FileText },
   { id: 'link', name: 'T-Link', icon: Link2 },
+  { id: 'zlink', name: 'Z-Link', icon: Network },
   { id: 'calibrate', name: 'Calibration', icon: Crosshair },
   { id: 'diagnostics', name: 'Diagnostics', icon: Stethoscope },
   { id: 'firmware', name: 'Firmware', icon: HardDriveDownload },
@@ -286,6 +288,7 @@ function PageView({ page, ed, session, actions, changed }: {
     case 'device': return <Device ed={ed} session={session}/>;
     case 'live': return <Live ed={ed} session={session}/>;
     case 'report': return <DeviceReport ed={ed} session={session}/>;
+    case 'zlink': return <ZLink ed={ed} session={session} actions={actions} changed={changed}/>;
     case 'link': return <TLink ed={ed} session={session} actions={actions}/>;
     case 'calibrate': return <Calibration session={session} actions={actions} changed={changed}/>;
     case 'diagnostics': return <Diagnostics session={session} actions={actions} ed={ed}/>;

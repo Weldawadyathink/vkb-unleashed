@@ -136,12 +136,12 @@ em.pill, .pill { display: inline-block; font: 550 11px/1.5 var(--sans); padding:
 .sidebar button[aria-current] { color: var(--accent); background: #16302f; }
 .sidebar button .lucide { width: 17px; height: 17px; }
 .side-end { padding-top: 10px; margin-top: 24px; border-top: 1px solid var(--line); }
-@media (max-height: 1000px) {
+@media (max-height: 1050px) {
   .sidebar h4 { margin-block: 14px 4px; }
   .sidebar button { padding-block: 8px; }
   .side-end { margin-top: 12px; padding-top: 6px; }
 }
-@media (max-height: 795px) and (pointer: fine) {
+@media (max-height: 965px) and (pointer: fine) {
   .sidebar h4 { margin-block: 10px 2px; }
   .sidebar button { padding-block: 6px; }
   .device-card { padding: 10px; }

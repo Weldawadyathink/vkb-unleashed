@@ -11,7 +11,7 @@ An independent web and desktop configurator for VKB flight controllers. Edit a l
 3. Save the original as a file before experimenting. Use the [profile library and onboard slots](docs/PROFILES.md) to keep named copies and compare settings. Browser and desktop libraries live separately on your own computer.
 4. Choose **Review** to see a byte-level comparison. Writing replaces the configuration and restarts the device. Pick the same controller again if asked. Wait for verification before unplugging.
 
-Use [Buttons](docs/BUTTONS.md) to number contacts by pressing them, move ranges or configure individual outputs. Open the [macro editor](docs/MACROS.md) to work on a bank offline. Use **Device report** to print assignments, save a PDF or export CSV, JSON and a [MobiFlight controller definition](docs/MOBIFLIGHT.md). The [USB tester](docs/TESTER.md) works separately from the configuration editor.
+Use [Buttons](docs/BUTTONS.md) to number contacts by pressing them, move ranges or configure individual outputs. Open the [macro editor](docs/MACROS.md) to work on a bank offline. Use **Device report** to print assignments, save a PDF or export CSV, JSON and a [MobiFlight controller definition](docs/MOBIFLIGHT.md). The [USB tester](docs/TESTER.md) works separately from the configuration editor. Use [T-Link](docs/LINK.md) for pedal controls and [Z-Link](docs/ZLINK.md) to route inputs between two controllers.
 
 ## Hardware status
 

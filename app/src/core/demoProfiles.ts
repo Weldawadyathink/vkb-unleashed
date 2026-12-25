@@ -5,6 +5,7 @@ import { gripControls } from './grip';
 import { demoBlock } from './mock';
 import { logicalAxisBase, physicalAxisBase, physicalEntry, setBits } from './schema';
 import { stecsInserts } from './stecs';
+import { setupReceiver, setupSource } from './zlink';
 import { wiring } from './wiring';
 
 /** Educational examples only. Never offer a demo as a factory profile or calibration file. */
@@ -52,6 +53,7 @@ export function demoProfile(key: DemoKey) {
       b.set([4, 5, 36, 37], 0x348);
       axis(0, 0, true); axis(1, 1, true);
       if (pro) {
+        setupReceiver(b, { index: 2, pid: DEMOS.gnx.pid, first: 9, registers: 2, axes: 8, trim: true });
         axis(2, 3, true); axis(3, 4, true); axis(4, 6, true); axis(5, 7, true);
         axis(6, 5, true); axis(7, 2);
         const trigger = gripControls(b, 'trigger'), brake = gripControls(b, 'brake');
@@ -67,6 +69,7 @@ export function demoProfile(key: DemoKey) {
       }
     }
     if (key === 'gnx') {
+      setupSource(b, pid, true, true);
       part(0, 14, 0x15, 1, 1, [1, 2, 3]);
       part(1, 13, 0x16, 2, 3);
       part(2, 16, 0x17, 5, 3);

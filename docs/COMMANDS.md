@@ -369,9 +369,9 @@ which is why it had not been seen.
 | `0x13` | encoder status: byte 1 = a running sequence number, byte 2 = number of encoders, then 16-bit positions ([`PRIOR-ART.md`](PRIOR-ART.md)) | ***verified***: sent about eight times a second while "Virtual BUS over USB" (block `0x013` bit 5) is on; one encoder, position 0 |
 | `0x37` | eight signed 14-bit raw sensor positions, used by the [detent editor](BLOCK-GLOBAL.md#54-detents-0xb000xdb1) | static; only for throttle families |
 
-**Report `0x0B`.** The tool ignores it. ***Verified***: it appears alongside `0x08`/`0x13`
+**Report `0x0B`.** VKBDevCfg ignores it. [Z-Link](ZLINK.md) forwards its data over output `0x58` to a second controller. ***Verified***: it appears alongside `0x08`/`0x13`
 when Virtual BUS is on, as `05` followed by five bytes, two of which change from report to
-report. Not decoded.
+report. The contents of the forwarded packet remain opaque.
 
 **Reports `0x09` and `0x12`** are not in the descriptor by default. Turning the virtual
 keyboard on (block `0x00B` bit 2) adds `0x09` — a modifier byte and sixteen key codes — and

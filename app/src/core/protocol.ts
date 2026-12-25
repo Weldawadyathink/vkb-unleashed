@@ -36,6 +36,8 @@ export interface Transport {
   /** Optional 0x58 T-Link virtual button interface. */
   readonly linkCapable?: boolean;
   sendLink?(frame: Uint8Array): Promise<void>;
+  /** Z-Link / VKB-Link only. Always a separate, validated output report. */
+  sendBus?(frame: Uint8Array): Promise<void>;
   /** Live input reports (the data plane), if the transport can deliver them. Returns an unsubscribe. */
   onInput?(listener: (reportId: number, data: Uint8Array) => void): () => void;
 }

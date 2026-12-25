@@ -1,4 +1,5 @@
 // Bundled only for Playwright's addInitScript. Exercises the actual WebHID branch without USB access.
+import { setupReceiver, setupSource } from '../src/core/zlink';
 import { MockStick } from '../src/core/mock';
 import { VirtualLoader } from '../src/core/virtualLoader';
 import { FRAME } from '../src/core/protocol';
@@ -59,7 +60,10 @@ class Device extends EventTarget {
   }
   async sendReport(id: number, bytes: Uint8Array) {
     this.check(id, 88);
-    if (this.peer instanceof MockStick) await this.peer.sendLink(bytes);
+    if (this.peer instanceof MockStick) {
+      if (bytes[1] === 9) await this.peer.sendLink(bytes);
+      else await this.peer.sendBus(bytes);
+    }
   }
   async receiveFeatureReport(id: number) {
     this.check(id);
@@ -96,6 +100,15 @@ Object.defineProperty(navigator, 'hid', { configurable: true, value: Object.assi
 Object.assign(window, { usbTest: {
   disconnect: () => disconnect(normal), reconnect: () => connect(normal),
   other: () => { connect(second); next = second; },
+  busSetup: () => {
+    setupSource(source.flash, second.productId, true, true);
+    setupReceiver(stick.flash, { pid: second.productId, index: 2, first: 9, registers: 2, axes: 8, trim: true });
+    stick.flash = withFixedCrc(stick.flash); source.flash = withFixedCrc(source.flash);
+  },
+  busShift: (n: number) => { stick.demoShifts = n; stick.report(); },
+  busState: () => ({ count: stick.busReports, data: stick.lastBus && [...stick.lastBus], shifts: source.busShifts,
+    writes: source.writes + stick.writes, open: second.opened }),
+  sourceDrift: () => { source.flash[0x60] ^= 1; source.flash = withFixedCrc(source.flash); },
   tap: (line: number) => { stick.held.add(line); stick.report(); stick.held.delete(line); stick.report(); },
   trigger: (state: boolean) => { if (state) stick.held.add(10); else stick.held.delete(10); stick.report(); },
   press: (state: boolean) => { if (state) source.held.add(10); else source.held.delete(10); source.report(); },

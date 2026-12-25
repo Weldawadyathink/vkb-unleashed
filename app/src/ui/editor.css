@@ -252,3 +252,12 @@ select.full, input.full { width: 100%; min-width: 0; }
 .grip-threshold input[type=range] { margin: 10px 0 4px; width: 100%; }
 .zone-routes + details { margin-top: 16px; }
 .zone-routes button:disabled { opacity: .65; }
+
+.cols.bus-pair { align-items: stretch; }
+.bus-pair h4 { color: var(--accent-2); }
+.bus-pair h3, .bus-path b { overflow-wrap: anywhere; }
+.bus-pair .row, .bus-run, .bus-run .toggle, .bus-frame { margin-top: 16px; }
+.bus-stats { margin: 20px 0; display: grid; gap: 8px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.bus-stats > div { background: var(--bg-2); border-radius: 8px; border: 1px solid var(--line); padding: clamp(8px, 2vw, 16px); overflow-wrap: anywhere; }
+.bus-stats b { display: block; font: 600 23px var(--mono); color: var(--accent-2); }
+.bus-frame { display: block; overflow-wrap: anywhere; }

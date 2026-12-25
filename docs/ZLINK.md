@@ -1,0 +1,28 @@
+# Link two controllers over USB
+
+Z-Link sends a VKB source controller’s virtual bus input to a second VKB controller. The receiving controller can send its global Shift and SubShift state back. For virtual pedal brakes see [T-Link](LINK.md).
+
+[Try the paired demo](https://weldawadyathink.github.io/vkb-unleashed/?demo=gunfighter&tab=zlink). Choose **Connect GNX demo** and **Start Z-Link**. Press the modifier buttons to see the reply count change. The demo uses synthetic traffic and has no access to physical controllers.
+
+## Set up the two profiles
+
+Save a backup of each profile before changing any address, register or module. Setup edits the current draft. **Review** and verify every profile individually.
+
+1. Open the sending controller. In **Z-Link → Source setup**, note the USB product ID and its decimal address. For example, `2234` gives address `34.52`. Select the global modifiers you want from the receiving controller. **Apply to draft** sets the controller address and enables **Virtual bus over USB**.
+2. After writing, confirm the product ID is unchanged. Some module and product ID settings affect the ID after restart. Close the source workspace.
+3. Open the receiving controller. In **Z-Link → Target setup**, enter the source product ID. Choose an unused module slot, first register, button register count and axis count. Adding a receiver initializes a 16-byte Generic device record on the Virtual port at 8 ms. The assistant refuses overlaps with existing modules. Check button assignments on those lines, including any existing keyboard or mouse actions, before writing.
+4. Set the axis roles in **Device settings → Modules**. For the optional GNX trim example, eight source axes are available and axes 4, 7 and 8 trim target axes 7, 1 and 2. The two registers starting at 9 cover lines 65–80. Adapt the example to your hardware.
+5. Write and verify the target. In **Z-Link → Connect controllers**, select the source and check both stored profiles. Start the link before using a simulator. Both controllers must remain connected. The app identifies both units and re-reads their profiles every time the link starts.
+
+The browser stops a link when the page is hidden. For background use, keep the desktop window open. Use **Stop Z-Link** or Escape to finish before unplugging either cable. The app sends a final zero modifier state when it used the return path. It does not synthesize a neutral axis packet. Verify that the target’s controls are at rest after stopping. Reconnect if either controller is still applying an old input. Physical controller behavior and firmware variants have not been tested.
+
+## Interoperability details
+
+The example follows the NJoy32 2.19 guide, §12.6. The [developer’s software and documentation archive](https://alex-oz.strana.de/) supplies Z-Link2 0.7.2 and VKB-Link 0.8.2. The common path matches in both utilities. The entry points below refer to VKB-Link 0.8.2.
+
+* `HidCtlEnumerate` at `0x00406E90` associates the source with its USB PID. `HidCtlDeviceData` at `0x00408BB0` receives input report `0x0B` from the source. `SendData2Target` at `0x004060F0` submits 64 bytes including the report ID. The wire format is `58 A5 0A PID-low PID-high` followed by the first 59 data bytes. Treat the payload as opaque.
+* The special branch at `0x00408D56` for PID `5922` instead copies 16 bytes starting at data offset 8 of report 1. The rest of the outbound payload is zero here. This path is only available to an identified controller with a matching source and receiver configuration.
+* The return path uses joystick report 1 on the target with its status marker at data offset 46. Bits 0–1 at offset 44 are Shift 1 and 2. Bits 2–7 become the first six bits of the second modifier byte. Bit 7 of offset 45 becomes its seventh bit. `Timer2ms` at `0x00408B24` checks state changes and `SendData2Source` at `0x004061D8` submits `58 A5 0D Shift SubShift` padded with zeros. The app masks the return state to the source profile’s enabled modifiers.
+* Reports use independent ordered queues in each direction. The app stops on an invalid size, a lost device, an output error or queue overflow. UI counters update five times per second independently of USB input. A forwarded count indicates submitted reports. It does not prove that the receiver applied the input.
+
+This tool handles the two-controller USB path. The Windows utility’s TCP server and keyboard routing are separate functions.

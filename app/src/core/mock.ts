@@ -1,3 +1,4 @@
+import { BUS_INPUT, BUS_SHIFTS, checkBusFrame } from './busFrames';
 import { checkLinkFrame } from './link';
 // An in-memory stick that speaks the real protocol, for tests and for demo mode.
 // It reproduces the behaviours observed on hardware: the stale reply after READ_CPUID,
@@ -79,6 +80,16 @@ export class MockStick implements Transport {
   readonly linkCapable = true;
   readonly linked = new Uint8Array(16);
   linkReports = 0;
+  busReports = 0;
+  busShifts = 0;
+  demoShifts = 0;
+  lastBus?: Uint8Array;
+  async sendBus(frame: Uint8Array) {
+    this.alive();
+    checkBusFrame(frame);
+    if (frame[1] === BUS_SHIFTS) this.busShifts = frame[2] | frame[3] << 8;
+    else { this.busReports++; this.lastBus = frame.slice(); }
+  }
 
   async sendLink(frame: Uint8Array) {
     this.alive();
@@ -142,6 +153,8 @@ export class MockStick implements Transport {
       sensors[2 + n * 2] = raw >> 8;
     }
     for (const i of [32, 34, 36, 38]) input[i] = 8;
+    input[44] = (this.demoShifts & 3) | (this.demoShifts >> 6 & 252);
+    input[45] = this.demoShifts >> 7 & 128;
     input[46] = 0xa5;
     const set = (b: Uint8Array, offset: number, n: number) => {
       if (n > 0 && n <= 128) b[offset + ((n - 1) >> 3)] |= 1 << ((n - 1) & 7);
@@ -161,6 +174,12 @@ export class MockStick implements Transport {
     for (let i = 0; i < 16; i++) layers[i] |= this.linked[i];
     for (const l of this.listeners) {
       l(1, input); l(12, layers); l(8, sensors);
+      if (this.flash[0x13] & 32) {
+        // A synthetic bus payload for routing exercises. It never reaches real hardware.
+        const data = new Uint8Array(63);
+        data[0] = 5; data.set(input.subarray(0, 4), 1); data[5] = input[16];
+        l(BUS_INPUT, data);
+      }
       if (this.bus) {
         const status = new Uint8Array(63); status[0] = 5; status[17] = 1; l(8, status);
       }

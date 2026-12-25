@@ -1,4 +1,5 @@
-import { checkLinkFrame, LINK_ID } from './link';
+import { checkLinkFrame, LINK_ID, LINK_BYTES } from './link';
+import { checkBusFrame } from './busFrames';
 // WebHID transport (Chrome, Edge). The only place that touches the browser's device API.
 import { FRAME, REPORT_ID, Transport } from './protocol';
 
@@ -11,7 +12,8 @@ export function hasReport(collections: HIDCollectionInfo[], reportId: number): b
 }
 
 function hasLink(collections: HIDCollectionInfo[]): boolean {
-  return collections.some(c => c.outputReports?.some(report => report.reportId === LINK_ID) || hasLink(c.children ?? []));
+  return collections.some(c => c.outputReports?.some(report => report.reportId === LINK_ID && (!report.items?.length ||
+    report.items.reduce((n, item) => n + (item.reportCount ?? 0) * (item.reportSize ?? 0), 0) === LINK_BYTES * 8)) || hasLink(c.children ?? []));
 }
 
 /** A single VKB device can expose several interfaces, including keyboards. */
@@ -73,6 +75,13 @@ export class WebHidTransport implements Transport {
     this.live();
     if (!this.linkCapable) throw new Error('The VKB link output report is unavailable.');
     checkLinkFrame(frame);
+    await bounded(this.device.sendReport(LINK_ID, frame as BufferSource));
+  }
+
+  async sendBus(frame: Uint8Array) {
+    this.live();
+    if (!this.linkCapable) throw new Error('The VKB link output report is unavailable.');
+    checkBusFrame(frame);
     await bounded(this.device.sendReport(LINK_ID, frame as BufferSource));
   }
 

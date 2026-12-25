@@ -6,7 +6,7 @@ export const DEMOS = {
   f14: { id: 3, name: 'Gunfighter F-14', pid: 0x0128, summary: 'Weapon selector, two-stage trigger and hat' },
   stecs: { id: 4, name: 'STECS Standard', pid: 0x012e, summary: 'Twin throttles, modular grip, ATEM and STEM' },
   space: { id: 5, name: 'STECS Space', pid: 0x0136, summary: 'Space grip, pointer and speed limiter' },
-  gnx: { id: 6, name: 'GNX USB Controller', pid: 0x2200, summary: 'THQ throttle quadrant, SEM and FSM-GA' },
+  gnx: { id: 6, name: 'GNX USB Controller', pid: 0x2234, summary: 'THQ throttle quadrant, SEM and FSM-GA' },
   rudder: { id: 7, name: 'T-Rudder pedals', pid: 0x0100, summary: 'Yaw, linked toe brakes and a virtual axis' },
 } as const;
 export type DemoKey = keyof typeof DEMOS;

@@ -40,14 +40,15 @@ export const keySettings = [
   flag('Multimedia controls', 0x17, 1, verified),
   flag('System controls', 0x17, 0, { hint: 'May allow a button to sleep or power off the computer' }),
 ];
+export const globalShift = flag('Global Shift', 0x1a, 2);
+export const globalSub = flag('Global SubShift', 0x1a, 3);
 export const pulseSettings = [
   choice('Tempo threshold', 0x1a, 4, 3, ms(TEMPO), verified),
   setting('Toggle pulse (ms)', 0x14, 0, 8, verified),
   setting('Encoder pulse (ms)', 0x15, 0, 8),
   setting('Generator pulse (ms)', 0x16, 0, 8, verified),
   choice('Generator multiplier', 0xf, 2, 2, ['×1', '×10', '×100']),
-  flag('Global Shift', 0x1a, 2),
-  flag('Global SubShift', 0x1a, 3),
+  globalShift, globalSub,
 ];
 
 export const trimSettings = [
