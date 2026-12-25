@@ -5,6 +5,8 @@ export function Help({ close }: { close: () => void }) {
     <h3>Connect a controller</h3>
     <p>Plug it directly into USB. Close other configuration utilities, then select <b>Connect controller</b> and choose your device. On the web, use Chrome or Edge on a desktop computer over HTTPS or localhost.</p>
     <p>VKB Unleashed reads the device first. Edits stay local until you review and write them. After a restart you may need to choose the same unit again.</p>
+    <h3>Use multiple controllers</h3>
+    <p>Select the controller name in the sidebar and choose <b>Open another</b>. Each workspace keeps its own edits and undo history. Choose a name to resume editing. Save before closing the app.</p>
     <h3>Hardware coverage</h3>
     <p>The default USB format is XT2 (4,096 bytes). The original project tested Gladiator EVO R and Omni L on firmware 2.20.C. For older devices use <b>USB format</b> and match the size of your last saved .cfg. XT (2,048 bytes) and Classic (1,024 bytes) are experimental. The editor checks the format of files automatically.</p>
     <h3>Linux USB access</h3>

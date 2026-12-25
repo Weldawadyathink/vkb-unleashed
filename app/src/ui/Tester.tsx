@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Circle, Download, Gamepad2, Pause, Play, RotateCcw, Usb, Volume2 } from 'lucide-react';
 import { hex } from '../core/bytes';
 import { MAX_RECORDS, reportFormats, Tester, type ReportFormat } from '../core/tester';
-import { BOOT_PIDS, bounded, VKB_VENDOR_ID, webHidAvailable } from '../core/webhid';
+import { BOOT_PIDS, bounded, openHidDevice, VKB_VENDOR_ID, webHidAvailable } from '../core/webhid';
 import { download } from '../session';
 import { Brand } from './Home';
 import { Sections } from './Settings';
@@ -148,13 +148,7 @@ export function TesterHome({ close }: { close: () => void }) {
         device = valid.find(d => d.collections.some(c => c.usagePage === 1 && (c.usage === 4 || c.usage === 5))) ?? valid[0];
       }
       if (!device || !eligible(device)) throw new Error('Choose a VKB joystick or vendor interface.');
-      if (device.opened) throw new Error('This interface is already open. Close its other session first.');
-      const opening = device.open();
-      try { await bounded(opening); }
-      catch (error) {
-        void opening.then(() => device!.close()).catch(() => {});
-        throw error;
-      }
+      await openHidDevice(device);
       if (operation.current !== id) { void device.close().catch(() => {}); return; }
       enter(usbTest(device));
       void bounded(navigator.hid.getDevices()).then(list => {

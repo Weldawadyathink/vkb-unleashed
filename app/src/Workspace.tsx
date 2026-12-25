@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Activity, ArrowLeft, Blocks, Cable, Check, CircleHelp, Cpu, FolderOpen, Gamepad2, Joystick, Lightbulb, ListRestart, Menu, Save, SlidersHorizontal, X } from 'lucide-react';
+import { Activity, ArrowLeft, Blocks, ChevronsUpDown, Cable, Check, CircleHelp, Cpu, FolderOpen, Gamepad2, Joystick, Lightbulb, ListRestart, Menu, Save, SlidersHorizontal, X } from 'lucide-react';
 import { activeRestriction, observeSlot } from './core/activeSlot';
 import { BLOCK_SIZE, CLASSIC_SIZE, firmwareWord, firmwareText, formatName, withFixedCrc } from './core/block';
 import { changesByArea, draft, push, type History, type Snapshot } from './core/draft';
@@ -10,6 +10,7 @@ import { Changes } from './ui/Changes';
 import { useLive } from './ui/useLive';
 import { chartFits } from './core/chart';
 import type { Confidence } from './core/schema';
+import type { WorkspaceStatus } from './ui/WorkspaceList';
 import { Brand } from './ui/Home';
 import { Help } from './ui/Help';
 import { ToolBoundary } from './ui/ToolBoundary';
@@ -72,10 +73,21 @@ export interface Editor {
   index?: number;
 }
 
-export function Workspace({ initial, leave }: { initial: Session; leave: () => void }) {
+interface WorkspaceProps {
+  id: number;
+  initial: Session;
+  visible: boolean;
+  attention: boolean;
+  pauseGames: boolean;
+  onStatus: (id: number, status: WorkspaceStatus) => void;
+  switchController: () => void;
+  leave: () => void;
+}
+
+export function Workspace({ id, initial, visible, attention, pauseGames, onStatus, switchController, leave }: WorkspaceProps) {
   const [session, setSession] = useState(initial);
   const refresh = useCallback(() => setSession(s => ({ ...s })), []);
-  const { run, dialog, busy, active } = useOperation(session, refresh);
+  const { run, dialog, busy, active } = useOperation(session, refresh, visible ? undefined : session.name + ' · #' + id);
   const [history, setHistory] = useState(() => draft(initial.original));
   const { present } = history;
   const { block } = present;
@@ -188,9 +200,12 @@ export function Workspace({ initial, leave }: { initial: Session; leave: () => v
     },
   };
   const games = useGames({ session, actions, changed: !!count || bank.dirty, disconnected: gone,
-    busy: !!(active.current || pending || open || dialog || nav || bank.dialog),
+    busy: !!(pauseGames || active.current || pending || open || dialog || nav || bank.dialog),
     load: (name, next) => { commit({ block: next, imported: name }); show('review'); },
   });
+  useEffect(() => {
+    onStatus(id, { session, dirty, gone, armed: games.armed, gameStatus: games.summary, attention: games.attention });
+  }, [id, session, dirty, gone, games.armed, games.summary, games.attention, onStatus]);
   const disconnect = async () => {
     if (active.current) return;
     games.stop();
@@ -201,17 +216,20 @@ export function Workspace({ initial, leave }: { initial: Session; leave: () => v
   const status = gone ? 'Disconnected' : session.source === 'device' ? 'Connected' : session.source === 'demo' ? 'Demo' : 'Offline file';
   const historyStep = (action: (h: History) => History) => { lastGroup.current.key = ''; (macroPage ? bank.step : setHistory)(action); };
 
-  useEditorKeys({ guard: dirty || busy, save: saveCurrent, step: historyStep, busy: !!(open || pending || dialog),
+  useEditorKeys({ guard: dirty || busy, save: saveCurrent, step: historyStep, busy: !visible || !!(open || pending || dialog),
     escape: () => showNav(false) });
 
+  if (!visible) return dialog;
   return <div className="unleashed">
     {nav && <button className="nav-cover" aria-label="Close navigation" onClick={() => showNav(false)}/>}
     <aside className={'sidebar ' + (nav ? 'visible' : '')}>
       <Brand/>
-      <div className="device-card">
-        <div className={'connection src-' + (gone ? 'gone' : session.source)}><i/>{status}</div>
+      <button className="device-card" aria-label="Switch controller" aria-haspopup="dialog"
+        onClick={() => { showNav(false); switchController(); }} title="Switch controller or open another workspace">
+        <span className="device-line"><span className={'connection src-' + (gone ? 'gone' : session.source)}><i/>{status}</span>
+          <span>#{id}</span><span className={attention ? 'pill warn' : 'switch-label'}>{attention ? 'Check' : 'Switch'}</span><ChevronsUpDown/></span>
         <b title={session.name}>{session.name}</b><small>Firmware {firmwareText(session.original)} · {formatName(block.length)}</small>
-      </div>
+      </button>
       <nav aria-label="Controller tools">
         {PAGES.filter(p => available(p.id)).map(p => <div key={p.id}>
           {'group' in p && <h4>{p.group}</h4>}

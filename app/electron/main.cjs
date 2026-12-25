@@ -90,24 +90,34 @@ async function running(names) {
 }
 
 // Poll in the main process only while armed. A minimized renderer may throttle its own timers.
-let gameWatch;
-function stopWatching() {
-  if (gameWatch) clearTimeout(gameWatch.timer);
-  gameWatch = undefined;
+// Each controller owns a subscription. Nearby ticks share the process snapshot above.
+const gameWatches = new Map();
+function stopWatching(id) {
+  if (id === undefined) {
+    for (const watch of gameWatches.values()) clearTimeout(watch.timer);
+    gameWatches.clear();
+  } else {
+    clearTimeout(gameWatches.get(id)?.timer);
+    gameWatches.delete(id);
+  }
 }
 function watchGames(event, id, names) {
   const frame = event.senderFrame;
   if (!trusted(frame) || !Number.isSafeInteger(id) || !validRequest(names)) return;
-  stopWatching();
-  if (!names.length) return;
-  const watch = { id };
-  gameWatch = watch;
+  stopWatching(id);
+  if (!names.length || gameWatches.size >= 64) {
+    frame.send('games:match', id, null);
+    return;
+  }
+  const watch = {};
+  gameWatches.set(id, watch);
   const tick = async () => {
     const matches = await running(names).catch(() => null);
-    if (gameWatch !== watch || !trusted(frame)) return;
+    if (gameWatches.get(id) !== watch) return;
+    if (!trusted(frame)) { stopWatching(id); return; }
     frame.send('games:match', id, matches);
     if (matches) watch.timer = setTimeout(tick, 4000);
-    else stopWatching();
+    else stopWatching(id);
   };
   void tick();
 }
@@ -132,6 +142,7 @@ function createWindow() {
       win.webContents.setBackgroundThrottling(true);
     }
   });
+  win.webContents.on('render-process-gone', () => { stopWatching(); finishFirmware(); });
   win.webContents.on('will-navigate', event => event.preventDefault());
   win.webContents.on('will-attach-webview', event => event.preventDefault());
   win.webContents.setWindowOpenHandler(({ url }) => {
@@ -180,7 +191,7 @@ app.whenReady().then(() => {
   });
   ipcMain.on('games:watch', watchGames);
   ipcMain.on('games:stop', (event, id) => {
-    if (trusted(event.senderFrame) && gameWatch?.id === id) stopWatching();
+    if (trusted(event.senderFrame) && Number.isSafeInteger(id)) stopWatching(id);
   });
   Menu.setApplicationMenu(Menu.buildFromTemplate([
     ...(process.platform === 'darwin' ? [{ role: 'appMenu' }] : []),

@@ -5,7 +5,7 @@ import { BLOCK_SIZE, blockCrcOk, cfgEncrypt, loadBlockFile, readProfile, withFix
 import { deleteProfile, getProfile, KEEP_BACKUPS, listProfiles, saveBackup, saveProfile, updateProfile } from './library';
 import { demoBlock, MockStick } from './mock';
 import { FRAME, REPORT_ID, Stick } from './protocol';
-import { isController, requestStick, WebHidTransport } from './webhid';
+import { isController, openHidDevice, requestStick, WebHidTransport } from './webhid';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -71,9 +71,32 @@ describe('HID variants', () => {
     vi.stubGlobal('navigator', { hid });
     const t = new WebHidTransport(d);
     expect(await requestStick(t)).toBe(t);
+    await expect(requestStick()).rejects.toThrow(/already open/);
     expect(d.close).not.toHaveBeenCalled();
     await t.close();
     expect(d.close).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps a late HID open isolated from other tools until the abandoned handle closes', async () => {
+    vi.useFakeTimers();
+    try {
+      let finish!: () => void;
+      const d = Object.assign(device(), { opened: false, close: vi.fn(async () => {}),
+        open: vi.fn(() => new Promise<void>(resolve => { finish = resolve; })) });
+      const pending = expect(openHidDevice(d, 20)).rejects.toThrow(/stopped answering/);
+      await expect(openHidDevice(d)).rejects.toThrow(/already open/);
+      await vi.advanceTimersByTimeAsync(25);
+      await pending;
+      await expect(openHidDevice(d)).rejects.toThrow(/already open/);
+      expect(d.open).toHaveBeenCalledTimes(1);
+      finish();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(d.close).toHaveBeenCalledTimes(1);
+      d.open.mockResolvedValueOnce(undefined);
+      await openHidDevice(d);
+      expect(d.open).toHaveBeenCalledTimes(2);
+      expect(d.close).toHaveBeenCalledTimes(1);
+    } finally { vi.useRealTimers(); }
   });
 
   it('rejects malformed, truncated and interrupted transfers', async () => {

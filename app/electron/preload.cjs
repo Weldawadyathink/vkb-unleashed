@@ -1,6 +1,8 @@
 'use strict';
 const { contextBridge, ipcRenderer } = require('electron');
 let nextWatch = 0;
+const watchers = new Map();
+ipcRenderer.on('games:match', (_event, id, matches) => watchers.get(id)?.(matches));
 contextBridge.exposeInMainWorld('unleashed', {
   platform: process.platform,
   reportPdf: () => ipcRenderer.invoke('report:pdf'),
@@ -10,13 +12,10 @@ contextBridge.exposeInMainWorld('unleashed', {
   running: names => ipcRenderer.invoke('games:running', names),
   watch: (names, callback) => {
     const id = ++nextWatch;
-    const onMatch = (_event, received, matches) => {
-      if (id === received) callback(matches);
-    };
-    ipcRenderer.on('games:match', onMatch);
+    watchers.set(id, callback);
     ipcRenderer.send('games:watch', id, names);
     return () => {
-      ipcRenderer.removeListener('games:match', onMatch);
+      watchers.delete(id);
       ipcRenderer.send('games:stop', id);
     };
   },

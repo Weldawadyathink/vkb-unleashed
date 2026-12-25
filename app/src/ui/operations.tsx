@@ -5,7 +5,7 @@ import type { Transport } from '../core/protocol';
 import { Modal, Notice, messageOf } from './shared';
 
 export type Interact = <T>(title: string, render: (answer: (value: T) => void) => ReactNode) => Promise<T>;
-export type Run = <T>(task: (progress: Progress, repick: Repick, interact: Interact) => Promise<T>, done: (result: T) => void, failed?: (reason: string) => void) => void;
+export type Run = <T>(task: (progress: Progress, repick: Repick, interact: Interact) => Promise<T>, done: (result: T) => void, failed?: (reason: string) => void) => Promise<void>;
 
 export interface DeviceActions {
   run: Run;
@@ -15,7 +15,7 @@ export interface DeviceActions {
   notify: (message: string) => void;
 }
 
-export function useOperation(session: Session | undefined, refresh: () => void) {
+export function useOperation(session: Session | undefined, refresh: () => void, background?: string) {
   const [status, progress] = useState('');
   const [error, setError] = useState('');
   const [pick, setPick] = useState<{ resolve: (t: Transport) => void; reject: (e: Error) => void } | null>(null);
@@ -54,6 +54,7 @@ export function useOperation(session: Session | undefined, refresh: () => void) 
   const dialog = step ? <Modal title={step.title} locked wide onClose={() => {}}>{step.content}</Modal> :
     status || error ? <Modal title={status ? 'Controller operation' : 'Couldn’t complete operation'}
     locked={!!status} onClose={() => setError('')}>
+    {background && <p><b>{background}</b> · Game profiles</p>}
     {status && <p className="row" role="status"><LoaderCircle className="spin"/>{status}</p>}
     {error && <Notice kind="warn">{error}</Notice>}
     {pick && <>

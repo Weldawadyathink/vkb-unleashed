@@ -249,3 +249,9 @@ dialog::backdrop { background: #03070dd9; }
 .panel > .table-scroll + .row, .panel > .notice, .panel > .row + .table-scroll { margin-top: 14px; }
 .panel .spread h2 { margin-block: 4px; }
 .panel > .spread + p { margin-top: 12px; }
+
+.sidebar button.device-card { display: block; padding: 12px; flex-shrink: 0; color: var(--fg); margin: 1px 0 6px; }
+.sidebar button.device-card:hover { border-color: var(--accent); }
+.device-card .device-line { display: flex; gap: 7px; align-items: center; font-size: 11px; color: var(--fg-faint); }
+.device-card .device-line :is(.switch-label, .pill) { margin-left: auto; }
+.device-card .device-line .lucide { width: 14px; height: 14px; }

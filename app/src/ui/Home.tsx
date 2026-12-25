@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { Activity, ArrowRight, Cable, ChevronDown, ChevronRight, CircleHelp, Download, FileText, FolderOpen, Gamepad2, ListOrdered, Monitor, Play, Usb } from 'lucide-react';
 import { BLOCK_SIZE, formatName, profileSizes, type ProfileSize } from '../core/block';
 import { DEMOS, demoKeys, type DemoKey } from '../core/demoCatalog';
@@ -54,6 +54,7 @@ function Blueprint() {
 }
 
 export interface HomeProps {
+  children?: ReactNode;
   connect: (device?: HIDDevice, size?: ProfileSize) => void;
   demo: (model?: DemoKey) => void;
   file: (name: string, block: Uint8Array) => void;
@@ -67,7 +68,7 @@ export interface HomeProps {
   busy: string;
 }
 
-export function Home({ connect, demo, file, library, macros, help, recovery, tester, busy, error, setError }: HomeProps) {
+export function Home({ children, connect, demo, file, library, macros, help, recovery, tester, busy, error, setError }: HomeProps) {
   const [devices, setDevices] = useState<HIDDevice[]>([]);
   const [choose, showDemos] = useState(false);
   const [format, selectFormat] = useState<ProfileSize>(BLOCK_SIZE);
@@ -77,7 +78,7 @@ export function Home({ connect, demo, file, library, macros, help, recovery, tes
   useEffect(() => {
     if (!supported) return;
     let current = true;
-    const refresh = () => grantedSticks().then(list => { if (current) setDevices(list); }).catch(() => {});
+    const refresh = () => grantedSticks().then(list => { if (current) setDevices(list.filter(d => !d.opened)); }).catch(() => {});
     void refresh();
     navigator.hid.addEventListener('connect', refresh);
     navigator.hid.addEventListener('disconnect', refresh);
@@ -98,6 +99,7 @@ export function Home({ connect, demo, file, library, macros, help, recovery, tes
       </nav>
     </div></header>
     <main className="home-main">
+      {children}
       <div className="hero">
         <div className="hero-copy">
           <div className="eyebrow"><span/>Flight controls</div>

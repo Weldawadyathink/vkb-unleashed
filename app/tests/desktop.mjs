@@ -41,13 +41,19 @@ try {
   const ownName = path.basename(await instance.evaluate(({ app }) => app.getPath('exe')));
   const matches = await win.evaluate(name => new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error('Game matcher did not respond')), 10000);
+    let other, first = false;
     const stop = window.unleashed.watch([name, 'nothing-running-vkb-test'], names => {
+      if (!first || !other) { first = true; return; }
       clearTimeout(timer);
       stop();
-      resolve(names);
+      resolve([names, other]);
+    });
+    const stopOther = window.unleashed.watch(['nothing-running-vkb-test'], names => {
+      stopOther();
+      other = names;
     });
   }), ownName);
-  assert.deepEqual(matches, [ownName]);
+  assert.deepEqual(matches, [[ownName], []]);
   await win.getByRole('button', { name: /try (the )?demo/i }).first().click();
   await win.getByText(/Gladiator EVO R/).first().waitFor({ timeout: 8000 });
   await win.getByRole('button', { name: 'Axes', exact: true }).first().click();

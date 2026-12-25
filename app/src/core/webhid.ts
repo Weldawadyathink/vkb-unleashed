@@ -115,9 +115,27 @@ export class WebHidTransport implements Transport {
   }
 }
 
+const opening = new WeakSet<HIDDevice>();
+
+/** An open handle belongs to its original tool. Quarantine a timed-out request
+ * until the browser settles it, so late cleanup cannot close a newer session. */
+export async function openHidDevice(device: HIDDevice, timeout = ANSWER_MS): Promise<void> {
+  if (device.opened || opening.has(device))
+    throw new Error('This interface is already open. Close its other session first.');
+  opening.add(device);
+  const request = Promise.resolve().then(() => device.open());
+  try {
+    await bounded(request, timeout);
+    opening.delete(device);
+  } catch (error) {
+    void request.then(() => device.close()).catch(() => {}).finally(() => opening.delete(device));
+    throw error;
+  }
+}
+
 async function open(device: HIDDevice): Promise<WebHidTransport> {
   if (!isController(device)) throw new Error('This interface does not provide the VKB configuration report (0x59).');
-  if (!device.opened) await bounded(device.open());
+  await openHidDevice(device);
   return new WebHidTransport(device);
 }
 

@@ -1,0 +1,38 @@
+import { Check, ChevronRight, FileText, Gamepad2, Usb } from 'lucide-react';
+import type { Session } from '../session';
+
+export interface WorkspaceStatus {
+  session: Session;
+  dirty?: boolean;
+  gone?: boolean;
+  armed?: boolean;
+  gameStatus?: string;
+  attention?: boolean;
+}
+
+export type OpenWorkspace = WorkspaceStatus & { id: number };
+
+export function WorkspaceList({ entries, current, resume, busy }: {
+  entries: OpenWorkspace[]; current?: number; resume: (id: number) => void; busy: boolean;
+}) {
+  if (!entries.length) return null;
+  return <section className={'workspace-list' + (current === undefined ? ' home-list' : '')} aria-label="Open workspaces">
+    {current === undefined && <h2>Open workspaces</h2>}
+    <div>
+      {entries.map(({ id, session, dirty, gone, armed, gameStatus, attention }) => {
+        const selected = current === id;
+        const Icon = session.source === 'file' ? FileText : session.source === 'demo' ? Gamepad2 : Usb;
+        const status = gone ? 'Disconnected' : session.source === 'device' ? 'Connected' : session.source === 'demo' ? 'Demo' : 'Offline file';
+        return <button key={id} onClick={() => resume(id)} disabled={busy} aria-current={selected ? 'true' : undefined}>
+          <Icon size={19}/>
+          <span>
+            <b>{session.name}</b>
+            <small>{status} · #{id}{dirty && <span className="pill warn">Unsaved</span>}{armed && <span className="pill ok">Game detection</span>}</small>
+            {gameStatus && <small className={attention ? 'needs-attention' : ''}>{gameStatus}</small>}
+          </span>
+          {selected ? <Check size={17}/> : <ChevronRight size={17}/>}
+        </button>;
+      })}
+    </div>
+  </section>;
+}

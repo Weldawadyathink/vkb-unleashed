@@ -2,7 +2,7 @@ import { Bootloader, type LoaderIO } from './bootloader';
 import { reportSummary } from './commands';
 import { RECORD_SIZE } from './firmware';
 import { REPORT_ID } from './protocol';
-import { bounded, VKB_VENDOR_ID, webHidAvailable } from './webhid';
+import { bounded, openHidDevice, VKB_VENDOR_ID, webHidAvailable } from './webhid';
 
 const LOADER_IDS = [0x0915, 0x0916];
 const BOOT_MS = 6000;
@@ -51,6 +51,6 @@ export async function requestBootloader() {
   if (devices.length !== 1) throw new Error('Select a single VKB 0915 or 0916 bootloader with a 272-byte feature report.');
   const device = devices[0];
   if (device.opened) throw new Error('This bootloader is already in use.');
-  await bounded(device.open());
+  await openHidDevice(device);
   return { loader: new Bootloader(new LoaderTransport(device)), product: device.productId, name: device.productName.trim() || 'VKB bootloader' };
 }

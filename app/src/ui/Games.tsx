@@ -17,6 +17,10 @@ type Options = {
 };
 type Offer = { name: string; next: Uint8Array; reason: string };
 
+// One controller at a time. A restart may need the shared USB picker, and serial
+// execution lets a pending match expire before any write to the next device.
+let gameQueue = Promise.resolve();
+
 export function useGames(options: Options) {
   const { session, busy, changed, load } = options;
   const unit = window.unleashed && session.unit;
@@ -89,7 +93,7 @@ export function useGames(options: Options) {
         setOffer(undefined);
         if (reason) { setStatus(ruleName(r) + ' · Skipped slot switch. ' + reason); return; }
         setStatus('Selecting slot ' + r.slot + '…');
-        actions.run(progress => allowed(s, r, progress, () => !cancelled && cycle === serial && permits.current === allowed),
+        await actions.run(progress => allowed(s, r, progress, () => !cancelled && cycle === serial && permits.current === allowed),
           () => { if (!cancelled && cycle === serial) setStatus(ruleName(r) + ' · Slot ' + r.slot + ' is active.'); }, fail);
         return;
       }
@@ -115,9 +119,9 @@ export function useGames(options: Options) {
       // This marker is written before USB I/O so even a failed write cannot cause a tight retry loop.
       localStorage.setItem(cooldown, String(Date.now()));
       setStatus('Applying ' + name + '…');
-      actions.run((progress, repick) => applyToStick(s, next, progress, repick, 'game'), stored => {
+      await actions.run((progress, repick) => applyToStick(s, next, progress, repick, 'game'), stored => {
         actions.replace(stored, p.name + ' loaded and verified.');
-        setStatus(name + ' is active.');
+        if (!cancelled && cycle === serial) setStatus(name + ' is active.');
       }, fail);
     };
     const unsubscribe = window.unleashed.watch(rules.filter(r => r.enabled && r.game).map(r => r.game), names => {
@@ -127,7 +131,13 @@ export function useGames(options: Options) {
       if (!event) return;
       serial++;
       if (!event.rule) { setOffer(undefined); setStatus('Waiting for a matching game.'); return; }
-      void match(event.rule, serial).catch(e => { if (!cancelled) fail(messageOf(e)); });
+      const { rule } = event, cycle = serial;
+      gameQueue = gameQueue.then(async () => {
+        if (cancelled || cycle !== serial) return;
+        await match(rule, cycle);
+        // Give React a chance to remove the previous progress dialog.
+        await new Promise(resolve => setTimeout(resolve, 0));
+      }).catch(e => { if (!cancelled) fail(messageOf(e)); });
     });
     return () => { cancelled = true; unsubscribe(); };
   }, [armed, rules, unit]);
@@ -140,7 +150,8 @@ export function useGames(options: Options) {
       </div>
       {changed && <p>Finish or discard current edits to review this profile.</p>}
     </Notice> : null;
-  return { rules, armed, status, working, save, stop, banner, start, review, deviceInfo };
+  return { rules, armed, status, working, save, stop, banner, start, review, deviceInfo,
+    summary: error || status, attention: !!(error || offer) };
 }
 
 type Games = ReturnType<typeof useGames>;
@@ -206,7 +217,7 @@ export function GameProfiles({ session, games }: { session: Session; games: Game
         </div>
       </div>)}
       {missing && <Notice kind="warn">Update or disable rules with a missing or modified profile.</Notice>}
-      <p className="dim">Only exact process names are matched on this computer. No process list is saved or uploaded. Closing the workspace stops detection.</p>
+      <p className="dim">Only exact process names are matched on this computer. No process list is saved or uploaded. Switching controllers keeps detection on. Closing this workspace stops it.</p>
     </section>
     {add && <AddRule session={session} profiles={profiles} games={games} close={() => setAdd(false)}/>}
     {confirm && <Modal title={hasWrite ? 'Enable automatic writes?' : 'Enable onboard switching?'} onClose={() => setConfirm(false)}>

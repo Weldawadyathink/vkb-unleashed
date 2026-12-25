@@ -126,3 +126,18 @@
 @media (max-width: 420px) {
   .download-link svg { display: none; }
 }
+
+/* The same device list lives on Home and in the controller switcher. */
+.workspace-list { margin-bottom: 20px; }
+.workspace-list.home-list { margin-bottom: clamp(24px, 5vh, 52px); }
+.workspace-list h2 { margin-bottom: 12px; }
+.workspace-list > div { display: grid; gap: 10px; }
+.home-list > div { grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); }
+.workspace-list button { display: flex; align-items: center; gap: 12px; padding: 14px; text-align: left; border-radius: 9px; border: 1px solid var(--line); background: var(--bg-2); }
+.workspace-list button:hover { background: #192735; border-color: #53728c; }
+.workspace-list button[aria-current] { border-color: var(--accent); background: #102925; }
+.workspace-list button > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.workspace-list button > svg:first-child { color: var(--accent); }
+.workspace-list button > svg:last-child { color: var(--fg-faint); }
+.workspace-list small { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; color: var(--fg-dim); }
+.workspace-list .needs-attention { color: var(--warn); }

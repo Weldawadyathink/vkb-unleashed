@@ -9,6 +9,15 @@ Choose [the correct USB format](FORMATS.md) for older controllers. The library s
 - Loading settings updates the draft. Review the changes before writing. On a device write, VKB Unleashed checks the same physical unit, verifies the last configuration, saves a recovery file locally and compares the settings after restart. Firmware, controller type and interface checks still apply to imported files.
 - The library retains up to 20 recent automatic configuration backups per unit. [Desktop game rules](../app/README.md#desktop-game-profiles) can use the desktop library or switch between onboard slots. [Macro banks](MACROS.md) are separate files and have their own read, save and write actions.
 
+## Switch controllers
+
+Select the controller name at the top of the sidebar. On a narrow screen, open the navigation menu first. Choose **Open another** to return to the home screen, then connect a second controller or open a profile. The list shows each workspace’s number, name, connection, unsaved edits and any desktop game status. Choose a row to resume that workspace. Picking the same connected device again also returns to its workspace.
+
+- Each workspace keeps its profile and macro drafts, undo history and current tool in memory. Keyboard shortcuts act on the visible workspace. Save your changes before closing or reloading the app.
+- Switching stops that workspace’s input monitor and live T-Link or Z-Link session. A controller can be open in only one tool at a time. Disconnect a source in its own workspace before selecting it as a link input or opening it in the standalone tester.
+- Desktop game detection continues on each controller where you started it. When several controllers match, the app handles their switches one at a time. Check each workspace for skipped actions or profiles awaiting review. A controller may restart while another is on screen.
+- **Disconnect** or **Close workspace** closes just that workspace. The others remain on the home screen. If a device was unplugged, resume its workspace and choose **Reconnect** to check the original unit.
+
 ## Read optional USB strings
 
 In **Diagnostics**, choose **Read device info** for the platform, generation, configuration status and onboard inventory. Choose **Read button labels** to use physical names supplied by the controller. Expand the result to jump to a numbered line in **Buttons**. Reading labels does not edit a profile or send a configuration command. The names last for this connection.
