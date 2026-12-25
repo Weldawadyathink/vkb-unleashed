@@ -5,7 +5,7 @@ import { u16 } from './input';
 // V0.93.89 TMainForm::ShortCMD, see docs/COMMANDS.md. Names constrain what the UI can send.
 const commands = {
   restart: 0x00, defaults: 0x01, start: 0x02, finish: 0x03, cancel: 0x04,
-  axes: 0x15, statistics: 0x16, profile: 0x17, units: 0x19,
+  sections: 0x14, axes: 0x15, statistics: 0x16, profile: 0x17, units: 0x19,
   enterBoot: 0x3b, confirmBoot: 0x55,
 } as const;
 export type Short = keyof typeof commands;
@@ -13,7 +13,7 @@ export function shortFrame(token: Uint8Array, name: Short, arg = 0) {
   if (token.length !== 16) throw new Error('Missing controller identity.');
   if (!Object.hasOwn(commands, name) || !Number.isInteger(arg) || arg < 0 || arg > 255)
     throw new Error('Invalid controller command.');
-  const valid = name === 'axes' ? arg > 0 && arg < 255 :
+  const valid = name === 'axes' || name === 'sections' ? arg > 0 && arg < 255 :
     name === 'statistics' ? arg === 5 :
     name === 'cancel' ? arg >= 1 && arg <= 8 :
     name === 'profile' ? arg <= 7 :
@@ -29,6 +29,18 @@ export function shortFrame(token: Uint8Array, name: Short, arg = 0) {
 
 export const sendShort = (t: Transport, token: Uint8Array, action: Short, arg = 0) =>
   t.send(shortFrame(token, action, arg));
+
+/** The recorded mask 01 returned 5A A5 FE 00. Require the complement, including on other masks,
+ * so a generic status left over from the previous transfer cannot confirm a different selection. */
+export async function requestSections(t: Transport, token: Uint8Array, mask: number) {
+  await sendShort(t, token, 'sections', mask);
+  for (let i = 0; i < 5; i++) {
+    if (t.pace) await sleep(10);
+    const ack = await receiveFrame(t);
+    if (ack[0] === 0x5a && ack[1] === 0xa5 && ack[2] === (mask ^ 255) && ack[3] === 0) return;
+  }
+  throw new Error('No matching section acknowledgement. No profile was written. Restart and reconnect before writing.');
+}
 
 export async function waitForReply(t: Transport, prefix: number[], delay = 10) {
   for (let i = 0; i < 3; i++) {

@@ -11,6 +11,7 @@ import { rowSends } from './chart';
 import { BANK_SIZE, emptyBank } from './macros';
 import { axisInfo } from './input';
 import { shortFrame, type Short } from './commands';
+import { composeSections } from './sections';
 
 /** A plausible near-default Gladiator EVO configuration. Synthetic: no unit's calibration. */
 export function demoBlock(): Uint8Array {
@@ -88,6 +89,7 @@ export class MockStick implements Transport {
   readonly lamps = new Map<number, Uint8Array>();
   readonly slots = new Map<number, Uint8Array>();
   slot = 0;
+  sectionMask = 255;
   calibrationMask = 255;
   calibrating = false;
 
@@ -170,7 +172,7 @@ export class MockStick implements Transport {
 
   private short(data: Uint8Array) {
     const names: Record<number, Short> = { 0: 'restart', 1: 'defaults', 2: 'start', 3: 'finish', 4: 'cancel',
-      21: 'axes', 22: 'statistics', 23: 'profile', 25: 'units', 59: 'enterBoot', 85: 'confirmBoot' };
+      20: 'sections', 21: 'axes', 22: 'statistics', 23: 'profile', 25: 'units', 59: 'enterBoot', 85: 'confirmBoot' };
     const name = names[data[2]], arg = data[3];
     const expected = shortFrame(this.token, name, arg);
     if (expected.some((v, i) => data[i] !== v)) throw new Error('Invalid command frame.');
@@ -179,6 +181,7 @@ export class MockStick implements Transport {
     this.afterCpuid = false;
     if (name === 'statistics') { this.status(0x0516a55a); this.bus = true; this.report(); }
     if (name === 'profile') this.slot = arg;
+    if (name === 'sections') { this.sectionMask = arg; this.status(((arg ^ 255) << 16) | 0xa55a); }
     if (name === 'units' && arg >= 0x20) {
       const f = new Uint8Array(FRAME);
       f.set([0x5a, 0x19, 1, 0]);
@@ -268,6 +271,7 @@ export class MockStick implements Transport {
       const plain = rc4(w.data, this.token.subarray(0, 15));
       plain.set(this.flash.subarray(0, 4));               // the stick keeps its own marker and type id
       if (this.slot) this.slots.set(this.slot, withFixedCrc(plain));
+      else if (this.sectionMask !== 255) this.flash = composeSections(this.flash, plain, this.sectionMask);
       else this.flash = withFixedCrc(plain);              // and computes its own CRC
       this.writes++;
     }
@@ -278,7 +282,7 @@ export class MockStick implements Transport {
   private restart() {
     this.lamps.clear(); this.linked.fill(0);
     this.calibrating = false; this.calibrationMask = 255;
-    this.slot = 0; this.bus = false;
+    this.slot = 0; this.bus = false; this.sectionMask = 255;
     const ms = this.opts.restartMs ?? 0;
     setTimeout(() => {
       this.downUntil = Date.now() + ms;

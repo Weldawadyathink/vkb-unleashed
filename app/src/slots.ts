@@ -22,6 +22,7 @@ export function slotWriteRefusal(s: Session, slot: number, draft: Uint8Array) {
   checkNumber(s, slot);
   if (!s.capability?.generation.startsWith('XT2') || !((s.capability.slots ?? 0) & 1))
     return 'Read device info first. Writing needs an XT2 inventory with a primary slot.';
+  if (s.maskPending) return 'Restart and reconnect after the interrupted section write.';
   if (!s.unit || !s.transport || s.slotPending)
     return 'Verify the primary profile on the connected controller first.';
   return transferRefusal(s.original, draft);

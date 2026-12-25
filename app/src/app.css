@@ -195,6 +195,9 @@ dialog::backdrop { background: #03070dd9; }
 .profile-item .row { flex-shrink: 0; gap: 3px; }
 .profile-item p { font-size: 13px; white-space: pre-wrap; color: var(--fg-dim); margin-top: 5px; }
 .part-list { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.write-scope { padding: 12px; border: 1px solid var(--line); border-radius: 8px; }
+.write-scope > :not(summary) { margin-top: 12px; }
+.write-scope .dim { font-size: 13px; }
 .diff-list { max-height: 40vh; overflow: auto; }
 .diff-list details { border-bottom: 1px solid var(--line); }
 .diff-list summary { padding: 10px 4px; font-size: 13px; }

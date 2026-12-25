@@ -33,3 +33,13 @@ Use **Export .cfg** to archive a comparison or **Import settings** to merge it i
 The current draft stays in the editor. The ordinary **Review** action still targets the primary configuration. This feature is experimental and has no physical hardware confirmation.
 
 See [the command catalogue](COMMANDS.md) for the transfer sequence and generation flags. Onboard slot handling and the desktop string helper have automated tests with simulated devices. Physical device behavior remains to be confirmed.
+
+## Write selected sections
+
+Open **Review → Choose sections**. Only groups with changes appear. Clear the selection and check the edits you want to send. The comparison and **Export selection** show the exact combined profile. The app starts with the last controller read and merges selected changes. The normal write transfers that combined profile. After a successful readback, the draft keeps the remaining edits.
+
+For example, changing a curve may also enable processing on the sensor. Both edits are part of **Response curves**. The anti-deadzone value next to the curve number belongs to **Logical axes**. Similarly, changing LED brightness leaves the release time in the same byte untouched. Recheck dependencies, especially virtual keyboard and mouse interfaces, when selecting only some sections.
+
+**Also request the firmware mask** adds an experimental XT2 partial-write command before sending the combined profile. The app derives a mask from the selected data and includes the physical sensor bit for a curve-enable change. It omits this option for detents, unclassified data and a mask covering all eight sections. The packet must be acknowledged before any profile frames are sent. A controller that responds differently may reject this option. If confirmation fails, save your draft, restart the controller and reconnect before using the normal write.
+
+The mask labels come from the configuration utility. Actual firmware coverage of individual fields can vary. A full profile readback checks selected and unselected settings.

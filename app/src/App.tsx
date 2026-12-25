@@ -253,10 +253,13 @@ function Workspace({ initial, leave }: { initial: Session; leave: () => void }) 
       commit({ block: data, imported: name, experimental: present.experimental }); close();
       notify('Loaded “' + name + '” into the editor.');
     },
-    replace(stored, message) {
+    replace(stored, message, retainDraft = false) {
       session.original = stored;
       setSession({ ...session });
-      setHistory(draft(stored)); markSaved(stored); lastGroup.current.key = '';
+      const baseline = draft(stored);
+      setHistory(retainDraft ? push(baseline, present) : baseline);
+      if (!retainDraft) markSaved(stored);
+      lastGroup.current.key = '';
       close(); notify(message); warn('');
     },
   };
@@ -317,6 +320,7 @@ function Workspace({ initial, leave }: { initial: Session; leave: () => void }) 
         {gone && <Notice kind="warn">USB disconnected. You can still save edits. <button className="link" onClick={() => show('review')}>Reconnect</button></Notice>}
         <LateWrite session={session}/>
         {session.checked?.ok === false && !gone && <Notice kind="warn">The controller settings need verification. <button className="link" onClick={() => show('review')}>Check now</button></Notice>}
+        {session.maskPending && <Notice kind="warn">The firmware section mask is unconfirmed. Save your draft, restart the controller and reconnect before writing.</Notice>}
         {error && <Notice kind="warn">{error} <button className="link" onClick={() => warn('')}>Dismiss</button></Notice>}
         {games.banner}
         <ToolBoundary key={page}>

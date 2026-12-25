@@ -1,7 +1,8 @@
 import { blockCrcOk, cfgEncrypt, DiffRun, diffBlocks, loadBlockFile, looksLikeBlock, withFixedCrc, transferRefusal } from './core/block';
 import { fromHex, hex } from './core/bytes';
 import { saveBackup } from './core/library';
-import { sendShort } from './core/commands';
+import { requestSections, sendShort } from './core/commands';
+import { DEVICE_SECTIONS, firmwareMask } from './core/sections';
 import { MockStick } from './core/mock';
 import type { Capability } from './core/metadata';
 import { sleep, STATUS_OK, Stick, Transport, WRITE_STATUS } from './core/protocol';
@@ -19,6 +20,7 @@ export interface Session {
   labels?: Map<number, string>;
   /** A slot command may have left the device addressing an alternate configuration. */
   slotPending?: boolean;
+  maskPending?: boolean;
   /** Local digest of the hardware UID. The serial itself never leaves the transport layer. */
   unit?: string;
   /** Simulate a browser losing the device grant on reboot. */
@@ -125,19 +127,32 @@ export async function backUp(session: Session, reason: string) {
 }
 
 export async function applyToStick(session: Session, next: Uint8Array, progress: Progress, repick?: Repick,
-  reason: 'manual' | 'game' = 'manual'): Promise<Uint8Array> {
+  reason: 'manual' | 'game' = 'manual', mask = DEVICE_SECTIONS): Promise<Uint8Array> {
   const refusal = transferRefusal(session.original, next);
   if (refusal) throw new Error(refusal);
+  if (session.maskPending) throw new Error('A previous section mask is unconfirmed. Restart and reconnect before writing.');
   const wanted = withFixedCrc(next);
   if (sameConfig(wanted, session.original)) throw new Error('No changes to write.');
+  if (mask !== DEVICE_SECTIONS) {
+    if (!Number.isInteger(mask) || mask < 1 || mask > 254 || reason !== 'manual' ||
+      (session.capability?.generation && !session.capability.generation.startsWith('XT2')))
+      throw new Error('Invalid XT2 partial-write mask.');
+    if (firmwareMask(session.original, wanted) & ~mask)
+      throw new Error('The selected section mask excludes some of the requested changes.');
+  }
   return exclusive(session, async () => {
     progress('Checking the controller and current settings…');
     const { stick, token, unit } = await preflight(session);
     progress('Saving a recovery copy…');
     if (reason === 'game' && session.source === 'device') await saveBackup(session, session.original, 'Before game switch');
     else await backUp(session, 'Before write');
-    progress('Writing settings…');
     session.checked = { at: new Date(), how: 'write', ok: false };
+    if (mask !== DEVICE_SECTIONS) {
+      progress('Confirming the section mask…');
+      session.maskPending = true;
+      await requestSections(stick.transport, token, mask);
+    }
+    progress('Writing settings…');
     if (session.source === 'device') noteUnchecked({ wanted, at: Date.now() }, unit);
     const status = await stick.writeBlock(token, wanted);
     if (status !== STATUS_OK) {
@@ -160,6 +175,7 @@ export async function afterRestart(session: Session, unit: string, progress: Pro
     try {
       const { block } = await readDevice(candidate, unit, 'flash', session.slotPending);
       session.slotPending = false;
+      session.maskPending = false;
       session.transport = candidate;
       session.capability = undefined;
       session.labels = undefined;

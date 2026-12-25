@@ -433,13 +433,38 @@ exist as older duplicates under `[Common]`. Other delays are fixed in the code a
 §2 and §3. With both read delays at 0 the tool only yields between frames; *inferred*: the HID
 stack paces the transfer.
 
-## 8. Not determined
+## 8. Section and profile masks (static)
+
+`TForm17` at `0x0047ABA8` replaces its design-time checkbox labels for non-V20 devices.
+`sCheckBox1Click` at `0x0047B088` sets or clears the bit given by the checkbox tag.
+
+| Bit | XT2 partial write | V20 profile group |
+| --- | --- | --- |
+| 0 | Physical axes | Virtual axes |
+| 1 | Logical axes | Logical axes |
+| 2 | Response curves | Curves |
+| 3 | Buttons | Buttons |
+| 4 | External devices | POVs |
+| 5 | LED events | LED events |
+| 6 | Axes to buttons | Special (A2B) |
+| 7 | Common | Boolean |
+
+Only the low byte is sent with `0x14`. V20 uses the extended form and a second set of global
+controls. The earlier hardware result for mask 1 had the low byte's complement `FE` in
+the reply. [VKB Unleashed](PROFILES.md) treats that relationship as provisional and checks
+it strictly before proceeding. The vendor checks the two-byte prefix alone.
+
+`TForm18` at `0x0047B2E0` uses tags 0–7 for numbered axes in calibration mode and
+numbered profiles in defaults mode. `sCheckBox1Click` at `0x0047B874` updates the corresponding
+bit. The caller skips the mask command when calibration uses all eight bits. For defaults,
+zero has the destructive meaning "all", so never use an empty selection for a partial reset.
+
+## 9. Not determined
 
 - The effect of every short command, and the device's reply to those whose reply handling is
   not listed in §1; none was sent.
-- What the argument bits mean for defaults (`0x01`), partial write (`0x14`, V20 16-bit form)
-  and partial calibration (`0x15`, including `0xFF` "skip"); the mask dialogs (`TForm17`,
-  `TForm18`) were not decoded.
+- The exact byte coverage and acknowledgement behavior of firmware-side masks beyond the
+  single observed `0x14` reply, particularly across generations.
 - Whether `0x17` with `0xA0 | profile` persists the choice, and whether `0x01` with
   `1 << profile` clears one profile (both *inferred*); the meaning of `0x18` ("parking") and
   of `0x19` argument `0x21`.

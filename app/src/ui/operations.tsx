@@ -10,7 +10,7 @@ export type Run = <T>(task: (progress: Progress, repick: Repick, interact: Inter
 export interface DeviceActions {
   run: Run;
   importProfile: (name: string, block: Uint8Array) => void;
-  replace: (block: Uint8Array, message: string) => void;
+  replace: (block: Uint8Array, message: string, retainDraft?: boolean) => void;
   notify: (message: string) => void;
 }
 
