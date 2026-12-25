@@ -367,7 +367,7 @@ which is why it had not been seen.
 |---|---|---|
 | `0x05` | bus statistics: bytes 1–8 = eight sensor error levels; bytes `0x11`–`0x18` = one per external-device slot, 0 = not polled, otherwise error percent + 1 | ***verified***: after short command `0x16` argument 5 the stick sends this about fifteen times a second until it restarts. Slot 0, the grip, read 1: polled, no errors |
 | `0x13` | encoder status: byte 1 = a running sequence number, byte 2 = number of encoders, then 16-bit positions ([`PRIOR-ART.md`](PRIOR-ART.md)) | ***verified***: sent about eight times a second while "Virtual BUS over USB" (block `0x013` bit 5) is on; one encoder, position 0 |
-| `0x37` | eight signed 14-bit raw sensor positions, used by the tool's detent pages | static; only for throttle families |
+| `0x37` | eight signed 14-bit raw sensor positions, used by the [detent editor](BLOCK-GLOBAL.md#54-detents-0xb000xdb1) | static; only for throttle families |
 
 **Report `0x0B`.** The tool ignores it. ***Verified***: it appears alongside `0x08`/`0x13`
 when Virtual BUS is on, as `05` followed by five bytes, two of which change from report to
@@ -444,9 +444,8 @@ stack paces the transfer.
   `1 << profile` clears one profile (both *inferred*); the meaning of `0x18` ("parking") and
   of `0x19` argument `0x21`.
 - The purpose of long command `0x0D`, the exact layout of the `0x28` record, what the `0x30`
-  database holds, and the protocol of the bootloader tool.
-- The payload of input report `0x08` with `data[0] = 0x37`, and the use of the nibbles kept
-  from report `0x0C`. The address of the V20 profile-record read (the write address is
+  database holds, and which earlier bootloader generations use the same [firmware transfer](FIRMWARE.md).
+- The use of the nibbles kept from report `0x0C`. The address of the V20 profile-record read (the write address is
   `profile * 0xC00 + SIZE_OF_PAR`), and why `ReadCPUID` runs a second RC4 pass over the reply
   buffer.
 - What `0x00F081DE` (set to `0x67` beside the command table, `0x74` under a feature bit in

@@ -571,20 +571,62 @@ Confidence: layout **medium**, names **low**.
 | 10 | 1 | Reverse order | 0x1FB |
 | 0 bits 5–7 and 1 bits 0–2 onward | | four colour fields; only where the first starts is recorded | 0x1FE–0x201 |
 
-### 5.4 Detents, `0xB00`–`0xDB1` (shallow)
+### 5.4 Detents, `0xB00`–`0xDB1`
 
-Evidence: `dtnMakeActiveSetDtnClick` (`0x0043EE50`), `btnClearDetentSetClick`
-(`0x0043F0A4`), `btnClearAllSetsClick` (`0x0043F214`),
-`Get_TECS_Size_Detents_Pool` (`0x0041BFB8`), `TabSheetDetendsActivate`
-(`0x004F8EB4`; spelling as in the tool); detent dispatchers `0x00655800` and
-`0x006476B4` working on `0x00F098E8` (block `0xB00`), control IDs 0x12C–0x14F.
+VKBDevCfg 0.93.89 builds the STECS and TECS controls in
+`TabSheetDetendsActivate` (`0x004F8EB4`). The encoders at `0x00655800`
+and `0x00643920` and readback at `0x0063FF70` identify the following
+packed fields. These are static findings. Hardware response is unverified.
+Positions, widths and speed values use tenths of one percent. All bit ranges
+start at the low bit of the listed byte and may extend into the next byte.
 
-| Block range | What | Confidence |
+| Offset | Bits | Meaning |
 |---|---|---|
-| `0xB00`–`0xB0F` | Detent header. `0xB0B` bits 0–3 are the active detent set (`pageindex & 0xF`); bit 7 is "extended detents" mode (tested in `btnClearAllSetsClick` when the flag at `0x00F081AF` is clear). Bit 5 of `0xB01` mirrors bit 0 of the global at `0x00F089BE` (`RefreshParam`). | medium |
-| `0xB10`–`0xBFF` | Ten detent sets of 0x18 bytes each. Clear-all fills from `0xB10` with `0xF0`; clear-one clears 0x18 bytes at `0xB10 + 0x18 × set`. The inner layout is not decoded. The UI offers Detent Type, Soft Detent, Crv, Event, Pulse mode, secondary-button events, Enable and Active Set #. | medium (sizes) / low (fields) |
-| `0xC00`–`0xD7F` | Extended-detent area, 0x180 bytes. All zero in the real block (detents unused). | medium |
-| `0xD80`–`0xDB1` | Extended-detent pool, 0x32 bytes: a zero-terminated list; `Get_TECS_Size_Detents_Pool` counts nonzero bytes up to 0x32. All zero in the real block. | medium |
+| `0xB00` | 0–6 | Speed threshold |
+| `0xB01` | 0–4, 6–10 | Pulse and static pulse, in units of 10 ms |
+| `0xB02` | 3–7 | Static hysteresis |
+| `0xB03` | 0–4, 5, 7 | Dynamic hysteresis, clutch, enable detents |
+| `0xB07` | 4–7 | Backlash |
+| `0xB0A` | 0–7 | Minimum PWM |
+| `0xB0B` | 0–3, 7 | Zero-based active set, extended TECS table |
+| `0xB0C` | 0–7 | Zero-based first reset button |
+
+The fixed table has ten sets of four six-byte records.
+`0xB10 + 24 × set + 6 × slot` locates a slot using zero-based indices.
+The standard STECS view exposes five sets of three, with extra slots
+available in the advanced layout. Changing how many slots are visible
+does not modify the profile.
+
+Extended TECS records occupy `0xC00`–`0xD7F`. The 50-byte table at
+`0xD80` contains one-based starting record numbers. Successive offsets
+delimit each set, with equal offsets for empty sets. The first zero ends
+the list. The record base is `0xC00 + 6 × (offset − 1)`. The editor
+supports the 16 sets selectable by the four-bit active field, up to five
+records per set and 64 records in total. It preserves any following
+indexed records when moving data and refuses to grow into occupied
+unindexed space. See `0x00710738`, `0x007109B4`, `0x0041BFB8` and
+`0x0041C008`. The fixed and extended tables are independent.
+
+| Record byte | Bits | Meaning |
+|---|---|---|
+| 0 | 0–2 | Shape. STECS uses off, L idle, L afterburner, V, W. TECS uses off, idle, afterburner, V, double idle, double afterburner, triple afterburner. |
+| 0 | 3–12 | Centre position |
+| 1 | 5–12 | Width |
+| 2 | 5–7 | Off, in zone, outside, at or above, at or below, above, below, two-sided |
+| 3 | 1–7 | Curve correction plus one, zero for off |
+| 4 | 0–6, 7 | First event line (zero disables), pulse mode |
+| 5 | 0 | Soft detent |
+
+Events use consecutive left and right lines. Two-sided events add
+secondary left and right lines. The editor checks for overlap and
+assignments past line 128 before applying changes.
+
+For measurement, `Set_Detent` (`0x0043F314`) uses the signed little-endian
+raw lever words of input report 8, subtype `0x37` (see `0x0042BBEC`).
+For each edge, compute `floor((raw + 8192) × 1000 / 16384)`. The centre
+is the floor of the average. Width is the absolute difference plus two,
+both still in tenths. The editor enforces minimum widths of 2% for STECS
+and 5% for TECS, and refuses spans greater than 25%.
 
 The [macro bank](MACROS.md) is a separate 1,024-byte transfer. The main
 block stores only references to its sequences.

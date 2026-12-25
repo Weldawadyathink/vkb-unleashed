@@ -15,9 +15,11 @@ import { useOperation, type DeviceActions } from './ui/operations';
 import { messageOf, Modal, Notice, REPO } from './ui/shared';
 import { WebHidTransport } from './core/webhid';
 import { GameProfiles, useGames } from './ui/Games';
-import { Crosshair, HardDriveDownload, Link2, ListOrdered, Stethoscope } from 'lucide-react';
+import { Crosshair, HardDriveDownload, Link2, SlidersVertical, ListOrdered, Stethoscope } from 'lucide-react';
+import { throttleFamily } from './core/detents';
 import { useMacroDraft } from './ui/useMacroDraft';
 
+const Detents = lazy(() => import('./ui/Detents').then(m => ({ default: m.Detents })));
 const Firmware = lazy(() => import('./ui/Firmware').then(m => ({ default: m.Firmware })));
 const Recovery = lazy(() => import('./ui/Firmware').then(m => ({ default: m.FirmwareRecovery })));
 const TLink = lazy(() => import('./ui/TLink').then(m => ({ default: m.TLink })));
@@ -47,6 +49,7 @@ class ToolBoundary extends Component<{ children: ReactNode }, { failed: boolean 
 const PAGES = [
   { id: 'stick', name: 'Control map', icon: Joystick, group: 'Configure' },
   { id: 'axes', name: 'Axes', icon: SlidersHorizontal },
+  { id: 'detents', name: 'Detents', icon: SlidersVertical },
   { id: 'buttons', name: 'Buttons', icon: Gamepad2 },
   { id: 'macros', name: 'Macros', icon: ListOrdered },
   { id: 'leds', name: 'Lighting', icon: Lightbulb },
@@ -269,7 +272,8 @@ function Workspace({ initial, leave }: { initial: Session; leave: () => void }) 
         <b title={session.name}>{session.name}</b><small>Firmware {firmwareText(session.original)}</small>
       </div>
       <nav aria-label="Controller tools">
-        {PAGES.filter(p => p.id !== 'games' || window.unleashed && session.unit).map(p => <div key={p.id}>
+        {PAGES.filter(p => (p.id !== 'games' || window.unleashed && session.unit) &&
+          (p.id !== 'detents' || session.source !== 'device' || throttleFamily(session.productId, session.name))).map(p => <div key={p.id}>
           {'group' in p && <h4>{p.group}</h4>}
           <button aria-current={page === p.id ? 'page' : undefined} onClick={() => go(p.id)}><p.icon/>{p.name}
             {p.id === 'macros' && bank.dirty && <i className="unsaved-dot" aria-label="Unsaved macros"/>}
@@ -349,6 +353,7 @@ function PageView({ page, ed, session, actions, changed }: {
     case 'stick': return chartFits(ed.controls) ? <Chart ed={ed} session={session} live={live}/>
       : <><Overview ed={ed} session={session}/><button className="btn" onClick={() => ed.go('buttons')}>Explore button assignments<ArrowRight/></button></>;
     case 'axes': return <Axes ed={ed} live={live}/>;
+    case 'detents': return <Detents ed={ed} session={session}/>;
     case 'buttons': return <Buttons ed={ed} live={live}/>;
     case 'leds': return <Leds ed={ed} live={live} session={session} actions={actions}/>;
     case 'device': return <Device ed={ed} session={session}/>;

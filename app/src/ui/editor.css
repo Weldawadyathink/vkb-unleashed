@@ -205,3 +205,39 @@ select.full, input.full { width: 100%; min-width: 0; }
   .firmware-picker .field { align-items: stretch; flex-direction: column; margin-top: 10px; }
   .firmware-picker .field select { flex-basis: auto; }
 }
+
+.detent-sets { margin-top: 16px; }
+.detent-sets > .spread h3, .detent-row .spread h3, .lever-view .spread h3 { margin: 0; }
+.detent-sets .dim { margin-top: 12px; }
+.set-picks { display: flex; flex-wrap: wrap; gap: 6px; margin: 16px 0; }
+.set-picks button { min-width: 46px; gap: 4px; justify-content: center; }
+.set-picks button[aria-pressed=true], .detent-select[aria-pressed=true] { color: var(--accent); border-color: #339890; background: #173735; }
+.detent-track { position: relative; background: #09121b;
+  margin: 28px 16px 40px; height: 56px; border-block: 1px solid var(--line-2); }
+.detent-track > i { position: absolute; height: 110%; border-left: 1px solid var(--line); }
+.detent-track > i small { position: absolute; top: 103%; transform: translateX(-50%); font-style: normal; font-size: 11px; }
+.detent-track > button { position: absolute; min-width: 14px; height: 100%; transform: translateX(-50%); background: #255679; border: 1px solid #5997bd; border-radius: 4px; z-index: 1; display: grid; place-items: center; font-size: 12px; padding: 0; color: #deeeff; }
+.detent-track > button.on { background: #205b58; color: #a1fff1; border-color: var(--accent); z-index: 2; }
+.detent-track > button:hover { outline: 2px solid #cfe1f7; }
+.lever-marker { position: absolute; z-index: 3; pointer-events: none; width: 2px; height: 46%; background: var(--accent); }
+.lever-marker::before { content: ""; position: absolute; width: 10px; height: 10px; transform: translate(-4px, -4px) rotate(45deg); background: inherit; }
+.grip-1 { bottom: 0; background: #ffc981; transform: rotate(180deg); }
+.detent-capture { border-top: 1px solid var(--line); padding-top: 16px; font-size: .86rem; }
+.detent-capture > p { margin-block: 12px; }
+.detent-editor { display: grid; gap: 16px; grid-template-columns: minmax(235px,30%) minmax(0,1fr); margin-block: 16px; align-items: start; }
+.detent-editor > .panel + .panel { margin-top: 0; }
+.detent-list .btn { margin-top: 10px; }
+.detent-select { display: flex; align-items: center; gap: 10px; padding: 12px 10px; margin-top: 5px; width: 100%; text-align: left; border: 1px solid transparent; border-radius: 8px; }
+.detent-select:hover { background: #192b38; }
+.detent-select > span { border-radius: 5px; background: #081822; color: var(--accent); padding: 5px 8px; }
+.detent-select b, .detent-select small { display: block; font-size: 13px; }
+.detent-select small { margin-top: 4px; font-size: 12px; }
+.detent-lines button { width: 100%; color: var(--accent); }
+.detent-lines button:hover { text-decoration: underline; }
+.detent-editor + .notice { margin-bottom: 16px; }
+@media (max-width: 835px) {
+  .detent-editor { grid-template-columns: 100%; }
+  .detent-list { display: grid; gap: 5px; grid-template-columns: repeat(auto-fit,minmax(min(145px,100%),1fr)); }
+  .detent-list h3 { grid-column: 1/-1; }
+  .detent-select { padding: 6px 4px; gap: 6px; margin: 0; }
+}

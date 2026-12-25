@@ -4,6 +4,7 @@ import type { Editor } from '../App';
 import { cfgEncrypt, transferRefusal } from '../core/block';
 import { changesByArea, type Snapshot } from '../core/draft';
 import { foreignSigns } from '../core/identity';
+import { throttleFamily } from '../core/detents';
 import { changedAssignments, reviewIssues } from '../core/review';
 import { applyToStick, checkStick, download, pickAgain, profileName, sameConfig, type Session } from '../session';
 import { hexId, Issues, Modal, Notice, Toggle } from './shared';
@@ -38,7 +39,7 @@ export function Changes({ session, ed, snapshot, actions, close, discard, count 
   const file = session.source === 'file';
   const device = session.source === 'device';
   const signs = device && count ? foreignSigns(session.original, ed.block) : [];
-  const issues = count ? reviewIssues(session.original, ed.block) : [];
+  const issues = count ? reviewIssues(session.original, ed.block, throttleFamily(session.productId, session.name)) : [];
   const requiresAck = device && (signs.length > 0 || issues.length > 0 || snapshot.experimental || snapshot.imported);
   const canWrite = !!count && !file && !refusal && !drift && (!requiresAck || confirmed);
   const check = (repick: boolean) => actions.run(async () => {
