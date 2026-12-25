@@ -55,3 +55,13 @@ Use **Profile library → Open recovery ZIP → Import copies** on the web or de
 Before starting a firmware update or factory reset, refresh the inventory in the review screen. When changing a real device the app saves verified local backups and requests a ZIP download. Additional profiles can only be included if the controller supplied an inventory. Recheck all other slots independently. The archive contains no firmware image.
 
 In **Calibration → Restore defaults**, full reset can erase every profile and macro. On XT2 with a valid inventory, **Selected slots** displays only populated profiles. An empty selection cannot be sent. If your firmware ignores the mask it could reset everything. Check the primary and refresh the inventory after restart. Actual reset behavior still needs hardware validation.
+
+## Print or share assignments
+
+Open **Device report** and choose **In use**, **All records** or **Edited records**. Search for a name, function or output. Selecting the number on a button or axis opens the corresponding editor. **Show original** switches back to the configuration you opened or last read. An asterisk marks a changed record. For a short reference sheet, turn off the sections you do not need.
+
+* The physical function describes the contact. The logical output belongs to that numbered line. **Normal**, **Shift 1** and **Shift 2** show how the contact is routed, including alternate destination lines. A dash in a Shift column repeats the normal action. Encoders can route to two consecutive buttons or adjust a trimmer.
+* The axis table lists the sensor source, precision, low or centre and high deadzones, anti-deadzone, and selected response curve. The Boolean table lists the current operations, inputs and targets.
+* Select **Function details** for the extra parameters on screen or on paper. Use **Print / PDF** in the browser or **Save PDF** on desktop. CSV and JSON always include those parameters. Every export follows the search and section filters. The report may include personal control labels and keyboard shortcuts.
+
+Reports describe the configuration. Time-dependent actions, macros, modal switches and Boolean feedback can change what a game receives. Check actual behavior with the input monitor. For restoration keep the original profile or a recovery ZIP.

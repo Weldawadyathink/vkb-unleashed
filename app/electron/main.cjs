@@ -153,6 +153,15 @@ function createWindow() {
 app.whenReady().then(() => {
   protocol.handle('vkb', serve);
   configureDevices(session.defaultSession);
+  let printing = false;
+  ipcMain.handle('report:pdf', async event => {
+    if (!trusted(event.senderFrame) || printing) throw new Error('This window cannot export a PDF right now.');
+    printing = true;
+    try {
+      const bytes = await event.sender.printToPDF({ pageSize: 'A4', preferCSSPageSize: true, generateTaggedPDF: true });
+      return new Uint8Array(bytes);
+    } finally { printing = false; }
+  });
   ipcMain.handle('games:running', (event, names) => {
     if (!trusted(event.senderFrame) || !validRequest(names)) throw new Error('Invalid game request.');
     return running(names);

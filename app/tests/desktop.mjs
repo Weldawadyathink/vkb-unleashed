@@ -69,6 +69,15 @@ try {
   await win.getByRole('button', { name: 'Run rehearsal' }).click();
   await win.locator('.work-page').getByText(/Rehearsal passed/).first().waitFor({ timeout: 6000 });
   assert.equal(await throttled(), true);
+  await win.getByRole('button', { name: 'Device report', exact: true }).click();
+  await win.getByRole('table', { name: 'Button assignments' }).waitFor({ timeout: 6000 });
+  await win.getByRole('button', { name: 'Save PDF' }).waitFor();
+  const pdf = await win.evaluate(async () => {
+    const data = await window.unleashed.reportPdf();
+    return { length: data.length, header: new TextDecoder().decode(data.slice(0, 5)) };
+  });
+  assert.equal(pdf.header, '%PDF-');
+  assert.ok(pdf.length > 10000);
   assert.deepEqual(errors, []);
   console.log('Desktop smoke test passed', process.platform, process.arch);
 } finally {

@@ -1,0 +1,44 @@
+.device-report { overflow-wrap: anywhere; }
+.device-report > section.panel { margin-top: 16px; }
+.device-report .document-head { margin-bottom: 18px; gap: 18px; }
+.report-filters input[type=search] { min-width: 0; width: min(360px, 100%); }
+.report-filters > .row { margin-block: 16px 8px; gap: 12px 20px; }
+.device-report h3 { display: flex; gap: 12px; align-items: center; }
+.device-report .table-scroll { margin: 14px 0; }
+.device-report table.lines { min-width: 750px; }
+.device-report td small { display: block; max-width: 290px; }
+.device-report tr:hover { background: var(--bg-3); }
+.device-report .draft-note, .device-report .edited-mark { color: var(--accent); }
+.device-report .draft-note { margin: 14px 0; font-size: 13px; }
+.device-report .lines .link { font-variant-numeric: tabular-nums; font-weight: 600; padding: 3px; }
+.print-filters { display: none; }
+@media (max-width: 580px) {
+  .device-report .report-actions { gap: 6px; }
+  .device-report .report-actions .btn { padding: 8px 9px; font-size: 12px; }
+  .device-report .lines :is(td,th):first-child { background: var(--bg-2); position: sticky; left: 0; }
+}
+@media print {
+  @page { margin: 12mm; }
+  :root:has(.device-report) { color-scheme: light; background: white; }
+  body:has(.device-report) :is(.sidebar,.workspace-bar,.nav-cover,.toast,dialog,.report-actions,.report-filters),
+  .work-page:has(.device-report) > :not(.device-report) { display: none !important; }
+  body:has(.device-report) :is(.unleashed,.work-area,.work-page,.device-report,.panel,.table-scroll) {
+    padding: 0; margin: 0; border: none; display: block; width: auto; max-width: none;
+    background: white; min-height: 0; box-shadow: none; overflow: visible;
+  }
+  .device-report * { color: #192331 !important; }
+  .device-report .document-head { margin-bottom: 3mm; }
+  .device-report h2 { font-size: 16pt; }
+  .device-report .print-filters { display: block; border-bottom: 1px solid #222; padding-bottom: 2mm; }
+  .device-report h3 { font-size: 12pt; margin: 5mm 0 2mm; break-after: avoid; }
+  .device-report :is(.dim,.draft-note,.print-filters) { font-size: 9pt; }
+  .device-report .pill { background: none; padding: 0; border: 0; }
+  .device-report table.lines { min-width: 0; width: 100%; border-collapse: collapse; }
+  .device-report :is(table.lines,small,.link) { font-size: 8pt; line-height: 1.24; }
+  .device-report table.lines th { font-size: 8pt; background: #e8eef2; font-weight: 650; }
+  .device-report tr { break-inside: avoid; }
+  .device-report .lines :is(td,th) { padding: 1.5mm 1mm; border-bottom: .25mm solid #c2ccd4; }
+  .device-report td small { max-width: 56mm; font-size: 7.5pt; color: #435467 !important; }
+  .device-report .lines .link { padding: 0; }
+  .device-report .table-scroll + p { margin-top: 3mm; }
+}

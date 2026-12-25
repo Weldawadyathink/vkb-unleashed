@@ -2,7 +2,7 @@
 // This is the model behind the picture; nothing here draws anything.
 import { logicalEntry, logicalFunction, physicalEntry, physicalFunction, setLogical } from './schema';
 import type { Control } from './wiring';
-import { owners, referencedLines } from './physical';
+import { extensionEntry, hasExtension, physicalOwner, referencedLines } from './physical';
 import { outputName } from './outputs';
 import { boundedIndex } from './settings';
 
@@ -81,6 +81,8 @@ export interface Sends {
   simple: boolean;
   /** Set when what is sent is a direction of a hat (1-based hat number). */
   hat?: { n: number; dir: string };
+  /** Encoder actions that change a trimmer do not pulse a virtual line. */
+  trimAxis?: number;
 }
 
 /**
@@ -102,22 +104,36 @@ function output(block: Uint8Array, line: number): { text: string; simple: boolea
   return { text: outputName(block, line - 1), simple: false };
 }
 
+function encoderOutput(b: Uint8Array, line: number, layer: Layer, second: boolean): Sends {
+  const owner = line - (second ? 2 : 1), at = physicalEntry(owner);
+  if (owner >= 127) return { via: line, simple: false, text: 'Incomplete encoder' };
+  const extended = hasExtension(b), ext = extended ? b[extensionEntry(owner)] : 0;
+  const index = layer && (!extended || ((ext >> (2 * (layer - 1))) & 3) === 1) ? layer : 0;
+  const value = (b[at + 1 + index] + 1) & 255;
+  if (value & 128) {
+    const trimAxis = (value & (ext & 128 ? 15 : 7)) + 1;
+    const multiplier = ext & 128 ? 'slot ' + (((value >> 4) & 7) + 1) : '×' + (1 << ((value >> 3) & 15));
+    return { via: line, simple: false, trimAxis, text: 'Trim axis ' + trimAxis + ' · ' + multiplier };
+  }
+  if (!value) return { via: line, simple: false, text: 'nothing' };
+  const via = value + (second ? 1 : 0);
+  return { ...output(b, via), via, simple: false };
+}
+
 /** What the control on `line` (1-based) sends to the PC with the given shift held. */
 export function rowSends(block: Uint8Array, line: number, layer: Layer = 0): Sends {
+  const owner = physicalOwner(block, line - 1);
+  if (owner !== line - 1)
+    return block[physicalEntry(owner)] >> 3 === 12 ? encoderOutput(block, line, layer, true)
+      : { via: line, simple: false, text: 'Boolean · pair ' + (owner + 1) };
   const p = physicalFunction(block, line - 1);
   const b0 = block[physicalEntry(line - 1)], b1 = block[physicalEntry(line - 1) + 1];
-  // the second half of a two-line record (an encoder's other direction) has no entry of its own
-  const first = line > 1 ? physicalFunction(block, line - 2) : null;
-  if (first?.wide && first.kind === 'Encoder') {
-    const via = ((block[physicalEntry(line - 2) + 1] + 1) & 0x7f) + 1;
-    return { ...output(block, via), via, simple: false };
-  }
   if (p.plain) {
     const moved = layer === 1 ? b0 & 0x7f : layer === 2 ? b1 & 0x7f : 0x7f;
     const via = layer && moved !== 0x7f ? moved + 1 : line;
     return { ...output(block, via), via };
   }
-  if (p.kind === 'Encoder') { const via = ((b1 + 1) & 0x7f) || line; return { ...output(block, via), via, simple: false }; }
+  if (p.kind === 'Encoder') return encoderOutput(block, line, layer, false);
   if (p.kind === 'POV switch') { const [hat, dir] = p.detail.split(', '); return { text: `${title(hat)} ${dir}`, via: line, simple: false, hat: { n: +hat.slice(4), dir } }; }
   if (p.kind === 'uStick switch') return { text: 'Switches hat / axes', via: line, simple: false };
   if (p.kind === 'No function') return { text: 'nothing', via: line, simple: false };
@@ -144,7 +160,7 @@ const PLAIN = [0xff, 0x7f];                       // a button with no shift line
 export type Role = 'button' | 'shift1' | 'shift2' | 'other';
 
 export function roleOf(block: Uint8Array, line: number): Role {
-  if (owners(block)[boundedIndex(line - 1, 128)] !== line - 1) return 'other';
+  if (physicalOwner(block, line - 1) !== line - 1) return 'other';
   const b0 = block[physicalEntry(line - 1)];
   if (b0 & 0x80) return 'button';
   if (b0 >> 3 === 9 && (b0 & 3) === 1) return 'shift1';

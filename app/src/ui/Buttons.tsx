@@ -1,15 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Copy, CornerDownRight, RotateCcw } from 'lucide-react';
 import type { Editor } from '../App';
+import { assignments } from '../core/assignments';
 import { hex } from '../core/bytes';
 import { type LiveState } from '../core/input';
 import { assignOutput, fieldsForOutput, keyboardShortcut, outputConfidence, outputLabels, outputName, outputOf, type Output } from '../core/outputs';
-import { assignPhysical, extensionEntry, functions, hasExtension, lineChanged, owners, physicalOf, physicalSettings,
-  referencedLines, resetLine, type Physical } from '../core/physical';
+import { assignPhysical, extensionEntry, functions, hasExtension, physicalOf, physicalSettings,
+  resetLine, type Physical } from '../core/physical';
 import { logicalEntry, physicalEntry, physicalFunction } from '../core/schema';
 import { Settings } from './Settings';
 import { KeyboardCapture } from './KeyboardCapture';
-import { Modal, Notice, Numeric, range, Toggle } from './shared';
+import { Modal, Notice, Numeric, Toggle } from './shared';
 import { Logic } from './Logic';
 
 export function Buttons({ ed, live }: { ed: Editor; live: LiveState | null }) {
@@ -21,20 +22,7 @@ export function Buttons({ ed, live }: { ed: Editor; live: LiveState | null }) {
   const lastPress = useRef(0);
   const list = useRef<HTMLDivElement>(null);
   const { block, original } = ed;
-  const rows = useMemo(() => {
-    const owner = owners(block), used = referencedLines(block);
-    return range(128).map(i => {
-      const at = physicalEntry(i);
-      const wired = ed.controls.get(i + 1);
-      const changed = lineChanged(block, original, i);
-      const paired = owner[i] !== i;
-      const job = paired ? 'Pair · ' + (owner[i] + 1) : physicalFunction(block, i).kind;
-      const output = outputName(block, i);
-      const active = !!wired || changed || paired || used.has(i + 1) || block[at] !== 255 ||
-        block[at + 1] !== 255 || outputOf(block, i) !== 'auto';
-      return { i, wired, active, output, job, changed, owner: owner[i], text: [i + 1, wired?.name ?? '', job, output].join(' ').toLowerCase() };
-    });
-  }, [block, ed.controls, original]);
+  const rows = useMemo(() => assignments(block, original, ed.controls), [block, ed.controls, original]);
 
   useEffect(() => {
     const event = live?.monitor.recent(24).find(e => e.type === 'physical' && e.value);

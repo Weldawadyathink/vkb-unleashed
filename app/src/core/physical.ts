@@ -59,10 +59,22 @@ export function owners(b: Uint8Array) {
   return out;
 }
 
+/** For a single lookup, walk back only while a preceding pair could own this contact.
+ * A continuation byte may itself look like a pair header. */
+export function physicalOwner(b: Uint8Array, i: number) {
+  let start = boundedIndex(i, 128);
+  while (start > 0) {
+    const code = b[physicalEntry(start - 1)] >> 3;
+    if (code !== 4 && code !== 12) break;
+    start--;
+  }
+  return i - ((i - start) & 1);
+}
+
 export function assignPhysical(b: Uint8Array, i: number, kind: Physical, allowPair = false) {
   const at = physicalEntry(boundedIndex(i, 128));
   if (!Object.hasOwn(functions, kind)) throw new Error('Unknown physical function.');
-  if (owners(b)[i] !== i) throw new Error('Edit the preceding two-line record first.');
+  if (physicalOwner(b, i) !== i) throw new Error('Edit the preceding two-line record first.');
   if (physicalOf(b, i) === kind) return;
   const oldWide = physicalFunction(b, i).wide;
   if (kind === 'encoder') {
@@ -272,8 +284,9 @@ export function referencedLines(b: Uint8Array) {
       mark(i + 2);
       if (++i === 128) break;
       for (let k = 1; k <= 3; k++) {
+        if (k > 1 && hasExtension(b) && !((ext >> (2 * (k - 2))) & 3)) continue;
         const target = (b[at + k] + 1) & 255;
-        if (target < 128) mark(target, 2);
+        if (target && target < 128) mark(target, 2);
       }
     } else if (type === 'inline') {
       mark(i + 2); mark((v & 127) + 1); mark((b[at + 2] & 127) + 1); i++;

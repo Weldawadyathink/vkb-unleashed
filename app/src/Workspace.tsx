@@ -17,7 +17,7 @@ import { useOperation, type DeviceActions } from './ui/operations';
 import { messageOf, Modal, Notice } from './ui/shared';
 import { WebHidTransport } from './core/webhid';
 import { GameProfiles, useGames } from './ui/Games';
-import { Crosshair, HardDriveDownload, Link2, SlidersVertical, ListOrdered, Stethoscope } from 'lucide-react';
+import { Crosshair, FileText, HardDriveDownload, Link2, SlidersVertical, ListOrdered, Stethoscope } from 'lucide-react';
 import { throttleFamily } from './core/detents';
 import { useMacroDraft } from './ui/useMacroDraft';
 
@@ -35,6 +35,7 @@ const Leds = lazy(() => import('./ui/Leds').then(m => ({ default: m.Leds })));
 const Live = lazy(() => import('./ui/Live').then(m => ({ default: m.Live })));
 const BlockMap = lazy(() => import('./ui/BlockMap').then(m => ({ default: m.BlockMap })));
 const Diagnostics = lazy(() => import('./ui/Diagnostics').then(m => ({ default: m.Diagnostics })));
+const DeviceReport = lazy(() => import('./ui/DeviceReport').then(m => ({ default: m.DeviceReport })));
 
 const PAGES = [
   { id: 'stick', name: 'Control map', icon: Joystick, group: 'Configure' },
@@ -45,6 +46,7 @@ const PAGES = [
   { id: 'leds', name: 'Lighting', icon: Lightbulb },
   { id: 'device', name: 'Device settings', icon: Cpu },
   { id: 'live', name: 'Input monitor', icon: Activity, group: 'Tools' },
+  { id: 'report', name: 'Device report', icon: FileText },
   { id: 'link', name: 'T-Link', icon: Link2 },
   { id: 'calibrate', name: 'Calibration', icon: Crosshair },
   { id: 'diagnostics', name: 'Diagnostics', icon: Stethoscope },
@@ -287,6 +289,7 @@ function PageView({ page, ed, session, actions, changed }: {
     case 'leds': return <Leds ed={ed} live={live} session={session} actions={actions}/>;
     case 'device': return <Device ed={ed} session={session}/>;
     case 'live': return <Live ed={ed} session={session}/>;
+    case 'report': return <DeviceReport ed={ed} session={session}/>;
     case 'link': return <TLink ed={ed} session={session} actions={actions}/>;
     case 'calibrate': return <Calibration session={session} actions={actions} changed={changed}/>;
     case 'diagnostics': return <Diagnostics session={session} actions={actions} ed={ed}/>;

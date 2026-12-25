@@ -8,6 +8,7 @@ import { BLOCK_SIZE, withFixedCrc } from './block';
 import { CPUID_KEY, FRAME, Transport } from './protocol';
 import { LED_EVENTS_AT, logicalAxisBase, logicalEntry, physicalAxisBase, physicalEntry, curveBase } from './schema';
 import { rowSends } from './chart';
+import { physicalOwner } from './physical';
 import { BANK_SIZE, emptyBank } from './macros';
 import { axisInfo } from './input';
 import { shortFrame, type Short } from './commands';
@@ -129,11 +130,11 @@ export class MockStick implements Transport {
     for (const l of this.held) {
       set(input, 47, l);
       const b = this.flash[physicalEntry(l - 1)];
-      if (b >> 3 === 9) input[44] |= b & 3;
+      if (b >> 3 === 9 && physicalOwner(this.flash, l - 1) === l - 1) input[44] |= b & 3;
     }
     for (const l of this.held) {
       const out = rowSends(this.flash, l, input[44] & 1 ? 1 : input[44] & 2 ? 2 : 0);
-      if (out.text === 'nothing') continue;
+      if (out.text === 'nothing' || out.trimAxis) continue;
       set(layers, 0, out.via); set(layers, 16, out.via);
       if (out.hat) input[32 + 2 * (out.hat.n - 1)] = ['up', 'up-right', 'right', 'down-right', 'down', 'down-left', 'left', 'up-left'].indexOf(out.hat.dir);
       const n = /^Button (\d+)/.exec(out.text);
