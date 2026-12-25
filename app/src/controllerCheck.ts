@@ -1,0 +1,128 @@
+import { version } from '../package.json';
+import { activeRestriction } from './core/activeSlot';
+import { cfgDecrypt, cfgEncrypt, firmwareText, formatName, typeId } from './core/block';
+import { reportSummary } from './core/commands';
+import { macroSupport, sameBank } from './core/macros';
+import { sleep } from './core/protocol';
+import { WebHidTransport } from './core/webhid';
+import { readMacroBank } from './macroTransfer';
+import { exclusive, preflight, readDevice, sameConfig, type Progress, type Session } from './session';
+
+export const checkNames = {
+  flash: 'Identity and stored settings',
+  repeat: 'Second independent read',
+  profile: 'Profile file round trip',
+  ram: 'Live memory comparison',
+  macros: 'Two macro bank reads',
+};
+export const checkAdvice = {
+  active: 'Check the active profile in Diagnostics. Use slot 0 for this test.',
+  pending: 'Save your draft, restart the controller and reconnect before trying again.',
+  identity: 'Reconnect the original controller and check the selected interface.',
+  changed: 'Settings changed. Use Check device to review them before editing further.',
+  checksum: 'Check the USB format and cable, then retry. Keep your previous backup.',
+  format: 'Check the USB format and the size of a known working profile.',
+  unanswered: 'Check the connection, close other controller tools and reconnect.',
+  unsupported: 'This firmware uses an earlier macro layout.',
+  mismatch: 'The two copies differ. Keep your previous backup and check again.',
+  transfer: 'Could not complete the read. Check USB access and reconnect.',
+};
+type Fault = keyof typeof checkAdvice;
+type Step = keyof typeof checkNames;
+type Observation = { id: number; count: number; minBytes: number; maxBytes: number };
+type Outcome = { step: Step; status: 'pass' | 'different' | 'failed' | 'skipped'; ms: number; retries?: number; fault?: Fault };
+export type ControllerReport = Awaited<ReturnType<typeof checkController>>;
+
+// Browser errors can contain USB strings, filenames or other identifying information.
+// Keep these local. The serialized result has no free-form fields.
+function failure(session: Session, error: unknown): Fault {
+  if (activeRestriction(session.transport)) return 'active';
+  if (session.slotPending || session.maskPending || session.calibrationPending) return 'pending';
+  const message = error instanceof Error ? error.message : '';
+  if (/different physical|identify this controller/.test(message)) return 'identity';
+  if (/configuration changed/.test(message)) return 'changed';
+  if (/checksum|CRC-16/.test(message)) return 'checksum';
+  if (/did not answer|stopped answering/.test(message)) return 'unanswered';
+  if (/generation|profile size|macro bank marker|HID frame/.test(message)) return 'format';
+  return 'transfer';
+}
+
+export function checkController(session: Session, options: { ram: boolean; macros: boolean }, progress: Progress) {
+  return exclusive(session, async () => {
+    const t = session.transport!;
+    const original = session.original;
+    const started = performance.now();
+    const inputs = new Map<number, Observation>();
+    const results: Outcome[] = [];
+    const steps: Step[] = ['flash', 'repeat', 'profile'];
+    if (options.ram) steps.push('ram');
+    if (options.macros) steps.push('macros');
+    const off = t.onInput?.((id, data) => {
+      if (!Number.isInteger(id) || id < 0 || id > 255 || !data.length || data.length > 1024) return;
+      const entry = inputs.get(id);
+      if (!entry) inputs.set(id, { id, count: 1, minBytes: data.length, maxBytes: data.length });
+      else {
+        entry.count++;
+        entry.minBytes = Math.min(entry.minBytes, data.length);
+        entry.maxBytes = Math.max(entry.maxBytes, data.length);
+      }
+    });
+    let last: Awaited<ReturnType<typeof preflight>> | undefined;
+    let stopped = false;
+    try {
+      for (const step of steps) {
+        if (stopped) { results.push({ step, status: 'skipped', ms: 0 }); continue; }
+        progress(checkNames[step] + '…');
+        const start = performance.now();
+        const row: Outcome = { step, status: 'pass', ms: 0 };
+        try {
+          if (session.maskPending || session.slotPending || session.calibrationPending) row.fault = 'pending';
+          else if (activeRestriction(t)) row.fault = 'active';
+          else if (step === 'flash' || step === 'repeat') {
+            const read = await preflight(session);
+            row.retries = read.stick.retries;
+            if (last && !last.block.every((b, i) => read.block[i] === b)) row.fault = 'mismatch';
+            last = read;
+          } else if (step === 'profile') {
+            const copy = cfgDecrypt(cfgEncrypt(last!.block));
+            if (!copy.every((b, i) => b === last!.block[i])) row.fault = 'mismatch';
+          } else if (step === 'ram') {
+            const live = await readDevice(t, last!.unit, { size: original.length, target: 'ram' });
+            row.retries = live.stick.retries;
+            if (!sameConfig(live.block, original)) row.status = 'different';
+            last = live;
+          } else if (!macroSupport(original)) {
+            row.fault = 'unsupported';
+            row.status = 'skipped';
+          } else {
+            const { stick, token } = last!;
+            const retries = stick.retries;
+            const first = await readMacroBank(stick, token);
+            if (activeRestriction(t)) row.fault = 'active';
+            else if (!sameBank(first, await readMacroBank(stick, token))) row.fault = 'mismatch';
+            row.retries = stick.retries - retries;
+          }
+          if (activeRestriction(t)) row.fault = 'active';
+        } catch (error) {
+          row.fault = failure(session, error);
+        }
+        if (row.fault && row.fault !== 'unsupported') { row.status = 'failed'; stopped = true; }
+        row.ms = Math.round(performance.now() - start);
+        results.push(row);
+      }
+      if (!stopped && off && !inputs.size) {
+        progress('Listening for input reports. Move a control…');
+        await sleep(500);
+      }
+    } finally { off?.(); }
+    return {
+      schema: 'vkb-unleashed.check.v1', version, environment: typeof window !== 'undefined' && window.unleashed ? 'desktop' : 'web',
+      source: session.source === 'demo' ? 'simulation' : 'usb',
+      productId: session.productId, hardwareType: typeId(original), firmware: firmwareText(original),
+      format: formatName(original.length), bytes: original.length,
+      descriptors: t instanceof WebHidTransport ? reportSummary(t.device.collections) : [],
+      durationMs: Math.round(performance.now() - started), results,
+      inputs: [...inputs.values()].sort((a, b) => a.id - b.id),
+    };
+  });
+}

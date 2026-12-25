@@ -35,7 +35,8 @@ body:
         - Profile import, read or write
         - Module setup or lighting
         - Macro editing or transfer
-        - Testing or T-Link
+        - Testing, T-Link or Z-Link
+        - Desktop app or update check
         - Firmware or recovery
         - Other
     validations:
@@ -47,6 +48,11 @@ body:
       description: Explain the steps, expected result and observed result. Include exact error text after removing identifiers.
     validations:
       required: true
+  - type: textarea
+    id: checks
+    attributes:
+      label: Read-only check results
+      description: If already connected, use Diagnostics → Run read-only checks. Review the check report and paste relevant results only. Skip this for an interrupted operation or if reconnecting would be risky.
   - type: textarea
     id: result
     attributes:

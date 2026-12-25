@@ -19,6 +19,8 @@ Desktop 0.4 and later include [app updates](docs/UPDATES.md). Check on demand or
 
 ## Hardware status
 
+See [what works and what still needs hardware testing](docs/STATUS.md). Use **Diagnostics → [Run read-only checks](docs/CHECKS.md)** to verify repeated reads and preview a shareable local report.
+
 This is **preview software**. The best-supported hardware is the Gladiator EVO with an SCG grip. Four illustrated control maps cover left and right sticks, standard and Omni Throttle. Other controllers with a compatible NJoy32 parameter block use the [module map](docs/CONTROL-MAPS.md) and table editors. Model-specific wiring, sensors and firmware revisions vary. A recognized profile does not establish that every setting is safe on that model.
 
 The original project demonstrated configuration reads, writes and restoration on real hardware. Additional features are tested with synthetic controllers and file fixtures unless documented otherwise. Features derived from static software analysis carry extra risk. Keep a backup outside the app, review any imported keyboard or mouse mappings and have [VKB’s recovery tools](https://vkbsimcontrollers.com/pages/downloads) available. Clearing site data erases the local library.

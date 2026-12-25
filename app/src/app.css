@@ -243,6 +243,9 @@ dialog::backdrop { background: #03070dd9; }
 .maintenance-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 18px; border-top: 1px solid var(--line); padding-block: 18px; }
 .maintenance-row div { flex: 1 1 290px; max-width: 760px; }
 .maintenance-row p { margin-top: 4px; }
+.controller-check td:last-child { white-space: nowrap; }
+.controller-check .table-scroll + p, .controller-check details + .row { margin-top: 14px; }
+.check-json { max-height: 18rem; overflow: auto; }
 .panel details { margin-top: 14px; }
 .panel details summary { color: var(--accent-2); font-weight: 500; cursor: pointer; }
 .panel details[open] summary { margin-bottom: 12px; }

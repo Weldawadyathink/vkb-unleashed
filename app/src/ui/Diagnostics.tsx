@@ -17,6 +17,7 @@ import { Diff } from './Changes';
 import { Compare } from './Profiles';
 import { activeRestriction } from '../core/activeSlot';
 import { ActiveProfile } from './ActiveProfile';
+import { ControllerCheck } from './ControllerCheck';
 import { Recovery } from './Recovery';
 import { useLive } from './useLive';
 import { hexId, Issues, Modal, Notice, NumberField, range, Toggle } from './shared';
@@ -158,6 +159,7 @@ export function Diagnostics({ session, actions, ed }: Props) {
       ['Config size', b.length + ' B'], ['Checksum', blockCrcOk(b) ? 'Valid' : 'Invalid'],
     ].map(([label, value]) => <div className="stat" key={label}><div className="v">{value}</div><div className="k">{label}</div></div>)}</div>
     {!t ? <Notice>Open a USB controller to inspect reports and compare its active settings.</Notice> : <>
+      <ControllerCheck session={session} actions={actions}/>
       <Metadata session={session} actions={actions} ed={ed} select={setProfile}/>
       {slotsSupported && <ActiveProfile session={session} actions={actions}/>}
       <Recovery session={session} actions={actions}/>
