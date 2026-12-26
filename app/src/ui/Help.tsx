@@ -9,7 +9,7 @@ export function Help({ close }: { close: () => void }) {
     <h3>Use multiple controllers</h3>
     <p>Select the controller name in the sidebar and choose <b>Open another</b>. Each workspace keeps its own edits and undo history. Choose a name to resume editing. Save before closing the app.</p>
     <h3>Hardware coverage</h3>
-    <p>The default USB format is XT2 (4,096 bytes). The original project tested Gladiator EVO R and Omni L on firmware 2.20.C. Use <b>USB format → Detect from USB</b> to check the device generation, or match the size of your last saved .cfg. XT (2,048 bytes) and Classic (1,024 bytes) are experimental. The editor checks the format of files automatically. For experimental V20 controllers, choose <b>USB format → V20</b> to read two records and edit a raw copy offline.</p>
+    <p>The default USB format is XT2 (4,096 bytes). The original project tested Gladiator EVO R and Omni L on firmware 2.20.C. Use <b>USB format → Detect from USB</b> to check the device generation, or match the size of your last saved .cfg. XT (2,048 bytes) and Classic (1,024 bytes) are experimental. The editor checks the format of files automatically. For experimental V20 controllers, choose <b>USB format → V20</b> to read two records or open a two-record .cfg or .bin for offline editing.</p>
     <h3>Linux USB access</h3>
     <p>On a desktop with systemd-logind, add this line to <code>/etc/udev/rules.d/70-vkb.rules</code> with administrator access. Reload the rules, then reconnect the device.</p>
     <pre>SUBSYSTEM=="hidraw", ATTRS{'{idVendor}'}=="231d", TAG+="uaccess"</pre>

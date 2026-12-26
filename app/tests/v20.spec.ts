@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { invoke, virtualUsb } from './usbFixture';
 import { ngExample } from './v20Peer';
+import { readNgFile } from '../src/core/v20File';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const sample = () => ({ name: 'sample.bin', mimeType: 'application/octet-stream', buffer: Buffer.from(ngExample()) });
@@ -168,4 +169,47 @@ for (const width of [1440, 390]) test('V20 unit table changes only reviewed cont
   const expected = Buffer.from(source.buffer);
   expected.set([3, 0xa6, 0x3f, 8], 0x8b8);
   expect(after).toEqual(expected);
+});
+
+for (const width of [1440, 390]) test('V20 .cfg file conversion and checksum failures at ' + width, async ({ page }) => {
+  await page.setViewportSize({ width, height: 890 });
+  await page.goto('/');
+  const download = async (action: string | RegExp, extension: string) => {
+    const ready = page.waitForEvent('download');
+    await page.getByRole('button', { name: action, exact: true }).click();
+    const file = await ready;
+    expect(file.suggestedFilename()).toBe('sample-v20.' + extension);
+    return readFile(await file.path());
+  };
+  const home = page.getByLabel('Choose profile file');
+  await home.setInputFiles(sample());
+  const buffer = await download('Save as .cfg', 'cfg');
+  expect(buffer.length).toBe(6208);
+  const original = readNgFile(buffer).data;
+  expect(Buffer.from(original.subarray(4))).toEqual(sample().buffer.subarray(4));
+  const cfg = { ...sample(), name: 'sample-v20.cfg', buffer };
+  await button(page, 'Open another pair').click();
+  const broken = Buffer.from(buffer); broken[3104] ^= 1;
+  const open = page.getByLabel('Open V20 file');
+  await open.setInputFiles({ ...cfg, buffer: broken });
+  await expect(page.getByText(/profile checksum does not match/)).toBeVisible();
+  await open.setInputFiles(cfg);
+  await expect(page.getByText(/Both .cfg checksums passed/)).toBeVisible();
+  expect(await download(/^Export/, 'cfg')).toEqual(buffer);
+  await button(page, 'Back to home').click();
+  await home.setInputFiles(cfg);
+  await page.getByLabel('Logical axis', { exact: true }).fill('32');
+  await page.getByLabel('Anti-deadzone (%)').fill('15.3');
+  const edited = await download(/^Export/, 'cfg');
+  const updated = readNgFile(edited).data;
+  const expected = Buffer.from(original);
+  expected[3072 + 416 + 31 * 4 + 3] = 153;
+  expect(Buffer.from(updated.subarray(4))).toEqual(expected.subarray(4));
+  expect(updated.subarray(0, 4)).not.toEqual(original.subarray(0, 4));
+  expect(await download('Save as .bin', 'bin')).toEqual(expected);
+  await button(page, 'Compare').click();
+  await page.getByLabel('Compare file').setInputFiles(cfg);
+  await expect(page.getByText(/Controller offsets/)).toBeVisible();
+  await expect(page.getByText(/1 changed byte/)).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
 });

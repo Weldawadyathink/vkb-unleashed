@@ -4,7 +4,10 @@ import { concat, crc32Stm32, fromHex, rc4 } from './bytes';
 export const BLOCK_SIZE = 0x1000;
 export const NG_RECORD = 0xc00;
 export const NG_PAIR = NG_RECORD * 2;
-export const isPairFile = (file: File) => file.size === NG_PAIR && /\.bin$/i.test(file.name);
+export const NG_HEADER = 64;
+export const isPairFile = (file: File) =>
+  (file.size === NG_PAIR && /\.bin$/i.test(file.name)) ||
+  (file.size === NG_PAIR + NG_HEADER && /\.cfg$/i.test(file.name));
 export const XT_SIZE = 0x800;
 export const CLASSIC_SIZE = 0x400;
 export const profileSizes = [BLOCK_SIZE, XT_SIZE, CLASSIC_SIZE] as const;
@@ -59,13 +62,17 @@ export function withFixedCrc(block: Uint8Array): Uint8Array {
   return out;
 }
 
-const cfgKey = (crcWord: Uint8Array) => concat(CFG_KEY.subarray(0, 7), crcWord, CFG_KEY.subarray(11, 13));
+// Shared with the documented V20 envelope. Its controller and profile records
+// use a different checksum layout, so keep the single-block APIs size restricted.
+export const cfgPayload = (data: Uint8Array, crcWord: Uint8Array) =>
+  rc4(data, concat(CFG_KEY.subarray(0, 7), crcWord, CFG_KEY.subarray(11, 13)));
+export const cfgHeaderTail = (data: Uint8Array) => rc4(data, CFG_KEY.subarray(0, 15));
 
 /** .cfg bytes -> parameter block (with the device CRC filled in). Throws if the file CRC fails. */
 export function cfgDecrypt(file: Uint8Array): Uint8Array {
   checkSize(file.length);
   const crcWord = file.slice(0, 4);
-  const plain = rc4(file.subarray(4), cfgKey(crcWord));
+  const plain = cfgPayload(file.subarray(4), crcWord);
   if (((crc32Stm32(plain) ^ 0xffffffff) >>> 0) !== readU32(crcWord, 0))
     throw new Error('Not a profile this tool understands: the file checksum does not match.');
   const block = withFixedCrc(concat(plain.subarray(0, 4), crcWord, plain.subarray(4)));
@@ -79,7 +86,7 @@ export function cfgEncrypt(block: Uint8Array): Uint8Array {
   if (!looksLikeBlock(block)) throw new Error('This is not a VKB parameter block.');
   const plain = concat(block.subarray(0, 4), block.subarray(8));
   const crcWord = u32le((crc32Stm32(plain) ^ 0xffffffff) >>> 0);
-  return concat(crcWord, rc4(plain, cfgKey(crcWord)));
+  return concat(crcWord, cfgPayload(plain, crcWord));
 }
 
 function checkSize(size: number) {

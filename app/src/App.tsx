@@ -4,6 +4,7 @@ import { pickController, WebHidTransport } from './core/webhid';
 import { demoKey, type DemoKey } from './core/demoCatalog';
 import type { MacroSource } from './ui/useMacroDraft';
 import type { Session } from './session';
+import type { NgPair } from './core/v20';
 import type { Capability } from './core/metadata';
 import { Help } from './ui/Help';
 import { Home } from './ui/Home';
@@ -33,7 +34,7 @@ export function App() {
   }, []);
   const [modal, show] = useState<'library' | 'help' | 'recovery' | 'tester' | 'macros' | 'v20' | null>(null);
   const [recording, setRecording] = useState<File[]>();
-  const [pair, setPair] = useState<{ name: string; data: Uint8Array }>();
+  const [pair, setPair] = useState<NgPair>();
   const [macro, setMacro] = useState<MacroSource>();
   const [busy, setBusy] = useState('');
   const [usbPrompt, prompt] = useState<{ name: string; check: () => void; cancel: () => void }>();

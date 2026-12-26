@@ -8,7 +8,8 @@ import type { Capability } from '../core/metadata';
 import { outputAt, outputFieldsAt, outputLabels, setOutputAt, type Output } from '../core/outputs';
 import { setting } from '../core/settings';
 import { checkPair, ngAdvanced, ngAxisFields, ngBinding, ngCurve, ngDifferences, ngLine, ngOutput,
-  ngSlots, ngVirtualFields, openPair, readPair } from '../core/v20';
+  ngSlots, ngVirtualFields, openPair, readPair, type NgPair as Pair } from '../core/v20';
+import { writeNgFile } from '../core/v20File';
 import { buttonRecord, ngButtonFields, ngFunction, ngFunctionNames, ngLabel, ngOptions, ngProtected,
   setNgFunction, type NgFunction, type NgTable } from '../core/v20Buttons';
 import { requestStick, webHidAvailable, type WebHidTransport } from '../core/webhid';
@@ -19,7 +20,6 @@ import { HistoryButtons, useEditorKeys, type Step } from './EditorTools';
 import { Sections, Settings } from './Settings';
 import { hexId, messageOf, Modal, Notice, NumberField, range, Toggle } from './shared';
 
-type Pair = { name: string; data: Uint8Array };
 type Editable = Pick<Editor, 'block' | 'original' | 'edit'>;
 
 function PairFile({ label, load, error, disabled }: {
@@ -29,7 +29,7 @@ function PairFile({ label, load, error, disabled }: {
   const [waiting, wait] = useState(false);
   return <>
     <button className="btn" disabled={disabled || waiting} onClick={() => ref.current?.click()}><FileUp/>{label}</button>
-    <input type="file" accept=".bin" aria-label={label} hidden ref={ref} onChange={async event => {
+    <input type="file" accept=".bin,.cfg" aria-label={label} hidden ref={ref} onChange={async event => {
       const file = event.currentTarget.files?.[0]; event.currentTarget.value = '';
       if (!file) return;
       wait(true);
@@ -121,8 +121,8 @@ export function V20({ initial, close }: { initial?: Pair; close: () => void }) {
           </div>
         </section>
         <section className="panel">
-          <h2>Open a raw pair</h2>
-          <p>Choose an uncompressed 6,144-byte .bin file containing the controller record followed by a single profile. Use a file from the same NG firmware revision.</p>
+          <h2>Open a V20 file</h2>
+          <p>Choose a 6,208-byte .cfg or a raw 6,144-byte .bin with one controller record and one profile. Use a file from the same NG firmware revision.</p>
           <div className="row"><PairFile label="Open V20 file" load={open} error={warn} disabled={!!hid || !!progress}/></div>
         </section>
       </div>
@@ -163,10 +163,17 @@ function PairEditor({ pair, close, back }: { pair: Pair; close: () => void; back
       } catch (e) { warn(messageOf(e)); }
     },
   };
-  const save = () => {
-    download(slug(pair.name.replace(/\.bin$/i, '')) + '-v20.bin', block);
-    mark(block); ask(undefined);
+  const format = pair.header ? '.cfg' : '.bin';
+  const other = pair.header ? '.bin' : '.cfg';
+  const saveFile = (extension: '.bin' | '.cfg') => {
+    try {
+      const bytes = extension === '.cfg' ? writeNgFile(block, pair.header) : block;
+      const base = slug(pair.name.replace(/(?:-v20)?\.(?:bin|cfg)$/i, ''));
+      download(base + '-v20' + extension, bytes);
+      mark(block); ask(undefined); warn('');
+    } catch (e) { ask(undefined); warn(messageOf(e)); }
   };
+  const save = () => saveFile(format);
   useEditorKeys({ guard: dirty, save, step, busy: !!discard });
   const exit = (where: 'back' | 'home') => dirty ? ask(where) : where === 'back' ? back() : close();
   return <>
@@ -174,14 +181,17 @@ function PairEditor({ pair, close, back }: { pair: Pair; close: () => void; back
       <button className="icon-btn" aria-label="Back to home" onClick={() => exit('home')}><ArrowLeft/></button>
       <h1>V20 profiles</h1>
       <HistoryButtons history={history} step={step}/>
-      <button className="btn primary" onClick={save}><Download/>Export<span className="optional"> .bin</span></button>
+      <button className="btn primary" onClick={save}><Download/>Export<span className="optional"> {format}</span></button>
     </header>
     <main className="work-page v20-page">
       <div className="spread"><div><h2>{pair.name}</h2>
         <small>6,144 bytes · {changes.length} changed{dirty ? ' · Unsaved' : ''}</small></div>
-        <button className="btn" onClick={() => exit('back')}>Open another pair</button>
+        <div className="row">
+          <button className="btn" onClick={() => saveFile(other)}><Download/>Save as {other}</button>
+          <button className="btn" onClick={() => exit('back')}>Open another pair</button>
+        </div>
       </div>
-      <Notice>Offline V20 draft. These settings depend on the NG firmware revision. Keep a copy of the original pair before editing. Raw files have no verified file checksum.</Notice>
+      <Notice>Offline V20 draft. {pair.header ? 'Both .cfg checksums passed when opened.' : 'Raw records have no verified file checksum.'} Export keeps the {format} format. Experimental .cfg export replaces the first four controller bytes with a file checksum. Raw .bin export keeps those bytes as opened. Keep the original and match the NG firmware revision.</Notice>
       {error && <Notice kind="warn">{error}</Notice>}
       <Sections names={['Axes', 'Curves', 'Buttons', 'Units', 'Compare']} label="V20 tools" selected={section} select={show}/>
       {section === 0 && <div className="cols">
@@ -210,6 +220,7 @@ function PairEditor({ pair, close, back }: { pair: Pair; close: () => void; back
           <div className="row"><PairFile label="Compare file" load={p => { choose(p); warn(''); }} error={warn}/>
             {compare && <button className="btn" onClick={() => choose(undefined)}>Use original</button>}</div>
         </div>
+        {compare && (pair.header || compare.header) && <p className="dim">Controller offsets 0–3 contain the file checksum for .cfg files. Changes there can reflect file format or edits anywhere in the pair.</p>}
         <Differences data={block} baseline={compare?.data ?? original}/>
       </section>}
     </main>
@@ -217,7 +228,7 @@ function PairEditor({ pair, close, back }: { pair: Pair; close: () => void; back
       <p>Export your draft to keep these edits.</p>
       <div className="actions"><button className="btn" onClick={() => ask(undefined)}>Keep editing</button>
         <button className="btn risky" onClick={discard === 'home' ? close : back}>Discard and close</button>
-        <button className="btn primary" onClick={save}>Export .bin</button></div>
+        <button className="btn primary" onClick={save}>Export {format}</button></div>
     </Modal>}
   </>;
 }

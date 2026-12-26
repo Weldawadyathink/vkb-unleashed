@@ -16,7 +16,7 @@ This page describes the current source tree. The [release notes](https://github.
 | [T-Link](LINK.md) and [Z-Link](ZLINK.md) | Linked pedal input and controller-to-controller routing. | Synthetic traffic and disconnect tests. Confirm support, physical response and latency on each device. |
 | [MobiFlight](MOBIFLIGHT.md) | Export a controller definition with inputs, encoders and lighting. | File-level tests. Validate against the target simulator and hardware. |
 | [Firmware](FIRMWARE.md) | File validation, limited XT2 update and bootloader recovery. | Tested with 54 release and 57 developer images and a simulated bootloader. No physical update has been verified. Legacy and external-module flashing are unsupported. |
-| [V20](V20.md) | Separate two-record USB reader and offline raw-pair editor. | Synthetic records and USB peer. No V20 writes, full vendor file support or complete field coverage. |
+| [V20](V20.md) | Separate two-record USB reader and offline `.bin` and `.cfg` editor. | Synthetic files, independent Python fixture and USB peer. Needs real files and hardware testing. No V20 writes or complete field coverage. |
 
 ## Web and desktop
 

@@ -111,7 +111,7 @@ and nothing else; it has no effect on the file format.
 
 ## Other shapes of the same file
 
-Recognised by the loader, not exercised here:
+The loader also recognizes these forms.
 
 - **Non-inverted CRC.** A file whose first word equals `CRC32_STM32(plain)`
   without the inversion is accepted and copied through unswapped. Presumably an
@@ -122,6 +122,15 @@ Recognised by the loader, not exercised here:
   own CRC, with bytes `0x10..0x3F` RC4-encrypted under the first **15** bytes of
   `K`. The loader tries this first and falls back to the plain layout if the
   header CRC does not verify.
+
+The [V20 editor](V20.md) handles the 6,208-byte variant separately. In
+VKBDevCfg-C 0.93.89, the writer populates the length and controller metadata
+at 0x00727034–0x007270B9 and saves the 64-byte header and two 3,072-byte
+records at 0x007289A6–0x007289D3. The first four header bytes check the
+following 60. The next four duplicate the checksum stored at the start of
+the controller record, covering the remaining 6,140 payload bytes.
+The editor refuses a damaged header instead of guessing a different profile
+format. Tests use constructed records. No physical V20 file is distributed.
 
 ## What this unlocks
 

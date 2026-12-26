@@ -1,5 +1,6 @@
 import { concat, hex } from './bytes';
 import { descriptorSize, isPairFile, NG_RECORD, NG_PAIR } from './block';
+import { readNgFile } from './v20File';
 import type { Capability } from './metadata';
 import { outputNameAt } from './outputs';
 import { CMD_READ_CPUID, CMD_READ_FLASH, FRAME, Stick, sleep, type Transport } from './protocol';
@@ -17,17 +18,24 @@ export const ngAdvanced = flag('Advanced mapping', NG_RECORD + 12, 0);
 
 export function checkPair(data: Uint8Array) {
   if (data.length !== NG_PAIR) throw new Error('A raw V20 pair must contain two 3,072-byte records.');
-  const global = data.subarray(0, NG_RECORD), profile = data.subarray(NG_RECORD);
+  // In a .cfg the first word becomes the file checksum. A valid checksum
+  // must not make a blank controller record look populated or distinct.
+  const global = data.subarray(4, NG_RECORD), profile = data.subarray(NG_RECORD + 4);
   if ([global, profile].some(record => record.every(v => v === record[0])))
     throw new Error('An empty record cannot identify a V20 configuration.');
   if (global.every((v, i) => v === profile[i])) throw new Error('Both records are identical. The selected slot could not be verified.');
   return data;
 }
 
-export async function openPair(file: File) {
+export type NgPair = { name: string; data: Uint8Array; header?: Uint8Array };
+
+export async function openPair(file: File): Promise<NgPair> {
   if (!isPairFile(file))
-    throw new Error('Choose a 6,144-byte V20 .bin file. This tool opens raw record pairs only.');
-  return { name: file.name, data: checkPair(new Uint8Array(await file.arrayBuffer())) };
+    throw new Error('Choose a raw 6,144-byte V20 .bin or a 6,208-byte V20 .cfg file.');
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  if (bytes.length !== file.size) throw new Error('Incomplete V20 file.');
+  const { data, header } = bytes.length === NG_PAIR ? { data: bytes, header: undefined } : readNgFile(bytes);
+  return { name: file.name, data: checkPair(data), header };
 }
 
 export function ngSlots(info: Capability) {
