@@ -511,6 +511,8 @@ dialog:has(.name-actions) { scroll-padding-block: 74px; }
 .link-pair-file .dim { margin: 6px 0 0; }
 
 .button-routes { margin-bottom: 18px; overflow-wrap: anywhere; }
+.button-routes.ng-routes { margin-top: 18px; }
+.ng-routes > h3 { padding-bottom: 10px; }
 .button-routes h3, .button-routes h4 { margin: 0; }
 .button-routes > .spread { margin-bottom: 12px; }
 .button-routes > .row, .button-routes > small { margin-top: 12px; }

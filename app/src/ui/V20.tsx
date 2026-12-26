@@ -1,3 +1,4 @@
+import { V20Routes } from './V20Routes';
 import { SyncMembers } from './SyncMembers';
 import { RadioMembers } from './RadioMembers';
 import { HelpButton } from './Help';
@@ -428,6 +429,8 @@ function Lines({ ed, clips, target, macro, watch, slot }: V20Watch & { ed: Edita
           {binding !== undefined && binding >= 0 && binding < 118 &&
             <button className="btn" onClick={() => macro(binding)}>Open macro {binding + 1}</button>}
         </>}
+        <V20Routes block={ed.block} index={line} physical={tab === 1} jump={jump}
+          live={slot !== undefined && live?.activeSlot === slot ? live : null}/>
         <div className="row">
           <V20Clipboard key={tab} area={table ?? 'output'} scope={clips} ed={ed} index={line} select={n => jump(n, tab)}/>
           {['Logical', 'Physical', 'Virtual'].map((name, i) => i === tab ? null :
@@ -445,7 +448,6 @@ function NgFunctionEditor({ ed, table, line, select, open }: {
   const choices = ngOptions(table);
   const protectedRecord = ngProtected(kind);
   const shared = table === 'contact' && (kind === 'encoder' || kind === 'continuation' || kind === 'genF');
-  const at = buttonRecord(table, line);
   const fields = ngButtonFields(ed.block, table, line);
   const unsupported = !choices.includes(kind as NgFunction);
   return <>
@@ -465,13 +467,6 @@ function NgFunctionEditor({ ed, table, line, select, open }: {
     {kind === 'alt' && table === 'contact' && <p className="dim">Use Pulse and Start on together to include this latch in Synchronize.</p>}
     {kind === 'sync' && table === 'contact' && <SyncMembers ed={ed} index={line} select={open}/>}
     {kind === 'radio' && table === 'contact' && <RadioMembers ed={ed} table={ngRadios} index={line} select={open}/>}
-    {kind === 'button' && table === 'contact' && <div className="row">
-      {[0, 1].map(i => {
-        const target = ed.block[at + 1 + i];
-        return (ed.block[at] & (1 << i)) || target >= 128 || target === line ? null :
-          <button key={i} className="link" onClick={() => select(target)}>Go to Shift {i + 1} destination · {target + 1}</button>;
-      })}
-    </div>}
     {kind === 'curves' && <p className="dim">Axis 0 is off. Crv1 follows each virtual axis’s assigned curve. Crv2 uses the curve numbers stored here.</p>}
     <Issues list={ngButtonWarnings(ed.block, table, line)}/>
     {kind === 'dz' && <p className="dim">Both modes share the same three axis targets. Use 0 to leave a target off.</p>}

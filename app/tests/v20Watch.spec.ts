@@ -214,3 +214,25 @@ for (const width of [1440, 390]) test('V20 temporary LED tests confirm the origi
   expect(after).toMatchObject({ open: false, transfers: [], sent: 0, commands: [],
     reads: before.reads, selectors: before.selectors, writes: 0 });
 });
+
+test('V20 marks a ButtonX combination only for the matching active slot', async ({ page }) => {
+  const before = await open(page);
+  await button(page, 'Physical').click();
+  const field = (name: string) => page.getByLabel(name, { exact: true });
+  await field('Line').fill('1');
+  await page.getByRole('combobox', { name: 'Contact function' }).selectOption('buttonX');
+  await field('SubShift number').fill('3');
+  await field('Use Shift 2').check();
+  const matched = page.locator('.button-route').filter({ hasText: 'Modifiers match' });
+  await invoke(page, 'busShift', 0x402);
+  await expect(matched).toContainText('Shift 2 + SubShift 3');
+  await invoke(page, 'v20Active', 2);
+  await expect(page.locator('.ng-live')).toContainText('You are editing slot 0');
+  await expect(matched).toHaveCount(0);
+  await invoke(page, 'v20Active', 0);
+  await expect(matched).toContainText('Shift 2 + SubShift 3');
+  await button(page, 'Stop watching').click();
+  await expect(matched).toHaveCount(0);
+  expect(await invoke(page, 'features')).toBe(before);
+  expect(await state(page)).toMatchObject({ writes: 0, open: false });
+});

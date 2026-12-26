@@ -3,7 +3,7 @@ import { outputAt, outputNameAt } from './outputs';
 import { describeSettings, differs, reportLogic, type DeviceReport } from './report';
 import { radioSummary } from './schema';
 import { ngAdvanced, ngAxis, ngContact, ngCurve, ngLayer, ngOutput, ngVirtual } from './v20';
-import { ngFunction, ngLabel } from './v20Buttons';
+import { ngButtonRoutes, ngFunction, ngLabel, ngRoutedOutput } from './v20Buttons';
 import { ngRecordSettings } from './v20Differences';
 import { ngUnitCount, ngUnitFields } from './v20Units';
 
@@ -28,9 +28,15 @@ const automatic = (b: Uint8Array, i: number) => outputNameAt(b, ngOutput(i), 'Au
 
 function buttonRows(b: Uint8Array, original: Uint8Array, contacts: string[], old: string[]) {
   const advanced = !!ngAdvanced.read(b);
-  const modeChanged = advanced !== !!ngAdvanced.read(original);
+  const oldAdvanced = !!ngAdvanced.read(original);
+  const modeChanged = advanced !== oldAdvanced;
   const changed = (pos: number, bytes: number) => differs(b, original, pos, bytes);
-  const downstream = (i: number) => changed(ngOutput(i), 2) || advanced && changed(ngLayer(i), 3);
+  const downstream = (i: number) => {
+    const before = oldAdvanced ? ngFunction(original, 'layer', i) : 'button';
+    const after = advanced ? ngFunction(b, 'layer', i) : 'button';
+    if (before !== after) return true;
+    return after === 'button' ? changed(ngOutput(i), 2) : changed(ngLayer(i), 3);
+  };
   return Array.from({ length: 128 }, (_, i) => {
     const at = ngContact(i);
     const kind = ngFunction(b, 'contact', i);
@@ -44,24 +50,29 @@ function buttonRows(b: Uint8Array, original: Uint8Array, contacts: string[], old
     const destination = (to: number) => {
       if (to >= 128) return 'Stored destination ' + (to + 1);
       const via = to === i ? '' : ' · Line ' + (to + 1);
-      const layer = ngFunction(b, 'layer', to);
-      if (advanced && layer !== 'button') return 'Virtual · ' + ngLabel(layer) + via;
-      return automatic(b, to) + via;
+      if (downstream(to)) edited = true;
+      return ngRoutedOutput(b, to) + via;
     };
     const shift = (bit: 0 | 1) => {
       if (kind !== 'button' || b[at] & (1 << bit)) return '';
       const to = b[at + bit + 1];
-      if (to < 128 && downstream(to)) edited = true;
       return destination(to);
     };
     const normal = kind === 'button' ? destination(i) : kind === 'continuation' ? 'Pair with ' + i : ngLabel(kind);
     const shift1 = shift(0), shift2 = shift(1);
-    const details = [describeSettings(b, ngRecordSettings(b, 'contact', i)),
-      describeSettings(b, ngRecordSettings(b, 'layer', i))];
+    const layerDetails = describeSettings(b, ngRecordSettings(b, 'layer', i));
+    const details = [describeSettings(b, ngRecordSettings(b, 'contact', i)), layerDetails && 'Virtual · ' + layerDetails];
+    if (kind === 'buttonX' || kind === 'subButton') {
+      const map = ngButtonRoutes(b, i);
+      for (const route of map?.routes ?? []) {
+        if (route.line !== null) details.push(route.label + ' → ' + destination(route.line - 1));
+      }
+      if (map) details.push(...map.issues);
+    }
     const active = !!(edited || contacts[i] || i < b[0x1d] || outputAt(b, ngOutput(i)) !== 'auto' ||
       kind !== 'button' && kind !== 'none' || advanced && virtualKind !== 'button' && virtualKind !== 'none' || shift1 || shift2);
     return { number: i + 1, control: contacts[i], source: '', active, changed: edited, physical: kind === 'radio' ? 'Radio ' + radioSummary(b[at + 1]) : ngLabel(kind),
-      virtual, logical, normal, shift1, shift2, details: [details[0], details[1] && 'Virtual · ' + details[1]].filter(Boolean).join(' · ') };
+      virtual, logical, normal, shift1, shift2, details: details.filter(Boolean).join(' · ') };
   });
 }
 

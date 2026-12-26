@@ -1,7 +1,9 @@
 import { latchFields, radioContacts, radioFields, syncFields } from './buttonGroups';
+import { addSubShiftRoutes, checkRouteRange, type ButtonRoutes } from './modifierRoutes';
 import { NG_PAIR } from './block';
 import { actionFields, actionNames, axisTargets } from './v20Actions';
-import { ngContact, ngLayer } from './v20';
+import { outputName } from './outputs';
+import { ngAdvanced, ngContact, ngLayer } from './v20';
 import { boundedIndex, choice, computed, flag, packed, setting, type Setting } from './settings';
 
 // V20 TForm11 uses three consecutive bytes per contact, independently of
@@ -131,12 +133,48 @@ const shortTarget = (label: string, at: number) => setting(label, at, 0, 7, {
   offset: 1, max: 127, hint: 'Use 1–127. VKBDevCfg reads target 128 as zero.',
 });
 
+/** A virtual function can generate several outputs or none. Stop there
+ * instead of assuming that the same-numbered logical action will run. */
+export function ngRoutedOutput(b: Uint8Array, index: number) {
+  const kind = ngFunction(b, 'layer', index);
+  if (ngAdvanced.read(b) && kind !== 'button') return 'Virtual · ' + ngLabel(kind);
+  return outputName(b, index);
+}
+
+/** V20 uses active-low flags and separate destination bytes for normal
+ * buttons. ButtonX carries its own SubShift number and two high Shift bits. */
+export function ngButtonRoutes(b: Uint8Array, index: number): ButtonRoutes | undefined {
+  const kind = ngFunction(b, 'contact', index);
+  if (kind !== 'button' && kind !== 'subButton' && kind !== 'buttonX') return;
+  const at = ngContact(index), code = b[at], x = b[at + 1], y = b[at + 2], source = index + 1;
+  if (kind === 'button' && (code & 3) === 3) return;
+  const map: ButtonRoutes = { source, name: 'Button', records: [], routes: [], issues: [] };
+  if (kind === 'button') {
+    map.routes.push({ label: 'Normal', line: source, shift: 0 });
+    if (!(code & 1)) map.routes.push({ label: 'Shift 1', line: x + 1, shift: 1 });
+    if (!(code & 2)) map.routes.push({ label: 'Shift 2', line: y + 1, shift: 2 });
+  } else {
+    map.name = kind === 'buttonX' ? 'ButtonX' : 'ButtonS';
+    map.sub = y & 7;
+    if (!map.sub) {
+      map.issues.push('Select a SubShift from 1 to 7 to identify the output.');
+      return map;
+    }
+    const first = (x & 127) + 1;
+    if (kind === 'subButton' && first === 128) return;
+    addSubShiftRoutes(map, first, kind === 'buttonX' ? y >> 6 : 0);
+  }
+  checkRouteRange(map);
+  return map;
+}
+
 export function ngButtonWarnings(b: Uint8Array, table: NgTable, index: number): string[] {
   const kind = ngFunction(b, table, index);
   const short = kind === 'toggle' || kind === 'subButton' || kind === 'cycleButton';
-  if (!short && kind !== 'cyclic' && kind !== 'shift' && kind !== 'sub' && kind !== 'storedComplement') return [];
+  const routed = table === 'contact' && (kind === 'button' || kind === 'buttonX' || kind === 'subButton');
+  if (!routed && !short && kind !== 'cyclic' && kind !== 'shift' && kind !== 'sub' && kind !== 'storedComplement') return [];
   const at = buttonRecord(table, index), x = b[at + 1], y = b[at + 2];
-  const warnings: string[] = [];
+  const warnings = routed ? ngButtonRoutes(b, index)?.issues ?? [] : [];
   if (kind === 'cyclic') {
     if ((y & 127) + (x & 7) + 1 > 128)
       warnings.push('The output range includes button 128 or higher. VKBDevCfg limits cyclic output to button 127.');
