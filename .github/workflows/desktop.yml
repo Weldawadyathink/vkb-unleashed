@@ -43,6 +43,7 @@ jobs:
       - run: npm test
       - run: npm run package
       - name: Launch packaged app
+        timeout-minutes: 6
         env:
           UNLEASHED_PACKAGED: 1
         shell: bash

@@ -75,6 +75,7 @@ jobs:
       - run: npm test
       - run: npm run package
       - name: Launch Intel package
+        timeout-minutes: 8
         env:
           UNLEASHED_PACKAGED: 1
         run: |

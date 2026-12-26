@@ -17,9 +17,14 @@ const executablePath = process.env.UNLEASHED_PACKAGED
 const args = ['--user-data-dir=' + data];
 if (!executablePath) args.push('.');
 const sandbox = process.env.UNLEASHED_REQUIRE_SANDBOX === '1';
-const instance = await electron.launch({ executablePath, args, timeout: 30000, chromiumSandbox: sandbox });
+function stage(name) { console.log('Desktop test · ' + name); }
+let instance;
 try {
-  const win = await instance.firstWindow();
+  stage('Launch ' + process.platform + ' ' + process.arch);
+  instance = await electron.launch({ executablePath, args, timeout: 30000, chromiumSandbox: sandbox });
+  const win = await instance.firstWindow({ timeout: 30000 });
+  win.setDefaultTimeout(20000);
+  stage('Local origin and USB helper');
   if (sandbox) assert.equal(await instance.evaluate(({ app }) => app.commandLine.hasSwitch('no-sandbox')), false);
   const errors = [];
   win.on('pageerror', e => errors.push(e.message));
@@ -39,7 +44,7 @@ try {
   if (executablePath) {
     const resources = await instance.evaluate(() => process.resourcesPath);
     const helper = path.join(resources, process.platform === 'win32' ? 'usb-info.exe' : 'usb-info');
-    assert.equal(execFileSync(helper, ['--check'], { encoding: 'ascii' }).trim(), '12 58005400');
+    assert.equal(execFileSync(helper, ['--check'], { encoding: 'ascii', timeout: 15000 }).trim(), '12 58005400');
   }
   // Exercise the same menu callbacks as the tray, including on headless
   // runners without a notification area. No window can be hidden while idle.
@@ -50,6 +55,7 @@ try {
   }, { name, click });
   assert.equal(await sessionCommand('background'), false);
   await assert.rejects(win.evaluate(() => window.unleashed.background()), /until the session is ready/);
+  stage('Update preferences and offline help');
   const initial = await win.evaluate(() => window.unleashed.updates.get());
   if (executablePath === '/opt/vkb-unleashed/vkb-unleashed') assert.equal(initial.target.suffix, 'linux-' + process.arch + '.deb');
   assert.equal(initial.automatic, false);
@@ -87,6 +93,7 @@ try {
   await openGuide();
   await guide.locator('h3[data-current]').filter({ hasText: 'Controller tester' }).waitFor({ timeout: 6000 });
   await guide.getByRole('button', { name: 'Close dialog' }).click();
+  stage('Replay, game matching and library import');
   // Verify the replay worker also runs under the packaged custom protocol and CSP.
   await win.getByLabel('Choose input recording').setInputFiles({ name: 'flight.csv', mimeType: 'text/csv',
     buffer: Buffer.from('time_ms,source,axes,button_levels\n0,Gamepad,0 1,0\n10,Gamepad,0.5 -1,1') });
@@ -137,6 +144,7 @@ try {
   await win.getByLabel('Virtual keyboard', { exact: true }).waitFor({ timeout: 6000 });
   await win.getByRole('button', { name: 'Macros', exact: true }).first().click();
   await win.getByRole('heading', { name: 'Macro 1', exact: true }).first().waitFor({ timeout: 6000 });
+  stage('T-Link, firmware rehearsal and PDF export');
   await win.getByRole('button', { name: 'T-Link', exact: true }).first().click();
   await win.getByRole('button', { name: 'Start link' }).click({ timeout: 6000 });
   await win.getByRole('button', { name: 'Hold Brake' }).waitFor({ timeout: 6000 });
@@ -180,6 +188,7 @@ try {
   assert.equal(diagram.header, '%PDF-');
   assert.ok(diagram.length > 20000);
 
+  stage('Game rules and diagnostics');
   // Use a process we know is running on every platform to exercise the real desktop watcher.
   const button = name => win.getByRole('button', { name, exact: true });
   await button('Game profiles').click();
@@ -240,6 +249,7 @@ try {
   assert.equal(await personal.isChecked(), false);
   assert.equal(await collection.getByRole('checkbox', { name: /Spare/ }).isChecked(), true);
   await button('Done').click();
+  stage('Dual Gladiators, binding sheet and grip modules');
   // Exercise both input streams and the lazy-loaded left outline on the
   // packaged origin. A local insert choice must not change the other hand.
   await button('Choose a demo controller').click();
@@ -289,6 +299,7 @@ try {
   await new Promise(resolve => probe.close(resolve));
   await assert.rejects(win.evaluate(p => window.unleashed.modifierInput(p, () => {}), port), /Start a modifier link/);
   await button('Close workspace').click();
+  stage('V20 offline library');
   // The dual-record editor uses a separate store on the desktop origin.
   await button('Choose a demo controller').click();
   await win.getByRole('button', { name: /^NJoy32 V20/ }).click();
@@ -316,6 +327,7 @@ try {
   assert.equal(await local.isChecked(), false);
   await local.check();
   await win.getByLabel('Local TCP port').fill(String(port));
+  stage('Modifier input on loopback');
   await win.getByLabel('Local TCP port').blur();
   await button('Start modifier link').click();
   await win.getByText(host + ':' + port, { exact: true }).waitFor({ timeout: 6000 });
@@ -343,8 +355,26 @@ try {
   assert.equal(await local.isChecked(), false);
   await assert.rejects(connect());
   assert.deepEqual(errors, []);
-  console.log('Desktop smoke test passed', process.platform, process.arch);
+  stage('Close the test instance');
+} catch (error) {
+  // Emit the actual failure before requesting shutdown. Closing an unsaved
+  // draft can bring up a native confirmation that blocks Electron's main loop.
+  console.error(error);
+  throw error;
 } finally {
-  await instance.close();
-  await rm(data, { recursive: true, force: true, maxRetries: 4 });
+  try {
+    if (instance) {
+      const child = instance.process();
+      const limit = setTimeout(() => {
+        console.error('The disposable Electron test instance did not exit in 15 seconds.');
+        process.exitCode = 1;
+        if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
+      }, 15000);
+      try { await instance.close(); }
+      finally { clearTimeout(limit); }
+    }
+  } finally {
+    await rm(data, { recursive: true, force: true, maxRetries: 4 });
+  }
 }
+if (!process.exitCode) console.log('Desktop smoke test passed', process.platform, process.arch);
