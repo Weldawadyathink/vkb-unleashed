@@ -161,3 +161,77 @@ test('backups unavailable in private browsing block a V20 transfer', async ({ pa
   expect(await state(page)).toMatchObject({ open: false, sent: 0, transfers: [] });
   await expect(page.getByText(/Unsaved/)).toBeVisible();
 });
+
+test('restore the edited axis section of a live V20 backup into the original slot and undo it', async ({ page }) => {
+  await edit(page, true);
+  await button(page, 'Save to library').click();
+  await label(page, 'Profile name').fill('Training');
+  await button(page, 'Save copy').click();
+  await expect(page.getByText('Saved locally')).toBeVisible();
+  await approve(page, true);
+  await button(page, 'Write and verify').click();
+  await expect(page.getByText(/Both records matched/)).toBeVisible({ timeout: 13000 });
+  const reread = async () => {
+    await button(page, 'Open another pair').click();
+    await button(page, 'Choose controller').click();
+    await button(page, 'Check generation').click();
+    await page.getByRole('combobox', { name: 'Profile slot' }).selectOption('2');
+    await button(page, 'Read V20 records').click();
+    await button(page, 'Compare').click();
+  };
+  const compare = async (name: string) => {
+    await button(page, 'Compare saved copy').click();
+    await page.getByRole('article').filter({ hasText: name }).getByRole('button', { name: 'Compare' }).click();
+  };
+  await reread();
+  await compare('slot 0');
+  await expect(page.getByText(/Compare only/)).toBeVisible();
+  await expect(button(page, 'Restore sections')).toHaveCount(0);
+  await compare('slot 2');
+  await button(page, 'Restore sections').click();
+  const dialog = page.getByRole('dialog');
+  await expect(button(page, 'Apply to draft')).toBeDisabled();
+  await page.getByLabel(/Axis settings ·/).check();
+  await expect(dialog.getByRole('table')).toContainText('Anti-deadzone');
+  await expect(dialog.getByRole('table')).not.toContainText('Logical buttons');
+  await page.screenshot({ path: 'test-results/v20-restore.png' });
+  await button(page, 'Apply to draft').click();
+  await expect(page.getByRole('heading', { name: 'Compare with the original' })).toBeVisible();
+  await expect(page.getByText(/1 changed byte\./)).toBeVisible();
+  await button(page, 'Axes').click();
+  await expect(label(page, 'Anti-deadzone (%)')).toHaveValue('0');
+  await button(page, 'Device').click();
+  await expect(label(page, 'Logical buttons')).toHaveValue('96');
+  await button(page, 'Undo').click();
+  await button(page, 'Axes').click();
+  await expect(label(page, 'Anti-deadzone (%)')).toHaveValue('9.7');
+  await invoke(page, 'v20Swap');
+  await reread();
+  await compare('Training');
+  await expect(page.getByText(/Compare only/)).toBeVisible();
+  await expect(button(page, 'Restore sections')).toHaveCount(0);
+  expect(await state(page)).toMatchObject({ transfers: [0, 9216], open: false });
+});
+
+test('selecting sections offline only transfers supported bits and never authorizes USB', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 940 });
+  await page.goto('/');
+  const original = Buffer.from(ngExample());
+  await label(page, 'Choose profile file').setInputFiles({ name: 'open.bin', mimeType: 'application/octet-stream', buffer: original });
+  const other = Buffer.from(original);
+  other[3072 + 32] = 0xff;
+  other[0] = 240;
+  other[3072 + 544] = 15;
+  await button(page, 'Compare').click();
+  await label(page, 'Compare file').setInputFiles({ name: 'other.bin', mimeType: 'application/octet-stream', buffer: other });
+  await button(page, 'Restore sections').click();
+  await page.getByLabel(/Axis settings ·/).check();
+  await expect(page.getByText(/Protected bits differ in 2/)).toBeVisible();
+  expect(await page.locator('dialog').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await button(page, 'Apply to draft').click();
+  await expect(button(page, 'Review write')).toHaveCount(0);
+  const file = page.waitForEvent('download');
+  await page.getByRole('button', { name: /^Export/ }).click();
+  original[3072 + 32] = 0xf4;
+  expect((await readFile(await (await file).path())).equals(original)).toBe(true);
+});

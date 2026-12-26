@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { BookMarked, Download, Save, Trash2 } from 'lucide-react';
 import { formatFirmware } from '../core/block';
+import type { NgRead } from '../core/v20Usb';
 import type { NgPair } from '../core/v20';
 import { listNg, ngExtension, openNg, removeNg, saveNg, type NgEntry } from '../core/v20Library';
 import { download, slug } from '../session';
@@ -13,7 +14,7 @@ function exportNg(item: NgEntry) {
   download(base + '-v20' + suffix + ngExtension(item), item.file);
 }
 
-export function SaveV20({ pair, saved }: { pair: NgPair; saved: () => void }) {
+export function SaveV20({ pair, saved, source }: { pair: NgPair; saved: () => void; source?: NgRead }) {
   const [active, show] = useState(false);
   const [stored, note] = useState<Uint8Array>();
   const [name, change] = useState('');
@@ -29,7 +30,7 @@ export function SaveV20({ pair, saved }: { pair: NgPair; saved: () => void }) {
         event.preventDefault();
         if (busy) return;
         wait(true); warn('');
-        try { await saveNg({ ...pair, name }); note(pair.data); saved(); show(false); }
+        try { await saveNg({ ...pair, name }, source); note(pair.data); saved(); show(false); }
         catch (e) { warn(messageOf(e)); }
         finally { wait(false); }
       }}>
@@ -47,7 +48,7 @@ export function SaveV20({ pair, saved }: { pair: NgPair; saved: () => void }) {
 }
 
 export function V20Library({ load, compare, disabled }: {
-  load: (pair: NgPair) => void; compare?: boolean; disabled?: boolean;
+  load: (pair: NgPair, entry: NgEntry) => void; compare?: boolean; disabled?: boolean;
 }) {
   const [active, show] = useState(false);
   return <>
@@ -58,7 +59,7 @@ export function V20Library({ load, compare, disabled }: {
   </>;
 }
 
-function Copies({ close, load, compare }: { close: () => void; load: (pair: NgPair) => void; compare?: boolean }) {
+function Copies({ close, load, compare }: { close: () => void; load: (pair: NgPair, entry: NgEntry) => void; compare?: boolean }) {
   const [items, list] = useState<NgEntry[]>();
   const [search, change] = useState('');
   const [error, warn] = useState('');
@@ -95,7 +96,7 @@ function Copies({ close, load, compare }: { close: () => void; load: (pair: NgPa
             catch (e) { warn(messageOf(e)); }
             finally { wait(false); }
           }}><Trash2/></button>
-          <button className="btn" disabled={busy} onClick={() => checked(() => { load(openNg(item)); close(); })}>
+          <button className="btn" disabled={busy} onClick={() => checked(() => { load(openNg(item), item); close(); })}>
             {compare ? 'Compare' : 'Open'}
           </button>
         </div>

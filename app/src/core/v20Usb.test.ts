@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { V20Peer } from '../../tests/v20Peer';
 import { capabilities } from './metadata';
-import { NgRead, ngWritePlan, type NgBackup } from './v20Usb';
+import { ngWritePlan } from './v20Areas';
+import { NgRead, type NgBackup } from './v20Usb';
 
 const info = capabilities({ values: { 8: 'NJoy32', 12: 'V20', 19: '#0185' }, version: 0x220c });
 const ignore = () => {};

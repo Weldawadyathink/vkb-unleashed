@@ -1,8 +1,10 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { ngExample } from '../../tests/v20Peer';
+import { ngExample, V20Peer } from '../../tests/v20Peer';
 import { readNgFile, writeNgFile } from './v20File';
-import { backupNg, listNg, ngExtension, openNg, removeNg, saveNg } from './v20Library';
+import { capabilities } from './metadata';
+import { NgRead } from './v20Usb';
+import { backupNg, canRestoreNg, listNg, ngExtension, openNg, removeNg, saveNg } from './v20Library';
 
 describe('V20 library', () => {
   beforeEach(async () => {
@@ -38,6 +40,32 @@ describe('V20 library', () => {
       await expect(backupNg('Controller', 0x220c, [copy, bad])).rejects.toThrow();
     await expect(backupNg('Controller', 0x220c, [])).rejects.toThrow();
     expect(await listNg()).toEqual([]);
+  });
+
+  it('permits a local restore only to the original unit, firmware, slot and exact saved bytes', async () => {
+    const device = new V20Peer();
+    const read = (slot = 0, version = 0x220c) => NgRead.read(device,
+      capabilities({ values: { 12: 'V20', 19: '#0105' }, version }), slot, () => {});
+    const first = await read();
+    const [backup] = await backupNg('Base', 0x220c, [{ slot: 0, data: first.original }], first);
+    const pair = { name: 'Civil aviation', data: first.original };
+    pair.data[29] = 128;
+    const linked = await saveNg(pair, first);
+    const file = await saveNg(pair);
+    const second = await read(2);
+    const newer = await read(0, 0x220d);
+    device.records.get(0)![29] = 100;
+    const live = await read();
+    expect(await canRestoreNg(backup, live)).toBe(true);
+    expect(await canRestoreNg(linked, live)).toBe(true);
+    expect(await canRestoreNg(file, live)).toBe(false);
+    expect(await canRestoreNg({ ...file, mark: backup.mark }, live)).toBe(false);
+    expect(await canRestoreNg(backup, second)).toBe(false);
+    expect(await canRestoreNg(linked, second)).toBe(false);
+    expect(await canRestoreNg(backup, newer)).toBe(false);
+    device.unit[0]++;
+    expect(await canRestoreNg(linked, await read())).toBe(false);
+    expect(await canRestoreNg(backup, await read())).toBe(false);
   });
 
   it('saves raw or wrapped drafts with their original format and no live write capability', async () => {

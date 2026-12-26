@@ -1,8 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Download, FileUp, Usb } from 'lucide-react';
 import type { Editor } from '../App';
-import { NG_RECORD } from '../core/block';
-import { hex } from '../core/bytes';
 import { draft, push } from '../core/draft';
 import type { Capability } from '../core/metadata';
 import { outputAt, outputFieldsAt, outputLabels, setOutputAt, type Output } from '../core/outputs';
@@ -10,8 +8,6 @@ import { setting } from '../core/settings';
 import { checkPair, ngAdvanced, ngAxisFields, ngBinding, ngCurve, ngDifferences, ngLine, ngOutput,
   ngVirtualFields, openPair, type NgPair as Pair } from '../core/v20';
 import { ngSlots, NgRead } from '../core/v20Usb';
-import { ngNamedChanges } from '../core/v20Differences';
-import { ChangedSettings } from './ChangedSettings';
 import { writeNgFile } from '../core/v20File';
 import { buttonRecord, ngButtonFields, ngFunction, ngFunctionNames, ngLabel, ngOptions, ngProtected,
   setNgFunction, type NgFunction, type NgTable } from '../core/v20Buttons';
@@ -27,7 +23,8 @@ import { V20Routing } from './V20Routing';
 import { V20Units } from './V20Units';
 import { HistoryButtons, useEditorKeys, type Step } from './EditorTools';
 import { Sections, Settings } from './Settings';
-import { hexId, messageOf, Modal, Notice, NumberField, range, Toggle } from './shared';
+import { Differences, RestoreV20, type Comparison } from './V20Compare';
+import { messageOf, Modal, Notice, NumberField, range, Toggle } from './shared';
 
 type Editable = Pick<Editor, 'block' | 'original' | 'edit'>;
 
@@ -135,7 +132,7 @@ export function V20({ initial, close }: { initial?: Pair; close: () => void }) {
           <h2>Open a V20 file</h2>
           <p>Choose a 6,208-byte .cfg or a raw 6,144-byte .bin with one controller record and one profile. Use a file from the same NG firmware revision.</p>
           <div className="row"><PairFile label="Open V20 file" load={open} error={warn} disabled={!!hid || !!progress}/>
-            <V20Library load={open} disabled={!!hid || !!progress}/></div>
+            <V20Library load={p => open(p)} disabled={!!hid || !!progress}/></div>
         </section>
       </div>
       {error && <Notice kind="warn">{error}</Notice>}
@@ -153,7 +150,7 @@ function PairEditor({ pair, source, close, back }: { pair: Pair; source?: V20Con
   const [axis, selectAxis] = useState(1);
   const [sensor, selectSensor] = useState(1);
   const [curve, selectCurve] = useState(1);
-  const [compare, choose] = useState<Pair>();
+  const [compare, choose] = useState<Comparison>();
   const [error, warn] = useState('');
   const [discard, ask] = useState<'back' | 'home'>();
   const { block } = history.present;
@@ -201,7 +198,7 @@ function PairEditor({ pair, source, close, back }: { pair: Pair; source?: V20Con
       <div className="spread"><div><h2>{pair.name}</h2>
         <small>6,144 bytes · {changes.length} changed{dirty ? ' · Unsaved' : ''}</small></div>
         <div className="row">
-          <SaveV20 pair={{ ...pair, data: block }} saved={() => { mark(block); warn(''); }}/>
+          <SaveV20 source={source?.read} pair={{ ...pair, data: block }} saved={() => { mark(block); warn(''); }}/>
           <button className="btn" onClick={() => saveFile(other)}><Download/>Save as {other}</button>
           <button className="btn" onClick={() => exit('back')}>Open another pair</button>
         </div>
@@ -239,10 +236,12 @@ function PairEditor({ pair, source, close, back }: { pair: Pair; source?: V20Con
       {section === 6 && <section className="panel">
         <div className="spread"><h2>Compare with {compare?.name ?? 'the original'}</h2>
           <div className="row"><PairFile label="Compare file" load={p => { choose(p); warn(''); }} error={warn}/>
-            <V20Library compare load={p => { choose(p); warn(''); }}/>
+            <V20Library compare load={(p, entry) => { choose({ ...p, entry }); warn(''); }}/>
             {compare && <button className="btn" onClick={() => choose(undefined)}>Use original</button>}</div>
         </div>
         {compare && (pair.header || compare.header) && <p className="dim">Controller offsets 0–3 contain the file checksum for .cfg files. Changes there can reflect file format or edits anywhere in the pair.</p>}
+        {compare && <RestoreV20 source={source?.read} comparison={compare} draft={block}
+          apply={next => { ed.edit(b => b.set(next)); choose(undefined); }}/>}
         <Differences data={block} baseline={compare?.data ?? original}/>
       </section>}
     </main>
@@ -365,21 +364,5 @@ function NgFunctionEditor({ ed, table, line, select, open }: {
     {table === 'contact' && <V20Encoder key={line} ed={ed} line={line} open={open} output={select}/>}
     {table === 'contact' && <V20Generator key={'gen/' + line} ed={ed} line={line}/>}
     {table === 'layer' && kind !== 'storage' && <p className="dim">Check the corresponding physical function before use. Some functions share resources across layers.</p>}
-  </>;
-}
-
-function Differences({ data, baseline }: { data: Uint8Array; baseline: Uint8Array }) {
-  const changes = useMemo(() => ngDifferences(data, baseline), [data, baseline]);
-  const rows = useMemo(() => ngNamedChanges(baseline, data), [baseline, data]);
-  const [count, setCount] = useState(50);
-  if (!changes.length) return <p>Both records match byte for byte.</p>;
-  return <>
-    {!!rows.length && <ChangedSettings rows={rows}/>}
-    <p>{changes.length} changed byte{changes.length === 1 ? '' : 's'}. Addresses are relative to each record.</p>
-    <div className="ng-changes">
-      {changes.slice(0, count).map(i => <div key={i}><span>{i < NG_RECORD ? 'Controller' : 'Profile'}</span>
-        <code>0x{hexId(i % NG_RECORD, 3)}</code><code>{hex([baseline[i]])} → {hex([data[i]])}</code></div>)}
-    </div>
-    {changes.length > count && <button className="btn" onClick={() => setCount(n => n + 50)}>Show 50 more</button>}
   </>;
 }

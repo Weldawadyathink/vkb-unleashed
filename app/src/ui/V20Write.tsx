@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Download, Usb } from 'lucide-react';
 import { formatFirmware } from '../core/block';
 import { backupNg, type NgEntry } from '../core/v20Library';
-import { ngWritePlan, type NgRead } from '../core/v20Usb';
+import { ngWritePlan } from '../core/v20Areas';
+import { type NgRead } from '../core/v20Usb';
 import { grantedSticks, openGranted, type WebHidTransport } from '../core/webhid';
 import { download, slug } from '../session';
 import { withGeneration } from '../usbMetadata';
@@ -81,7 +82,7 @@ export function V20Write({ source, draft, original, changed, saved, children }: 
     status('Check the USB generation on this controller…');
     try {
       await withGeneration(review.hid, info => read.write(review.hid, info, review.target, async raw => {
-        const entries = await backupNg(device.productName, version, raw);
+        const entries = await backupNg(device.productName, version, raw, read);
         keep(entries);
         if (!mounted.current || !review.hid.connected) throw new Error('USB disconnected after the backup.');
       }, status));

@@ -1,9 +1,10 @@
 import { descriptorSize, NG_RECORD } from './block';
-import { concat } from './bytes';
+import { concat, hex } from './bytes';
 import type { Capability } from './metadata';
 import { CMD_READ_CPUID, CMD_READ_FLASH, CMD_WRITE_FLASH, FRAME, longWriteFrames, receiveFrame, sleep,
   STATUS_OK, Stick, WRITE_STATUS, type Transport } from './protocol';
-import { checkPair, ngDifferences } from './v20';
+import { checkPair } from './v20';
+import { ngWritePlan } from './v20Areas';
 
 export function ngSlots(info: Capability) {
   if (descriptorSize(info.generation) !== NG_RECORD)
@@ -67,25 +68,6 @@ function readiness(info: Capability, unit: Uint8Array) {
   return '';
 }
 
-// Limit edits to the regions covered by this editor. Neither file checksums,
-// identity bytes nor a future, unknown table may reach the EEPROM command.
-function editable(at: number) {
-  const profile = at - NG_RECORD;
-  if (profile < 0) return (at >= 0xb && at < 0x40) || (at >= 0x800 && at < 0x8c0 && at % 8 < 6);
-  return profile === 12 || (profile >= 0x20 && profile < 0x310 && profile !== 0x2bc) ||
-    (profile >= 0x6c0 && profile < 0x7c0) || (profile >= 0x800 && profile < 0x980) ||
-    (profile >= 0x9e0 && profile < 0xb60);
-}
-
-export function ngWritePlan(original: Uint8Array, draft: Uint8Array) {
-  const changes = ngDifferences(checkPair(original), checkPair(draft));
-  if (!changes.length) throw new Error('There are no V20 changes to write.');
-  if (changes.some(at => !editable(at)) || ((draft[NG_RECORD + 12] ^ original[NG_RECORD + 12]) & 0xfe))
-    throw new Error('This change includes protected V20 data. Export a file for review.');
-  const global = changes.filter(at => at < NG_RECORD).length;
-  return { global, profile: changes.length - global };
-}
-
 function sameDevice(before: Capability, now: Capability) {
   const keys = ['generation', 'version', 'platform', 'slots', 'available', 'multi', 'multiDevice'] as const;
   return keys.every(key => before[key] === now[key]) && before.profiles.every((p, i) => p === now.profiles[i]);
@@ -111,6 +93,16 @@ export class NgRead {
   get attempted() { return this.#sent; }
   get original() { return this.#baseline.slice(); }
   get slots() { return ngSlots(this.#info); }
+
+  // A per-copy checksum ties a local backup to its contents, controller,
+  // firmware and slot. Do not persist the raw unit ID or a global device key.
+  async localMark(data: Uint8Array, slot = this.slot) {
+    if (this.refusal || !this.slots.includes(slot)) return undefined;
+    const fw = this.#info.version;
+    const bytes = concat(new TextEncoder().encode('VKB Unleashed V20 copy 1'), this.#unit,
+      Uint8Array.of(fw & 255, fw >> 8, slot), checkPair(data));
+    return hex(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes.slice())), '');
+  }
 
   private constructor(readonly slot: number, info: Capability, unit: Uint8Array, data: Uint8Array) {
     this.#info = { ...info, profiles: [...info.profiles] };

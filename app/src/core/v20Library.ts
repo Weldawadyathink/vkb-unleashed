@@ -2,6 +2,7 @@ import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 import { crc32Stm32 } from './bytes';
 import { NG_PAIR } from './block';
 import { checkPair, type NgPair } from './v20';
+import type { NgRead } from './v20Usb';
 import { readNgFile, writeNgFile } from './v20File';
 
 // Separate store so opening V20 does not force an upgrade of the ordinary
@@ -14,6 +15,7 @@ export interface NgEntry {
   version?: number;
   file: Uint8Array;
   checksum: number;
+  mark?: string;
 }
 interface Library extends DBSchema {
   records: { key: string; value: NgEntry; indexes: { created: number } };
@@ -62,29 +64,40 @@ async function store(entries: NgEntry[]) {
   const committed = await Promise.all(entries.map(item => database.get('records', item.id)));
   for (const [i, item] of entries.entries()) {
     const saved = committed[i];
-    if (!saved || saved.slot !== item.slot || saved.version !== item.version ||
+    if (!saved || saved.slot !== item.slot || saved.version !== item.version || saved.mark !== item.mark ||
         saved.file.length !== item.file.length || !item.file.every((v, n) => v === saved.file[n]))
       throw new Error('Could not verify a saved V20 record.');
     openNg(saved);
   }
 }
 
-export async function saveNg({ name, data, header }: NgPair) {
+export async function canRestoreNg(entry: NgEntry, source: NgRead) {
+  if (!entry.mark || source.refusal || source.attempted || entry.file.length !== NG_PAIR ||
+      entry.slot !== undefined && entry.slot !== source.slot) return false;
+  return entry.mark === await source.localMark(openNg(entry).data);
+}
+
+export async function saveNg({ name, data, header }: NgPair, source?: NgRead) {
   checkPair(data);
   const copy = entry(name, header ? writeNgFile(data, header) : data.slice());
+  if (source && !header) copy.mark = await source.localMark(copy.file);
   await store([copy]);
   return copy;
 }
 
-export async function backupNg(device: string, version: number, copies: { slot: number; data: Uint8Array }[]) {
+export async function backupNg(device: string, version: number, copies: { slot: number; data: Uint8Array }[], source?: NgRead) {
   const used = new Set<number>();
   if (!copies.length) throw new Error('No original V20 records to back up.');
-  const entries = copies.map(({ slot, data }) => {
+  const entries: NgEntry[] = copies.map(({ slot, data }) => {
     if (used.has(slot) || !Number.isInteger(slot) || slot < 0 || slot > 7) throw new Error('Invalid V20 backup slot.');
     used.add(slot);
     const name = device.trim().slice(0, 96) + ' · slot ' + slot;
     return { ...entry(name, checkPair(data).slice()), slot, version };
   });
+  if (source) await Promise.all(entries.map(async item => {
+    item.mark = await source.localMark(item.file, item.slot);
+    if (!item.mark) throw new Error('Could not associate the original V20 records with this device.');
+  }));
   await store(entries);
   return entries;
 }
