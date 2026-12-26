@@ -43,7 +43,7 @@ export const listNg = async () => (await (await db()).getAllFromIndex('records',
 export const removeNg = async (id: string) => (await db()).delete('records', id);
 export const ngExtension = (entry: NgEntry) => entry.file.length === NG_PAIR ? '.bin' : '.cfg';
 
-export function openNg(entry: NgEntry): NgPair {
+export function openNg(entry: Omit<NgEntry, 'id' | 'mark'>): NgPair {
   const { name, file, checksum, slot } = entry;
   if (!(file instanceof Uint8Array) || crc32Stm32(file) !== checksum || slot !== undefined && file.length !== NG_PAIR)
     throw new Error('Damaged local V20 copy. Use an exported original.');
@@ -102,4 +102,24 @@ export async function backupNg(device: string, version: number, copies: { slot: 
   }));
   await store(entries);
   return entries;
+}
+
+export async function importNgLibrary(input: import('./v20Transfer').NgPortable[]) {
+  if (!input.length || input.length > 4096) throw new Error('Select 1 to 4,096 V20 copies.');
+  const { checkedNgCopy, mergeNgCopies } = await import('./v20Transfer');
+  const copies = input.map(checkedNgCopy);
+  const tx = (await db()).transaction('records', 'readwrite', { durability: 'strict' });
+  try {
+    // Check duplicates in this transaction so a second window cannot race us.
+    const plan = mergeNgCopies(await tx.store.getAll(), copies);
+    const writes = plan.items.map(({ name, file, created, slot, version, demo, checksum }) =>
+      tx.store.add({ id: crypto.randomUUID(), name, file, created, checksum, ...(demo && { demo }),
+        ...(slot !== undefined && { slot, version }) }));
+    await Promise.all([...writes, tx.done]);
+    return { added: writes.length, renamed: plan.renamed, skipped: plan.skipped };
+  } catch (error) {
+    try { tx.abort(); } catch { /* already aborted */ }
+    await tx.done.catch(() => {});
+    throw error;
+  }
 }

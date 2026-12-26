@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { BookMarked, Download, Save, Trash2 } from 'lucide-react';
 import { formatFirmware, profileBaseName, typeId } from '../core/block';
 import { importLibrary } from '../core/library';
@@ -8,6 +8,8 @@ import { readNgArchive, type NgArchive } from '../core/v20Archive';
 import { backupNg, listNg, ngExtension, openNg, removeNg, saveNg, type NgEntry } from '../core/v20Library';
 import { download, slug } from '../session';
 import { messageOf, Modal, Notice } from './shared';
+
+const TransferV20 = lazy(() => import('./V20Transfer'));
 
 function identical(item: NgEntry, data: Uint8Array) {
   try {
@@ -72,6 +74,7 @@ function Copies({ close, load, compare }: { close: () => void; load: (pair: NgPa
   const [items, list] = useState<NgEntry[]>();
   const picker = useRef<HTMLInputElement>(null);
   const [archive, review] = useState<NgArchive>();
+  const [transfer, moving] = useState(false);
   const [bankResult, bankNote] = useState('');
   const [result, note] = useState('');
   const [search, change] = useState('');
@@ -113,6 +116,16 @@ function Copies({ close, load, compare }: { close: () => void; load: (pair: NgPa
     } catch (e) { warn(messageOf(e)); }
     finally { wait(false); }
   }
+  if (transfer && items) return <Modal title="Transfer V20 library" wide onClose={close} locked={busy}>
+    <Suspense fallback={<p>Opening library transfer…</p>}>
+      <TransferV20 items={items} busy={busy} lock={wait} back={result => {
+        moving(false);
+        if (!result) return;
+        wait(true); warn(''); note(result); change(''); more(40);
+        void listNg().then(list).catch(e => warn(messageOf(e))).finally(() => wait(false));
+      }}/>
+    </Suspense>
+  </Modal>;
   if (archive) return <Modal title="Review V20 backup" wide onClose={() => { review(undefined); warn(''); }} locked={busy}>
     <p>{new Date(archive.created).toLocaleString()} · USB firmware {formatFirmware(archive.version)} · Controller type 0x{typeId(archive.copies[0].data).toString(16)}</p>
     <p>These raw copies stay offline and can be compared with a device draft. Importing adds new copies to this library and keeps existing entries.</p>
@@ -142,6 +155,9 @@ function Copies({ close, load, compare }: { close: () => void; load: (pair: NgPa
     <p>These copies are local to this {window.unleashed ? 'app' : 'browser'}. Export important copies to disk before clearing local data.
       {compare ? ' Comparing keeps your draft intact.' : ' All copies open offline.'}</p>
     <div className="row">
+      {!compare && <button className="btn" disabled={busy || !items} onClick={() => {
+        note(''); warn(''); moving(true);
+      }}>Transfer V20 library</button>}
       <button className="btn" disabled={busy || !items} onClick={() => picker.current?.click()}>Open V20 backup ZIP</button>
       <input hidden ref={picker} type="file" accept=".zip" aria-label="Choose V20 backup ZIP" onChange={async e => {
         const file = e.currentTarget.files?.[0];

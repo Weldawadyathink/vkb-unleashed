@@ -25,7 +25,7 @@ This tool rebuilds only selected, decoded values on the current draft. That incl
 
 ## Transfer a library
 
-V20 has a separate library. Use [Back up all slots](V20.md#back-up-all-occupied-slots) to move an original set of raw V20 files, or export an individual V20 profile.
+Use [Transfer V20 library](V20.md#transfer-a-v20-library) for saved V20 files or [Back up all slots](V20.md#back-up-all-occupied-slots) for an original set of raw V20 records. Both formats have their own import checks.
 
 To move local files between a browser, the desktop app and another computer, choose **Profile library → Transfer library**. A library ZIP works offline. It contains saved profiles and macro banks. Use a [controller recovery ZIP](#recovery-archives-and-factory-resets) for a snapshot of the data currently on one controller.
 
