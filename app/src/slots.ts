@@ -181,31 +181,52 @@ export function checkActiveSlot(s: Session) {
 
 /** VKB-Link 0.8.2 Set_Profile_N. This changes the running profile independently of the
  * plain 0x17 read/write selector. Never substitute a full configuration write. */
-export function switchSlot(s: Session, slot: number, mode: SwitchMode, progress: Progress, stillWanted?: () => boolean | Promise<boolean>) {
+export function switchSlot(s: Session, slot: number, mode: SwitchMode, progress: Progress,
+  automatic?: { reviewed: { slot: number; block: Uint8Array }; stillWanted: () => Promise<boolean> }) {
   return exclusive(s, async () => {
     const refusal = switchRefusal(s, slot);
     if (refusal) throw new Error(refusal);
     if (mode !== 'temporary' && mode !== 'active') throw new Error('Unknown switching mode.');
+    if (automatic && (mode !== 'temporary' || automatic.reviewed.slot !== slot))
+      throw new Error('Automatic activation needs a reviewed on-the-fly slot.');
     const t = s.transport!;
+    const { original, capability, unit } = s;
     const status = slotStatus(t);
     progress('Checking the running slot. Move a control if needed…');
     const before = await waitForSlot(t);
     status.reported = before;
     if (before === slot && mode === 'temporary') return false;
     progress('Checking controller identity and configuration…');
-    const { token, block } = await readDevice(t, s.unit, { size: s.original.length });
-    if (before === 0 && !sameConfig(s.original, block)) {
+    const assertCurrent = () => {
+      if (s.transport !== t || s.original !== original || s.capability !== capability || s.unit !== unit || status.reported !== before)
+        throw new Error('The active controller or slot changed during the check.');
+      const issue = switchRefusal(s, slot);
+      if (issue) throw new Error(issue);
+    };
+    const read = await readDevice(t, unit, { size: original.length });
+    const { token, block } = read;
+    assertCurrent();
+    if ((before === 0 || automatic) && !sameConfig(original, block)) {
       s.checked = { how: 'check', at: new Date(), ok: false };
       throw new Error('The primary profile changed. Check the controller before switching.');
     }
-    if (t.pace) await sleep(1000);
-    if (stillWanted) {
-      progress('Confirming the game is still matched…');
-      if (!await stillWanted()) throw new Error('The game changed before the slot command. No switch was sent.');
+    if (automatic) {
+      // A game can start hours after verification. Read the target again
+      // without giving up the USB lock. inspect restores and checks the
+      // transfer selector independently of the running profile.
+      progress('Checking the reviewed settings in slot ' + slot + '…');
+      const actual = slot ? (await inspect(s, { ...read, assertCurrent }, slot)).data : block;
+      const expected = automatic.reviewed.block;
+      if (actual.length !== expected.length || actual.some((byte, i) => byte !== expected[i]))
+        throw new Error('Slot ' + slot + ' changed. Review the game rule again. No switch was sent.');
     }
-    if (s.transport !== t || status.reported !== before) throw new Error('The active controller or slot changed during the check.');
-    const issue = switchRefusal(s, slot);
-    if (issue) throw new Error(issue);
+    if (t.pace) await sleep(1000);
+    if (automatic) {
+      assertCurrent();
+      progress('Confirming the game is still matched…');
+      if (!await automatic.stillWanted()) throw new Error('The game changed before the slot command. No switch was sent.');
+    }
+    assertCurrent();
     progress('Waiting for slot ' + slot + ' in the live joystick report…');
     status.uncertain = true;
     await sendShort(t, token, 'profile', (mode === 'temporary' ? 0x50 : 0xa0) | slot);

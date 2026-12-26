@@ -68,8 +68,10 @@ Desktop builds from 0.9 have a shared game setup screen. Open each controller on
 1. Choose **Switch controller → Manage game detection**, or use **Manage game detection** on the home screen. Only open controllers with at least one enabled game rule appear.
 2. Review the order, targets and action type on each controller. Select the controllers to start. **Select all ready** skips any already watching or blocked by unfinished edits. An automatic write can restart the controller during play. Any executable with the same name can trigger a match.
 3. Choose **Start watching**. The app checks each controller’s rules against the local library. It verifies slots against the last review and checks the device baseline before arming automatic library writes. If any check fails, none of the selected controllers start watching. Previously active watchers stay on.
-4. Check each workspace for the result. Once armed, switching runs one controller at a time. Each command is independent. If a later command fails, earlier changes stay in effect.
+4. Check each workspace for the result. For an onboard rule, the app reads the target and checks the primary before sending a switch. This can delay switching on a slow connection. Once armed, switching runs one controller at a time. Each command is independent. If a later command fails, earlier changes stay in effect.
 5. Return to **Manage game detection → Stop all watching** to end detection on all open controllers. To restore the primary profile after a temporary slot switch, use **Diagnostics → Switch to slot 0**.
+
+**Desktop 0.21 and earlier** verify the slot when you start watching. A program that replaces it without disconnecting the controller can change what the rule activates. Stop detection before changing profiles, verify the rules and start again. This applies to XT2 and V20. Keep other configuration programs closed during use.
 
 ## Run in the background
 

@@ -30,7 +30,7 @@ describe('onboard game rules', () => {
       expect(() => validateRules([{ ...rule, ...bad } as SlotRule])).toThrow('slot');
     }
   });
-  it('reads each distinct slot once at start and uses only temporary activation commands on game transitions', async () => {
+  it('reads each distinct slot once at start, verifies before activation and uses temporary switching', async () => {
     const { s, t, rule, exit } = await setup();
     t.commands.length = 0;
     const activate = await checkGameSlots(s, [rule, exit, { ...rule, game: 'Simulator2' }], idle);
@@ -39,10 +39,32 @@ describe('onboard game rules', () => {
     await activate(s, rule, idle, () => true);
     expect(t.activeSlot).toBe(2);
     await activate(s, exit, idle, () => true);
-    expect(t.commands).toEqual([{ name: 'profile', arg: 0x52 }, { name: 'profile', arg: 0x50 }]);
+    expect(t.commands).toEqual([2, 0, 0x52, 0x50].map(arg => ({ name: 'profile', arg })));
     expect(t.activeSlot).toBe(0);
     expect(t.writes).toBe(0);
     expect(t.startupSlot).toBe(0);
+  });
+  it('does not activate a replacement written into a reviewed slot during detection', async () => {
+    const { s, t, rule } = await setup();
+    const activate = await checkGameSlots(s, [rule], idle);
+    const next = t.slots.get(2)!.slice(); next[0x20c] ^= 8;
+    t.slots.set(2, withFixedCrc(next));
+    await expect(activate(s, rule, idle, () => true)).rejects.toThrow(/changed/);
+    expect(t.activeSlot).toBe(0);
+    expect(t.slot).toBe(0);
+    expect(s.slotPending).toBe(false);
+    expect(t.writes).toBe(0);
+  });
+  it('checks the primary before an exit rule when a different profile is active', async () => {
+    const { s, t, rule, exit } = await setup();
+    const activate = await checkGameSlots(s, [rule, exit], idle);
+    await activate(s, rule, idle, () => true);
+    const next = t.flash.slice(); next[0x20c] ^= 8;
+    t.flash = withFixedCrc(next);
+    await expect(activate(s, exit, idle, () => true)).rejects.toThrow(/changed/);
+    expect(t.activeSlot).toBe(2);
+    expect(t.slot).toBe(0);
+    expect(t.writes).toBe(0);
   });
   it('refuses automatic activation if a slot changes the undocumented mapping layer', async () => {
     const { s, t } = await setup();
@@ -74,6 +96,6 @@ describe('onboard game rules', () => {
     await expect(activate(s, rule, idle, async () => { throw new Error('Scan unavailable'); })).rejects.toThrow('Scan unavailable');
     await readMetadata(s, 'info');
     expect(() => activate(s, rule, idle, () => true)).toThrow('session changed');
-    expect(t.commands).toEqual([]);
+    expect(t.commands).toEqual([2, 0, 2, 0].map(arg => ({ name: 'profile', arg })));
   });
 });

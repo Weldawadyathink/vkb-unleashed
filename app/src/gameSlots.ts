@@ -20,24 +20,28 @@ export async function reviewGameSlot(s: Session, slot: number) {
 export type SlotReview = Awaited<ReturnType<typeof reviewGameSlot>>;
 
 export async function checkGameSlots(s: Session, rules: GameRule[], progress: Progress) {
-  const verified = new Map<number, string>();
+  const verified = new Map<number, SlotReview>();
   const { unit, transport, capability, original } = s;
   for (const r of validateRules(rules)) {
     if (!r.enabled || r.slot === undefined) continue;
     if (!verified.has(r.slot)) {
       progress('Verifying stored settings in slot ' + r.slot + '…');
-      verified.set(r.slot, (await reviewGameSlot(s, r.slot)).fingerprint);
+      verified.set(r.slot, await reviewGameSlot(s, r.slot));
     }
-    if (verified.get(r.slot) !== r.fingerprint)
+    if (verified.get(r.slot)?.fingerprint !== r.fingerprint)
       throw new Error('Slot ' + r.slot + ' changed. Edit its game rule to review the current profile.');
   }
 
   // Rebooting, re-reading device info or adopting another baseline invalidates this verification.
   return (current: Session, rule: SlotRule, progress: Progress, stillWanted: () => boolean | Promise<boolean>) => {
+    const reviewed = verified.get(rule.slot);
     const sameSession = () => current.unit === unit && current.transport === transport &&
-      current.capability === capability && current.original === original && verified.get(rule.slot) === rule.fingerprint;
-    if (!sameSession()) throw new Error('The controller session changed. Verify the onboard slots and restart game detection.');
-    return switchSlot(current, rule.slot, 'temporary', progress, async () => await stillWanted() && sameSession());
+      current.capability === capability && current.original === original &&
+      reviewed?.slot === rule.slot && reviewed.fingerprint === rule.fingerprint;
+    if (!reviewed || !sameSession()) throw new Error('The controller session changed. Verify the onboard slots and restart game detection.');
+    return switchSlot(current, rule.slot, 'temporary', progress, {
+      reviewed, stillWanted: async () => await stillWanted() && sameSession(),
+    });
   };
 }
 

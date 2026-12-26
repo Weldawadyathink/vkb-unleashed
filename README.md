@@ -25,6 +25,8 @@ On the web, choose **[Offline use](docs/OFFLINE.md) → Save for offline use** t
 
 Desktop 0.4 and later include [app updates](docs/UPDATES.md). Check on demand or enable a daily check. Choose when to download and verify a package. Installation is manual. On Debian or Ubuntu, [install the `.deb`](docs/LINUX.md) for your processor. Earlier versions need a manual download.
 
+**Using game rules with onboard profiles?** On desktop 0.21 or earlier, [stop detection before changing profiles](docs/PROFILES.md#start-game-detection-on-several-controllers). Those releases check each assigned slot when detection starts. Verify the rules again after a change.
+
 **Edited a Classic 1.8x hat with desktop 0.20 or earlier?** Compare its type, axes and first button with an untouched backup. [Earlier hat records](docs/DEVICE.md#earlier-hat-formats) use different bit positions. Open **Device report → [Check profile](docs/PROFILES.md#check-a-profile)** to review the original or draft.
 
 **Using button ranges from desktop 0.19 or earlier?** [Check the Shift destinations](docs/BUTTONS.md#copy-between-workspaces) on physical lines you copied, moved, swapped or pasted. A default Shift assignment could still point to its old line.

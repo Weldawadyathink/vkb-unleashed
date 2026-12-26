@@ -1,7 +1,8 @@
 import { test, expect } from '@playwright/test';
 import { invoke, virtualUsb } from './usbFixture';
 
-test('desktop watches a game and switches a virtual WebHID controller with no flash writes', async ({ page }) => {
+for (const changed of [false, true]) test(changed ? 'XT2 refuses a different profile in the same slot after starting detection' :
+  'desktop watches a game and switches a virtual WebHID controller with no flash writes', async ({ page }) => {
   await virtualUsb(page);
   await page.addInitScript(() => {
     let current: string[] = [];
@@ -43,12 +44,20 @@ test('desktop watches a game and switches a virtual WebHID controller with no fl
     await button('Save rule').click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
   }
-  await page.screenshot({ path: 'test-results/game-slots.png', fullPage: true });
+  if (!changed) await page.screenshot({ path: 'test-results/game-slots.png', fullPage: true });
   await button('Start watching').click();
   await expect(page.getByRole('dialog')).toContainText('on-the-fly');
   await button('Enable for this session').click();
   await expect(page.getByText('Watching', { exact: true })).toBeVisible();
   const signal = (names: string[]) => page.evaluate(detail => window.dispatchEvent(new CustomEvent('games', { detail })), names);
+  if (changed) {
+    await invoke(page, 'onboard', 0x8c);
+    await signal(['Simulator']); await signal(['Simulator']);
+    await expect(page.getByText(/Slot 2 changed/).first()).toBeVisible();
+    await expect(button('Start watching')).toBeVisible();
+    expect(await invoke(page, 'active')).toEqual({ reported: 0, startup: 0, selector: 0, writes: 0 });
+    return;
+  }
   await signal(['Simulator']);
   expect((await invoke(page, 'active')).reported).toBe(0);
   await signal(['Simulator']);
@@ -63,6 +72,6 @@ test('desktop watches a game and switches a virtual WebHID controller with no fl
   await expect(button('Start watching')).toBeVisible();
   expect((await invoke(page, 'active')).reported).toBe(0);
   const result = await invoke(page, 'state');
-  expect(result.commands.map((c: { arg: number }) => c.arg)).toEqual([2, 0, 2, 0, 0x52, 0x50]);
+  expect(result.commands.map((c: { arg: number }) => c.arg)).toEqual([2, 0, 2, 0, 2, 0, 0x52, 0x50, 2, 0]);
   expect(result.writes).toBe(0);
 });

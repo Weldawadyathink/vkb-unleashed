@@ -101,6 +101,31 @@ describe('V20 game rules', () => {
     expect(t.activations).toEqual([]);
     expect(read.running).toBeUndefined();
   });
+  it.each([0, 3072, 9216])('rechecks reviewed bytes at %i after arming and restores the selector before failure', async address => {
+    const { t, start, report, desktop, fail, off } = await setup();
+    await start();
+    t.records.get(address)![419]++;
+    report(['Simulator']); report(['Simulator']);
+    await vi.waitFor(() => expect(fail).toHaveBeenCalledWith(expect.objectContaining({ message: expect.stringMatching(/changed/) })));
+    expect(off).toHaveBeenCalledTimes(1);
+    expect(t.selected.at(-1)).toBe(0);
+    expect(t.activations).toEqual([]);
+    expect(t.writes).toEqual([]);
+    expect(desktop.running).not.toHaveBeenCalled();
+  });
+  it('refuses to return to a primary edited during play', async () => {
+    const { t, start, report, desktop, status, fail } = await setup();
+    await start();
+    report(['Simulator']); report(['Simulator']);
+    await vi.waitFor(() => expect(status).toHaveBeenCalledWith('Simulator · Active slot 2'));
+    t.records.get(3072)![419]++;
+    desktop.running.mockResolvedValue([]);
+    report([]); report([]);
+    await vi.waitFor(() => expect(fail).toHaveBeenCalledTimes(1));
+    expect(t.activations).toEqual([0x52]);
+    expect(t.selected.at(-1)).toBe(0);
+    expect(t.writes).toEqual([]);
+  });
   it('re-verifies stored slots before arming and rejects profile drift', async () => {
     const { t, start, desktop } = await setup();
     t.records.get(9216)![419]++;

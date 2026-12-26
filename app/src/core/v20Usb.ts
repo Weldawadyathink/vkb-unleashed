@@ -274,12 +274,12 @@ export class NgRead {
    * A bare V20 0x17 selector only chooses which stored record to transfer.
    * Keep confirmation separate from the draft's slot and from write state. */
   async runningProfile(t: Transport, current: Capability, progress: Progress, request?: NgActivation,
-    stillWanted?: () => Promise<boolean>) {
+    automatic?: { reviewed: SavedPair & { primary: Uint8Array }; stillWanted: () => Promise<boolean> }) {
     this.#checkDevice(current);
     if (request && this.switchRefusal) throw new Error(this.switchRefusal);
     const action = request && { ...request };
     if (action) {
-      if (stillWanted && action.mode !== 'temporary') throw new Error('Automatic activation requires an on-the-fly switch.');
+      if (automatic && action.mode !== 'temporary') throw new Error('Automatic activation requires an on-the-fly switch.');
       if (!this.slots.includes(action.slot)) throw new Error('Choose an occupied profile.');
       if (action.mode !== 'temporary' && action.mode !== 'active') throw new Error('Unknown switching mode.');
       if (this.running === undefined || this.running !== action.from) throw new Error('Check the active slot before switching.');
@@ -295,10 +295,19 @@ export class NgRead {
       const { slot, mode, from } = action;
       if (before !== from) throw new Error('The active profile changed. Review the selection again.');
       if (slot === before && mode === 'temporary') return before;
+      if (automatic) {
+        // The inventory and hardware ID can stay the same after an external
+        // edit. Recheck the exact pair(s) approved for this rule under the
+        // same USB lock as activation, including shared controller settings.
+        const { reviewed } = automatic;
+        if (reviewed.slot !== slot || !same(reviewed.primary, await readSlot(stick, 0, progress)) ||
+            slot !== 0 && !same(reviewed.data, await readSlot(stick, slot, progress)))
+          throw new Error('Slot ' + slot + ' or the primary changed. Review the game rule again. No switch was sent.');
+      }
       const token = await stick.readToken();
       if (t.pace) await sleep(1000);
       if (await this.#reported(t) !== before) throw new Error('The active profile changed. No switch was sent.');
-      if (stillWanted) {
+      if (automatic) {
         // The final process lookup is asynchronous. Watch for a controller
         // button choosing a different profile during that last check.
         const off = t.onInput?.((id, data) => {
@@ -306,7 +315,7 @@ export class NgRead {
           if (current !== undefined && current !== before) this.#uncertain = true;
         });
         try {
-          if (!await stillWanted()) throw new Error('The game changed before the slot command. No switch was sent.');
+          if (!await automatic.stillWanted()) throw new Error('The game changed before the slot command. No switch was sent.');
           if (this.#uncertain) throw new Error('The active profile changed. No switch was sent.');
         } finally { off?.(); }
       }

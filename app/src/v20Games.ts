@@ -88,12 +88,16 @@ export async function watchV20Games(read: NgRead, run: V20GameRun, desktop: Dete
       if (!current()) return;
       const from = read.running;
       if (from === undefined) throw new Error('Check the active slot before resuming.');
-      const active = await run((t, info, progress) => read.runningProfile(t, info, progress, { slot, from, mode: 'temporary' }, async () => {
+      const reviewed = fresh.find(p => p.slot === slot);
+      if (!reviewed) throw new Error('Review the stored profile again before switching.');
+      const stillWanted = async () => {
         if (!current()) return false;
         const match = firstGame(ordered, await desktop.running(names));
         await checkRules();
         return current() && (rule.game ? match === rule : !match);
-      }));
+      };
+      const active = await run((t, info, progress) => read.runningProfile(t, info, progress,
+        { slot, from, mode: 'temporary' }, { reviewed, stillWanted }));
       if (current()) status(ruleName(rule) + ' · Active slot ' + active);
     }, fail);
   }, () => { stopped = true; pause?.(); });

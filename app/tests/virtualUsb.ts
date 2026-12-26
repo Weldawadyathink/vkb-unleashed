@@ -195,8 +195,8 @@ Object.assign(window, { usbTest: {
   format: (size: 1024 | 2048) => { stick.flash = withFixedCrc(stick.flash.slice(0, size)); },
   cancel: () => { cancelled = true; },
   lostSource: () => disconnect(second),
-  onboard: () => {
-    const block = stick.flash.slice(); block[0x20c + 2] = 0x8b;
+  onboard: (value = 0x8b) => {
+    const block = stick.flash.slice(); block[0x20c + 2] = value;
     stick.slots.set(2, withFixedCrc(block));
   },
   active: () => ({ reported: stick.activeSlot, startup: stick.startupSlot, selector: stick.slot, writes: stick.writes }),
