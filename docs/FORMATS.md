@@ -52,7 +52,9 @@ Keep the device name, firmware, USB generation and file size when reporting an i
 
 VKBDevCfg-C 0.94.52 running under Wine [read a simulated USB controller](COMMANDS.md#transfer-selector-in-the-simulator) and saved a 1,024-byte Classic profile. Unleashed opened it and exported an identical file. Comparing the decoded settings to the synthetic input showed just three changes. The vendor utility set the folding trigger’s Armed and Fire thresholds and the brake threshold to 1 from 0. Both features were disabled. Unleashed preserves the incoming values when a file is opened and saved without edits.
 
-The regression test builds the synthetic state locally, sets those three thresholds and compares the export with the SHA-256 digest of the file from the vendor utility. This checks a specific file format. It does not establish the format of an actual EVO or verify a write to any physical device.
+In the reverse test, Unleashed reassigned line 10 to button 61. Loading this file into VKBDevCfg from the utility’s working folder and saving it from the GUI reproduced every byte of the edited file. No profile write was sent over USB.
+
+The regression test builds the synthetic state locally, sets those three thresholds and checks the SHA-256 digests recorded from both vendor exports. This checks a specific file format. It does not establish the format of an actual EVO or verify a write to any physical device.
 
 ### Reference files and device formats
 

@@ -58,6 +58,9 @@ test('a simulated USB pair offers instructions and no demo taps', async ({ page 
   const right = page.getByRole('region', { name: 'Right Gladiator' });
   await right.getByRole('button', { name: 'Rapid-fire trigger' }).click();
   await expect(page.getByRole('button', { name: /^Tap (left|right) contact/ })).toHaveCount(0);
+  // The first extended report establishes resting contacts. A tap that
+  // starts before that sample is indistinguishable from an already held line.
+  await expect(right.locator('.contact-check summary')).toContainText('0 of 34');
   await invoke(page, 'tap', 35);
   await invoke(page, 'tap', 36);
   await expect(right.locator('.contact-check summary')).toContainText('2 of 34');
