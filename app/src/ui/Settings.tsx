@@ -7,8 +7,10 @@ type Editable = Pick<Editor, 'block' | 'original' | 'edit'>;
 export function SettingRow({ ed, def, disabled }: { ed: Editable; def: Setting; disabled?: boolean }) {
   const n = def.read(ed.block), before = def.read(ed.original);
   const unknown = !supportedValue(def, n);
+  // A blur or Enter already represents a whole edit. Only merge successive
+  // keystrokes for fields that update the draft as the user types.
   const set = (next: number) => ed.edit(b => def.write(b, next), def.conf ?? 'static',
-    !def.choices && !def.toggle ? 'setting/' + (def.key ?? def.label) : undefined);
+    !def.choices && !def.toggle && !def.commitOnBlur ? 'setting/' + (def.key ?? def.label) : undefined);
   return <label className={'field ' + (n === before ? '' : 'changed')} title={def.hint}>
     <span>{def.label}{def.hint && <small>{def.hint}</small>}
       {unknown && <small className="stored-warning">{def.choices ? 'Outside the listed choices.' : 'Outside the editable range.'} Kept until changed.</small>}

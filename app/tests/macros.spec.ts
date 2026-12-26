@@ -265,6 +265,12 @@ test('partial button numbers and timing values never overwrite the selected macr
   const step = page.getByRole('button', { name: 'Step 1', exact: true });
   const button = field('Joystick button');
   const second = field('Second button');
+  // Put both confirmations inside the editor's 600 ms typing window,
+  // independent of how quickly this machine drives the browser.
+  await page.evaluate(() => {
+    const start = performance.now(), now = performance.now.bind(performance);
+    performance.now = () => start + (now() - start) / 100;
+  });
   const enter = async (name: string, value: string) => {
     await field(name).selectText();
     await field(name).pressSequentially(value);
