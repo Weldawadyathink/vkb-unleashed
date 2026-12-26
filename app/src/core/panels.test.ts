@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { demoProfile } from './demoProfiles';
+import { gripControls } from './grip';
+import { scgConfiguration, scgModule } from './scg';
 import { moduleBase, moduleSlot } from './modules';
 import { hardwarePanels } from './panels';
 import { logicalAxisBase } from './schema';
@@ -77,5 +79,68 @@ describe('hardware panel layouts', () => {
       expect(panel.contacts.find(c => c.ref === (pid < 0x13a ? 27 : 33))?.number).toBe(27 + offset);
       expect(panel.contacts.find(c => c.ref === 1)?.number).toBe(1);
     }
+  });
+});
+
+describe('grip positions', () => {
+  it('separates the MCG lever line offsets from its physical contacts and omits conflicts', () => {
+    const { stock: b } = demoProfile('gunfighter');
+    const panels = () => hardwarePanels(b, wiring(b));
+    expect(panels().map(p => p.contacts.length)).toEqual([21, 7]);
+    const lever = () => panels()[1].contacts;
+    expect(lever().map(c => c.number)).toEqual([22, 23, 25, 26, 27, 28, 33]);
+    const trigger = gripControls(b, 'trigger'), brake = gripControls(b, 'brake');
+    trigger.fields[1].write(b, 0);
+    brake.fields[0].write(b, 28);
+    brake.fields[1].write(b, 1);
+    expect(lever().map(c => c.number)).toEqual([22, 23, 26, 27, 29]);
+    expect(lever().at(-1)?.ref).toBe(112);
+    b[moduleBase(3) + 2] = 2;
+    b[moduleBase(3) + 4] = 0x14;
+    expect(lever().map(c => c.number)).toEqual([22, 23]);
+  });
+  it('distinguishes MCG Ultimate switches, holes and two independent grip slots', () => {
+    const { stock: b } = demoProfile('gunfighter');
+    b[moduleBase(0) + 2] = 12;
+    b[moduleBase(0) + 4] = 0x51;
+    gripControls(b, 'trigger').fields[0].write(b, 45);
+    const panels = () => hardwarePanels(b, wiring(b));
+    const second = panels()[1];
+    expect(second.type).toBe('MCG Ultimate levers');
+    expect(second.contacts.map(c => c.number)).toEqual([22, 23, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 45, 46, 47, 48]);
+    expect(second.contacts[0].name).toBe('MASTER MODE push');
+    b[moduleBase(3) + 2] = 7;
+    b[moduleBase(3) + 4] = 0x3b;
+    expect(panels().map(p => p.contacts.length)).toEqual([21, 12, 21, 2]);
+  });
+  it('follows the optional contacts on both SCG-M grips', () => {
+    const { stock: b, scg } = demoProfile('scgm');
+    for (const type of [26, 27]) {
+      b[moduleBase(0) + 2] = type;
+      const grip = scgModule(b, 0)!;
+      const layout = () => {
+        const info = scgConfiguration(grip, scg!);
+        return hardwarePanels(b, wiring(b, 0x200, undefined, { scg: { 0: info } }))[0];
+      };
+      expect(hardwarePanels(b, wiring(b, 0x200))[0].contacts).toHaveLength(22);
+      scg![2] = 0xa3;
+      expect(layout().contacts).toHaveLength(27);
+      expect(layout().contacts.find(c => c.ref === 5)?.number).toBe(13);
+      scg![2] = 0xa0;
+      expect(layout().contacts).toHaveLength(23);
+      expect(layout().contacts.find(c => c.ref === 26)?.number).toBe(34);
+    }
+  });
+  it('keeps the two unnamed buttons on the KG12 and F-14 distinct and includes the THQ WWII handle', () => {
+    const { stock: b } = demoProfile('f14');
+    const panel = () => hardwarePanels(b, wiring(b))[0];
+    expect(panel().contacts.filter(c => c.name === 'Button').map(c => c.number)).toEqual([3, 5]);
+    for (const type of [3, 4]) {
+      b[moduleBase(0) + 2] = type;
+      expect(panel().contacts.filter(c => c.name === 'Button').map(c => c.number)).toEqual([5, 8]);
+    }
+    b[moduleBase(0) + 2] = 14;
+    b[moduleBase(0)] = 0x1b;
+    expect(hardwarePanels(b, wiring(b))[1].contacts.map(c => c.number)).toEqual([9, 10, 11, 12, 13, 14]);
   });
 });

@@ -92,6 +92,80 @@ export const PanelFace = memo(function PanelFace({ panel, pick, focus, active, h
   }
   function contents() {
     switch (panel.type) {
+      case 'MCG':
+      case 'MCG Ultimate': return <>
+        {hat(146, 126, 'RESET', [21, 18, 17, 19, 20])}
+        {hat(380, 126, 'MANVR', [5, 1, 2, 3, 4])}
+        {hat(614, 126, 'DC', [13, 11, 12, 9, 10])}
+        <path d="M47 230H713" stroke="#7c8d98" strokeWidth="2"/>
+        {mark(183, 270, 'MAIN TRIGGER')}
+        {series(2, i => pad(i + 6, panel.type === 'MCG' ? 'STAGE ' + (i + 1) : 'TRG ' + (i + 1), 183, 310 + 68 * i, 218, 57, 'red'))}
+        {pad(15, 'AP OFF', 404, 299, 99, 74, 'red')}{pad(14, 'LVLNG', 618, 299, 99, 74, 'light')}
+        {pad(8, 'RING', 404, 384, 97, 58)}{pad(16, 'GUN', 618, 384, 97, 58, 'light')}
+      </>;
+      case 'MCG levers':
+      case 'MCG Ultimate levers': return <>
+        {panel.type === 'MCG levers' ? <>
+          {mark(231, 83, 'GATE CONT')}{mark(529, 83, 'MASTER MODE')}
+          {series(2, i => <g transform={`translate(${231 + 298 * i},152)`}>
+            <circle r="60" fill="#121921" stroke="#748492" strokeWidth="3"/>
+            {pad(22 + i, 'PUSH', 0, 0, 92, 92, 'push')}
+          </g>)}
+        </> : <>
+          {hat(141, 125, 'GATE CONT', [23, 27, 25, 26, 28])}
+          {hat(381, 125, 'MASTER MODE', [22, 31, 29, 30, 32])}
+          {mark(609, 47, 'MINI-STICKS')}
+          {pad(33, 'PUSH', 611, 98, 133, 60, 'push')}
+          {pad(34, 'PUSH', 611, 177, 133, 60, 'push')}
+        </>}
+        <path d="M45 230H715M452 249V413" stroke="#758593" strokeWidth="2"/>
+        {mark(243, 270, 'FOLDING TRIGGER')}
+        {series(4, i => pad(101 + i, ['SAFE', 'FIRE 1', 'FIRE 2', 'ARMED'][i], 149 + i % 2 * 188, 312 + 69 * Math.floor(i / 2),
+          156, 56, i === 1 || i === 2 ? 'red' : 'key'))}
+        {mark(591, 270, 'BRAKE LEVER')}
+        {pad(111, 'BRAKE', 591, 312, 202, 56, 'light')}
+        {pad(112, 'LOW', 536, 381, 92, 56)}{pad(113, 'HIGH', 646, 381, 92, 56)}
+      </>;
+      case 'F14': return <>
+        {hat(162, 143, 'HAT', [8, 12, 9, 10, 11])}
+        {mark(388, 60, 'WEAPON SELECT')}
+        {series(4, i => pad(i + 13, String(i + 1), 342 + (i % 2) * 93, 119 + Math.floor(i / 2) * 81, 79, 64, 'light'))}
+        {pad(4, 'PUSH', 388, 278, 170, 64, 'push')}
+        {mark(614, 60, 'TRIGGER')}
+        {series(3, i => pad([2, 1, 6][i], ['STAGE 1', 'STAGE 2', 'LOWER'][i], 614, 119 + 79 * i, 149, 63, i === 2 ? 'key' : 'red'))}
+        {pad(3, 'BUTTON', 108, 347, 95, 95, 'round')}{pad(5, 'BUTTON', 226, 347, 95, 95, 'round')}
+        {pad(7, 'PINKY', 614, 363, 149, 58)}
+      </>;
+      case 'KG12': return <>
+        {mark(201, 68, 'HAT')}
+        <circle cx="201" cy="229" r="111" stroke="#63717e" strokeWidth="3" fill="#171e25"/>
+        {pad(4, 'UP', 201, 140, 106, 65)}{pad(1, 'DN', 201, 318, 106, 65)}
+        {pad(2, 'L', 104, 229, 87, 65)}{pad(3, 'R', 298, 229, 87, 65)}
+        {mark(550, 68, 'GRIP')}
+        {pad(5, 'BUTTON', 469, 145, 110, 110, 'round')}{pad(8, 'BUTTON', 631, 145, 110, 110, 'round')}
+        {pad(6, 'TRIGGER', 550, 270, 223, 68, 'red')}{pad(7, 'LOWER', 550, 362, 223, 68)}
+      </>;
+      case 'SCG-M R':
+      case 'SCG-M L': {
+        const x = (n: number) => panel.type === 'SCG-M R' ? n : 760 - n;
+        return <>
+          {hat(x(143), 124, 'A1', [byRef.has(5) ? 5 : 26, 10, 9, 11, 12])}
+          {hat(380, 124, 'A3', [6, 14, 13, 15, 16])}
+          {hat(x(617), 124, 'A4', [7, 18, 17, 19, 20])}
+          {hat(x(143), 334, 'C1', [25, 22, 21, 23, 24])}
+          {series(3, i => pad([4, 8, 3][i], ['A2', 'B1', 'D1'][i], x(330 + 76 * i), 264, 64, 64, 'round'))}
+          {mark(x(410), 323, 'RAPID FIRE')}
+          {pad(27, 'UP', x(356), 367, 91, 55)}{pad(28, 'DN', x(464), 367, 91, 55)}
+          {mark(x(629), 253, 'TRIGGER')}
+          {pad(2, 'STAGE 1', x(629), 295, 132, 56, 'red')}
+          {pad(1, 'STAGE 2', x(629), 367, 132, 56, 'red')}
+        </>;
+      }
+      case 'THQ WWII': return <>
+        {mark(380, 69, 'QUADRANT GRIP')}
+        {series(6, i => pad([12, 14, 13, 11, 10, 9][i], ['1', '2', 'CONTACT 13', '4', '5', '6'][i],
+          173 + (i % 3) * 207, 160 + 148 * Math.floor(i / 3), 155, 104))}
+      </>;
       case 'STECS throttle': return <>
         {series(2, i => <g transform={`translate(${i ? 644 : 116},0)`}>
           {mark(0, 50, i ? 'RIGHT GRIP' : 'LEFT GRIP')}

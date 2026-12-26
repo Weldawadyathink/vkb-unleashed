@@ -96,3 +96,31 @@ for (const model of ['gnx', 'stecs']) test('edit, export and print a module-spec
   await page.setViewportSize({ width: 390, height: 940 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
+
+for (const width of [1440, 390]) test('grip hats, folding trigger and replaceable contacts at ' + width, async ({ page }) => {
+  const click = (name: string) => btn(page, name).click();
+  await page.setViewportSize({ width, height: 930 });
+  const diagram = page.getByRole('region', { name: 'Panel diagram' });
+  for (const [demo, count, label, number] of [
+    ['gunfighter', 21, 'Armed', 28], ['f14', 16, 'Weapon select 3', 15], ['scgm', 22, 'C1 left', 31],
+  ] as const) {
+    await page.goto('/?demo=' + demo);
+    await click('Panel diagram');
+    const targets = diagram.locator('svg.panel-face .hit');
+    await expect(targets).toHaveCount(count);
+    if (demo === 'gunfighter') {
+      await diagram.screenshot({ path: 'test-results/panel-mcg-' + width + '.png' });
+      await click('MCG levers · Slot 1');
+      await expect(targets).toHaveCount(7);
+    }
+    if (demo === 'scgm') {
+      await click('Read SCG-M R grip');
+      await expect(targets).toHaveCount(27);
+      await expect(btn(page, 'Mini-stick push · Line 13')).toContainText('PUSH');
+    }
+    await diagram.screenshot({ path: 'test-results/panel-' + demo + '-' + width + '.png' });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await btn(page, label + ' · Line ' + number).press('Space');
+    await expect(page.getByLabel('Line number')).toHaveValue(String(number));
+  }
+});
