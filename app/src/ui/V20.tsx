@@ -146,7 +146,7 @@ export function V20({ open, resumeOwner, close }: {
       <div className="cols">
         <section className="panel">
           <h2>{hid?.name || 'Read from USB'}</h2>
-          {info ? <><p>{info.platform} · {info.generation}</p>
+          {info ? <><p>{[info.platform, info.revision, info.generation].filter(Boolean).join(' · ')}</p>
             <label className="field">Profile slot<select value={slot} disabled={!!progress} onChange={e => select(+e.target.value)}>
               {ngSlots(info).map(n => <option key={n} value={n}>{n} · {info.profiles[n] || 'Stored profile'}</option>)}
             </select></label>

@@ -246,6 +246,7 @@ const descriptors = {
     for (const slot of stick.slots.keys()) mask |= 1 << slot;
     const values: Record<number, string> = { 7: stringMode === 'unlinked' ? 'Other' : 'T-Link', 8: 'NJoy32', 10: '*2', 12: pair ? 'V20 Test' : stick.flash.length === 4096 ? 'XT2' : stick.flash.length === 2048 ? 'XT' : 'Classic', 15: stringMode === 'multi' ? 'MD+' : 'MD-', 19: '#01' + mask.toString(16).padStart(2, '0'), 20: '00000190Cruise',
       101: 'B#10 Fire missiles', 104: 'B#57 Engine start', 105: 'Unknown', 106: 'B#128 ' + 'X'.repeat(90) };
+    values[14] = 'Mk3';
     if (stringMode === 'profileNames') values[20] = '2A000190Cruise';
     if (stringMode === 'wrongFamily') values[8] = 'BlackBox MK3';
     if (stringMode === 'future') values[12] = 'XT3';

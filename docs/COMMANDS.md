@@ -316,6 +316,8 @@ including the serial number (3). The tool also reads string 10 (profile state: i
 `*0`, `*1`, `*2`), 13 (`Multidevice #n/m`), 20–27 (profile names) and 100–199 (button names,
 `B#nn name`). ***Verified*** by standard `GET_DESCRIPTOR` requests.
 
+In 0.94.52, `DevListBoxClick` at `0x00415EF0` requests index 14 and looks for `Mk2` and `Mk3`. This request was also observed while selecting a simulated controller under Wine. The markers come from static analysis. Hardware coverage remains unconfirmed.
+
 With neither V20 nor XT, `SIZE_OF_PAR` is `0x400`. `GetDeviceProperty` (`0x00504B74`) sets it
 (`0x00F08DD4`) and the block-copy pointers. The test device has `a3` = 0, `a4` = 1, `a5` = 1
 (`0x1000`), consistent with an `XT2` tag. `0x00F081A2` ("PRO") is always set; `0x00F081BC` is

@@ -27,6 +27,14 @@ function stringData(s: string) {
 }
 
 describe('optional controller strings', () => {
+  it('displays unambiguous revision markers without inferring a platform or generation', () => {
+    const info = (value: string) => capabilities({ version: 0, values: { 14: value } });
+    expect(info('BlackBox_Mk2')).toMatchObject({ revision: 'Mk2', platform: '', generation: '' });
+    expect(info(' Mk3 (B) ').revision).toBe('Mk3');
+    for (const value of ['', 'Mk20', 'Mk3a', 'Mk4', 'Mk2/Mk3', 'OtherMk2'])
+      expect(info(value).revision).toBeUndefined();
+  });
+
   it('uses the occupied mask separately from the upper byte and honors blank names', () => {
     const info = capabilities({ version: 0x220c, values: {
       8: 'Black Box', 10: '*0', 12: 'XT2', 19: '#03A1', 20: '00000080Main ', 25: 'B278FE04Ось', 27: 'Spare',

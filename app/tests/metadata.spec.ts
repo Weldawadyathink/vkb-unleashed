@@ -16,8 +16,9 @@ test('USB labels link to physical lines and never send controller commands', asy
   const get = await start(page);
   await get('Read device info').click();
   await expect(page.getByText('Cruise', { exact: true })).toBeVisible();
+  await expect(page.getByText('Mk3', { exact: true })).toBeVisible();
   await expect(get('Read slot')).toBeDisabled();
-  expect(await state(page)).toEqual({ opened: false, reads: [0, 7, 8, 10, 12, 13, 15, 19, 20, 21, 22, 23, 24, 25, 26, 27] });
+  expect(await state(page)).toEqual({ opened: false, reads: [0, 7, 8, 10, 12, 13, 14, 15, 19, 20, 21, 22, 23, 24, 25, 26, 27] });
   await expect(page.getByText('Advertised', { exact: true })).toBeVisible();
   await get('Read button labels').click();
   await page.getByText(/3 button labels/).click();
@@ -28,7 +29,7 @@ test('USB labels link to physical lines and never send controller commands', asy
   await expect(get('Line 57 Engine start')).toBeAttached();
   expect((await state(page)).opened).toBe(false);
   expect((await state(page)).reads).toEqual([
-    0, 7, 8, 10, 12, 13, 15, 19, 20, 21, 22, 23, 24, 25, 26, 27,
+    0, 7, 8, 10, 12, 13, 14, 15, 19, 20, 21, 22, 23, 24, 25, 26, 27,
     0, ...Array.from({ length: 100 }, (_, i) => i + 100),
   ]);
   expect(await invoke(page, 'state')).toMatchObject({ writes: 0, commands: [], open: true });

@@ -75,7 +75,7 @@ function Metadata({ session, actions, ed, select }: Props & { select: (n: number
       session.source === 'device' && !window.unleashed ? 'Choose the same controller in the USB picker. Some drivers restrict access. If this fails, try the desktop app.' :
       'Read optional controller details and physical control names. Labels apply until you disconnect or restart.'}</p>
     {info && <>
-      {Object.entries({ Platform: info.platform, Generation: info.generation, 'Configuration status': info.status, 'Multi-device': info.multi,
+      {Object.entries({ Platform: info.platform, 'Reported revision': info.revision, Generation: info.generation, 'Configuration status': info.status, 'Multi-device': info.multi,
         'T-Link support': info.tLink === undefined ? 'Unknown' : info.tLink ? 'Advertised' : 'Not advertised' })
         .map(([key, value]) => value && <div className="summary-row" key={key}><span>{key}</span><b>{value}</b></div>)}
       {info.slots !== undefined ? <div className="summary-row"><span>Stored slots</span>
