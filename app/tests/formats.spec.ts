@@ -26,7 +26,7 @@ for (const size of [1024, 2048]) test('native profile length across WebHID, back
   await expect(field('Deadzone, centre / low (%)')).toHaveValue('3');
   await expect(field('Anti-deadzone (%)')).toHaveCount(classic ? 0 : 1);
   await expect(button('Axis 16')).toHaveCount(classic ? 0 : 1);
-  await expect(nav('Lighting')).toHaveCount(classic ? 0 : 1);
+  await expect(nav('Lighting')).toHaveCount(1);
   await expect(nav('Detents')).toHaveCount(0);
   await nav('Firmware').click();
   await expect(page.getByText(/Classic and XT updates require a matching USB generation/)).toBeVisible();
@@ -65,7 +65,7 @@ for (const size of [1024, 2048]) test('native profile length across WebHID, back
     await button(name).click();
     await expect(page.getByText(/This tool couldn’t open/)).toHaveCount(0);
   }
-  for (const name of ['Control map', 'Macros', ...classic ? [] : ['Lighting'], 'Input monitor', 'Device report',
+  for (const name of ['Control map', 'Macros', 'Lighting', 'Input monitor', 'Device report',
     'T-Link', 'Calibration', 'Diagnostics', 'Firmware', 'Block map']) {
     await nav(name).click();
     await expect(page.locator('.work-page').getByText('Opening ' + name + '…')).toHaveCount(0);
@@ -83,7 +83,7 @@ if (directory) for (const [i, name] of readdirSync(directory).filter(p => /\.cfg
     const path = join(directory, name);
     await page.getByLabel('Choose profile file').setInputFiles(path);
     await expect(page.locator('.connection')).toHaveText('Offline file');
-    for (const title of ['Control map', 'Axes', 'Buttons', 'Device report']) {
+    for (const title of ['Control map', 'Axes', 'Buttons', 'Lighting', 'Device report']) {
       await page.getByRole('navigation', { name: 'Controller tools' }).getByRole('button', { name: title, exact: true }).click();
       await expect(page.locator('.work-page').getByText('Opening ' + title + '…')).toHaveCount(0);
       await expect(page.getByText(/This tool couldn’t open/)).toHaveCount(0);

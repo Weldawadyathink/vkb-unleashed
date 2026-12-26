@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Lightbulb, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import type { Editor } from '../App';
-import { firmwareWord } from '../core/block';
+import { CLASSIC_SIZE, firmwareWord } from '../core/block';
 import { hex } from '../core/bytes';
 import { restoreRange } from '../core/device';
 import type { LiveState } from '../core/input';
@@ -22,18 +22,26 @@ type Testing = { session: Session; actions: DeviceActions };
 type View = Testing & { ed: Editor; live: LiveState | null };
 
 export function Leds(props: View) {
+  const classic = props.ed.block.length === CLASSIC_SIZE;
+  const tools = [
+    { name: 'Event rules', id: 'rules' },
+    ...classic ? [] : [{ name: 'Axis indicators', id: 'gauges' }],
+    { name: 'Hardware', id: 'hardware' },
+    { name: 'Test lights', id: 'test' },
+  ];
   const [tab, select] = useState(0);
   const [test, preview] = useState<Lamp>();
   return <>
     <div className="spread">
-      <Sections names={['Event rules', 'Axis indicators', 'Hardware', 'Test lights']} label="Lighting tools" selected={tab} select={select}/>
+      <Sections names={tools.map(t => t.name)} label="Lighting tools" selected={tab} select={select}/>
       {tab === 0 && <small>Higher rule numbers take priority on the same LED.</small>}
     </div>
     {tab === 0 && <LedRules ed={props.ed} live={props.live} test={props.session.transport ? preview : undefined}
+      openLine={index => props.ed.go('buttons', index)}
       clipboard={(index, select) => <RecordClipboard area="leds" ed={props.ed} index={index} select={select}/>}/>}
-    {tab === 1 && <Gauges ed={props.ed}/>}
-    {tab === 2 && <Hardware ed={props.ed}/>}
-    {tab === 3 && <LampTest {...props}/>}
+    {tools[tab].id === 'gauges' && <Gauges ed={props.ed}/>}
+    {tools[tab].id === 'hardware' && (classic ? <ChannelGrid ed={props.ed}/> : <Hardware ed={props.ed}/>)}
+    {tools[tab].id === 'test' && <LampTest {...props}/>}
     {test && <Modal title={'Test LED ' + test.led} onClose={() => preview(undefined)}>
       <Preview lamp={test} b={props.ed.block}/>
       <Notice>This sends only the selected lighting effect. Profile changes stay in the editor. The controller may ignore its saved rules for this LED until you reconnect or restart.</Notice>

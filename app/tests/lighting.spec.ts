@@ -1,4 +1,44 @@
+import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
+import { cfgEncrypt, CLASSIC_SIZE, withFixedCrc } from '../src/core/block';
+import { demoBlock } from '../src/core/mock';
+
+for (const width of [1440, 390]) test('the last Classic lighting rule ends at byte 1024 at ' + width, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 });
+  const b = demoBlock().slice(0, CLASSIC_SIZE);
+  b.set([0x08, 0x18], 8);
+  b[0x3b0] = 0xff;
+  b[0x3b7] = 0x80;
+  const file = () => Buffer.from(cfgEncrypt(withFixedCrc(b)));
+  await page.goto('/?tab=leds');
+  await page.getByLabel('Choose profile file').setInputFiles({ name: 'Classic.cfg', mimeType: 'application/octet-stream', buffer: file() });
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  const field = (name: string) => page.getByLabel(name, { exact: true });
+  await expect(button('Axis indicators')).toHaveCount(0);
+  await field('Show LED rules').selectOption('1');
+  await expect(button('Rule 13')).toHaveCount(0);
+  await button('Rule 12').click();
+  await button('Create here').click();
+  await expect(button('Move rule down')).toBeDisabled();
+  await field('Trigger').selectOption('8');
+  await field('Axis').fill('8');
+  await field('LED number').fill('92');
+  await button('Move rule up').click();
+  await expect(page.getByRole('heading', { name: /Rule 11 Edited/ })).toBeVisible();
+  await button('Move rule down').click();
+  await expect(field('Axis')).toHaveValue('8');
+  await page.screenshot({ path: 'test-results/leds-classic-' + width + '.png' });
+  await button('Hardware').click();
+  await expect(field('Brightness')).toHaveCount(0);
+  await field('LED 7 color 1 Blue').check();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  await button('Save profile').click();
+  const download = page.waitForEvent('download');
+  await button('Export .cfg').click();
+  b[0x3b7] |= 4;
+  b.set([219, 182, 5, 8, 8, 92], 1018);
+  expect(await readFile(await (await download).path())).toEqual(file());
+});
 
 for (const width of [1440, 390]) test('lighting rules, indicators and non-persistent testing at ' + width, async ({ page }) => {
   await page.setViewportSize({ width, height: 900 });

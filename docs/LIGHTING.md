@@ -2,6 +2,10 @@
 
 Open **Lighting** in a Classic, XT or XT2 workspace. You can preview colors and edit a profile offline. Use a controller with the correct hardware to check actual colors, numbering and timing. For V20 use [Create a lighting rule](V20.md#create-a-lighting-rule).
 
+## Classic lighting
+
+Classic has 12 rule positions and eight base LED channel masks. Choose **All 12** to see the empty positions. You can edit a single rule, duplicate it or copy a range into another Classic profile with matching firmware. Check **Hardware** for the available channels. Axis conditions use axes 1–8. The menu offers the first 16 trigger types. A light that uses a different or newer trigger needs separate verification. Use an XT or XT2 profile for axis indicators and brightness settings.
+
 ## Set a light when a button is pressed
 
 1. Under **Event rules**, select an existing rule or choose **Add rule**. Use **Duplicate** if you want to keep an existing condition and adjust a second light.
@@ -25,3 +29,7 @@ Use **Axis indicators** with a compatible serial strip. Choose one of the four i
 ## Hardware and channels
 
 Under **Hardware**, match serial LED settings and base channels to your device. A strip requires a matching port and starting address. Review [Modules and ports](DEVICE.md#modules-and-ports) with the original profile available. If a light is on the wrong unit, verify the address before changing hardware settings.
+
+## Format notes
+
+The Classic channel masks start at `0x3B0`. The low three bits select the first color's RGB channels and the next three select the second. Twelve six-byte events fill `0x3B8` through `0x3FF`. The 0.93.89 utilities at `0x00437C08`, `0x00429398`, `0x00429680` and `0x00429148` give the count, address, channel bits and axis limits. The 0.94.52 routines at `0x00438CD8`, `0x0042A2CC`, `0x0042A5B4` and `0x0042A07C` agree. Fourteen public 1 KiB profiles from firmware 1.80.8 through 1.85.F contain lighting rules at this address. This confirms file structure. Actual LED behavior depends on the device.

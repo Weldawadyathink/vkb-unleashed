@@ -54,7 +54,7 @@ describe.each(profileSizes)('NJoy32 profile with %i bytes', size => {
   it('limits reports and edits to available fields and keeps calibration intact', () => {
     const b = short(size), next = b.slice();
     expect(hasExtension(b)).toBe(size === BLOCK_SIZE);
-    expect(ledCount(b) > 0).toBe(size !== CLASSIC_SIZE);
+    expect(ledCount(b)).toBe(size === CLASSIC_SIZE ? 12 : 52);
     expect(hatCount(b)).toBe(size === CLASSIC_SIZE ? 2 : 4);
     if (size === CLASSIC_SIZE) {
       expect(() => copyCurve(next, 0, 3)).toThrow(/fixed/);

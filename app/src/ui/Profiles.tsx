@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { BookMarked, Check, Download, Folder, Pencil, Save, Trash2 } from 'lucide-react';
-import { BLOCK_SIZE, CLASSIC_SIZE, blockCrcOk, cfgEncrypt, firmwareText, firmwareWord, formatName, loadBlockFile, modelRefusal, writeRefusal } from '../core/block';
+import { BLOCK_SIZE, blockCrcOk, cfgEncrypt, firmwareText, firmwareWord, formatName, loadBlockFile, modelRefusal, writeRefusal } from '../core/block';
 import { changesByArea, importSettings, PROFILE_PARTS, type ImportMode, type Part } from '../core/draft';
 import { foreignSigns } from '../core/identity';
 import type { ControllerBackup } from '../core/backup';
@@ -181,8 +181,7 @@ export function Compare({ session, current, incoming, load, cancel }: {
             {['Keep calibration', 'Entire profile', 'Select sections'][i]}
           </button>)}</div>
         {Array.isArray(mode) && <div className="part-list">
-          {(Object.keys(PROFILE_PARTS) as Part[]).filter(key =>
-            (key !== 'detents' || current.length === BLOCK_SIZE) && (key !== 'leds' || current.length !== CLASSIC_SIZE)).map(key =>
+          {(Object.keys(PROFILE_PARTS) as Part[]).filter(key => key !== 'detents' || current.length === BLOCK_SIZE).map(key =>
             <Toggle key={key} label={PROFILE_PARTS[key]} checked={mode.includes(key)} set={on => setMode(on ? [...mode, key] : mode.filter(v => v !== key))}/>)}
         </div>}
         <p>{mode === 'full' ? 'Includes saved calibration, module settings and undecoded tables.' : 'Keeps sensor calibration, controller address, USB identity, interface visibility and undecoded tables.'} Review the differences before loading.</p>

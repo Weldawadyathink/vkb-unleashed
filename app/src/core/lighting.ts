@@ -1,15 +1,15 @@
-import { CLASSIC_SIZE, firmwareWord, NG_PAIR } from './block';
+import { CLASSIC_SIZE, NG_PAIR } from './block';
 import { crc16 } from './bytes';
 import { relinkEvents } from './logic';
 import { chainSettings } from './ports';
 import { FRAME } from './protocol';
 import { getBits, LED_COLOR_MODES, LED_EVENT_MAX, LED_EVENT_SIZE, LED_EVENT_TYPES, LED_EVENTS_AT, LED_MODES,
-  ledEvent, ledEventAt, setBits, type LedEvent } from './schema';
+  ledCount, ledEvent, ledEventAt, setBits, type LedEvent } from './schema';
 import { boundedIndex, choice, computed, flag, setting, type Setting } from './settings';
 
 export type RGB = [number, number, number];
 export type Lamp = Pick<LedEvent, 'led' | 'c1' | 'c2' | 'mode' | 'colorMode'>;
-export const ledCount = (b: Uint8Array) => b.length === CLASSIC_SIZE || b.length === NG_PAIR ? 0 : firmwareWord(b) >= 0x2080 ? LED_EVENT_MAX : 32;
+export { ledCount };
 export const eventAt = (i: number) => LED_EVENTS_AT + boundedIndex(i, LED_EVENT_MAX) * LED_EVENT_SIZE;
 export const gaugeAt = (i: number) => 0x7d0 + boundedIndex(i, 4) * 12;
 
@@ -71,17 +71,20 @@ function activate(b: Uint8Array, at: number, n: number) {
   if (type !== n) b[at + 4] = (operands[n]?.[1] ?? 0) - +(n === 16);
 }
 export function eventSettings(b: Uint8Array, i: number) {
-  return eventSettingsAt(b, eventAt(boundedIndex(i, ledCount(b))), 16);
+  return eventSettingsAt(b, eventAt(boundedIndex(i, ledCount(b))), b.length === CLASSIC_SIZE ? 8 : 16);
 }
 
-export function eventSettingsAt(b: Uint8Array, at: number, axes: 16 | 32) {
+export function eventSettingsAt(b: Uint8Array, at: number, axes: 8 | 16 | 32) {
   const type = ledEventAt(b, 0, at).type;
+  // Keep the Classic menu to the common low-nibble events. Its profile
+  // has no Boolean table, onboard slots or detent sets.
+  const choices = axes === 8 ? LED_EVENT_TYPES.slice(0, 16) : LED_EVENT_TYPES;
   const source: Setting[] = [
-    computed('Trigger', d => ledEventAt(d, 0, at).type, (d, n) => activate(d, at, n), { choices: LED_EVENT_TYPES }),
+    computed('Trigger', d => ledEventAt(d, 0, at).type, (d, n) => activate(d, at, n), { choices }),
   ];
-  if (operands[type]) {
+  if (operands[type] && choices[type]) {
     const [name, min, limit] = operands[type];
-    const max = type === 8 || type === 23 ? axes : limit;
+    const max = type === 8 || type === 23 ? axes : type === 14 && axes === 8 ? 2 : limit;
     source.push(type === 2 ? choice(name, at + 4, 0, 8, ['SHIFT1', 'SHIFT2', 'No Shift']) :
       setting(name, at + 4, 0, type === 17 ? 4 : 8, { min, max, offset: +(type === 16) }));
     if (type === 17) source.push(setting('Switch position', at + 4, 5, 3, { offset: 1 }));
@@ -127,7 +130,7 @@ export function moveEvent(b: Uint8Array, index: number, target: number) {
   if (from < to) b.copyWithin(from, from + LED_EVENT_SIZE, to + LED_EVENT_SIZE);
   else if (from > to) b.copyWithin(to + LED_EVENT_SIZE, to, from);
   b.set(bytes, to);
-  relinkEvents(b, index, target);
+  if (b.length !== CLASSIC_SIZE) relinkEvents(b, index, target);
 }
 
 export function gaugeSettings(i: number) {
@@ -146,6 +149,7 @@ export function gaugeSettings(i: number) {
 
 export function createGauge(b: Uint8Array, i: number) {
   const at = gaugeAt(i);
+  if (at + 12 > b.length || b.length === NG_PAIR) throw new Error('Axis indicators require XT or XT2.');
   if (!b.subarray(at, at + 12).every(v => !v)) throw new Error('This indicator already contains data.');
   const fields = gaugeSettings(i);
   [1, 0, 0, 8, 8, 90, 4, 0].forEach((v, j) => fields[j].write(b, v));

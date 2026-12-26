@@ -8,7 +8,7 @@ import { inlineFields } from './inlineLogic';
 import { miniFields } from './miniSwitch';
 import { LOGIC_COUNT, logicBase, logicOutputCount, logicSignals, logicType } from './logic';
 import { boundedIndex, choice, computed, flag, packed, setting, verified, type Setting } from './settings';
-import { extensionEntry, getBits, LED_EVENT_MAX, LED_EVENT_SIZE, LED_EVENTS_AT, logicalEntry, physicalEntry, physicalFunction, setBits } from './schema';
+import { extensionEntry, getBits, ledCount, LED_EVENT_SIZE, LED_EVENTS_AT, logicalEntry, physicalEntry, physicalFunction, setBits } from './schema';
 
 // Each 2-byte physical entry has its own 2-byte extension. Encoders and the original
 // inline Boolean format use a second physical entry, never the second logical output.
@@ -267,15 +267,15 @@ export function referencedLines(b: Uint8Array) {
   }
   for (const { active, line } of [...gripLines(b, 'trigger'), ...gripLines(b, 'brake')]) if (active) mark(line);
   for (let i = 0; i < 16; i++) if (getBits(b, 0x20, i, 1)) mark(1 + 8 * i, 8);
-  if (b.length === CLASSIC_SIZE) return used;
   // Lighting operands use one-based line numbers, including alternate layers.
   // Read just the trigger and operand when looking for a free contact.
-  const events = firmwareWord(b) >= 0x2080 ? LED_EVENT_MAX : 32;
+  const events = ledCount(b);
   for (let i = 0; i < events; i++) {
     const at = LED_EVENTS_AT + i * LED_EVENT_SIZE;
     const type = (b[at + 3] & 15) | ((b[at + 3] >> 1) & 16);
     if (type >= 5 && type <= 7 || type === 18 || type === 19) mark(b[at + 4]);
   }
+  if (b.length === CLASSIC_SIZE) return used;
   for (let i = 0; i < LOGIC_COUNT; i++) {
     if (!logicType(b, i)) continue;
     for (const s of logicSignals(b, i)) if (s.layer < 4) mark(s.number, s.width);

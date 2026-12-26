@@ -1,6 +1,6 @@
 import { axisCount, CLASSIC_SIZE, firmwareWord, hasButtonExtension, withFixedCrc, writeRefusal } from './block';
 import { copyLogicExtension, LOGIC_COUNT } from './logic';
-import { physicalAxisBase, REGIONS } from './schema';
+import { ledCount, LED_EVENTS_AT, LED_EVENT_SIZE, physicalAxisBase, REGIONS } from './schema';
 
 export interface Snapshot {
   block: Uint8Array;
@@ -79,8 +79,14 @@ export function importSettings(current: Uint8Array, incoming: Uint8Array, mode: 
   for (const r of REGIONS) {
     if (r.start >= copy.length) continue;
     if (r.start === 0x800 && !hasButtonExtension(current)) continue;
-    if (r.group === 'leds' && current.length === CLASSIC_SIZE) continue;
     if (parts.some(p => p === r.group)) {
+      if (r.start === 0x3b0) {
+        // Retain the spare mask bits and any storage beyond the last rule
+        // supported by this generation and firmware.
+        for (let i = r.start; i < LED_EVENTS_AT; i++) copy[i] = (current[i] & 0xc0) | (incoming[i] & 0x3f);
+        copy.set(incoming.subarray(LED_EVENTS_AT, LED_EVENTS_AT + ledCount(current) * LED_EVENT_SIZE), LED_EVENTS_AT);
+        continue;
+      }
       // Only key delay, encoder reporting and trim timing are global here.
       // Grip-specific fields are handled below.
       if (r.start === 0x31c) { copy[0x327] = incoming[0x327]; continue; }

@@ -57,7 +57,11 @@ it('copies only selected LED rules and refuses incompatible or out-of-range dest
   expect(() => pasteRecords(src.slice(0, 2048), copy, 2)).toThrow(/format/);
   src[8] ^= 1;
   expect(() => pasteRecords(src, copy, 2)).toThrow(/firmware/);
-  expect(() => copyRecords(src.slice(0, 1024), 'leds', 0, 0)).toThrow();
+  const classic = src.slice(0, 1024);
+  const two = copyRecords(classic, 'leds', 0, 1);
+  expect(pasteRecords(classic, two, 10).slice(-12)).toEqual(two.parts[0].bytes);
+  expect(() => pasteRecords(classic, two, 11)).toThrow(/beyond entry 12/);
+  expect(() => copyRecords(classic, 'leds', 0, 12)).toThrow();
   expect(() => copyRecords(src, 'logic', 2, 1)).toThrow();
   expect(() => copyRecords(src, 'buttons', -1, 2)).toThrow();
 });

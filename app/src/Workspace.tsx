@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Activity, ArrowLeft, Gauge, Blocks, ChevronsUpDown, Cable, Check, CircleHelp, Cpu, FolderOpen, Gamepad2, Joystick, Lightbulb, ListRestart, Menu, Save, SlidersHorizontal, X } from 'lucide-react';
 import { activeRestriction, observeSlot } from './core/activeSlot';
-import { BLOCK_SIZE, CLASSIC_SIZE, firmwareWord, firmwareText, formatName, withFixedCrc } from './core/block';
+import { BLOCK_SIZE, firmwareWord, firmwareText, formatName, withFixedCrc } from './core/block';
 import { changesByArea, draft, push, type Snapshot } from './core/draft';
 import { type Control, wiring } from './core/wiring';
 import { download, pendingOperation, slug, type Session, sameConfig } from './session';
@@ -123,7 +123,6 @@ export function Workspace({ id, initial, visible, attention, pauseGames, updates
     switch (id) {
       case 'games': return !legacy && !!window.unleashed && !!session.unit;
       case 'detents': return !legacy && (session.source !== 'device' || throttleFamily(session.productId, session.name));
-      case 'leds': return block.length !== CLASSIC_SIZE;
       default: return true;
     }
   };

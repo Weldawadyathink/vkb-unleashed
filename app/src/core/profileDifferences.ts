@@ -78,13 +78,19 @@ export function profileDifferences(before: Uint8Array, after: Uint8Array, family
       const { connection, resources } = moduleSettings(i);
       fields('Module ' + (i + 1), [...connection, ...resources, ...Array.from({ length: 8 }, (_, n) => moduleSlot(i, n)).flat()]);
     }
-    if (!classic && changed(0x3b0 + i)) for (const side of [0, 1] as const)
+    if (changed(0x3b0 + i)) for (const side of [0, 1] as const)
       compare('LED ' + i, 'Color ' + (side + 1) + ' channels', b => ['R', 'G', 'B'].filter((_, bit) => channelMask(b, i, side) & (1 << bit)).join('') || 'Off');
   }
   for (const input of ['trigger', 'brake'] as const) {
     const grip = gripControls(before, input);
     if (grip.supported && changed(grip.start, grip.size))
       fields(input === 'trigger' ? 'Folding trigger' : 'Brake lever', [grip.enable, ...grip.fields, ...grip.thresholds, ...grip.axis]);
+  }
+  for (let i = 0; i < Math.min(ledCount(before), ledCount(after)); i++) if (changed(eventAt(i), LED_EVENT_SIZE)) {
+    const area = 'LED event ' + (i + 1);
+    const read = (b: Uint8Array) => Object.values(eventSettings(b, i)).flat();
+    fields(area, read(before), read(after));
+    for (const side of [0, 1]) compare(area, 'Color ' + (side + 1) + ' RGB', b => rgbValue(b, eventAt(i), 9 * side).join(' / '));
   }
   if (classic) return rows;
   for (let i = 0; i < LOGIC_COUNT; i++) if (changed(logicBase(i), 8) || changed(logicExtension(i), 4)) {
@@ -95,12 +101,6 @@ export function profileDifferences(before: Uint8Array, after: Uint8Array, family
     const area = 'Boolean ' + (i + 1);
     fields(area, [choice('Operation', logicBase(i) + 5, 6, 5, OPERATIONS)]);
     fields(area, read(before), read(after));
-  }
-  for (let i = 0; i < Math.min(ledCount(before), ledCount(after)); i++) if (changed(eventAt(i), LED_EVENT_SIZE)) {
-    const area = 'LED event ' + (i + 1);
-    const read = (b: Uint8Array) => Object.values(eventSettings(b, i)).flat();
-    fields(area, read(before), read(after));
-    for (const side of [0, 1]) compare(area, 'Color ' + (side + 1) + ' RGB', b => rgbValue(b, eventAt(i), 9 * side).join(' / '));
   }
   for (let i = 0; i < 4; i++) if (changed(gaugeAt(i), 12)) {
     const area = 'Indicator ' + (i + 1);

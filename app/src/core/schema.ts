@@ -5,7 +5,7 @@
 // the name predicts (docs/BLOCK-AXES.md records each observation). 'static' is a reading of
 // the vendor tool's code only. The UI asks before the first change to a static field.
 
-import { hasButtonExtension } from './block';
+import { CLASSIC_SIZE, firmwareWord, hasButtonExtension, isProfileSize } from './block';
 
 export type Confidence = 'verified' | 'static';
 
@@ -255,6 +255,9 @@ export function setLogicalButton(block: Uint8Array, line: number, button: number
 export const LED_EVENTS_AT = 0x3b8;
 export const LED_EVENT_SIZE = 6;
 export const LED_EVENT_MAX = 52;
+// Classic stops at the last byte of the 1 KiB file. V20 has two separate lists.
+export const ledCount = (b: Uint8Array) => !isProfileSize(b.length) ? 0 : b.length === CLASSIC_SIZE ? 12 :
+  firmwareWord(b) >= 0x2080 ? LED_EVENT_MAX : 32;
 export const LED_EVENT_TYPES = ['External', 'Always', 'SHIFT', 'Fix axis', 'Calibration', 'Physical button', 'Virtual button',
   'Logical button', 'Axis in centre', 'MaRS fault', 'Calibration fault', 'SubSHIFT', 'Rudder connect', 'BUS error',
   'POV active', 'Mouse active', 'Profile N', 'Cyclic switch', 'P-alternate function', 'V-alternate function',

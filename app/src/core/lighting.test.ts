@@ -1,4 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { CLASSIC_SIZE, withFixedCrc } from './block';
+import { importSettings } from './draft';
+import { profileDifferences } from './profileDifferences';
+import { referencedLines } from './physical';
 import { fromHex } from './bytes';
 import { demoBlock, MockStick } from './mock';
 import { ReportMonitor } from './input';
@@ -12,6 +16,54 @@ import {
 import { checkValues, field } from './testFields';
 
 describe('LED rules', () => {
+  it('bounds Classic lighting, preserves every unrelated byte and follows line references', () => {
+    const b = demoBlock().slice(0, CLASSIC_SIZE);
+    b.set([8, 0x18], 8);
+    b[0x3b7] = 0x80;
+    const original = withFixedCrc(b);
+    expect(ledCount(b)).toBe(12);
+    expect(eventAt(11)).toBe(b.length - 6);
+    expect(() => newEvent(b, 12)).toThrow();
+    expect(() => moveEvent(b, 11, 12)).toThrow();
+    expect(() => createGauge(b, 0)).toThrow(/XT/);
+    const fields = () => eventSettings(b, 11);
+    newEvent(b, 11);
+    const set = (label: string, n: number) => field(fields().source, label).write(b, n);
+    expect(() => set('Trigger', 20)).toThrow();
+    set('Trigger', 8);
+    set('Axis', 8);
+    expect(() => set('Axis', 9)).toThrow();
+    set('Trigger', 14);
+    expect(() => set('POV number', 3)).toThrow();
+    set('Trigger', 5);
+    set('Physical line', 128);
+    expect(referencedLines(original).has(128)).toBe(false);
+    expect(referencedLines(b).has(128)).toBe(true);
+    field(fields().effect, 'LED number').write(b, 92);
+    b[0x3b7] = 0x44;
+    b[0x10] ^= 0xff;
+    b[0x331] ^= 8;
+    const merged = importSettings(original, b, ['leds']);
+    const expected = original.slice();
+    expected[0x3b7] = 0x84;
+    expected.set(b.slice(-6), expected.length - 6);
+    expect(merged).toEqual(withFixedCrc(expected));
+    const diff = profileDifferences(original, merged);
+    expect(diff).toContainEqual(expect.objectContaining({ area: 'LED event 12', label: 'LED number', to: '92' }));
+    expect(diff).toContainEqual(expect.objectContaining({ area: 'LED 7', label: 'Color 1 channels', to: 'B' }));
+    moveEvent(merged, 11, 0);
+    expect(ledEvent(merged, 0)).toMatchObject({ led: 92, type: 5, param: 128 });
+    moveEvent(merged, 0, 11);
+    expect(merged).toEqual(withFixedCrc(expected));
+  });
+  it('keeps the unused lighting tail when importing a 32-rule XT profile', () => {
+    const original = demoBlock().slice(0, 2048), other = original.slice();
+    original.set([0x7f, 0x20], 8); other.set([0x7f, 0x20], 8);
+    other.fill(37, eventAt(31), eventAt(51) + 6);
+    const next = importSettings(withFixedCrc(original), other, ['leds']);
+    expect(next.slice(eventAt(31), eventAt(32))).toEqual(new Uint8Array(6).fill(37));
+    expect(next.slice(eventAt(32))).toEqual(original.slice(eventAt(32)));
+  });
   it('uses only reported, valid condition inputs including inverted states', () => {
     const monitor = new ReportMonitor();
     const data = new Uint8Array(63);
