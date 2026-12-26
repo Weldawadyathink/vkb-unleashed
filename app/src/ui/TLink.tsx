@@ -18,6 +18,7 @@ import type { DeviceActions } from './operations';
 import { messageOf, Notice, NumberField, Toggle } from './shared';
 import { findPad, useGamepads, type PadRef } from './useGamepads';
 import { useLive } from './useLive';
+import { ExtraBars } from './ExtraBars';
 import { PedalControls } from './PedalSetup';
 import { MockStick } from '../core/mock';
 
@@ -149,7 +150,7 @@ export function TLink({ ed, session, actions, changed, workspaces }: {
         <button className="link" onClick={() => ed.go('device', 5)}>Inspect virtual register →</button>
       </section>
     </div>
-    <PedalControls ed={ed} config={config} route={line => {
+    <PedalControls ed={ed} config={config} session={session} route={line => {
       try { update(routeBrake(config, line)); warn(''); }
       catch (e) { warn(messageOf(e)); }
     }}/>
@@ -314,6 +315,7 @@ function Active({ session, config, stream, signal, finish, pad, source }: Runnin
       const axis = axisInfo(session.original, i);
       return axis.enabled ? <span className="pill" key={i}>{axis.name} · {v}</span> : null;
     })}</div>}
+    <ExtraBars session={session}/>
     <p className="dim">Press Escape or stop the link to release both buttons and return to the editor.</p>
     <div className="actions"><Background stop={stop}/><button className="btn primary" onClick={() => stop()}><Unlink/>Stop link</button></div>
   </>;

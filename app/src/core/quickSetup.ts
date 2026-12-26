@@ -25,10 +25,11 @@ export function quickAxes(b: Uint8Array) {
 /** Snapshot normalized device output. Use the live profile for scaling even
  * when the draft changes enabled axes, precision, sources or direction. */
 export function quickTravel(original: Uint8Array, range: OutputRange) {
-  return slots.slice(0, 8).map(i => {
+  return slots.slice(0, axisCount(original)).map(i => {
     const bounds = range.percent(original, i);
     if (!bounds) return;
-    return { ...bounds, value: 100 * range.latest[i] / axisInfo(original, i).max };
+    return { ...bounds, value: 100 * range.latest[i] / axisInfo(original, i).max,
+      ...(i >= 8 ? { report: range.source[i], raw: range.latest[i] } : {}) };
   });
 }
 

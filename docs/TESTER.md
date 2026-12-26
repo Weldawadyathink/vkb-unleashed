@@ -38,6 +38,8 @@ One physical controller can expose several interfaces. If an interface lists onl
 
 ### Multiple joystick reports
 
+In the configuration editor, [Quick setup](AXES.md#outputs-916) matches visible outputs 9–16 to additional joystick reports using their axis names and ranges. In the standalone tester you can inspect every supported report without opening a configuration.
+
 A controller with virtual controllers enabled can put a separate joystick on each USB input report. **Controls → Show controls** lets you view one report or all at once. Each group shows its report ID. The filter only changes this view. The app still counts presses, updates the plots and records samples from every eligible report. The same filter is available during replay.
 
 Button, axis and hat names in the event log and plots include the report ID when multiple reports provide controls. For example, **Button 1 · 0x02** belongs to the joystick on report 2. This number identifies a USB report. It does not establish the physical contact or which joystick number a particular game assigned. Two sliders on the same report appear as **Slider** and **Slider #2**.

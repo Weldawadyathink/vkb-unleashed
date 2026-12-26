@@ -8,6 +8,7 @@ import { nxtModuleScan, storedMatches, type FoundModule } from '../core/moduleSc
 import { calibrationGuide, calibrationPlan } from '../core/calibration';
 import { inputType, physicalAxisBase } from '../core/schema';
 import { DemoPad } from './DemoPad';
+import { ExtraBars } from './ExtraBars';
 import { AxisBars } from './Live';
 import { useLive } from './useLive';
 import { Modal, Notice, NumberField, range, Toggle } from './shared';
@@ -219,6 +220,7 @@ function Calibrating({ session, mask, answer }: { session: Session; mask: number
     <DemoPad session={session}/>
     {live?.monitor.joystickCount ? <AxisBars block={session.original} live={live} all={false}/> :
       <Notice>No joystick report yet. Some controllers suspend normal output during calibration.</Notice>}
+    <ExtraBars session={session}/>
     <small>Bars show joystick outputs and their observed ranges. The firmware measures physical sensors separately.</small>
     {cancel ? <Notice kind="warn">Discard this calibration and check that the original settings are intact?</Notice> :
       <Toggle label="I moved all selected controls through their full range." checked={complete} set={setComplete}/>}

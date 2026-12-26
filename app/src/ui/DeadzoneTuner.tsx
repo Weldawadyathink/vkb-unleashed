@@ -29,13 +29,13 @@ export function DeadzoneTuner({ ed, output, transport, close }: {
   }), [b, selected, mode, applyCentre, applyEnds, centre, ends]);
   useEffect(() => {
     if (!running || !transport?.onInput) return;
-    const result = new OutputRange();
+    const result = new OutputRange(ed.original, transport.inputLayout);
     const stop = transport.onInput((id, raw) => result.sample(id, raw));
     const timer = setTimeout(() => { record(false); show(result); }, 3000);
     return () => { stop(); clearTimeout(timer); };
-  }, [running, transport]);
+  }, [running, transport, ed.original]);
   const min = mode ? 0 : -25;
-  const sampleLabel = !sample ? '' : sample.count < 2 ? 'Too few reports. Check the controller or use Input monitor.' :
+  const sampleLabel = !sample ? '' : sample.samples.every(n => n < 2) ? 'Too few reports. Check the controller or use Input monitor.' :
     sample.count + ' reports. Ranges show the current controller output with its existing deadzones and curves.';
   return <Modal title="Tune deadzones" onClose={close} wide>
     <div className="spread">
@@ -70,7 +70,7 @@ export function DeadzoneTuner({ ed, output, transport, close }: {
           <input aria-label={'Tune axis ' + (i + 1)} type="checkbox" checked={selected.has(i)}
             onChange={e => { const next = new Set(selected); if (e.target.checked) next.add(i); else next.delete(i); pick(next); }}/>
           <span><b>{i + 1} · {axis.name}</b>{!axis.visible && <small>Hidden</small>}
-            {observed && sample && sample.count >= 2 && <small>Observed {observed.low.toFixed(2)}–{observed.high.toFixed(2)}%</small>}</span>
+            {observed && sample && sample.samples[i] >= 2 && <small>{i >= 8 && 'Report ' + sample.source[i] + ' · '}Observed {observed.low.toFixed(2)}–{observed.high.toFixed(2)}%</small>}</span>
           <span><small>{linked !== null ? 'Shared with ' + (linked + 1) : axis.centred ? 'Centre' : 'Low end'}</small>
             {linked === null ? <Percent old={beforeLow} next={low}/> :
               primary ? <Percent old={primary.beforeLow} next={primary.low}/> : 'Check pairing'}</span>
@@ -83,7 +83,7 @@ export function DeadzoneTuner({ ed, output, transport, close }: {
       <div className="row">
         <button className="btn" disabled={running} onClick={() => { show(undefined); record(true); }}>
           <Activity/>{running ? 'Measuring…' : 'Measure rest · 3 s'}</button>
-        <small>Leave the controls still. First eight output channels only.</small>
+        <small>Leave the controls still. Each channel needs two matching samples.</small>
       </div>
       {sample && <small role="status">{sampleLabel}</small>}
     </>}

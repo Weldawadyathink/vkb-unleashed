@@ -10,6 +10,7 @@ export interface Field {
   low: number;
   high: number;
   angle?: Angle;
+  relative?: boolean;
 }
 export type ReportFormat = {
   id: number;
@@ -55,6 +56,7 @@ export function reportFormats(collections: HIDCollectionInfo[]) {
             else if (isAxisUsage(group, code)) kind = 'axis';
             else continue;
             const field: Field = { kind, name: hidUsage(group, code), width, offset: offset + i * width, low, high };
+            if (item.isAbsolute === false) field.relative = true;
             if (kind === 'hat') field.angle = angleScale(item, low, high);
             format.fields.push(field);
           }

@@ -1,9 +1,8 @@
-import { memo, useEffect, useId, useMemo, useState } from 'react';
+import { memo, useId, useMemo, useState } from 'react';
 import { ArrowRight, Crosshair, RotateCcw, SlidersHorizontal } from 'lucide-react';
 import type { Editor } from '../App';
-import { OutputRange } from '../core/deadzones';
+import { useTravel } from './useTravel';
 import { axisInfo } from '../core/input';
-import type { Transport } from '../core/protocol';
 import { movedAxes, quickAxes, quickTravel } from '../core/quickSetup';
 import type { Session } from '../session';
 import { DeadzoneTuner } from './DeadzoneTuner';
@@ -15,49 +14,18 @@ import './quick-setup.css';
 type Reading = ReturnType<typeof quickTravel>;
 type Axis = ReturnType<typeof quickAxes>[number];
 
-function useTravel(transport: Transport | undefined, original: Uint8Array) {
-  const [reset, begin] = useState(0);
-  const [travel, draw] = useState<Reading>([]);
-  const [paused, pause] = useState(false);
-  useEffect(() => {
-    draw([]); pause(false);
-    if (!transport?.onInput) return;
-    const range = new OutputRange();
-    let raf = 0, lastDraw = -Infinity, lastSample = -Infinity, stopped = false;
-    const render = (now: number) => {
-      if (now - lastDraw < 40) { raf = requestAnimationFrame(render); return; }
-      lastDraw = now;
-      raf = 0;
-      draw(quickTravel(original, range));
-    };
-    // Sample every complete input. Bound UI work to 25 frames per second,
-    // and avoid rendering identical reports from a stationary controller.
-    const off = transport.onInput((id, bytes) => {
-      if (id !== 1 || bytes.length < 32) return;
-      lastSample = performance.now();
-      if (stopped) { stopped = false; pause(false); }
-      if (range.sample(id, bytes) && !raf) raf = requestAnimationFrame(render);
-    });
-    const timer = setInterval(() => {
-      if (!stopped && range.count && performance.now() - lastSample > 1500) {
-        stopped = true; pause(true);
-      }
-    }, 500);
-    return () => { clearInterval(timer); cancelAnimationFrame(raf); off(); };
-  }, [transport, original, reset]);
-  return { travel, paused, clear: () => begin(n => n + 1) };
-}
 
 function focusAxis(scope: string, n: number) {
   const el = document.getElementById(scope + n);
   if (el) { el.focus({ preventScroll: true }); el.scrollIntoView({ block: 'center' }); }
 }
 
-function Meter({ n, value, paused }: { n: number; value: Reading[number]; paused: boolean }) {
-  if (!value) return <small>{n >= 8 ? 'No live channel' : 'No matching range'}</small>;
+function Meter({ n, value, paused, report }: { n: number; report?: number; value: Reading[number]; paused: boolean }) {
+  if (!value) return <small>{n < 8 ? 'No matching range' : report ? 'Waiting for report ' + report : 'No matching live channel'}</small>;
   const { low, high } = value;
   return <div className={'setup-travel' + (paused ? ' stopped' : '')}>
     <div><b>{value.value.toFixed(1)}%</b><small>{low.toFixed(1)}–{high.toFixed(1)}%</small></div>
+    {(value.report || paused) && <small>{value.report && 'Report ' + value.report}{value.report && paused && ' · '}{paused && 'Paused'}</small>}
     <div className="setup-track" role="meter" aria-label={'Travel for axis ' + (n + 1)} aria-valuemin={0}
       aria-valuemax={100} aria-valuenow={+value.value.toFixed(1)}>
       <i style={{ left: low + '%', width: (high - low) + '%' }}/><b style={{ left: value.value + '%' }}/>
@@ -90,8 +58,8 @@ export function QuickSetup({ ed, session, active }: { ed: Editor; session: Sessi
   const rows = useMemo(() => quickAxes(b), [b]);
   const [tune, open] = useState(false);
   const hasInput = !!session.transport?.onInput && active;
-  const { travel, paused, clear } = useTravel(active ? session.transport : undefined, original);
-  const moved = movedAxes(travel);
+  const { travel, paused, sources, clear } = useTravel(active ? session.transport : undefined, original);
+  const moved = movedAxes(travel).filter(({ n }) => !(paused & (1 << n)));
   return <div className="quick-setup">
     <div className="spread">
       <p className="intro">Set the direction and deadzones of enabled axes. Use Review to check your draft.</p>
@@ -107,10 +75,11 @@ export function QuickSetup({ ed, session, active }: { ed: Editor; session: Sessi
         </div>
       </div>
       {hasInput ? <>
-        <p className="dim">Clear ranges, then move one control. The bars show the current output and observed range for channels 1–8.
+        <p className="dim">Clear ranges, then move one control. The bars show current output and observed travel. {sources ? 'Additional axes show their USB report number.' : 'Live readings cover channels 1–8.'}
+          {rows.some(a => a.n >= 8 && !sources?.[a.n]) && ' Extra outputs need a visible axis with a matching USB name and range on a second joystick.'}
           Your edits take effect after writing and restarting.</p>
         <div className="setup-movement">
-          {paused ? <small role="status">No recent reports. Showing the last readings.</small> :
+          {paused && !travel.some((v, i) => v && !(paused & (1 << i))) ? <small role="status">No recent reports. Showing the last readings.</small> :
             !travel.length ? <small>Waiting for joystick reports…</small> : <>
               <small>Moved at least 5%</small>
               {moved.length ? moved.map(({ n }) => <button key={n} className="pill" disabled={!rows.some(r => r.n === n)}
@@ -123,7 +92,7 @@ export function QuickSetup({ ed, session, active }: { ed: Editor; session: Sessi
         <div className="setup-axis" role="group" tabIndex={-1} id={scope + axis.n} key={axis.n}
           aria-label={'Output ' + (axis.n + 1) + ' · ' + axis.info.name}>
           <Fields axis={axis} ed={ed} scope={scope}/>
-          {hasInput && <div className="setup-meter"><Meter n={axis.n} value={travel[axis.n]} paused={paused}/></div>}
+          {hasInput && <div className="setup-meter"><Meter n={axis.n} report={sources?.[axis.n]} value={travel[axis.n]} paused={!!(paused & (1 << axis.n))}/></div>}
         </div>)}</div>
       <p className="dim">Deadzones range from 0% to 25%. Centre applies around neutral. Ends affects both extremes.
         Non-centred axes have separate low and high values. Choose an axis name for advanced settings.</p>

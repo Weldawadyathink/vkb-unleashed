@@ -10,6 +10,7 @@ import { axisInfo, type LiveState } from '../core/input';
 import { outputName } from '../core/outputs';
 import { curveNumberAt, inputType, logicalAxisBase, physicalAxisBase, physicalAxisUnused, setBits } from '../core/schema';
 import type { Transport } from '../core/protocol';
+import { useTravel } from './useTravel';
 import { DeadzoneTuner } from './DeadzoneTuner';
 import { CurveEditor, CurveTools } from './CurveEditor';
 import { Sections, SettingGroup, SettingRow, Settings } from './Settings';
@@ -27,6 +28,9 @@ export function Axes({ ed, live, transport }: { ed: Editor; live: LiveState | nu
   const [tuning, setTuning] = useState(false);
   const [tab, show] = useState(0), [output, select] = useState(ed.index ?? 0);
   const b = ed.block;
+  const { travel: additional, paused, sources } = useTravel(tab === 0 ? transport : undefined, ed.original, true);
+  const level = (i: number) => i < 8 ? travel(ed.original, i, live) :
+    paused & (1 << i) ? null : additional[i]?.value ?? null;
   const available = slots.slice(0, axisCount(b));
   const sensorOf = (i: number) => axisInfo(b, i).sensor < available.length ? axisInfo(b, i).sensor : i;
   const [sensor, read] = useState(sensorOf(output));
@@ -52,7 +56,8 @@ export function Axes({ ed, live, transport }: { ed: Editor; live: LiveState | nu
       <GripPanel ed={ed} live={live} input="brake"/>
     </div>
   </>;
-  const value = travel(ed.original, output, live);
+  const value = level(output);
+  const extra = output > 7 ? additional[output] : undefined;
   const name = isSource ? 'Sensor ' + (sensor + 1) + ' · ' + inputType(b, sensor) : 'Axis ' + (output + 1) + ' · ' + axis.name;
   const sourceUsers = available.filter(i => axisInfo(b, i).sensor === sensor && axisInfo(b, i).enabled);
   return <>
@@ -63,7 +68,7 @@ export function Axes({ ed, live, transport }: { ed: Editor; live: LiveState | nu
     <div className="axis-slots module-list">
       {available.slice(0, tab === 3 ? 8 : available.length).map(i => {
         const a = axisInfo(b, i);
-        const pct = isSource ? null : travel(ed.original, i, live);
+        const pct = isSource ? null : level(i);
         const slot = curveSlot(b, i);
         const title = isSource ? inputType(b, i) : a.name;
         const desc = isSource ? curveOn(b, i) && slot !== null ? 'Curve ' + (slot + 1) :
@@ -82,8 +87,9 @@ export function Axes({ ed, live, transport }: { ed: Editor; live: LiveState | nu
       <div><h2>{name}</h2>
         {isSource ? <small>{sourceUsers.length ? 'Used by enabled outputs ' + sourceUsers.map(i => i + 1).join(', ') :
           'No enabled outputs use this sensor'}</small> :
+          extra ? <small>Report {extra.report} · {extra.raw} · {extra.value.toFixed(1)}%{value === null && ' · Paused'}</small> :
           value !== null ? <small>Controller output · {live!.axes[output]} · {value.toFixed(1)}%</small> :
-          output > 7 && <small>Outside the first eight live channels</small>}
+          output > 7 && <small>{sources?.[output] ? 'Waiting for report ' + sources[output] : 'No matching live channel'}</small>}
       </div>
       <div className="row">
         {tab === 0 && <button className="btn" onClick={() => setTuning(true)}>Tune deadzones</button>}

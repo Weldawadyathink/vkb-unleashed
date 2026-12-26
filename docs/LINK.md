@@ -22,6 +22,8 @@ Use **T-Link** with a target whose installed firmware supports T-Link and whose 
 
 The setup follows the [NJoy32 2.19 guide](https://cdn.shopify.com/s/files/1/0808/7827/2731/files/Njoy32_2_19_En.pdf?v=1769327192#page=37), sections 3.5.4 and 4.3.19. Tests include the public [BlackBox profiles](http://ftp.vkb-sim.pro/Profiles/BlackBox/) with brake buttons on lines 7 and 121. Reapplying their detected setups preserves every byte. This does not establish T-Link USB support for historical firmware. Verify on hardware before relying on the result.
 
+For [outputs 9–16](AXES.md#outputs-916) on a second joystick, the live meters under **Differential brakes** use the brake pair stored on the controller. A draft swap takes effect after a write and restart. During a link, each additional matched output shows its report number. Stop the link if the values do not follow the expected controls.
+
 ### Use a brake lever
 
 For a grip or throttle with a separate brake axis, choose **T-Link → Set up brakes → Use an existing brake axis**. You can edit this profile without starting a T-Link session. The tool does not add a button assignment or change the lever's calibration, trim or deadzones.

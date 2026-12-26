@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react';
 import { ArrowLeftRight, SlidersHorizontal } from 'lucide-react';
+import { ExtraBars } from './ExtraBars';
+import type { Session } from '../session';
 import type { Editor } from '../App';
 import { axisCount } from '../core/block';
 import { axisInfo } from '../core/input';
@@ -15,10 +17,11 @@ const modeDetails = [
   'Yaw alone can apply one brake. Pressing the button applies both.',
 ];
 
-export function PedalControls({ ed, config, route }: { ed: Editor; config: LinkConfig; route: (line: number) => void }) {
+export function PedalControls({ ed, config, route, session }: { session: Session; ed: Editor; config: LinkConfig; route: (line: number) => void }) {
   const [open, show] = useState(false);
   const brake = linkLine(config.register, config.routes[0].target);
   const precision = linkLine(config.register, config.routes[1].target);
+  const storedBrakes = useMemo(() => brakePairs(session.original).flatMap(p => [p.minus, p.plus]).filter(n => n >= 8), [session.original]);
   const pairs = useMemo(() => brakePairs(ed.block).map(p => ({ ...p, lines: brakeLines(ed.block, p.drive) })), [ed.block]);
   return <section className="panel">
     <div className="spread">
@@ -35,6 +38,7 @@ export function PedalControls({ ed, config, route }: { ed: Editor; config: LinkC
         : <button className="link" key={line} onClick={() => route(line)}>Route brake to line {line}</button>)
         : <small>{inputType(ed.block, p.drive)} input · no Auto + button</small>}
     </div>)}
+    {storedBrakes.length > 0 && <ExtraBars session={session} channels={storedBrakes}/>}
     {pairs.some(p => p.lines.length) && !pairs.some(p => p.lines.includes(brake)) &&
       <p className="dim">The selected brake target on line {brake} does not control the detected pair in the draft.</p>}
     {open && <Setup ed={ed} brake={brake} precision={precision} close={() => show(false)}/>}

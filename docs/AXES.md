@@ -13,12 +13,24 @@ Open **Quick setup** in a Classic, XT or XT2 workspace, or [try it with a simula
 3. Use **Tune deadzones** to [adjust several outputs together](#quick-deadzones). Choose the axis name for sensor selection, response curves and advanced settings. Use **Undo** to reverse a change.
 4. Save a copy and review the changes before writing. Check the centre, full travel and direction again after restarting. **Guided calibration** is separate and needs a clean draft.
 
-The movement list shows every output spanning at least 5% of its configured range since the last reset. Coupled axes can appear together. The threshold is a display filter. It never changes any setting. The meter samples all complete joystick reports and refreshes up to 25 times per second. The first eight channels use the last read configuration for scaling. Disabled or out-of-range channels have no percentage. A file has no live readings.
+The movement list shows every output spanning at least 5% of its configured range since the last reset. Coupled axes can appear together. The threshold is a display filter. It never changes any setting. The meter samples all complete joystick reports and refreshes up to 25 times per second. Scaling follows the last configuration read from the controller. Disabled or out-of-range channels have no percentage. A file has no live readings.
+
+### Outputs 9–16
+
+Some profiles put extra axes on a second joystick. For example, a Gunfighter with a brake lever can split a single input into two toe brakes on outputs 9 and 10.
+
+1. Connect the controller and open **Quick setup**. Move one brake at a time. The report number identifies a separate joystick. Clear the ranges before repeating the test.
+2. Check the output in **Axes → Outputs**. The raw count and percentage use the configuration on the controller. Edits to the draft do not change the scale.
+3. **Paused** means this output has gone more than 1.5 seconds without a valid sample. Moving the other joystick does not reset that timer. Some controllers only send changes.
+
+**No matching live channel** means the app could not map an output to a specific USB field. The stored profile needs a virtual controller and a visible, enabled output with a unique name and matching range on an additional joystick. The app checks the actual USB report layout, including the bit position and padding. A repeated name, relative movement, an unknown report or a range mismatch can prevent a match. Use the [controller tester](TESTER.md#multiple-joystick-reports) to inspect each joystick directly.
+
+These mappings have been tested with example profiles and simulated USB reports. Compare the readings with the physical controls before using them to tune a device.
 
 ## Quick deadzones
 
 1. Open **Axes → Outputs → Tune deadzones**. Choose the enabled outputs to change. A shared centre belongs to the primary axis in a circular pair.
-2. With your hand off the stick, use **Measure rest**. This inspects every complete joystick report for three seconds. The range is a percentage of the configured full output range for each of the first eight channels. A stable output can mean that an existing deadzone, filter or curve is already masking noise. The app does not infer a raw sensor deadzone from that measurement.
+2. With your hand off the stick, use **Measure rest**. This inspects every complete joystick report for three seconds. Each range is a percentage of the configured full output. Each channel needs at least two readings during the test, including channels on a second joystick. A stable output can mean that an existing deadzone, filter or curve is already masking noise. The app does not infer a raw sensor deadzone from that measurement.
 3. Choose **Adjust by** to add or subtract percentage points from each value, or **Set to** for the same absolute value. Changes use tenths of a percent and stop at 0% or 25%. An unchecked field keeps the stored setting.
 4. **Centre** changes the deadzone around the neutral position on axes with a centre. **Ends** changes both extremes. On an axis without a centre, the lower and upper limits are separate values and an adjustment changes both. To edit them independently use the two individual output fields.
 5. Check the before and after values. **Apply to draft** creates one undo step. Use **Review** before writing.
@@ -33,7 +45,7 @@ Check the starting positions for your model before continuing. See VKB's [Gladia
 
 For a full calibration on a recognized STECS, align each throttle lever with the **50** mark before starting. Centre the STEM up/down lever if present. Follow the physical scale down to **0** and up to **100**, then work through the grip and remaining controls. The Space grip uses a two-axis gimbal. Use **Next step** to follow the guide. The marker illustrates the target position. A reversed or remapped joystick output may show a different value. Partial selection keeps the sensor group instructions. Try the [STECS Standard](https://weldawadyathink.github.io/vkb-unleashed/?demo=stecs&tab=calibrate) or [STECS Space](https://weldawadyathink.github.io/vkb-unleashed/?demo=space&tab=calibrate) simulation first.
 
-The live bars show the first eight joystick outputs, which may be suspended during calibration. Finish only after moving all selected physical controls. Wait for the controller to restart and check the comparison. Cancellation instead asks the firmware to discard the calibration and checks that the original settings remain intact. If the target disconnects while the movement guide is open, the app ends the guide and blocks further commands on that session. If interrupted, power cycle the device and reopen the workspace. Compare against your backup.
+The live bars show the primary joystick outputs and any matched [additional outputs](#outputs-916). Some controllers suspend joystick reporting during calibration. Finish only after moving all selected physical controls. Wait for the controller to restart and check the comparison. Cancellation instead asks the firmware to discard the calibration and checks that the original settings remain intact. If the target disconnects while the movement guide is open, the app ends the guide and blocks further commands on that session. If interrupted, power cycle the device and reopen the workspace. Compare against your backup.
 
 The [calibration commands](COMMANDS.md) are experimental. Simulated tests cover eight sensors on older controllers and sixteen on XT2 firmware 2.21.4 and above. A successful readback does not prove that the physical calibration is correct. Verify the centre and limits in **Input monitor**.
 
