@@ -136,12 +136,12 @@ Real-block values are decoded in the subsection after the table.
 | `0x010` | 3 | serial-LED chain: reset pulse | Spin 0/1, "Reset pulse 1=50/0=300 uS" (external sheet). | medium | `ctl 0x38` (case at `0x0055C04E`) |
 | `0x010` | 4 | serial-LED chain: timing | Spin 0/1, "Timing". | medium | `ctl 0x39` (case at `0x0055C7D9`) |
 | `0x010` | 5 | serial-LED chain: sequence | Spin 0/1, "Sequence: GBR/RGB". | medium | `ctl 0x3A` (case at `0x0055CF6A`) |
-| `0x010` | 6 | unknown | – | — | – |
+| `0x010` | 6 | High bit of SPI2 LED count − 1 | Used only in modes 2 (S-LED) and 7 (XmaS LEDs). Preserve this bit when setting a register count in other modes. | high | `ctl 0x12`, read at `0x0051BC37`, write at `0x0054C1BD` |
 | `0x010` | 7 | **Ext keys** | `cb_Ext_Keys`. `btnReadParamClick` also sets the global at `0x00F081DE` to `0x74` or `0x67` depending on this bit when the global at `0x00F081C7` is set. | high | `ctl 0xA` (case at `0x00548B61`); `btnReadParamClick` |
 | `0x011` | 0–2 | **SPI1 port mode** | Combo, hint "SPI1 port mode"; modes OFF / S-But / S-Led / LCD…. Value 1 enables "Invert data" (bit 6 of `0x013`); value 2 is LCD according to `ShowSheetExternal`. | medium | `ctl 0xF` (case at `0x0054A2C1`); `ctl 0x3B`; `ShowSheetExternal` `0x0071704C` |
 | `0x011` | 3–7 | **Number of connected registers** (SPI1) | Spin 0–16, stored `v & 0x1F`. | high | `ctl 0x10` (case at `0x0054AA74`) |
 | `0x012` | 0–2 | **SPI2 port mode** | Combo, hint "SPI2 port mode"; items include AD5415 and XmaSLeds. | medium | `ctl 0x11` (case at `0x0054B245`) |
-| `0x012` | 3–7 | SPI2 register / LED count − 1 | Spin 1–64, stored `(v − 1) & 0x1F`. The spin range exceeds what five bits hold; how values above 32 are handled was not determined. | medium | `ctl 0x12` (case at `0x0054B9F8`) |
+| `0x012` | 3–7 | SPI2 register / LED count − 1 | Lower five bits of `(v − 1)`. For modes 2 and 7, add 32 when `0x010` bit 6 is set. All other modes decode to 1–32. V20 has a [separate encoding](V20.md). | high | `ctl 0x12` (read at `0x0051BC04`, write at `0x0054B9F8`) |
 | `0x013` | 0 | unknown | `v & 1`; the control was not found. | low | `ctl 0x13` (case at `0x0054C1C5`) |
 | `0x013` | 1 | **Enable Fix Axes** | Checkbox. | high | `ctl 0x14` (case at `0x0054C978`) |
 | `0x013` | 2–4 | **D.Rate** | Combo "Rate value for 'double rate' function"; items 1:2, 1:3, 1:4, 2:3, 3:4. | high | `ctl 0x15` (case at `0x0054D13F`) |
@@ -182,7 +182,7 @@ Real-block values are decoded in the subsection after the table.
 | `0x034`–`0x03B` | 2 × 4 B | POV 0 and POV 1 | §2.2 | | |
 
 Left unresolved in this range: the meaning of `0x003`, `0x00A`, `0x00B` bit 7,
-`0x010` bit 6, and `0x025`–`0x029`.
+and `0x025`–`0x029`.
 
 ### Real block, header decode
 
@@ -692,7 +692,7 @@ that is a plausibility check, not a test of behaviour.
 ## 7. Not determined
 
 - The meaning of `block[0x000]` and `block[0x001]`; the exact meaning of
-  `0x003`, `0x00A` (`ctl 0x4`), `0x00B` bit 7, `0x010` bit 6, the writers of
+  `0x003`, `0x00A` (`ctl 0x4`), `0x00B` bit 7, the writers of
   `0x013` bits 0 and 5, `0x025`–`0x029`, the label of `0x00E` bits 0–3 and the
   control for `0x00E` bits 6–7.
 - The per-port bit layout of the three USART bytes at `0x022`–`0x024` (only
@@ -708,8 +708,7 @@ that is a plausibility check, not a test of behaviour.
 Also unresolved in the sections above: how many LED events this device holds
 (12, 32 or 52); the captions and meaning of the two virtual-button records at
 `0x31C` and `0x328`; the meaning of the external-device slot bytes per device
-type; the controls behind `0x5EE` and `0x5EF`; the gauge fields' names; and how
-the 1–64 SPI2 spin fits a five-bit field.
+type, the controls behind `0x5EE` and `0x5EF`, and the gauge field names.
 
 ### SEM and STEM axis bindings
 

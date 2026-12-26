@@ -3,8 +3,9 @@ import { demoBlock } from './mock';
 import { field, checkValues } from './testFields';
 import { fixSettings, idSettings, keyboardMode, keySettings, mouseSettings, pointFields, povBase, povOutput, povSettings,
   pulseSettings, SCREEN_POINTS, screenSettings, trimSettings, usbSettings } from './device';
-import { matrixSettings, moduleBase, moduleSettings, moduleSlot, moduleSummary, moduleWarnings, portWarnings,
-  serialSettings, spiSettings, swapModules } from './modules';
+import { matrixSettings, spiSettings } from './ports';
+import { moduleBase, moduleSettings, moduleSlot, moduleSummary, moduleWarnings, portWarnings,
+  serialSettings, swapModules } from './modules';
 import { importSettings } from './draft';
 import { transferRefusal } from './block';
 import { freeLine } from './chart';
@@ -14,7 +15,7 @@ import { changedAssignments, reviewIssues } from './review';
 describe('controller and interface settings', () => {
   it('round trips each selectable value for USB, keys, ports, timing and trim', () => {
     const b = demoBlock();
-    for (const fields of [usbSettings(b), idSettings, keySettings, pulseSettings, trimSettings, fixSettings, spiSettings,
+    for (const fields of [usbSettings(b), idSettings, keySettings, pulseSettings, trimSettings, fixSettings, spiSettings(b),
       matrixSettings, serialSettings(1), mouseSettings, screenSettings]) checkValues(b, fields);
   });
   it('changes keyboard type without affecting poll rate or other USB interfaces', () => {
@@ -114,7 +115,7 @@ describe('module bindings and conflict review', () => {
     expect(b).toEqual(demoBlock());
     b.copyWithin(moduleBase(1), moduleBase(0), moduleBase(1));
     expect(moduleWarnings(b)).toHaveLength(3);
-    field(spiSettings, 'SPI1 mode').write(b, 2);
+    field(spiSettings(b), 'SPI1 mode').write(b, 2);
     serialSettings(2)[0].write(b, 1);
     expect(portWarnings(b)[0]).toMatch(/USART3/);
   });

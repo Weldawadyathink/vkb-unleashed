@@ -1,7 +1,8 @@
 import { checkAddress, SHIFT_MASK } from './busFrames';
 import { globalShift, globalSub, virtualBus } from './device';
 import { u16 } from './input';
-import { moduleBase, moduleSettings, moduleSlot, moduleSummary, systemAddress } from './modules';
+import { moduleBase, moduleSettings, moduleSlot, moduleSummary } from './modules';
+import { systemAddress } from './ports';
 import { isProfileSize } from './block';
 
 export const sourceAddress = (b: Uint8Array) => u16(b, 0x32c);

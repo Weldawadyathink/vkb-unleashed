@@ -1,16 +1,12 @@
+import { register } from './ports';
 import { EXT_TYPES, extDevice, getBits, setBits } from './schema';
-import { boundedIndex, choice, computed, flag, setting, type Setting } from './settings';
+import { boundedIndex, choice, computed, flag, setting } from './settings';
 import { extRegisters } from './wiring';
 
 export const moduleBase = (index: number) => 0x330 + boundedIndex(index, 8) * 16;
 export const SLOT_ROLES = ['None', 'Virtual', 'Normal', 'Trimmer', 'V_MaRS X', 'V_MaRS Y', 'V_MaRS'];
 const ports = ['USART1', 'USART2', 'USART3', 'Virtual'];
 const pollTimes = Array.from({ length: 8 }, (_, i) => (1 << i) + ' ms');
-
-function register(label: string, at: number) {
-  return computed(label, b => (b[at] & 15) || 16, (b, n) => setBits(b, at, 0, 4, n & 15),
-    { min: 1, max: 16, key: 'reg-' + at });
-}
 
 export function moduleAxisCount(index: number) {
   const at = moduleBase(index);
@@ -61,24 +57,6 @@ export function serialSettings(i: number) {
     choice('Speed', at, 5, 3, ['125 kBps', '250 kBps', '500 kBps', '1 MBps', '19,200 Bps', '115.2 kBps']),
   ];
 }
-
-export const spiSettings = [
-  choice('SPI1 mode', 0x11, 0, 3, ['Off', 'S-But', 'LCD']),
-  setting('SPI1 registers', 0x11, 3, 5, { max: 16 }),
-  flag('Invert SPI1 data', 0x13, 6),
-  choice('SPI2 mode', 0x12, 0, 3, { 0: 'Off', 1: 'S-But', 2: 'S-LED', 5: 'AD5415', 7: 'XmaS LEDs' }),
-  setting('SPI2 registers / LEDs', 0x12, 3, 5, { offset: 1 }),
-  flag('Invert SPI2 data', 0x13, 7),
-];
-
-export const matrixSettings = [
-  setting('Matrix rows', 0x17, 2, 3, { max: 5 }), setting('Matrix columns', 0x17, 5, 3, { offset: 1 }),
-  register('Basic virtual register', 0x18),
-];
-export const systemAddress: Setting[] = [
-  setting('Controller address high', 0x32d, 0, 8),
-  setting('Controller address low', 0x32c, 0, 8),
-];
 
 export function moduleSummary(b: Uint8Array, i: number) {
   const d = extDevice(b, i), at = moduleBase(i);

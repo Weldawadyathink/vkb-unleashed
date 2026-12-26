@@ -3,8 +3,9 @@ import { ArrowLeft, ArrowRight, RotateCcw } from 'lucide-react';
 import type { Editor } from '../App';
 import { hex } from '../core/bytes';
 import { restoreRange } from '../core/device';
-import { matrixSettings, moduleBase, moduleSettings, moduleSlot, moduleSummary, moduleWarnings, portWarnings,
-  registerMask, serialSettings, spiSettings, swapModules, systemAddress } from '../core/modules';
+import { matrixSettings, spiSettings, systemAddress } from '../core/ports';
+import { moduleBase, moduleSettings, moduleSlot, moduleSummary, moduleWarnings, portWarnings,
+  registerMask, serialSettings, swapModules } from '../core/modules';
 import { flag } from '../core/settings';
 import { Issues, range } from './shared';
 import { SettingGroup, SettingRow, Settings } from './Settings';
@@ -83,7 +84,7 @@ export function Ports({ ed }: { ed: Editor }) {
           </div>;
         })}
       </section>
-      <SettingGroup ed={ed} title="Serial peripherals" fields={spiSettings}/>
+      <SettingGroup ed={ed} title="Serial peripherals" fields={spiSettings(b)}/>
       <section className="panel">
         <h3>Button matrix</h3>
         <Settings ed={ed} fields={matrixSettings}/>

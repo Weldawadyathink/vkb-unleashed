@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { Editor } from '../App';
 import { keyboardMode, ngFixSettings, ngKeySettings, ngMouseSettings, ngPulseSettings, ngTrimSettings, usbSettings } from '../core/device';
 import { outputAt } from '../core/outputs';
+import { chainSettings, matrixSettings, ngSystemAddress, spiSettings } from '../core/ports';
 import { ngOutput } from '../core/v20';
 import { Hats } from './Hats';
 import { Sections, SettingGroup, Settings } from './Settings';
@@ -16,7 +17,7 @@ export function V20Device({ ed, buttons }: { ed: Editable; buttons: () => void }
   const [width, height, x, y] = ngMouseSettings.slice(2).map(f => f.read(b));
   return <>
     <div className="ng-mode">
-      <Sections names={['USB & keys', 'Timing & trim', 'POV hats', 'Mouse']} selected={section} select={select} label="Device settings"/>
+      <Sections names={['USB & keys', 'Timing & trim', 'POV hats', 'Mouse', 'Ports']} selected={section} select={select} label="Device settings"/>
     </div>
     {section === 0 && <div className="settings-grid">
       <SettingGroup title="Controller interface" ed={ed} fields={usbSettings(b)}
@@ -47,5 +48,18 @@ export function V20Device({ ed, buttons }: { ed: Editable; buttons: () => void }
         {width > 0 && height > 0 && (x >= width || y >= height) && <Notice kind="warn">The point is outside the screen.</Notice>}
       </section>
     </div>}
+    {section === 4 && <>
+      <p className="intro">These shared settings affect every profile on the controller. Check the port wiring and save a copy before editing.</p>
+      <div className="settings-grid">
+        <SettingGroup ed={ed} title="Serial peripherals" fields={spiSettings(b)}/>
+        <SettingGroup ed={ed} title="LED chain" fields={chainSettings(true)}/>
+        <section className="panel">
+          <h3>Button matrix</h3>
+          <Settings ed={ed} fields={matrixSettings}/>
+          <h3>Controller address</h3>
+          <Settings ed={ed} fields={ngSystemAddress}/>
+        </section>
+      </div>
+    </>}
   </>;
 }

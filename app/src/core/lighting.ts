@@ -1,6 +1,7 @@
 import { CLASSIC_SIZE, firmwareWord } from './block';
 import { crc16 } from './bytes';
 import { relinkEvents } from './logic';
+import { chainSettings } from './ports';
 import { FRAME } from './protocol';
 import { getBits, LED_COLOR_MODES, LED_EVENT_MAX, LED_EVENT_SIZE, LED_EVENT_TYPES, LED_EVENTS_AT, LED_MODES,
   ledEvent, setBits, type LedEvent } from './schema';
@@ -37,9 +38,7 @@ export function maskColor(rgb: RGB, mask: number): RGB {
 
 export const lightingSettings = [
   computed('Brightness', b => 16 - getBits(b, 0x5e0, 3, 4), (b, n) => setBits(b, 0x5e0, 3, 4, 16 - n), { min: 1, max: 16 }),
-  choice('Reset pulse', 0x10, 3, 1, ['300 µs', '50 µs']),
-  setting('Chain timing', 0x10, 4, 1),
-  choice('Channel sequence', 0x10, 5, 1, ['GBR', 'RGB']),
+  ...chainSettings(false),
 ];
 
 // Get_LEDEVENT_options selects operand ranges. Profile numbers alone are stored

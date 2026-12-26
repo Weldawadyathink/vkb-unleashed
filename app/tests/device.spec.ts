@@ -47,6 +47,13 @@ for (const width of [1360, 390]) test('USB settings, mouse points, hats and modu
   await click('Ports');
   await click('Register 15');
   await field('SPI2 mode').selectOption('2');
+  const chain = field('SPI2 registers / LEDs');
+  await chain.fill('64');
+  await field('SPI2 mode').selectOption('1');
+  await expect(chain).toHaveValue('32');
+  await field('SPI2 mode').selectOption('7');
+  await expect(chain).toHaveValue('64');
+  await field('SPI2 mode').selectOption('2');
   await field('USART1 mode').selectOption('1');
   await expect(page.getByText(/SPI2 output and USART1/)).toBeVisible();
   await click('Timing & trim');

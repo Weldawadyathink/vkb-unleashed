@@ -8,7 +8,8 @@ import { fieldDifferences, type FieldDifference } from './fieldDifferences';
 import { gripControls } from './grip';
 import { channelMask, eventAt, eventSettings, gaugeAt, gaugeSettings, ledCount, lightingSettings, rgbValue } from './lighting';
 import { LOGIC_COUNT, logicBase, logicExtension, logicFields, logicType, OPERATIONS } from './logic';
-import { matrixSettings, moduleBase, moduleSettings, moduleSlot, serialSettings, spiSettings, systemAddress } from './modules';
+import { moduleBase, moduleSettings, moduleSlot, serialSettings } from './modules';
+import { matrixSettings, spiSettings, systemAddress } from './ports';
 import { curveBase, curveNumberAt, LED_EVENT_SIZE, logicalAxisBase, physicalAxisBase } from './schema';
 import { choice, flag, setting, type Setting } from './settings';
 
@@ -37,7 +38,7 @@ export function profileDifferences(before: Uint8Array, after: Uint8Array, family
     fields('Timing and trim', [...pulseSettings, ...trimSettings, ...fixedAxes(before)]);
     fields('Mouse', [...mouseSettings, ...screenSettings]);
     fields('Button matrix', matrixSettings);
-    fields('Serial peripherals', spiSettings);
+    fields('Serial peripherals', spiSettings(before), spiSettings(after));
     for (let n = 0; n < 3; n++) fields('USART ' + (n + 1), serialSettings(n));
     if (!classic) fields('Lighting', lightingSettings);
   }
