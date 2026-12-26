@@ -1,11 +1,11 @@
 import { axisCount } from './block';
-import { calibrationAxes } from './commands';
+import { allSensors, calibrationAxes } from './commands';
 import { axisInfo } from './input';
 import { moduleSlot, moduleSummary } from './modules';
 import { physicalAxisUnused } from './schema';
 import { stecsLayout } from './stecs';
 
-type Step = { name: string; before: string; during: string; mask: number };
+type Step = { name: string; before: string; during: string; mask: number; throttle?: boolean };
 
 const hints: Record<number, Omit<Step, 'name' | 'mask'>> = {
   2: { before: 'Rest both feet off the pedals.', during: 'Press the left pedal fully, then the right. Let both return to centre.' },
@@ -47,13 +47,13 @@ export function calibrationPlan(b: Uint8Array, pid?: number) {
       mask |= 1 << i;
     }
     if (mask) {
-      groups.push({ name: m.name + ' · module ' + (index + 1), mask, ...(hintsFor(m.type) ?? general) });
+      groups.push({ name: m.name + ' · module ' + (index + 1), mask, throttle: m.type >= 19 && m.type <= 22, ...(hintsFor(m.type) ?? general) });
       assigned |= mask;
     }
   }
   const base = rows.reduce((mask, r) => mask | ((!r.empty || r.outputs.length) ? 1 << r.i : 0), 0) & ~assigned;
   if (base) groups.unshift({ name: 'Base and other controls', mask: base, ...general });
-  return { rows, groups, stecs: !!stecsLayout(pid) };
+  return { rows, groups, stecs: stecsLayout(pid), full: allSensors(b) };
 }
 
 /** V20 uses different axis bindings. Reuse hardware-specific movement
@@ -71,4 +71,27 @@ export function ngCalibrationSteps(data: Uint8Array) {
 
 export function selectedSteps(plan: ReturnType<typeof calibrationPlan>, mask: number) {
   return plan.groups.filter(g => g.mask & mask).map(g => ({ ...g, mask: g.mask & mask }));
+}
+
+type Movement = { name: string; during: string; mask?: number; marker?: 0 | 100 };
+
+/** Marker changes are a checklist only. Module bindings and the USB selection
+ * remain untouched, including on throttles with custom sensor assignments. */
+export function calibrationGuide(plan: ReturnType<typeof calibrationPlan>, mask: number) {
+  const selected = selectedSteps(plan, mask);
+  const stecs = mask === plan.full ? plan.stecs : undefined;
+  const prepare = stecs ? selected.filter(g => !g.throttle) : selected;
+  const movements: Movement[] = stecs ? [
+    { name: 'Throttle minimum', marker: 0,
+      during: 'Move each throttle lever slowly to the 0 mark. Use the markings on the base. An inverted output can run the other way.' },
+    { name: 'Throttle maximum', marker: 100,
+      during: 'Move each lever to the 100 mark. Check that each fitted lever reached both ends of its travel.' },
+    { name: stecs.handle === 'standard' ? 'Throttle grip' : 'Space grip',
+      during: (stecs.handle === 'standard'
+        ? 'Turn each analogue wheel between its limits. Sweep both axes of any mini-stick in axis mode.'
+        : 'Move the grip through both limits of its X and Y axes. Sweep each fitted analogue control through its full travel.') +
+        ' Repeat two or three times. Release spring-loaded controls to centre.' },
+    ...prepare,
+  ] : selected;
+  return { stecs, prepare, movements };
 }

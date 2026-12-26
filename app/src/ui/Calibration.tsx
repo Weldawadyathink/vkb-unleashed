@@ -5,7 +5,7 @@ import type { Session } from '../session';
 import { WebHidTransport } from '../core/webhid';
 import { allSensors } from '../core/commands';
 import { nxtModuleScan, storedMatches, type FoundModule } from '../core/moduleScan';
-import { calibrationPlan, selectedSteps } from '../core/calibration';
+import { calibrationGuide, calibrationPlan } from '../core/calibration';
 import { inputType, physicalAxisBase } from '../core/schema';
 import { DemoPad } from './DemoPad';
 import { AxisBars } from './Live';
@@ -39,6 +39,14 @@ function ScanResult({ found, stored }: { found: FoundModule[]; stored: Uint8Arra
   </>;
 }
 
+function ThrottleMark({ target }: { target: 0 | 50 | 100 }) {
+  return <div className="throttle-mark" role="img" aria-label={'Throttle target ' + target + ' percent'}>
+    <div className="throttle-track">
+      {([0, 50, 100] as const).map(n => <span key={n} style={{ left: n + '%' }} className={n === target ? 'on' : ''}>{n}</span>)}
+    </div>
+  </div>;
+}
+
 const sensorList = (mask: number) => range(16).filter(i => mask & 1 << i).map(i => i + 1).join(', ');
 type Job = Maintenance | 'calibrate';
 export function Calibration({ session, actions, changed, stopWatching, saveMacros }: {
@@ -53,6 +61,7 @@ export function Calibration({ session, actions, changed, stopWatching, saveMacro
   const [result, setResult] = useState<{ before: Uint8Array; stored: Uint8Array; message: string; found?: FoundModule[] }>();
   const block = session.original;
   const plan = useMemo(() => calibrationPlan(block, session.productId), [block, session.productId]);
+  const guide = useMemo(() => calibrationGuide(plan, mask), [plan, mask]);
   const occupied = knownSlots(session);
   const chooseReset = (bits?: number) => { setTyped(''); check(false); target(bits); };
   const open = (task: Job) => { chooseReset(); ask(task); };
@@ -134,7 +143,12 @@ export function Calibration({ session, actions, changed, stopWatching, saveMacro
       })}
     </section>
     {job && <Modal title={titles[job]} onClose={() => ask(undefined)}>
-      <p>{descriptions[job]}</p>
+      {job === 'calibrate' && guide.stecs ? <section className="calibration-guide">
+        <strong>STECS · Starting position</strong>
+        <ThrottleMark target={50}/>
+        <p>Line up each throttle lever with the 50 mark on the base. Centre the STEM up/down lever if fitted. Release spring-loaded controls.</p>
+        <small>Follow the marks on your hardware even if the joystick output is reversed.</small>
+      </section> : <p>{descriptions[job]}</p>}
       {job === 'defaults' && <>
         <Inventory session={session} actions={actions} onChange={() => chooseReset()}/>
         {occupied !== undefined && <div className="seg">
@@ -152,8 +166,8 @@ export function Calibration({ session, actions, changed, stopWatching, saveMacro
       </>}
       {job === 'calibrate' && <>
         <p>Selected sensors <b>{sensorList(mask)}</b></p>
-        {plan.stecs && <Notice>Follow the start marks for your STECS model. Centre the levers that have a centre marker before starting.</Notice>}
-        {selectedSteps(plan, mask).map(step => <div className="stack" key={step.name}>
+        {plan.stecs && !guide.stecs && <Notice>Follow the start marks for your STECS model. Centre the levers that have a centre marker before starting.</Notice>}
+        {guide.prepare.map(step => <div className="stack" key={step.name}>
           <b>{step.name}</b><span>{step.before}</span>
         </div>)}
       </>}
@@ -180,24 +194,26 @@ function Calibrating({ session, mask, answer }: { session: Session; mask: number
     return () => navigator.hid.removeEventListener('disconnect', unplug);
   }, [session.transport, answer]);
   const live = useLive(session, 0, 'detailed');
-  const steps = useMemo(() => selectedSteps(calibrationPlan(session.original, session.productId), mask), [session.original, session.productId, mask]);
+  const { stecs, movements: steps } = useMemo(() => calibrationGuide(calibrationPlan(session.original, session.productId), mask), [session.original, session.productId, mask]);
   const [step, go] = useState(0);
   const current = steps[step];
   const [complete, setComplete] = useState(false);
   const [cancel, setCancel] = useState(false);
   return <>
-    <p>Slowly move each selected control from one end to the other, including twist, levers and mini-sticks. Release spring-loaded controls to centre before finishing.</p>
+    {stecs ? <p>Follow the marks on the throttle base in order. The controller keeps measuring as you advance the guide.</p> :
+      <p>Slowly move each selected control from one end to the other, including twist, levers and mini-sticks. Release spring-loaded controls to centre before finishing.</p>}
     <p>Selected sensors <b>{sensorList(mask)}</b></p>
-    {current && <section className="calibration-guide">
+    {current && <section className="calibration-guide" aria-live="polite">
       <div className="spread">
         <strong>{current.name}</strong>
-        <small>Sensors {sensorList(current.mask)}</small>
+        {current.mask ? <small>Sensors {sensorList(current.mask)}</small> : <small>STECS</small>}
       </div>
+      {current.marker !== undefined && <ThrottleMark target={current.marker}/>}
       <p>{current.during}</p>
       {steps.length > 1 && <div className="spread">
         <button className="btn compact" disabled={!step} onClick={() => go(step - 1)}>Previous</button>
         <small>Guide {step + 1} of {steps.length}</small>
-        <button className="btn compact" disabled={step === steps.length - 1} onClick={() => go(step + 1)}>Next group</button>
+        <button className="btn compact" disabled={step === steps.length - 1} onClick={() => go(step + 1)}>{stecs ? 'Next step' : 'Next group'}</button>
       </div>}
     </section>}
     <DemoPad session={session}/>

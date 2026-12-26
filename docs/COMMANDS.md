@@ -468,6 +468,8 @@ The later v0.94.52 utility checks for both XT2 and firmware at least `0x2214` in
 
 The guide in `TForm44N` combines device masks from the active bindings. The instructions in `0x004B8BEC`, `0x004B8DA8` and `0x004B8ED4` cover the MCG trigger, MCG mini-stick and SCG A1. [VKB Unleashed's guide](AXES.md) groups the stored bindings for display and keeps the user’s selection authoritative. The 16-bit command is based on static analysis and has only been exercised on simulated hardware.
 
+For STECS, the older guide at `0x00488DE4` and `0x00488E78` and the 0.94.52 guide at `0x004B9978`, `0x004BB050` and `0x004BA7C0` identify the physical marks in order. The app displays 50 before starting and 0 and 100 while measuring, then prompts for the remaining controls. Advancing the guide sends no additional USB command. The markers appear for full calibrations on recognized standard-format STECS devices. They do not change the partial selection mask.
+
 ## 9. Unit list
 
 The 80-byte long read for command 0x19 includes an eight-byte prefix in the payload, in addition to the HID transfer header. In 0.93.89 the destination at 0x0043AA30 is eight bytes before the 72-byte copy source at 0x0043AA59. In 0.94.52 those instructions are at 0x0043BB00 and 0x0043BB29. The last three-byte unit occupies payload offsets 77–79.

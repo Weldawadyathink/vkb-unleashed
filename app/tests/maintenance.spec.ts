@@ -74,6 +74,41 @@ for (const width of [1440, 390]) test('Gunfighter calibration groups follow modu
   await expect(modal).toHaveCount(0);
 });
 
+for (const [model, width, grip] of [['stecs', 390, 'Throttle grip'], ['space', 1440, 'Space grip']] as const) {
+  test(model + ' full calibration uses physical base markers and keeps partial guidance separate', async ({ page }) => {
+    await page.setViewportSize({ width, height: 880 });
+    await page.goto('/?demo=' + model + '&tab=calibrate');
+    const button = (name: string) => page.getByRole('button', { name, exact: true });
+    const dialog = page.getByRole('dialog');
+    const marker = (n: number) => dialog.getByRole('img', { name: 'Throttle target ' + n + ' percent' });
+    await button('Start calibration').click();
+    await expect(marker(50)).toBeVisible();
+    await expect(dialog).toContainText('STEM up/down');
+    await dialog.getByRole('button', { name: 'Start calibration' }).click();
+    await expect(marker(0)).toBeVisible();
+    const labelHeights = await marker(0).locator('span').evaluateAll(labels => labels.map(label => label.clientHeight));
+    expect(new Set(labelHeights).size).toBe(1);
+    await dialog.locator('.calibration-guide').screenshot({ path: 'test-results/throttle-guide-' + model + '.png' });
+    await button('Next step').click();
+    await expect(marker(100)).toBeVisible();
+    await button('Previous').click();
+    await expect(marker(0)).toBeVisible();
+    await button('Next step').click();
+    await button('Next step').click();
+    await expect(dialog).toContainText(grip);
+    expect(await dialog.evaluate(d => d.scrollWidth - d.clientWidth)).toBeLessThanOrEqual(1);
+    await button('Cancel calibration').click();
+    await button('Cancel and check').click();
+    await expect(dialog).toHaveCount(0);
+    await button('Clear selection').click();
+    await page.getByLabel('Axis 1', { exact: true }).check();
+    await button('Start calibration').click();
+    await expect(marker(50)).toHaveCount(0);
+    await expect(dialog).toContainText('Selected sensors 1');
+    await button('Cancel').click();
+  });
+}
+
 test('unplugging the calibration target releases the dialog without sending a final command', async ({ page }) => {
   await virtualUsb(page);
   await page.goto('/?tab=calibrate');

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { calibrate, maintenance } from '../maintenance';
 import { connectDemo, sameConfig } from '../session';
 import { CLASSIC_SIZE, XT_SIZE, withFixedCrc } from './block';
-import { calibrationPlan, selectedSteps } from './calibration';
+import { calibrationGuide, calibrationPlan, selectedSteps } from './calibration';
 import { allSensors, calibrationAxes, calibrationSelection, shortFrame } from './commands';
 import { demoBlock, MockStick } from './mock';
 import { DEMOS, demoKeys } from './demoCatalog';
@@ -84,6 +84,18 @@ describe('model-specific steps', () => {
     expect(groups.length).toBeGreaterThan(0);
     for (const step of groups) expect(step.mask & allSensors(block)).toBe(step.mask);
     expect(groups.some(g => g.name.includes('Generic device'))).toBe(false);
+  });
+  it.each(['stecs', 'space'] as const)('shows physical throttle markers only for a full %s calibration', key => {
+    const { stock } = demoProfile(key);
+    const plan = calibrationPlan(stock, DEMOS[key].pid);
+    const guide = calibrationGuide(plan, allSensors(stock));
+    expect(guide.movements.slice(0, 2).map(m => m.marker)).toEqual([0, 100]);
+    expect(guide.movements[2].name).toBe(key === 'stecs' ? 'Throttle grip' : 'Space grip');
+    expect(guide.prepare.every(g => !g.throttle)).toBe(true);
+    expect(guide.movements.slice(3)).toEqual(guide.prepare);
+    expect(calibrationGuide(plan, 1).movements).toEqual(selectedSteps(plan, 1));
+    expect(calibrationGuide(plan, 1).stecs).toBeUndefined();
+    expect(calibrationGuide(calibrationPlan(stock), allSensors(stock)).stecs).toBeUndefined();
   });
   it('combines the two twist inputs, filters unselected steps and skips out-of-bank bindings', () => {
     const plan = calibrationPlan(demoBlock());

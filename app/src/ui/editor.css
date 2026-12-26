@@ -304,6 +304,12 @@ select.full, input.full { width: 100%; min-width: 0; }
 dialog:has(.tune-rows) { scroll-padding-block: 72px; }
 
 .calibration-guide { display: grid; gap: 8px; background: #132b30; border: 1px solid #23514f; padding: 14px 16px; border-radius: 10px; }
+.throttle-mark { padding: 8px 20px 23px; width: min(100%, 380px); justify-self: center; }
+.throttle-track { position: relative; height: 12px; border-block: 1px solid #457171; background: repeating-linear-gradient(90deg,#457171 0 1px,transparent 1px 5%) bottom / 100% 48% no-repeat; }
+.throttle-track span { position: absolute; white-space: nowrap; top: 100%; transform: translateX(-50%); font: 12px/22px var(--mono); color: var(--fg-dim); }
+.throttle-track span::before { content: ''; position: absolute; bottom: 100%; left: 50%; width: 2px; height: 12px; background: #669090; transform: translateX(-50%); }
+.throttle-track span.on { color: var(--accent); font-weight: 700; }
+.throttle-track span.on::before { height: 17px; width: 10px; background: var(--accent); clip-path: polygon(0 0,100% 0,100% 60%,50% 100%,0 60%); }
 .calibration-guide strong { color: var(--accent); }
 .calibration-guide p { margin: 0; font-size: 13px; color: var(--fg-dim); }
 
