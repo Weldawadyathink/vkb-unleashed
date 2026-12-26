@@ -14,6 +14,7 @@ import { buttonRecord, ngButtonFields, ngFunction, ngFunctionNames, ngLabel, ngO
 import { requestStick, webHidAvailable, type WebHidTransport } from '../core/webhid';
 import { download, slug, usbLock } from '../session';
 import { readGeneration } from '../usbMetadata';
+import { V20Units } from './V20Units';
 import { HistoryButtons, useEditorKeys, type Step } from './EditorTools';
 import { Sections, Settings } from './Settings';
 import { hexId, messageOf, Modal, Notice, NumberField, range, Toggle } from './shared';
@@ -182,7 +183,7 @@ function PairEditor({ pair, close, back }: { pair: Pair; close: () => void; back
       </div>
       <Notice>Offline V20 draft. These settings depend on the NG firmware revision. Keep a copy of the original pair before editing. Raw files have no verified file checksum.</Notice>
       {error && <Notice kind="warn">{error}</Notice>}
-      <Sections names={['Axes', 'Curves', 'Buttons', 'Compare']} label="V20 tools" selected={section} select={show}/>
+      <Sections names={['Axes', 'Curves', 'Buttons', 'Units', 'Compare']} label="V20 tools" selected={section} select={show}/>
       {section === 0 && <div className="cols">
         <section className="panel">
           <h2>Logical output</h2>
@@ -203,7 +204,8 @@ function PairEditor({ pair, close, back }: { pair: Pair; close: () => void; back
         <Settings ed={ed} fields={range(10).map(i => setting((i + 1) * 10 + '% travel', ngCurve(curve - 1) + i, 0, 8))}/>
       </section>}
       {section === 2 && <Lines ed={ed}/>}
-      {section === 3 && <section className="panel">
+      {section === 3 && <V20Units ed={ed}/>}
+      {section === 4 && <section className="panel">
         <div className="spread"><h2>Compare with {compare?.name ?? 'the original'}</h2>
           <div className="row"><PairFile label="Compare file" load={p => { choose(p); warn(''); }} error={warn}/>
             {compare && <button className="btn" onClick={() => choose(undefined)}>Use original</button>}</div>

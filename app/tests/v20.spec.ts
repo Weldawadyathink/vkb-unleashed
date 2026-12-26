@@ -122,3 +122,50 @@ for (const width of [1440, 390]) test('V20 physical shifts, virtual records and 
   expected.set([0x1a, 4, 0x80], lastVirtual);
   expect(after).toEqual(expected);
 });
+
+for (const width of [1440, 390]) test('V20 unit table changes only reviewed controller bindings at ' + width, async ({ page }) => {
+  await page.setViewportSize({ width, height: 924 });
+  await page.goto('/');
+  const source = sample();
+  source.buffer.set([0x41, 0x26, 0, 0, 0, 0, 0x4a, 0x6d], 0x800);
+  source.buffer.set([3, 0xa6, 0xf, 0, 0x23, 0x56, 0x89, 0xab], 0x8b8);
+  source.buffer.set([9, 1, 0, 0, 0, 0, 0, 0], 0x838);
+  await page.getByLabel('Choose profile file').setInputFiles(source);
+  const tap = (name: string) => button(page, name).click();
+  await tap('Units');
+  await tap('Unit 8 · Type 9');
+  await expect(page.getByRole('combobox', { name: 'Unit type' })).toBeDisabled();
+  await expect(button(page, 'Review sequential bindings')).toBeDisabled();
+  await tap('Back to home');
+  source.buffer[0x838] = 0;
+  await page.getByLabel('Choose profile file').setInputFiles(source);
+  await tap('Units');
+  await tap('Unit 24 · Encoder + 3 buttons');
+  await expect(page.getByRole('alert')).toContainText('Units 1 and 24 share buttons.');
+  await expect(page.getByRole('spinbutton', { name: 'First button' })).toHaveValue('1');
+  await expect(page.getByRole('spinbutton', { name: 'First axis' })).toBeDisabled();
+  await page.getByLabel('Image ID').fill('170');
+  await tap('Reset unit');
+  await expect(page.getByLabel('Image ID')).toHaveValue('87');
+  await tap('Review sequential bindings');
+  await expect(page.getByRole('dialog')).toContainText('1 → 4');
+  await tap('Apply to draft');
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(page.getByRole('spinbutton', { name: 'First button' })).toHaveValue('4');
+  await expect(button(page, 'Review sequential bindings')).toBeDisabled();
+  await tap('Undo');
+  await expect(page.getByRole('spinbutton', { name: 'First encoder' })).toHaveValue('1');
+  await tap('Redo');
+  await expect(page.getByRole('spinbutton', { name: 'First encoder' })).toHaveValue('2');
+  if (process.env.VKB_SCREENSHOTS) {
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.screenshot({ path: 'test-results/v20-units-' + width + '.png', fullPage: true });
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  const event = page.waitForEvent('download');
+  await page.getByRole('button', { name: /^Export/ }).click();
+  const after = await readFile(await (await event).path());
+  const expected = Buffer.from(source.buffer);
+  expected.set([3, 0xa6, 0x3f, 8], 0x8b8);
+  expect(after).toEqual(expected);
+});

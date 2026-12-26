@@ -1,0 +1,69 @@
+import { NG_PAIR } from './block';
+import { unitTypes } from './commands';
+import { boundedIndex, choice, setting } from './settings';
+
+export const ngUnitCount = 24;
+export const ngUnitAddress = (i: number) => 0x800 + 8 * boundedIndex(i, ngUnitCount);
+
+// TForm27::UnitSync, 0.93.89 and 0.94.52. Counts and starts use distinct
+// bit widths. The last two bytes are deliberately left alone.
+export function ngUnitFields(i: number) {
+  const at = ngUnitAddress(i);
+  return {
+    type: choice('Unit type', at, 0, 6, unitTypes),
+    width: setting('Width in cells', at + 4, 0, 3, { offset: 1 }),
+    height: setting('Height in cells', at + 4, 3, 2, { offset: 1, max: 3 }),
+    screen: choice('LCD type', at + 4, 5, 3, ['None', '160 × 80', '160 × 160']),
+    image: setting('Image ID', at + 5, 0, 8, { offset: 1, max: 255 }),
+    axes: setting('Axes', at, 6, 3), buttons: setting('Buttons', at + 1, 1, 4), encoders: setting('Encoders', at + 1, 5, 2),
+    axis: setting('First axis', at + 1, 7, 5, { offset: 1 }),
+    button: setting('First button', at + 2, 4, 7, { offset: 1 }),
+    encoder: setting('First encoder', at + 3, 3, 5, { offset: 1 }),
+  };
+}
+
+const resources = [
+  ['axes', 'axis', 32], ['buttons', 'button', 128], ['encoders', 'encoder', 32],
+] as const;
+export type UnitChange = { unit: number; resource: typeof resources[number][0]; count: number; from: number; to: number };
+
+/** Sequential assignment as in TForm27::btn_BindClick, without modifying
+ * unused binding fields, unknown units or any profile records. */
+export function ngAllocation(data: Uint8Array) {
+  if (data.length !== NG_PAIR) throw new Error('Open a complete V20 pair to edit unit bindings.');
+  const next = data.slice();
+  const totals = { axes: 0, buttons: 0, encoders: 0 };
+  const occupied = { axes: new Map<number, number>(), buttons: new Map<number, number>(), encoders: new Map<number, number>() };
+  const changes: UnitChange[] = [];
+  const warnings = new Set<string>(), blockers = new Set<string>();
+  const units = Array.from({ length: ngUnitCount }, (_, i) => {
+    const fields = ngUnitFields(i);
+    const type = fields.type.read(data);
+    const name = unitTypes[type] ?? ('Type ' + type);
+    const unit = i + 1;
+    const ranges: string[] = [];
+    if (!type) return { unit, name, type, ranges };
+    if (!unitTypes[type]) blockers.add('Unit ' + unit + ' has an unknown type. Keep its assignments intact.');
+    for (const [key, start, limit] of resources) {
+      const count = fields[key].read(data);
+      if (!count) continue;
+      const from = fields[start].read(data), end = from + count - 1;
+      ranges.push(key + ' ' + from + (count > 1 ? '–' + end : ''));
+      if (end > limit) warnings.add('Unit ' + unit + ' exceeds the limit of ' + limit + ' ' + key + '.');
+      for (let n = from; n <= end; n++) {
+        const other = occupied[key].get(n);
+        if (other) warnings.add('Units ' + other + ' and ' + unit + ' share ' + key + '.');
+        else occupied[key].set(n, unit);
+      }
+      const to = totals[key] + 1;
+      totals[key] += count;
+      if (totals[key] > limit) blockers.add('The selected units need more than ' + limit + ' ' + key + '. Reduce the counts first.');
+      else if (from !== to) {
+        fields[start].write(next, to);
+        changes.push({ unit, resource: key, count, from, to });
+      }
+    }
+    return { unit, name, type, ranges };
+  });
+  return { units, totals, warnings: [...warnings], blockers: [...blockers], changes, next: blockers.size ? null : next };
+}
