@@ -95,3 +95,77 @@ test('WebHID refuses source profile drift without a single link packet', async (
   await button(page, 'Disconnect source').click();
   await expect.poll(async () => (await invoke(page, 'busState')).open).toBe(false);
 });
+
+for (const width of [1350, 390]) test('single-controller switches and focused keyboard at ' + width, async ({ page }) => {
+  await page.setViewportSize({ width, height: 920 });
+  await page.goto('/?demo=gnx&tab=zlink');
+  await button(page, 'Host modifiers').click();
+  await page.getByLabel('Host key 1').selectOption('Control');
+  await page.getByLabel('Host key 2').selectOption('Shift');
+  await page.getByLabel('Send modifier 2').selectOption('8');
+  await page.screenshot({ path: 'test-results/modifier-' + width + '.png', fullPage: true });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  await button(page, 'Start modifier link').click();
+  await expect(page.getByRole('dialog')).toContainText('Host modifiers active');
+  await page.keyboard.down('ControlLeft');
+  await page.keyboard.down('ControlRight');
+  await page.keyboard.up('ControlLeft');
+  await expect(button(page, 'Shift 1')).toContainText('Held');
+  await button(page, 'Shift 1').click();
+  await page.keyboard.up('ControlRight');
+  await expect(button(page, 'Shift 1')).toContainText('Latched');
+  await page.keyboard.down('Shift');
+  await expect(button(page, 'Sub 7')).toContainText('Held');
+  await page.screenshot({ path: 'test-results/modifier-active-' + width + '.png' });
+  await button(page, 'Clear switches').click();
+  await expect(button(page, 'Shift 1')).toContainText('Off');
+  await expect(button(page, 'Sub 7')).toContainText('Held');
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  await expect(button(page, 'Sub 7')).toContainText('Off');
+  await page.keyboard.up('Shift');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+test('host modifier flags stay in the draft until reviewed and written', async ({ page }) => {
+  await page.goto('/?demo=gladiator&tab=zlink');
+  await button(page, 'Host modifiers').click();
+  await expect(button(page, 'Start modifier link')).toBeDisabled();
+  await expect(page.getByLabel('Host key 1')).toBeDisabled();
+  await page.getByLabel('Global SubShift').check();
+  await page.getByLabel('Host key 1').selectOption('Tab');
+  await expect(page.getByLabel('Send modifier 1')).toHaveValue('2');
+  await expect(button(page, 'Start modifier link')).toBeDisabled();
+  await expect(page.getByText(/Review and write your changes/)).toBeVisible();
+  await page.keyboard.press('Control+z');
+  await expect(page.getByLabel('Global SubShift')).not.toBeChecked();
+  await expect(page.getByLabel('Host key 1')).toBeDisabled();
+});
+
+test('WebHID single target sends only allowed shifts, neutralizes, then rejects profile drift', async ({ page }) => {
+  await virtualUsb(page);
+  await page.goto('/?tab=zlink');
+  await invoke(page, 'busSetup');
+  await invoke(page, 'other');
+  await button(page, 'Connect controller').click();
+  await button(page, 'Host modifiers').click();
+  const start = button(page, 'Start modifier link');
+  await expect(start).toBeDisabled();
+  await page.getByLabel(/I have checked the controller/).check();
+  await page.getByLabel('Host key 1').selectOption('Alt');
+  await expect(start).toBeDisabled();
+  await page.getByLabel(/I have checked the controller/).check();
+  await start.click();
+  await button(page, 'Sub 7').click();
+  await page.keyboard.down('AltLeft');
+  await expect.poll(async () => (await invoke(page, 'busState')).shifts).toBe(0x4001);
+  await page.keyboard.up('AltLeft');
+  await expect.poll(async () => (await invoke(page, 'busState')).shifts).toBe(0x4000);
+  await button(page, 'Stop modifier link').click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(await invoke(page, 'busState')).toMatchObject({ count: 0, shifts: 0, writes: 0 });
+  await invoke(page, 'sourceDrift');
+  await start.click();
+  await expect(page.getByRole('dialog')).toContainText(/configuration changed/);
+  expect(await invoke(page, 'busState')).toMatchObject({ count: 0, shifts: 0, writes: 0 });
+});

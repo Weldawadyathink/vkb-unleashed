@@ -29,7 +29,7 @@ export function useEditorKeys(options: { guard: boolean; save: () => void; step:
       if (busy || document.querySelector('dialog[open]') || !(e.metaKey || e.ctrlKey) || e.altKey) return;
       const k = e.key.toLowerCase();
       if (k === 's') { e.preventDefault(); save(); return; }
-      if (e.target instanceof HTMLElement && e.target.matches('input,textarea,[contenteditable]')) return;
+      if (e.target instanceof HTMLElement && e.target.matches('input:not([type=checkbox]):not([type=radio]),textarea,[contenteditable]')) return;
       if (k === 'z' || k === 'y') {
         e.preventDefault();
         step(k === 'y' || e.shiftKey ? redo : undo);

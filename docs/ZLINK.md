@@ -16,6 +16,17 @@ Save a backup of each profile before changing any address, register or module. S
 
 The browser stops a link when the page is hidden. For background use, keep the desktop window open. Use **Stop Z-Link** or Escape to finish before unplugging either cable. The app sends a final zero modifier state when it used the return path. It does not synthesize a neutral axis packet. Verify that the target’s controls are at rest after stopping. Reconnect if either controller is still applying an old input. Physical controller behavior and firmware variants have not been tested.
 
+## Send modifiers from the computer
+
+[Open the GNX demo](https://weldawadyathink.github.io/vkb-unleashed/?demo=gnx&tab=zlink), choose **Host modifiers**, and select **Start modifier link**. One controller is enough for this mode.
+
+* On a physical controller, check **Global Shift**, **Global SubShift**, or both. These two switches edit the draft without changing the USB address or enabling any virtual module. Review and verify the write before linking. Inspect the shifted actions first, especially any system key assignments.
+* Leave the keys off to use only the nine on-screen switches. Or route up to two of Control, Alt, Shift and Tab to any enabled modifiers. Both sides of a keyboard count. Tab still changes focus. The app keeps no keystroke history and uses no system-wide keyboard listener.
+* Click a modifier to latch it. It stays on as long as a switch or key holds it. **Clear switches** leaves held keys active. Losing focus releases keys and switches. The desktop app has an option to retain the latched switches while using another window.
+* **Stop modifier link** or Escape sends a neutral report. A hidden browser tab stops the link. Unplugging a controller or force-quitting can prevent the final report. Reconnect the controller and check its state before continuing.
+
+The computer sends complete modifier states only when they change and at startup and shutdown. The app limits all states to the modifier groups enabled in the verified profile. The app does not need to write a profile to operate this link. Input handling has been exercised against a simulated USB device. Effects on physical firmware still require testing.
+
 ## Interoperability details
 
 The example follows the NJoy32 2.19 guide, §12.6. The [developer’s software and documentation archive](https://alex-oz.strana.de/) supplies Z-Link2 0.7.2 and VKB-Link 0.8.2. The common path matches in both utilities. The entry points below refer to VKB-Link 0.8.2.
@@ -25,4 +36,4 @@ The example follows the NJoy32 2.19 guide, §12.6. The [developer’s software a
 * The return path uses joystick report 1 on the target with its status marker at data offset 46. Bits 0–1 at offset 44 are Shift 1 and 2. Bits 2–7 become the first six bits of the second modifier byte. Bit 7 of offset 45 becomes its seventh bit. `Timer2ms` at `0x00408B24` checks state changes and `SendData2Source` at `0x004061D8` submits `58 A5 0D Shift SubShift` padded with zeros. The app masks the return state to the source profile’s enabled modifiers.
 * Reports use independent ordered queues in each direction. The app stops on an invalid size, a lost device, an output error or queue overflow. UI counters update five times per second independently of USB input. A forwarded count indicates submitted reports. It does not prove that the receiver applied the input.
 
-This tool handles the two-controller USB path. The Windows utility’s TCP server and keyboard routing are separate functions.
+* For host input, `Timer1Timer` at `0x0040736C` maps two key selectors to bits 0, 1 and 8–14. `SendData2Target` merges the on-screen and keyboard states into the same `58 A5 0D` layout. The desktop TCP listener is a separate function of the Windows utility.

@@ -5,6 +5,8 @@ import { BLOCK_SIZE, formatName, profileSizes } from '../core/block';
 import { hex } from '../core/bytes';
 import { DEMOS } from '../core/demoCatalog';
 import { globalShift, globalSub, virtualBus } from '../core/device';
+import { modifiers, shiftBit } from '../core/modifiers';
+import { HostModifiers } from './HostModifiers';
 import { MockStick } from '../core/mock';
 import { moduleBase } from '../core/modules';
 import { pickController, WebHidTransport } from '../core/webhid';
@@ -14,10 +16,10 @@ import { connectDemo, connectDevice, type Session } from '../session';
 import { pairIssue, runBus, type BusRelay } from '../zlink';
 import type { DeviceActions } from './operations';
 import { Sections } from './Settings';
-import { messageOf, Notice, NumberField, range, Toggle } from './shared';
+import { messageOf, Notice, NumberField, Toggle } from './shared';
 
 type Props = { ed: Editor; session: Session; actions: DeviceActions; changed: boolean };
-const steps = ['Connect controllers', 'Source setup', 'Target setup'];
+const steps = ['Connect controllers', 'Source setup', 'Target setup', 'Host modifiers'];
 const identity = (s: Session) => s.name + (s.productId ? ' · ' + pidText(s.productId) : '');
 const offline = 'Open the target controller over USB to run a link. You can prepare either profile offline.';
 
@@ -72,6 +74,7 @@ export function ZLink({ ed, session, actions, changed }: Props) {
 
   return <>
     <div className="spread"><Sections names={steps} selected={tab} select={pick} label="Link setup"/></div>
+    {tab === 3 && <HostModifiers ed={ed} session={session} actions={actions} changed={changed}/>}
     {tab === 1 && <SourceSetup ed={ed} session={session} actions={actions}/>}
     {tab === 2 && <TargetSetup key={source?.productId} ed={ed} session={session} actions={actions} source={source}/>}
     {tab === 0 && <>
@@ -224,9 +227,6 @@ function TargetSetup({ ed, session, actions, source }: Setup & { source?: Sessio
     </div>
   </>;
 }
-
-const modifiers = ['Shift 1', 'Shift 2', ...range(7).map(i => 'Sub ' + (i + 1))];
-const shiftBit = (i: number) => 1 << (i < 2 ? i : i + 6);
 
 function Active({ target, source, relay, finish }: {
   target: Session; source: Session; relay: BusRelay; finish: (reason?: string) => void;

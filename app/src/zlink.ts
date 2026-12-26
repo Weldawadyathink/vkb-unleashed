@@ -143,16 +143,88 @@ export function runBus(target: Session, source: Session, progress: Progress,
     progress('Checking the source profile…');
     await preflight(source);
     const relay = new BusRelay(endpoint(target), endpoint(source), source.productId!, sourceMask(source.original));
-    const background = typeof window !== 'undefined' && window.unleashed?.linkActive;
-    try {
-      if (background) await background(true);
-      relay.start();
-      const reason = await active(relay);
-      if (reason) throw new Error(reason);
-    } finally {
-      progress('Stopping controller link…');
-      try { await relay.close(); }
-      finally { if (background) await background(false); }
-    }
+    return openRelay(relay, progress, active);
   });
+}
+
+export function modifierIssue(target: Session) {
+  if (target.source === 'file') return 'Connect a controller to send modifiers.';
+  try { endpoint(target); }
+  catch (e) { return (e as Error).message; }
+  if (!sourceMask(target.original)) return 'Enable Global Shift or Global SubShift in the stored profile first.';
+  return '';
+}
+
+/** A modifier report is a complete state. Never clear another input when one of them releases. */
+export class ModifierRelay {
+  private readonly fault = new AbortController();
+  readonly signal = this.fault.signal;
+  private readonly output: Output;
+  private closed?: Promise<void>;
+  private started = false;
+  private inputs = { switches: 0, keyboard: 0, external: 0 };
+  shifts = 0;
+
+  constructor(private target: Endpoint, readonly mask: number) {
+    this.output = new Output(target, e => {
+      this.output.stop(true);
+      this.fault.abort(e);
+    });
+  }
+  get sent() { return this.output.sent; }
+  state(source: keyof typeof this.inputs) { return this.inputs[source]; }
+
+  start() {
+    if (this.started || this.closed) throw new Error('Link already opened.');
+    this.started = true;
+    this.output.put(shiftFrame(0));
+  }
+
+  update(source: keyof typeof this.inputs, word: number) {
+    if (!this.started || this.closed || this.signal.aborted) return;
+    this.inputs[source] = word & this.mask;
+    const shifts = this.inputs.switches | this.inputs.keyboard | this.inputs.external;
+    if (shifts === this.shifts) return;
+    this.shifts = shifts;
+    this.output.put(shiftFrame(shifts));
+  }
+
+  close() {
+    return this.closed ??= this.shutdown();
+  }
+
+  private async shutdown() {
+    await this.output.stop(true);
+    if (this.started) {
+      try { await this.target.sendBus(shiftFrame(0)); this.shifts = 0; }
+      catch { throw new Error('Unable to release global modifiers. Reconnect the controller and verify its modifier state.'); }
+    }
+    if (this.signal.aborted) throw this.signal.reason;
+  }
+}
+
+export function runModifiers(target: Session, progress: Progress,
+  active: (relay: ModifierRelay) => Promise<string | undefined>) {
+  return exclusive(target, async () => {
+    const issue = modifierIssue(target);
+    if (issue) throw new Error(issue);
+    progress('Checking the controller profile…');
+    await preflight(target);
+    return openRelay(new ModifierRelay(endpoint(target), sourceMask(target.original)), progress, active);
+  });
+}
+
+async function openRelay<T extends ModifierRelay | BusRelay>(relay: T, progress: Progress,
+  active: (relay: T) => Promise<string | undefined>) {
+  const background = typeof window !== 'undefined' && window.unleashed?.linkActive;
+  try {
+    if (background) await background(true);
+    relay.start();
+    const reason = await active(relay);
+    if (reason) throw new Error(reason);
+  } finally {
+    progress('Stopping controller link…');
+    try { await relay.close(); }
+    finally { if (background) await background(false); }
+  }
 }
