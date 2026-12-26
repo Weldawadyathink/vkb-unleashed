@@ -4,7 +4,7 @@ on:
   push:
     branches: [master]
     tags: ["v*"]
-    paths: [".github/workflows/desktop.yml", "app/electron/**", "app/native/**", "app/scripts/**", "app/tests/desktop.mjs"]
+    paths: [".github/workflows/desktop.yml", "app/electron/**", "app/native/**", "app/scripts/**", "app/packaging/**", "app/tests/desktop.mjs", "app/tests/installed-linux.mjs"]
 
 permissions:
   contents: read
@@ -53,6 +53,21 @@ jobs:
             npm run test:desktop
           fi
       - run: npm run archive
+      - name: Build and test Debian package with Chromium sandbox enabled
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          npm run deb
+          sudo apt-get install -y --no-install-recommends ./artifacts/*-linux-*.deb x11-utils
+          if [[ -e /etc/apparmor.d/abi/4.0 ]]; then
+            test -L /etc/apparmor.d/vkb-unleashed
+            apparmor_parser --skip-kernel-load --skip-cache /etc/apparmor.d/vkb-unleashed
+          fi
+          xvfb-run -a node tests/installed-linux.mjs
+          UNLEASHED_EXE=/opt/vkb-unleashed/vkb-unleashed UNLEASHED_REQUIRE_SANDBOX=1 xvfb-run -a npm run test:desktop
+          sudo dpkg --purge vkb-unleashed
+          test ! -e /usr/bin/vkb-unleashed
+          test ! -L /etc/apparmor.d/vkb-unleashed
       - name: Build and verify Apple Silicon from the same renderer and main process
         if: runner.os == 'macOS'
         env:
@@ -103,7 +118,7 @@ jobs:
           set -euo pipefail
           version=$(jq -r .version ../app/package.json)
           test "v$version" = "$GITHUB_REF_NAME"
-          test "$(find . -type f | wc -l)" -eq 6
+          test "$(find . -type f | wc -l)" -eq 8
           for arch in x64 arm64; do
             root="VKB-Unleashed-$version"
             unzip -tq "$root-windows-$arch.zip"
@@ -114,6 +129,14 @@ jobs:
             grep -Fx "VKB Unleashed.app/Contents/MacOS/VKB Unleashed" "$RUNNER_TEMP/macos.txt"
             tar -tzf "$root-linux-$arch.tar.gz" > "$RUNNER_TEMP/linux.txt"
             grep -Fx "VKB Unleashed-linux-$arch/VKB Unleashed" "$RUNNER_TEMP/linux.txt"
+            deb="$root-linux-$arch.deb"
+            deb_arch="$arch"
+            [[ "$arch" != x64 ]] || deb_arch=amd64
+            test "$(dpkg-deb -f "$deb" Package)" = vkb-unleashed
+            test "$(dpkg-deb -f "$deb" Version)" = "$version"
+            test "$(dpkg-deb -f "$deb" Architecture)" = "$deb_arch"
+            dpkg-deb --contents "$deb" > "$RUNNER_TEMP/debian.txt"
+            grep -F './opt/vkb-unleashed/vkb-unleashed' "$RUNNER_TEMP/debian.txt"
           done
           sha256sum VKB-Unleashed-* > SHA256SUMS.txt
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \

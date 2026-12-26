@@ -1,0 +1,11 @@
+#!/bin/sh
+set -eu
+profile=/etc/apparmor.d/vkb-unleashed
+source=/usr/share/vkb-unleashed/vkb-unleashed.apparmor
+if [ "$1" = remove ] && [ "$(readlink "$profile" || true)" = "$source" ]; then
+  if command -v apparmor_parser >/dev/null && [ -f "$profile" ] &&
+      [ -r /sys/kernel/security/apparmor/profiles ] && grep -q '^vkb-unleashed ' /sys/kernel/security/apparmor/profiles; then
+    apparmor_parser -R "$profile"
+  fi
+  rm -f "$profile"
+fi

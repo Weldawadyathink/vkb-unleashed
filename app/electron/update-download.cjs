@@ -6,7 +6,7 @@ const { createReadStream } = require('node:fs');
 const { mkdir, mkdtemp, rename, rmdir, stat, unlink } = require('node:fs/promises');
 const { MAX_ARCHIVE, FEED } = require('./updates.cjs');
 
-const releaseUrl = /^https:\/\/github\.com\/Weldawadyathink\/vkb-unleashed\/releases\/download\/v[\d.]+\/VKB-Unleashed-[\d.]+-(?:windows|macos|linux)-(?:arm64|x64)\.(?:zip|tar\.gz)$/;
+const releaseUrl = /^https:\/\/github\.com\/Weldawadyathink\/vkb-unleashed\/releases\/download\/v[\d.]+\/VKB-Unleashed-[\d.]+-(?:(?:windows|macos)-(?:arm64|x64)\.zip|linux-(?:arm64|x64)\.(?:tar\.gz|deb))$/;
 function allowedRequest(url) {
   if (url === FEED || releaseUrl.test(url)) return true;
   try {

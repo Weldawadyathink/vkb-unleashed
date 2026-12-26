@@ -16,6 +16,7 @@
     "benchmark:inputs": "node scripts/input-benchmark.mjs",
     "test:desktop": "node tests/desktop.mjs",
     "test:updates": "node tests/live-update.mjs",
+    "deb": "node scripts/debian.mjs",
     "archive": "node scripts/archive.mjs"
   },
   "dependencies": {

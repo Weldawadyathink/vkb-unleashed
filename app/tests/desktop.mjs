@@ -16,9 +16,11 @@ const executablePath = process.env.UNLEASHED_PACKAGED
   : process.env.UNLEASHED_EXE;
 const args = ['--user-data-dir=' + data];
 if (!executablePath) args.push('.');
-const instance = await electron.launch({ executablePath, args, timeout: 30000 });
+const sandbox = process.env.UNLEASHED_REQUIRE_SANDBOX === '1';
+const instance = await electron.launch({ executablePath, args, timeout: 30000, chromiumSandbox: sandbox });
 try {
   const win = await instance.firstWindow();
+  if (sandbox) assert.equal(await instance.evaluate(({ app }) => app.commandLine.hasSwitch('no-sandbox')), false);
   const errors = [];
   win.on('pageerror', e => errors.push(e.message));
   win.on('console', m => { if (m.type() === 'error' && !m.text().includes('404')) errors.push(m.text()); });
@@ -49,6 +51,7 @@ try {
   assert.equal(await sessionCommand('background'), false);
   await assert.rejects(win.evaluate(() => window.unleashed.background()), /until the session is ready/);
   const initial = await win.evaluate(() => window.unleashed.updates.get());
+  if (executablePath === '/opt/vkb-unleashed/vkb-unleashed') assert.equal(initial.target.suffix, 'linux-' + process.arch + '.deb');
   assert.equal(initial.automatic, false);
   assert.equal(initial.previews, true);
   assert.equal(initial.checked, 0);

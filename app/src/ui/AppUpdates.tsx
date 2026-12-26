@@ -2,9 +2,9 @@ import { useState } from 'react';
 import { Download, ExternalLink, FolderOpen, LoaderCircle, RefreshCw } from 'lucide-react';
 import { Modal, Notice, REPO, Toggle } from './shared';
 
-function platform({ os, cpu }: DesktopUpdateState['target']) {
+function platform({ os, cpu, suffix }: DesktopUpdateState['target']) {
   if (os === 'macos') return cpu === 'arm64' ? 'macOS · Apple Silicon' : 'macOS · Intel Mac';
-  return (os === 'windows' ? 'Windows' : 'Linux') + ' · ' + (cpu === 'arm64' ? 'ARM64' : 'x64');
+  return (os === 'windows' ? 'Windows' : suffix?.endsWith('.deb') ? 'Debian / Ubuntu' : 'Linux') + ' · ' + (cpu === 'arm64' ? 'ARM64' : 'x64');
 }
 
 export function AppUpdates({ state, close, set }: {
@@ -16,6 +16,7 @@ export function AppUpdates({ state, close, set }: {
   const progress = state?.progress, downloading = progress !== undefined;
   const busy = state?.checking || downloading || !!saving;
   const update = state?.latest;
+  const deb = state?.target.suffix?.endsWith('.deb');
   const saved = !!state?.downloaded && state.downloaded === update?.name;
   async function run(action: () => Promise<DesktopUpdateState>) {
     warn('');
@@ -54,15 +55,16 @@ export function AppUpdates({ state, close, set }: {
           </> : saved ? <>
             <Notice kind="ok">Saved in Downloads. Size and SHA-256 verified.</Notice>
             <button className="btn primary" onClick={() => run(api.reveal)}><FolderOpen/>Show in folder</button>
-            <p>Finish any controller operations, save your work and quit the app. Extract the new archive.
-              {state.target.os === 'macos' ? ' Move VKB Unleashed.app to Applications. The Mac app is ad hoc signed and is not notarized.' :
-                ' Keep the new folder together and launch the app from there.'}</p>
+            <p>Finish any controller operations, save your work and quit the app. {deb ?
+              'Open the .deb file with your package manager to upgrade VKB Unleashed.' :
+              state.target.os === 'macos' ? 'Extract the archive and move VKB Unleashed.app to Applications. The Mac app is ad hoc signed and is not notarized.' :
+                'Extract the new archive. Keep the new folder together and launch the app from there.'}</p>
           </> : <>
             <button className="btn primary" disabled={busy} onClick={() => run(api.download)}><Download/>Download and verify</button>
-            <p>The archive will be saved in Downloads. Installation is manual. This app won’t quit or replace itself.</p>
+            <p>The {deb ? 'package' : 'archive'} will be saved in Downloads. Installation is manual. This app won’t quit or replace itself.</p>
           </>}
-          <details><summary>GitHub archive checksum</summary><code>{update.digest}</code></details>
-        </> : <p>A verified archive for this platform is unavailable. Check the release notes.</p>}
+          <details><summary>GitHub {deb ? 'package' : 'archive'} checksum</summary><code>{update.digest}</code></details>
+        </> : <p>A verified {deb ? 'package' : 'archive'} for this platform is unavailable. Check the release notes.</p>}
         <button className="link row" onClick={() => run(api.notes)}>Release notes <ExternalLink size={14}/></button>
       </section> : !!state.checked && !state.checking && !state.error && (update
         ? <Notice kind="ok">You’re up to date. The latest published version is {update.version}.</Notice>

@@ -10,7 +10,7 @@ function registerUpdates(trusted, activeWindow, firmwareBusy) {
     callback({ cancel: details.method !== 'GET' || !allowedRequest(details.url) });
   });
   let job, progress, saved, failure = '';
-  const target = buildTarget(process.platform, process.arch, app.runningUnderARM64Translation);
+  const target = buildTarget(process.platform, process.arch, app.runningUnderARM64Translation, app.getPath('exe'));
   const snapshot = state => ({ ...state, progress, downloaded: saved && saved.digest === state.latest?.digest ? saved.name : undefined, failure });
   const notify = state => {
     const win = activeWindow();

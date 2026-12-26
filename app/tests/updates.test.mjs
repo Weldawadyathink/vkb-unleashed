@@ -42,6 +42,22 @@ test('finds exact release files for six platforms and the native CPU under trans
   assert.throws(() => buildTarget('aix', 'x64'));
 });
 
+test('installed Debian builds match release assets by their own package format and CPU', () => {
+  for (const cpu of ['x64', 'arm64']) {
+    const deb = buildTarget('linux', cpu, false, '/opt/vkb-unleashed/vkb-unleashed');
+    const portable = buildTarget('linux', cpu, false, '/home/user/Downloads/vkb-unleashed');
+    const pkg = release('0.15.0', true, 'linux-' + cpu + '.deb');
+    const bin = release('0.15.0', true, 'linux-' + cpu + '.tar.gz');
+    const feed = [{ ...pkg, assets: [...bin.assets, ...pkg.assets] }];
+    assert.equal(latestRelease(feed, deb, true).asset.name, pkg.assets[0].name);
+    assert.equal(latestRelease(feed, portable, true).asset.name, bin.assets[0].name);
+    assert.equal(latestRelease([bin], deb, true).asset, undefined);
+    assert.equal(allowedRequest(pkg.assets[0].browser_download_url), true);
+    assert.equal(allowedRequest(pkg.assets[0].browser_download_url.replace('linux-', 'windows-')), false);
+    assert.equal(allowedRequest(pkg.assets[0].browser_download_url + '.exe'), false);
+  }
+});
+
 test('compares numeric versions and ignores drafts and unrelated tags', () => {
   const feed = [release('0.9.8', false), release('0.10.2'), release('0.10.12'), release('0.10.9'),
     { ...release('5.0.0'), draft: true }, ...['1.1', '0.12.3-rc1', '99.03.3', '../', '1.1.0?'].map(k => release(k))];

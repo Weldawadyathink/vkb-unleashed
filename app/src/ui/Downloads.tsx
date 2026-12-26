@@ -1,7 +1,7 @@
 import { Download, ExternalLink } from 'lucide-react';
 import { Modal, REPO } from './shared';
 
-// Pin to a published preview. The package version changes before all six files are available.
+// Pin to a published preview. The package version changes before all files are available.
 const release = '0.14.0';
 const directory = REPO + '/releases/download/v' + release + '/';
 const builds = [
@@ -25,6 +25,7 @@ export function Downloads({ close }: { close: () => void }) {
         </a>;
       })}
     </section>)}</div>
+    <p>Ubuntu 24.04 may block this portable Linux build. Use the web app if the Chromium sandbox cannot start.</p>
     <p>Extract the archive before opening the app. For M-series Macs, choose Apple Silicon and move the app to Applications. These builds have no publisher signature or Apple notarization. The operating system may block them.</p>
     <div className="row">
       <a className="btn" href={REPO + '/releases/tag/v' + release} target="_blank" rel="noreferrer"><ExternalLink/>Release notes</a>

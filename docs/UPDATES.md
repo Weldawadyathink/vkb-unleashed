@@ -11,13 +11,13 @@ Desktop 0.4 and later can find and verify a new app archive. If you have an olde
 
 **Check automatically once a day** is optional and off initially. If enabled, the app checks when open and due, with no separate service running after quit. Automatic checks are deferred during firmware transfers. A failed check leaves the previous successful result visible with a warning. You can retry manually. The app never downloads, installs or restarts automatically.
 
-## Install a verified archive
+## Install the verified download
 
-Finish controller transfers, save any drafts and quit the old version first. Keep copies of important profiles and macro banks outside the app. Extract the new archive to a fresh folder.
+Finish controller transfers, save any drafts and quit the old version first. Keep copies of important profiles and macro banks outside the app. For portable builds, extract the new archive to a fresh folder.
 
 * **macOS** — Move the extracted VKB Unleashed.app to Applications. Check that you have the right architecture before you replace the previous copy.
 * **Windows** — Open VKB Unleashed.exe from the new folder. Keep the other files in that folder with it.
-* **Linux** — Open the extracted VKB Unleashed executable. See [Linux device permissions](../app/README.md#linux-device-permissions) for USB access.
+* **Linux** — The [Debian package](LINUX.md) checks for a matching `.deb`. Open it with your package manager after quitting. The portable version checks for a `.tar.gz`. Open the executable from the extracted folder. See [Linux device permissions](../app/README.md#linux-device-permissions) for USB access.
 
 You can confirm the new version in **App updates**. Your local library stays in your operating system user account. Keep the old folder until you have confirmed the new version works.
 

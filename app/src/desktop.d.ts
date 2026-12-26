@@ -23,7 +23,7 @@ interface DesktopModifierState {
 
 interface DesktopUpdateState {
   version: string;
-  target: { os: 'macos' | 'windows' | 'linux'; cpu: 'arm64' | 'x64'; native: boolean };
+  target: { os: 'macos' | 'windows' | 'linux'; cpu: 'arm64' | 'x64'; native: boolean; suffix?: string };
   automatic: boolean;
   previews: boolean;
   checking: boolean;

@@ -1,0 +1,15 @@
+#!/bin/sh
+set -eu
+# AppArmor 4 supports the userns rule. Keep the file out of the startup
+# profile directory on distributions with an earlier parser.
+profile=/etc/apparmor.d/vkb-unleashed
+source=/usr/share/vkb-unleashed/vkb-unleashed.apparmor
+if [ "$1" = configure ] && [ -f /etc/apparmor.d/abi/4.0 ] && command -v apparmor_parser >/dev/null; then
+  if [ ! -e "$profile" ] && [ ! -L "$profile" ]; then
+    ln -s "$source" "$profile"
+  fi
+  if [ "$(readlink "$profile" || true)" = "$source" ] && [ -r /sys/module/apparmor/parameters/enabled ] &&
+      grep -q '^Y' /sys/module/apparmor/parameters/enabled; then
+    apparmor_parser -r -W -T "$profile"
+  fi
+fi

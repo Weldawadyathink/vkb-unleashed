@@ -20,7 +20,9 @@ app.whenReady().then(async () => {
     console.log(details.method, new URL(details.url).hostname, cancel ? 'blocked' : 'allowed');
     callback({ cancel });
   });
-  const target = process.env.TEST_APPLE_SILICON ? buildTarget('darwin', 'x64', true) : buildTarget(process.platform, process.arch);
+  const target = process.env.TEST_APPLE_SILICON ? buildTarget('darwin', 'x64', true) :
+    process.env.TEST_DEBIAN ? buildTarget('linux', process.arch, false, '/opt/vkb-unleashed/vkb-unleashed') :
+      buildTarget(process.platform, process.arch);
   const u = await createUpdates({ dir, target, version: '0.0.1', request: (url, options) => ses.fetch(url, options), notify() {} });
   assert.equal(u.due(), false);
   const state = await u.check();

@@ -1,0 +1,2 @@
+# Grant the local active session access to VKB HID interfaces on plug-in.
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="231d", TAG+="uaccess"

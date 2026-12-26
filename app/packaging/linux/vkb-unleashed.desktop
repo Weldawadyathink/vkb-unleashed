@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=VKB Unleashed
+GenericName=Controller configurator
+Comment=Configure and test VKB flight controllers
+Exec=/usr/bin/vkb-unleashed
+Icon=vkb-unleashed
+Terminal=false
+Categories=Settings;HardwareSettings;
+StartupWMClass=VKB Unleashed
+Keywords=Joystick;Flight;Throttle;Rudder;HID;

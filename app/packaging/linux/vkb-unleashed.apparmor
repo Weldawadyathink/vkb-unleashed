@@ -1,0 +1,9 @@
+# Allow the installed Chromium runtime to build its own namespace sandbox.
+# This path and every parent are owned by root. Never match extracted copies.
+abi <abi/4.0>,
+include <tunables/global>
+
+profile vkb-unleashed /opt/vkb-unleashed/vkb-unleashed flags=(unconfined) {
+  userns,
+  include if exists <local/vkb-unleashed>
+}

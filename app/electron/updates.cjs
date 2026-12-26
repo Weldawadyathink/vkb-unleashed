@@ -16,12 +16,13 @@ function compare(a, b) {
   return x[0] - y[0] || x[1] - y[1] || x[2] - y[2];
 }
 
-function buildTarget(platform, arch, translated = false) {
+function buildTarget(platform, arch, translated = false, exe = '') {
   const os = { darwin: 'macos', linux: 'linux', win32: 'windows' }[platform];
   if (typeof os !== 'string' || !['arm64', 'x64'].includes(arch)) throw new Error('Unsupported desktop build.');
   const native = translated && arch === 'x64' && platform !== 'linux';
   const cpu = native ? 'arm64' : arch;
-  const suffix = os + '-' + cpu + (os === 'linux' ? '.tar.gz' : '.zip');
+  const deb = platform === 'linux' && exe === '/opt/vkb-unleashed/vkb-unleashed';
+  const suffix = os + '-' + cpu + (deb ? '.deb' : os === 'linux' ? '.tar.gz' : '.zip');
   return { os, cpu, native, suffix };
 }
 
