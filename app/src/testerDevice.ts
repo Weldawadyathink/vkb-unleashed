@@ -1,5 +1,5 @@
 import { reportFormats, Tester, type ReportFormat } from './core/tester';
-import { BOOT_PIDS, bounded, openHidDevice, VKB_VENDOR_ID } from './core/webhid';
+import { BOOT_PIDS, closeHidDevice, openHidDevice, VKB_VENDOR_ID } from './core/webhid';
 
 export interface Active {
   name: string;
@@ -23,23 +23,13 @@ export function released(s?: Active) {
   s.off = undefined;
   off?.();
   s.reader.capturing = false;
-  if (off && s.device?.opened) return bounded(s.device.close()).catch(() => {});
+  if (off && s.device?.opened) return closeHidDevice(s.device);
 }
 
 export async function openTester(device: HIDDevice) {
-  let gone = false;
-  const unplug = (e: HIDConnectionEvent) => { if (e.device === device) gone = true; };
-  navigator.hid.addEventListener('disconnect', unplug);
-  try {
-    await openHidDevice(device);
-    try {
-      if (gone || !device.opened) throw new Error('Controller disconnected while opening.');
-      return usbTest(device);
-    } catch (e) {
-      if (device.opened) await bounded(device.close()).catch(() => {});
-      throw e;
-    }
-  } finally { navigator.hid.removeEventListener('disconnect', unplug); }
+  await openHidDevice(device);
+  try { return usbTest(device); }
+  catch (e) { await closeHidDevice(device); throw e; }
 }
 
 function usbTest(device: HIDDevice) {

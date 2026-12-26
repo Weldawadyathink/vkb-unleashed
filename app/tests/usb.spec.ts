@@ -108,3 +108,46 @@ test('a bootloader-sized report on a normal PID never reaches the configuration 
   await expect(page.locator('.connection')).toHaveText('Connected');
   expect(await invoke(page, 'features')).toBeGreaterThan(0);
 });
+
+test('a stalled USB read closes the handle, blocks writes and keeps the draft through a verified reconnect', async ({ page }) => {
+  const button = await connect(page, 'axes');
+  const field = page.getByLabel('Anti-deadzone (%)', { exact: true });
+  await field.fill('8');
+  await page.locator('header.workspace-bar').getByRole('button', { name: /^Review/ }).click();
+  const review = page.getByRole('dialog', { name: 'Review changes' });
+  const failure = page.getByRole('dialog', { name: /complete operation/ });
+  const reconnect = review.getByRole('button', { name: 'Reconnect' });
+  const check = review.getByRole('button', { name: 'Check now' });
+  await check.click();
+  await expect(review).toContainText('The controller matches the last read.');
+  await page.evaluate(async () => {
+    const [d] = await navigator.hid.getDevices();
+    const receive = d.receiveFeatureReport.bind(d);
+    d.receiveFeatureReport = async () => {
+      d.receiveFeatureReport = receive;
+      return new Promise<DataView>(() => {});
+    };
+  });
+  await check.click();
+  await expect(failure).toContainText('stopped answering');
+  await failure.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(review).toContainText('The USB session ended');
+  await expect(review).not.toContainText('matches the last read');
+  await expect(check).toBeDisabled();
+  await expect(button('Write to controller')).toBeDisabled();
+  await expect(page.locator('.connection')).toHaveText('Disconnected');
+  const features = await invoke(page, 'features');
+  await reconnect.click();
+  await expect(failure).toContainText('still pending');
+  await failure.getByRole('button', { name: 'Close', exact: true }).click();
+  expect(await invoke(page, 'features')).toBe(features);
+  await invoke(page, 'disconnect');
+  await invoke(page, 'reconnect');
+  await reconnect.click();
+  await expect(review).toContainText('The controller matches the last read.');
+  await expect(button('Write to controller')).toBeEnabled();
+  await button('Close dialog').click();
+  await expect(field).toHaveValue('8');
+  await expect(page.locator('.connection')).toHaveText('Connected');
+  expect(await invoke(page, 'state')).toMatchObject({ writes: 0, open: true });
+});

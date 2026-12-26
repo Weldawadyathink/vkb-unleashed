@@ -7,6 +7,7 @@ import { changesByArea, type Snapshot } from '../core/draft';
 import { foreignSigns } from '../core/identity';
 import { detentLayout } from '../core/detents';
 import { reviewIssues } from '../core/review';
+import { WebHidTransport } from '../core/webhid';
 import { changedSections, composeSections, DEVICE_SECTIONS, firmwareMask, FULL_SELECTION, SECTION_NAMES } from '../core/sections';
 import { applyToStick, checkStick, download, pendingOperation, pickAgain, profileName, sameConfig, type Session } from '../session';
 import { hexId, Issues, Modal, Notice, Toggle } from './shared';
@@ -39,11 +40,13 @@ export function Changes({ session, ed, snapshot, actions, close, discard, count 
   const signs = device && selectedCount ? foreignSigns(before, target) : [];
   const issues = selectedCount ? reviewIssues(before, target, session.offlineDetents ?? detentLayout(session.productId, session.name)) : [];
   const requiresAck = device && (before.length !== BLOCK_SIZE || partial || masked || signs.length > 0 || issues.length > 0 || snapshot.experimental || snapshot.imported);
-  const canWrite = !!selectedCount && !file && !refusal && !drift && (!requiresAck || confirmed);
+  const disconnected = session.transport instanceof WebHidTransport && !session.transport.connected;
+  const canWrite = !!selectedCount && !file && !disconnected && !refusal && !drift && (!requiresAck || confirmed);
   const choose = (bits: number) => {
     select(bits); confirm(false); setMask(false);
   };
   const check = (repick: boolean) => actions.run(async () => {
+    setChecked(false);
     const candidate = repick ? await pickAgain(session) : undefined;
     if (candidate === null) throw new Error('No controller selected.');
     return checkStick(session, candidate);
@@ -94,13 +97,13 @@ export function Changes({ session, ed, snapshot, actions, close, discard, count 
     {!file && !session.calibrationPending && <>
       <h3>Check stored settings</h3>
       <p className="dim">Compare what’s on the device now with the last read. Edits stay in the workspace.</p>
-      {drift ? <>
+      {disconnected ? <Notice kind="warn">The USB session ended. Reconnect the same controller to check its stored settings. Your edits are still here.</Notice> : drift ? <>
         <Notice kind="warn">Settings have changed outside this workspace. Loading the controller’s copy discards your edits.</Notice>
         <Diff session={session} before={session.original} after={drift}/>
         <button className="btn" onClick={() => actions.replace(drift, 'Loaded the current controller settings.')}>Load controller settings</button>
       </> : checked && <Notice kind="ok">The controller matches the last read.</Notice>}
       <div className="row">
-        <button className="btn" onClick={() => check(false)}>Check now</button>
+        <button className="btn" disabled={disconnected} onClick={() => check(false)}>Check now</button>
         {device && <button className="btn" onClick={() => check(true)}><Usb/>Reconnect</button>}
       </div>
     </>}

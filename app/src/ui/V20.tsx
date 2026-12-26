@@ -123,8 +123,10 @@ export function V20({ initial, close }: { initial?: Pair; close: () => void }) {
         bind({ device: hid.device, version: info.version, read });
         open({ name: hid.name + ' · slot ' + slot, data: read.original });
       }
-    } catch (e) { warn(messageOf(e)); }
-    finally { status(''); busy.current = false; }
+    } catch (e) {
+      if (hid && !hid.connected) { connect(undefined); describe(undefined); }
+      warn(messageOf(e));
+    } finally { status(''); busy.current = false; }
   }
 
   if (pair) return <PairEditor key={generation} pair={pair} source={source} close={close}

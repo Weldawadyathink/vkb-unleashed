@@ -33,7 +33,7 @@ describe('T-Link virtual buttons', () => {
   it('checks availability and uses output report 0x58 on the correct WebHID interface', async () => {
     vi.stubGlobal('navigator', { hid: new EventTarget() });
     const sendReport = vi.fn(async () => {}), sendFeatureReport = vi.fn();
-    const d = { collections: [{ children: [{ outputReports: [{ reportId: 88, items: [{ reportSize: 8, reportCount: 63 }] }] }] }], sendReport, sendFeatureReport } as unknown as HIDDevice;
+    const d = { opened: true, close: async () => {}, collections: [{ children: [{ outputReports: [{ reportId: 88, items: [{ reportSize: 8, reportCount: 63 }] }] }] }], sendReport, sendFeatureReport } as unknown as HIDDevice;
     const t = new WebHidTransport(d), b = demoBlock();
     expect(linkUnsupported(b, t)).toBe('');
     const frame = linkFrame(linkDefaults(b), 1);

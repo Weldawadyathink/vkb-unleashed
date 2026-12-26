@@ -68,7 +68,8 @@ describe('HID variants', () => {
     const bad = Object.assign(device(), { open, sendFeatureReport, collections: [
       { featureReports: [{ reportId: REPORT_ID, items: [{ reportSize: 8, reportCount: 272 }] }] },
     ] });
-    const valid = Object.assign(device(), { open, sendFeatureReport });
+    const valid = Object.assign(device(), { opened: false, open, sendFeatureReport, close: async () => {} });
+    open.mockImplementation(async () => { valid.opened = true; });
     const hid = Object.assign(new EventTarget(), { requestDevice: vi.fn().mockResolvedValueOnce([bad])
       .mockResolvedValueOnce([valid, device(0x201)]).mockResolvedValueOnce([bad, valid]) });
     vi.stubGlobal('navigator', { hid });
@@ -85,7 +86,7 @@ describe('HID variants', () => {
   it('handles report IDs and DataView offsets and releases the disconnect listener', async () => {
     const hid = new EventTarget();
     vi.stubGlobal('navigator', { hid });
-    const d = device(), bytes = new Uint8Array(FRAME + 2);
+    const d = Object.assign(device(), { opened: true, close: async () => {} }), bytes = new Uint8Array(FRAME + 2);
     bytes.set([0, REPORT_ID, 0xa5]);
     let view = new DataView(bytes.buffer, 1);
     d.receiveFeatureReport = async () => view;
@@ -114,6 +115,7 @@ describe('HID variants', () => {
   it('keeps a late HID open isolated from other tools until the abandoned handle closes', async () => {
     vi.useFakeTimers();
     try {
+      vi.stubGlobal('navigator', { hid: new EventTarget() });
       let finish!: () => void;
       const d = Object.assign(device(), { opened: false, close: vi.fn(async () => {}),
         open: vi.fn(() => new Promise<void>(resolve => { finish = resolve; })) });
@@ -126,7 +128,7 @@ describe('HID variants', () => {
       finish();
       await vi.advanceTimersByTimeAsync(1);
       expect(d.close).toHaveBeenCalledTimes(1);
-      d.open.mockResolvedValueOnce(undefined);
+      d.open.mockImplementationOnce(async () => { d.opened = true; });
       await openHidDevice(d);
       expect(d.open).toHaveBeenCalledTimes(2);
       expect(d.close).toHaveBeenCalledTimes(1);
@@ -155,7 +157,7 @@ describe('HID variants', () => {
     vi.useFakeTimers();
     try {
       vi.stubGlobal('navigator', { hid: new EventTarget() });
-      const d = device();
+      const d = Object.assign(device(), { opened: true, close: async () => {} });
       d.receiveFeatureReport = () => new Promise(() => {});
       const pending = expect(new WebHidTransport(d).receive()).rejects.toThrow(/stopped answering/);
       await vi.advanceTimersByTimeAsync(1600);

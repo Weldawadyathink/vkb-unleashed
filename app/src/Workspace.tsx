@@ -164,10 +164,10 @@ export function Workspace({ id, initial, workspaces, visible, attention, pauseGa
   useEffect(() => {
     const t = session.transport;
     if (!(t instanceof WebHidTransport)) return;
-    setGone(!t.device.opened);
-    const unplug = (e: HIDConnectionEvent) => { if (t.device === e.device) setGone(true); };
-    navigator.hid.addEventListener('disconnect', unplug);
-    return () => navigator.hid.removeEventListener('disconnect', unplug);
+    setGone(!t.connected);
+    const lost = () => setGone(true);
+    t.ended.addEventListener('abort', lost);
+    return () => t.ended.removeEventListener('abort', lost);
   }, [session.transport]);
 
   const slotWarning = activeRestriction(session.transport);

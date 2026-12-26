@@ -1,39 +1,23 @@
 import { Bootloader, type LoaderIO } from './bootloader';
 import { isLoader, LOADER_IDS, RECORD_SIZE, VKB_VENDOR_ID } from './hidLayout';
 import { REPORT_ID } from './protocol';
-import { bounded, openHidDevice, webHidAvailable } from './webhid';
+import { HidHandle, openHidDevice, webHidAvailable } from './webhid';
 export { isLoader } from './hidLayout';
 
 const BOOT_MS = 6000;
 
-class LoaderTransport implements LoaderIO {
-  private readonly device: HIDDevice;
-  private disconnected = false;
-  private readonly lost = (e: HIDConnectionEvent) => { if (e.device === this.device) this.disconnected = true; };
-  constructor(device: HIDDevice) {
-    this.device = device;
-    navigator.hid.addEventListener('disconnect', this.lost);
-  }
-  private check() {
-    if (this.disconnected || !this.device.opened) throw new Error('Bootloader disconnected.');
-  }
+class LoaderTransport extends HidHandle implements LoaderIO {
+  constructor(device: HIDDevice) { super(device, 'Bootloader'); }
   async send(data: Uint8Array) {
-    this.check();
     if (data.length !== RECORD_SIZE) throw new Error('Unexpected programming record size.');
-    await bounded(this.device.sendFeatureReport(REPORT_ID, data as BufferSource), BOOT_MS);
+    await this.transfer(() => this.device.sendFeatureReport(REPORT_ID, data as BufferSource), BOOT_MS);
   }
   async receive() {
-    this.check();
-    const v = await bounded(this.device.receiveFeatureReport(REPORT_ID), BOOT_MS);
+    const v = await this.transfer(() => this.device.receiveFeatureReport(REPORT_ID), BOOT_MS);
     const data = new Uint8Array(v.buffer, v.byteOffset, v.byteLength);
     if (data.length === RECORD_SIZE + 1 && data[0] === REPORT_ID) return data.subarray(1);
     if (data.length !== RECORD_SIZE) throw new Error('Unexpected bootloader report size.');
     return data;
-  }
-  async close() {
-    navigator.hid.removeEventListener('disconnect', this.lost);
-    if (!this.disconnected && this.device.opened) await bounded(this.device.close()).catch(() => {});
-    this.disconnected = true;
   }
 }
 
