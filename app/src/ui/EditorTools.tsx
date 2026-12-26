@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { flushSync } from 'react-dom';
 import { Redo2, Undo2 } from 'lucide-react';
 import { redo, undo, type Timeline } from '../core/draft';
 
@@ -24,11 +25,22 @@ export function useEditorKeys(options: { guard: boolean; save: () => void; step:
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      const { escape, save, step, busy } = latest.current;
+      const { escape, step, busy } = latest.current;
       if (e.key === 'Escape') escape?.();
       if (busy || document.querySelector('dialog[open]') || !(e.metaKey || e.ctrlKey) || e.altKey) return;
       const k = e.key.toLowerCase();
-      if (k === 's') { e.preventDefault(); save(); return; }
+      if (k === 's') {
+        e.preventDefault();
+        const field = e.target;
+        if (field instanceof HTMLInputElement && field.dataset.commitOnBlur) {
+          // Keyboard save can happen while a multi-digit encoder route is
+          // still being entered. Commit the editor before capturing the file.
+          flushSync(() => field.blur());
+          if (latest.current.busy || document.querySelector('dialog[open]')) return;
+        }
+        latest.current.save();
+        return;
+      }
       if (e.target instanceof HTMLElement && e.target.matches('input:not([type=checkbox]):not([type=radio]),textarea,[contenteditable]')) return;
       if (k === 'z' || k === 'y') {
         e.preventDefault();

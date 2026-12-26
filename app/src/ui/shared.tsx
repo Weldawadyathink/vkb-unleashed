@@ -68,7 +68,7 @@ export function Numeric({ value, min = 0, max = 255, step = 1, set, label, disab
     if (value !== last.current) type(null);
     last.current = value;
   }, [value]);
-  return <input type="number" min={min} max={max} step={step} value={typing ?? value} aria-label={label} disabled={disabled}
+  return <input type="number" min={min} max={max} step={step} data-commit-on-blur={commitOnBlur || undefined} value={typing ?? value} aria-label={label} disabled={disabled}
     onKeyDown={e => {
       if (e.key === 'Enter') e.currentTarget.blur();
       if (e.key === 'Escape' && commitOnBlur) type(null);

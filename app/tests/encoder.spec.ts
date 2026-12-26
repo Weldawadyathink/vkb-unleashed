@@ -90,3 +90,18 @@ test('typing an intermediate output number cannot collapse or relink an encoder 
   await expect(field('Modifier 1')).toHaveValue('0');
   await expect(modifier).toHaveCount(0);
 });
+
+test('keyboard save includes the number currently being typed', async ({ page }) => {
+  await page.goto('/?demo&tab=buttons');
+  const normal = page.getByLabel('Normal first output', { exact: true });
+  await normal.fill('72');
+  await normal.press('Control+s');
+  const dialog = page.getByRole('dialog', { name: 'Save profile' });
+  await expect(dialog).toBeVisible();
+  const wait = page.waitForEvent('download');
+  await dialog.getByRole('button', { name: 'Export .cfg' }).click();
+  const { readFile } = await import('node:fs/promises');
+  const { loadBlockFile } = await import('../src/core/block');
+  const bytes = await readFile(await (await wait).path());
+  expect(loadBlockFile(new Uint8Array(bytes))[0x10d]).toBe(71);
+});
