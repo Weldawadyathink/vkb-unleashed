@@ -229,8 +229,8 @@ export function Workspace({ id, initial, visible, attention, pauseGames, updates
     load: (name, next) => { commit({ block: next, imported: name }); show('review'); },
   });
   useEffect(() => {
-    onStatus(id, { session, dirty, gone, armed: games.armed, gameStatus: games.summary, attention: games.attention });
-  }, [id, session, dirty, gone, games.armed, games.summary, games.attention, onStatus]);
+    onStatus(id, { session, dirty, gone, games: legacy ? undefined : games.control, armed: games.armed, gameStatus: games.summary, attention: games.attention });
+  }, [id, session, dirty, gone, legacy, games.control, games.armed, games.summary, games.attention, onStatus]);
   const disconnect = async () => {
     if (active.current) return;
     games.stop();

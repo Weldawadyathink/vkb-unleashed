@@ -1,4 +1,5 @@
-import { Check, ChevronRight, FileText, Gamepad2, Usb } from 'lucide-react';
+import { Check, ChevronRight, FileText, Gamepad2, ListRestart, Usb } from 'lucide-react';
+import type { GameControl } from '../gameDetection';
 import type { Session } from '../session';
 
 export interface WorkspaceStatus {
@@ -6,14 +7,15 @@ export interface WorkspaceStatus {
   dirty?: boolean;
   gone?: boolean;
   armed?: boolean;
+  games?: GameControl;
   gameStatus?: string;
   attention?: boolean;
 }
 
 export type OpenWorkspace = WorkspaceStatus & { id: number };
 
-export function WorkspaceList({ entries, current, resume, busy }: {
-  entries: OpenWorkspace[]; current?: number; resume: (id: number) => void; busy: boolean;
+export function WorkspaceList({ entries, current, resume, busy, manageGames }: {
+  entries: OpenWorkspace[]; current?: number; resume: (id: number) => void; busy: boolean; manageGames: () => void;
 }) {
   if (!entries.length) return null;
   return <section className={'workspace-list' + (current === undefined ? ' home-list' : '')} aria-label="Open workspaces">
@@ -34,5 +36,8 @@ export function WorkspaceList({ entries, current, resume, busy }: {
         </button>;
       })}
     </div>
+    {entries.some(e => e.games) && <button className="manage-games" onClick={manageGames} disabled={busy}>
+      <ListRestart size={18}/>Manage game detection
+    </button>}
   </section>;
 }

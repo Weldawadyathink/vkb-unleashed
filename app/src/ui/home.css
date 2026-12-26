@@ -139,6 +139,10 @@
 .workspace-list button > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .workspace-list button > svg:first-child { color: var(--accent); }
 .workspace-list button > svg:last-child { color: var(--fg-faint); }
+.workspace-list .manage-games { margin-top: 10px; width: 100%; color: var(--accent); justify-content: center; }
+.game-member { overflow-wrap: anywhere; }
+.game-member.panel + .game-member { margin-top: 0; }
+.game-member .spread { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 10px; }
 .workspace-list small { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; color: var(--fg-dim); }
 .workspace-list .needs-attention { color: var(--warn); }
 

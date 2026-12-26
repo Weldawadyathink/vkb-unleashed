@@ -20,6 +20,16 @@ To move local files between a browser, the desktop app and another computer, cho
 
 A transfer can contain up to 4,096 entries and 24 MiB. Split larger collections into smaller selections. Opening the library ZIP checks all members before offering any for import. A failed save leaves the previous library intact.
 
+## Start game detection on several controllers
+
+Desktop builds from 0.9 have a shared game setup screen. Open each controller once and configure **Game profiles** on each. Test the game name while the game is running. This check does not activate a slot or write to a controller.
+
+1. Choose **Switch controller → Manage game detection**, or use **Manage game detection** on the home screen. Only open controllers with at least one enabled game rule appear.
+2. Review the order, targets and action type on each controller. Select the controllers to start. **Select all ready** skips any already watching or blocked by unfinished edits. An automatic write can restart the controller during play. Any executable with the same name can trigger a match.
+3. Choose **Start watching**. The app checks each controller’s rules against the local library. It verifies slots against the last review and checks the device baseline before arming automatic library writes. If any check fails, none of the selected controllers start watching. Previously active watchers stay on.
+4. Check each workspace for the result. Once armed, switching runs one controller at a time. Each command is independent. If a later command fails, earlier changes stay in effect.
+5. Return to **Manage game detection → Stop all watching** to end detection on all open controllers. To restore the primary profile after a temporary slot switch, use **Diagnostics → Switch to slot 0**.
+
 ## Transfer game rules
 
 Desktop **Game profiles → Transfer rules** moves the assignments for one controller. The separate JSON file lists game executable names, profile names and file checksums or onboard slot numbers. Keep it private. It contains no profile contents, USB identities, device verification results or instructions to enable automatic writes.

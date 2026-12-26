@@ -19,6 +19,7 @@ const Library = lazy(() => import('./ui/Profiles').then(m => ({ default: m.Libra
 const MacroHome = lazy(() => import('./ui/MacroHome').then(m => ({ default: m.MacroHome })));
 const TesterHome = lazy(() => import('./ui/Tester').then(m => ({ default: m.TesterHome })));
 const V20 = lazy(() => import('./ui/V20').then(m => ({ default: m.V20 })));
+const GameGroup = lazy(() => import('./ui/GameGroup').then(m => ({ default: m.GameGroup })));
 const Recovery = lazy(() => import('./ui/Firmware').then(m => ({ default: m.FirmwareRecovery })));
 
 type Opened = OpenWorkspace & { Workspace: typeof import('./Workspace').Workspace };
@@ -32,7 +33,7 @@ export function App() {
   const report = useCallback((id: number, status: WorkspaceStatus) => {
     setEntries(list => list.map(entry => entry.id === id ? { ...entry, ...status } : entry));
   }, []);
-  const [modal, show] = useState<'library' | 'help' | 'recovery' | 'tester' | 'macros' | 'v20' | null>(null);
+  const [modal, show] = useState<'library' | 'help' | 'recovery' | 'tester' | 'macros' | 'v20' | 'games' | null>(null);
   const [recording, setRecording] = useState<File[]>();
   const [pair, setPair] = useState<NgPair>();
   const [macro, setMacro] = useState<MacroSource>();
@@ -155,6 +156,7 @@ export function App() {
   }, [current, entries, modal]);
 
   const close = () => { show(null); setMacro(undefined); setPair(undefined); setRecording(undefined); };
+  const manageGames = () => { switchController(false); show('games'); };
   const attention = entries.some(e => e.id !== current && (e.attention || e.gone));
   return <>
     {entries.map(({ id, session, Workspace }) => <Workspace key={id} id={id} initial={session}
@@ -186,10 +188,13 @@ export function App() {
       <AppUpdates state={updateState} set={setUpdateState} close={() => setUpdatesOpen(false)}/>
     </Suspense></ToolBoundary>}
     {switcher && <Modal title="Switch controller" onClose={() => switchController(false)}>
-      <WorkspaceList entries={entries} resume={resume} current={current} busy={!!busy}/>
+      <WorkspaceList entries={entries} manageGames={manageGames} resume={resume} current={current} busy={!!busy}/>
       <p className="dim">Open controllers stay connected. Each workspace keeps its own edits and game rules. Switching stops live links and monitoring.</p>
       <div className="actions"><button className="btn primary" onClick={() => resume()}>Open another</button></div>
     </Modal>}
+    {modal === 'games' && <ToolBoundary close={close}><Suspense fallback={<p role="status">Opening game detection…</p>}>
+      <GameGroup entries={entries} close={close}/>
+    </Suspense></ToolBoundary>}
     {modal === 'v20' && <ToolBoundary close={close}><Suspense fallback={<p role="status">Opening V20 profiles…</p>}>
       <V20 initial={pair} close={close}/>
     </Suspense></ToolBoundary>}
@@ -205,7 +210,7 @@ export function App() {
         updates={showUpdates} hasUpdate={!!updateState?.available}
         tester={() => { show('tester'); window.scrollTo(0, 0); }}
         library={() => show('library')} recovery={() => show('recovery')} help={() => show('help')} busy={busy} error={error} setError={setError}>
-        <WorkspaceList entries={entries} resume={resume} busy={!!busy}/>
+        <WorkspaceList entries={entries} manageGames={manageGames} resume={resume} busy={!!busy}/>
       </Home>}
     {modal === 'library' && <ToolBoundary close={close}><Suspense fallback={<p role="status">Opening library…</p>}>
       <Library onClose={close} load={file}/>

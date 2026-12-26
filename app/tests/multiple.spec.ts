@@ -100,7 +100,8 @@ test('two USB workspaces share no owner, including picker reuse, link setup and 
   await expect(button(page, 'Reconnect')).toBeVisible();
 });
 
-test('a single game start activates reviewed slots on two controllers in turn', async ({ page }) => {
+for (const together of [false, true]) test(together ? 'check and start both controllers together, then stop all watching' :
+  'a single game start activates reviewed slots on two controllers in turn', async ({ page }) => {
   await page.addInitScript(() => {
     Object.assign(window, { unleashed: {
       platform: 'linux', running: async () => ['Simulator'],
@@ -120,6 +121,8 @@ test('a single game start activates reviewed slots on two controllers in turn', 
     await page.locator('dialog select').selectOption('slot:2');
     await button(page, 'Verify slot 2').click();
     await button(page, 'Save rule').click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    if (together) return;
     await button(page, 'Start watching').click();
     await button(page, 'Enable for this session').click();
     await expect(button(page, 'Stop watching')).toBeVisible();
@@ -128,11 +131,36 @@ test('a single game start activates reviewed slots on two controllers in turn', 
   await home(page);
   await choose(page, /Omni L/);
   await arm();
+  if (together) {
+    await picker(page);
+    await button(page, 'Manage game detection').click();
+    await expect(page.getByRole('dialog').getByRole('button', { name: 'Start watching' })).toBeDisabled();
+    await button(page, 'Select all ready').click();
+    await expect(page.getByText('Switch to slot 2')).toHaveCount(2);
+    await page.screenshot({ path: 'test-results/group-controllers.png' });
+    await page.setViewportSize({ width: 390, height: 920 });
+    await page.screenshot({ path: 'test-results/group-controllers-phone.png' });
+    expect(await page.getByRole('dialog').evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
+    await page.setViewportSize({ width: 1360, height: 920 });
+    await button(page, 'Start watching · 2').click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(button(page, 'Stop watching')).toBeVisible();
+  }
   for (let i = 0; i < 2; i++) await page.evaluate(() => window.dispatchEvent(new Event('match-game')));
   const active = 'Simulator · Slot 2 is active.';
   await expect(page.getByText(active)).toBeVisible();
   await picker(page);
   await expect(list(page).getByText(active)).toHaveCount(2);
+  if (together) {
+    await button(page, 'Manage game detection').click();
+    await button(page, 'Stop all watching').click();
+    await expect(page.getByRole('dialog').getByText(/Return to slot 0/)).toHaveCount(2);
+    await button(page, 'Close').click();
+    await picker(page);
+    await expect(list(page).getByText(active)).toHaveCount(0);
+    await expect(list(page).getByText('Game detection', { exact: true })).toHaveCount(0);
+    return;
+  }
   await list(page).getByRole('button', { name: /EVO R/ }).click();
   await expect(page.getByText(active)).toBeVisible();
   await button(page, 'Stop watching').click();

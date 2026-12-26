@@ -1,7 +1,8 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, ArrowRightLeft, FolderOpen, Gamepad2, Pause, Pencil, Play, Plus, ScanSearch, Trash2 } from 'lucide-react';
 import { firstGame, forGame, matcher, MAX_RULES, needsReview, ruleName, validGameName, validateRules, type GameRule, type SlotRule } from '../core/games';
 import { activeRestriction } from '../core/activeSlot';
+import type { GameControl } from '../gameDetection';
 import { checkGameSlots, reviewGameSlot, type SlotReview, type VerifiedSlots } from '../gameSlots';
 import { switchRefusal } from '../slots';
 import { canReadStrings, readMetadata } from '../usbMetadata';
@@ -36,7 +37,22 @@ export function useGames(options: Options) {
   const current = useRef(options);
   current.current = options;
   const permits = useRef<VerifiedSlots>();
-  const stop = () => { permits.current = undefined; arm(false); setStatus(''); setOffer(undefined); };
+  const stop = useCallback(() => { permits.current = undefined; arm(false); setStatus(''); setOffer(undefined); }, []);
+  const begin = useCallback((verified?: VerifiedSlots) => {
+    permits.current = verified; setError(''); setOffer(undefined);
+    setStatus('Waiting for a matching game.'); arm(true);
+  }, []);
+  const control = useMemo<GameControl | undefined>(() => {
+    if (!unit || working || loading || !rules.some(r => r.enabled && r.game)) return;
+    return { rules, begin, stop, ready() {
+      const state = current.current;
+      if (state.disconnected) return 'Reconnect the controller.';
+      if (state.changed) return 'Finish profile and macro edits first.';
+      if (state.session !== session) return 'The workspace changed. Check the controller again.';
+      if (armed) return 'Already watching.';
+      return '';
+    } };
+  }, [unit, session, working, loading, rules, begin, stop, armed, options.changed, options.disconnected]);
 
   useEffect(() => {
     let valid = true;
@@ -60,16 +76,12 @@ export function useGames(options: Options) {
 
   const start = () => {
     setError(''); setOffer(undefined);
-    const begin = () => { setStatus('Waiting for a matching game.'); arm(true); };
     if (!rules.some(r => r.enabled && r.slot !== undefined)) { begin(); return; }
     if (options.changed || options.disconnected) {
       setError('Connect this controller and finish your edits before verifying slots.');
       return;
     }
-    options.actions.run(progress => checkGameSlots(session, rules, progress), activate => {
-      permits.current = activate;
-      begin();
-    });
+    options.actions.run(progress => checkGameSlots(session, rules, progress), begin);
   };
 
   const deviceInfo = () => {
@@ -168,7 +180,7 @@ export function useGames(options: Options) {
       </div>
       {changed && <p>Finish or discard current edits to review this profile.</p>}
     </Notice> : null;
-  return { rules, armed, status, working: working || loading, error, save, stop, banner, start, review, deviceInfo,
+  return { control, rules, armed, status, working: working || loading, error, save, stop, banner, start, review, deviceInfo,
     summary: error || status, attention: !!(error || offer) };
 }
 
