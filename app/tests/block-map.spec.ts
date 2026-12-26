@@ -32,7 +32,16 @@ for (const width of [1440, 390]) test('inspect a changed profile byte, move and 
   const columns = await grid.locator('.hexrow').first().locator('.byte').count();
   await grid.press('ArrowDown');
   await expect(selected).toHaveAttribute('data-offset', String(0x31c + columns));
-  await expect(grid.locator('[data-offset="808"]')).toBeAttached();
+  // On narrow screens the long caption at 0x324 used to move the grid
+  // under a stationary pointer hovering the short caption at 0x328.
+  const top = () => grid.evaluate(el => el.getBoundingClientRect().top + window.scrollY);
+  const originalTop = await top();
+  await grid.locator('[data-offset="804"]').hover();
+  await expect(info).toContainText('Undocumented bytes after trigger');
+  expect(await top()).toBe(originalTop);
+  await grid.locator('[data-offset="808"]').hover();
+  await expect(info).toContainText('Brake lever');
+  expect(await top()).toBe(originalTop);
   await grid.locator('[data-offset="808"]').click();
   await expect(info).toContainText('0x328 · Brake lever');
   await grid.press('Control+End');

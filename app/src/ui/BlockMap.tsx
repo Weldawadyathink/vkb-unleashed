@@ -8,6 +8,11 @@ const bits = (n: number) => n.toString(2).padStart(8, '0');
 const bytes = Array.from({ length: 256 }, (_, n) => hex(n, 2));
 const regions = REGIONS.flatMap(r => Array<Region>(r.end - r.start + 1).fill(r));
 
+// Reserve enough room for every region name at this font and width. Otherwise
+// hovering a wrapped caption moves the grid and can alternate two cells forever.
+const labelSizes = REGIONS.map(r =>
+  <span key={r.start} aria-hidden="true" data-size={'0x000 · ' + r.name + ' (0x000–0x000)'}/>);
+
 type RowProps = Pick<Editor, 'block' | 'original'> & {
   at: number; columns: number; prefix: string; selected?: number; highlight?: Region;
 };
@@ -110,7 +115,10 @@ export function BlockMap({ ed: { block, original } }: { ed: Editor }) {
         <span key={g} className={'g-' + g}>{{ ext: 'grips and modules', unknown: 'not decoded' }[g] ?? g}</span>)}
     </div>
     <div className="where" id={id + 'info'}>
-      <div><b>0x{hex(at)}</b> · {region.name} <span className="dim">(0x{hex(region.start)}–0x{hex(Math.min(last, region.end))})</span></div>
+      <div className="byte-location">
+        {labelSizes}
+        <span><b>0x{hex(at)}</b> · {region.name} <span className="dim">(0x{hex(region.start)}–0x{hex(Math.min(last, region.end))})</span></span>
+      </div>
       <div>Original 0x{bytes[original[at]]} ({bits(original[at])}) · Draft 0x{bytes[block[at]]} ({bits(block[at])})</div>
     </div>
     <div className="hexdump" role="grid" tabIndex={0} ref={grid} aria-label="Profile bytes" aria-readonly="true"
