@@ -15,6 +15,7 @@ import { buttonRecord, ngButtonFields, ngFunction, ngFunctionNames, ngLabel, ngO
 import { requestStick, webHidAvailable, type WebHidTransport } from '../core/webhid';
 import { download, slug, usbLock } from '../session';
 import { readGeneration } from '../usbMetadata';
+import { V20Generator } from './V20Generator';
 import { V20Encoder } from './V20Encoder';
 import { V20Units } from './V20Units';
 import { HistoryButtons, useEditorKeys, type Step } from './EditorTools';
@@ -313,7 +314,7 @@ function NgFunctionEditor({ ed, table, line, select, open }: {
   const kind = ngFunction(ed.block, table, line);
   const choices = ngOptions(table);
   const protectedRecord = ngProtected(kind);
-  const pair = table === 'contact' && (kind === 'encoder' || kind === 'continuation');
+  const shared = table === 'contact' && (kind === 'encoder' || kind === 'continuation' || kind === 'genF');
   const at = buttonRecord(table, line);
   const fields = ngButtonFields(ed.block, table, line);
   const unsupported = !choices.includes(kind as NgFunction);
@@ -323,11 +324,12 @@ function NgFunctionEditor({ ed, table, line, select, open }: {
         const value = e.target.value as NgFunction;
         ed.edit(b => setNgFunction(b, table, line, value));
       }}>
-        {unsupported && <option value={kind}>{ngLabel(kind)}{!pair && ' · preserved'}</option>}
+        {unsupported && <option value={kind}>{ngLabel(kind)}{!shared && ' · preserved'}</option>}
         {choices.map(k => <option key={k} value={k}>{ngFunctionNames[k]}</option>)}
       </select>
     </label>
-    {pair ? null : protectedRecord ? <Notice>This assignment uses more than one record. Its bytes are preserved.</Notice> :
+    {shared ? null : kind === 'storage' ? <Notice>These bytes hold settings for the axis generator on physical contact {line + 1}.</Notice> :
+      protectedRecord ? <Notice>This assignment uses more than one record. Its bytes are preserved.</Notice> :
       unsupported ? <Notice kind="warn">The editor preserves this record. Choosing a new function replaces its three bytes.</Notice> :
       <Settings ed={ed} fields={fields}/>}
     {kind === 'button' && table === 'contact' && <div className="row">
@@ -341,7 +343,8 @@ function NgFunctionEditor({ ed, table, line, select, open }: {
       <Notice kind="warn">This range would extend past button 128.</Notice>}
     {kind === 'dz' && (ed.block[at] & 7) === 7 && <p className="dim">The existing axis mask is preserved.</p>}
     {table === 'contact' && <V20Encoder key={line} ed={ed} line={line} open={open} output={select}/>}
-    {table === 'layer' && <p className="dim">Check the corresponding physical function before use. Some functions share resources across layers.</p>}
+    {table === 'contact' && <V20Generator key={'gen/' + line} ed={ed} line={line}/>}
+    {table === 'layer' && kind !== 'storage' && <p className="dim">Check the corresponding physical function before use. Some functions share resources across layers.</p>}
   </>;
 }
 

@@ -1,20 +1,18 @@
-import { useState } from 'react';
 import type { Editor } from '../App';
 import { hex } from '../core/bytes';
 import { ngContact } from '../core/v20';
-import { ngFunction, ngLabel } from '../core/v20Buttons';
+import { ngFunction } from '../core/v20Buttons';
 import { createEncoder, encoderPair, encoderRoute, encoderSettings, encoderWarnings, followNormal,
   restoreEncoderPair, splitEncoder } from '../core/v20Encoder';
 import { Settings } from './Settings';
-import { Issues, Modal, Notice } from './shared';
+import { V20Records } from './V20Records';
+import { Issues, Notice } from './shared';
 
-type Action = 'Use encoder pair' | 'Replace with two buttons' | 'Reset pair';
 type Editable = Pick<Editor, 'block' | 'original' | 'edit'>;
 
 export function V20Encoder({ ed, line, open, output }: {
   ed: Editable; line: number; open: (n: number) => void; output: (n: number) => void;
 }) {
-  const [action, confirm] = useState<Action>();
   const b = ed.block, kind = ngFunction(b, 'contact', line);
   if (kind === 'continuation') return <>
     <Notice>This assignment uses more than one record. Change both contacts together.</Notice>
@@ -26,14 +24,6 @@ export function V20Encoder({ ed, line, open, output }: {
   const at = ngContact(line);
   const canReset = (status === 'encoder' || initial === 'encoder') && initial !== 'blocked' &&
     b.subarray(at, at + 6).some((v, i) => v !== ed.original[at + i]);
-  const apply = (d: Uint8Array) => {
-    if (action === 'Use encoder pair') createEncoder(d, line);
-    if (action === 'Replace with two buttons') splitEncoder(d, line);
-    if (action === 'Reset pair') restoreEncoderPair(d, line, ed.original);
-  };
-  const preview = action ? b.slice() : undefined;
-  if (preview) apply(preview);
-  const verb = status === 'encoder' ? 'Replace with two buttons' : 'Use encoder pair';
   return <>
     {status === 'encoder' && <div className="ng-encoder">
       <div className="spread"><h3>Encoder · {line + 1} + {line + 2}</h3><code>{hex(b.subarray(at, at + 6))}</code></div>
@@ -55,23 +45,12 @@ export function V20Encoder({ ed, line, open, output }: {
         </div>;
       })}
     </div>}
-    <div className="row">
-      <button className="btn" onClick={() => confirm(verb)}>{verb}</button>
-      {canReset && <button className="btn" onClick={() => confirm('Reset pair')}>Reset pair</button>}
-    </div>
-    {action && preview && <Modal title={action} onClose={() => confirm(undefined)}>
-      <p>Review both physical contacts. Virtual and logical outputs will stay unchanged.</p>
-      {[line, line + 1].map(i => <div className="ng-route" key={i}>
-        <h3>Contact {i + 1}</h3>
-        {[b, preview].map((d, j) => <div className="spread" key={j}>
-          <span>{j ? 'After' : 'Before'} · {ngLabel(ngFunction(d, 'contact', i))}</span>
-          <code>{hex(d.subarray(ngContact(i), ngContact(i) + 3))}</code>
-        </div>)}
-      </div>)}
-      <div className="actions">
-        <button className="btn" onClick={() => confirm(undefined)}>Cancel</button>
-        <button className="btn primary" onClick={() => { ed.edit(apply); confirm(undefined); }}>Apply to both contacts</button>
-      </div>
-    </Modal>}
+    <V20Records ed={ed} records={[['contact', line], ['contact', line + 1]]}
+      caption="Review both physical contacts. Virtual and logical outputs will stay unchanged."
+      primary={status === 'encoder'
+        ? { name: 'Replace with two buttons', apply: d => splitEncoder(d, line) }
+        : { name: 'Use encoder pair', apply: d => createEncoder(d, line) }}
+      reset={canReset ? { name: 'Reset pair', apply: d => restoreEncoderPair(d, line, ed.original) } : undefined}
+      confirm="Apply to both contacts"/>
   </>;
 }

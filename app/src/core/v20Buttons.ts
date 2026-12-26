@@ -1,4 +1,5 @@
 import { NG_PAIR } from './block';
+import { actionFields, actionNames } from './v20Actions';
 import { ngContact, ngLayer } from './v20';
 import { boundedIndex, choice, computed, flag, packed, setting, type Setting } from './settings';
 
@@ -11,13 +12,12 @@ export const ngFunctionNames = {
   subButton: 'ButtonS · SubShift', dependent: 'ButtonD · dependent', buttonX: 'ButtonX · SubShift',
   toggle: 'Toggle', cyclic: 'Cyclic switch', cycleButton: 'ButtonCS · cyclic switch', complement: 'Complementary switch',
   profile: 'Profile switch', curves: 'Switch curves', dz: 'Deadzone switch', relative: 'Relative axes',
-  generator: 'Pulse generator', sync: 'Synchronize', none: 'No function',
+  ...actionNames, generator: 'Pulse generator', sync: 'Synchronize', none: 'No function',
 };
 export type NgFunction = keyof typeof ngFunctionNames;
 const preserved = {
   encoder: 'Encoder · two contacts', continuation: 'Encoder continuation', genF: 'Axis generator',
-  storage: 'Axis generator data', mini: 'Mini-stick switch', hat: 'Micro POV switch',
-  aux: 'AUX axes', fix: 'Fix axes', trim: 'Trimmer', tempo: 'Tempo', virtualShift: 'Virtual SubShift',
+  storage: 'Axis generator data', virtualShift: 'Virtual SubShift',
   unknown: 'Unrecognized assignment',
 };
 type FunctionCode = NgFunction | keyof typeof preserved;
@@ -100,6 +100,8 @@ export function setNgFunction(b: Uint8Array, table: NgTable, index: number, key:
     cycleButton: [0xf1, index, 0], buttonX: [0xf2, index, 1], toggle: [0x5a, index, 0xff],
     cyclic: [0x18, 1, Math.min(126, index + 1)], complement: [0x1b, index ? 0 : 1, 0],
     profile: [0x1a, 0, 0], curves: [0x68, 0, 0], dz: [0x1f, 0, 0],
+    aux: [0, 0, 0], fix: [0x10, 0, 0], trim: [0x30, 0, 0], mini: [0x1e, 0, 0], hat: [0x3c, 0, 0],
+    tempo: [0x50, Math.min(126, index + 1), 0],
     relative: [0x2c, 0, 0], generator: [8, 0, 0], sync: [0x28, 0, 0xff], none: [0x2f, 0, 0xff],
   };
   b.set(defaults[key], buttonRecord(table, index));
@@ -113,6 +115,8 @@ export function ngButtonFields(b: Uint8Array, table: NgTable, index: number): Se
   if (!ngOptions(table).includes(kind as NgFunction)) return [];
   const at = buttonRecord(table, index), x = at + 1, y = at + 2;
   switch (kind) {
+    case 'aux': case 'fix': case 'trim': case 'mini': case 'hat': case 'tempo':
+      return actionFields(b, kind, at, index);
     case 'button':
       if (table !== 'contact') return [];
       return [0, 1].flatMap(bit => {
