@@ -16,7 +16,7 @@ If a controller does not appear, open [USB interfaces](https://weldawadyathink.g
 | Report | Expected data size, excluding ID | What the app checks |
 | --- | --- | --- |
 | Configuration feature `0x59` | 128 bytes | Nonzero product ID outside the bootloader list. The [profile format](FORMATS.md) still needs to match the device. |
-| Bootloader feature `0x59` | 272 bytes | Product `0915` or `0916`. Older `0912` and `0913` are listed for identification only. |
+| Bootloader feature `0x59` | 272 bytes | Product `0915` or `0916`. Older `0911`, `0912` and `0913` are listed for identification only. |
 | Link output `0x58` | 63 bytes | A candidate output path. Check support before using [T-Link](LINK.md) or [Z-Link](ZLINK.md). |
 
 The layout cannot identify the installed firmware, grip or wiring. A matching size does not prove a device is ready to program. Older exports may contain product names or item strings. The app drops these when opening and re-exporting the file. The remaining USB information may still identify an unusual setup.

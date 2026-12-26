@@ -45,10 +45,10 @@ test('game matcher uses executable names and preserves spaces', () => {
 import usb from '../electron/usb-strings.cjs';
 
 test('indexed strings require a VKB grant and a fixed request shape', async () => {
-  const allowed = new Set([0x200, 0x916, 0x5000]);
+  const allowed = new Set([0x200, 0x911, 0x912, 0x913, 0x915, 0x916, 0x5000]);
   assert.deepEqual(usb.helperArguments(0x200, 'info', allowed), ['0200', 'info']);
   assert.deepEqual(usb.helperArguments(0x200, 'labels', allowed), ['0200', 'labels']);
-  for (const pid of [0x916, 0x5000, 0x201, '0200', 0, -1, [], NaN, 1.3])
+  for (const pid of [0x911, 0x912, 0x913, 0x915, 0x916, 0x5000, 0x201, '0200', 0, -1, [], NaN, 1.3])
     assert.equal(usb.helperArguments(pid, 'info', allowed), undefined);
   for (const mode of ['-help', 'profile', [], null, 'info\n']) assert.equal(usb.helperArguments(0x200, mode, allowed), undefined);
   await assert.rejects(usb.readStrings('/', allowed, () => false)({}, 0x200, 'info'), /picker/);

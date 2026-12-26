@@ -235,7 +235,7 @@ static bool productId(const char* value, uint16_t& id) {
     else if (c >= 'a' && c <= 'f') pid = pid * 16 + (c - 'a' + 10);
     else return false;
   }
-  if (pid < 0x100 || pid > 0x41ff || (pid >= 0x912 && pid <= 0x916)) return false;
+  if (pid < 0x100 || pid > 0x41ff || (pid >= 0x911 && pid <= 0x916)) return false;
   id = static_cast<uint16_t>(pid);
   return true;
 }

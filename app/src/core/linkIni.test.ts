@@ -59,7 +59,7 @@ describe('VKB-Link and zLink2 controller pairs', () => {
   it('rejects wrong vendors, loaders, repeated keys, missing fields and broken numbers', async () => {
     for (const text of [ini + 'SOURCE PID=2234', ini + '[common]', ini + '\0', ini.replace('[Common]', '[Target]'),
       ini.replace('231D', '231F'), ini.replace('Target VID=231D', 'Target VID=231E'),
-      ini.replace('Source PID=2234', ''), ...['0x12', '123', '12345', '0912', '0913', '0915', '0916', '0000', 'x125', '12\n34']
+      ini.replace('Source PID=2234', ''), ...['0x12', '123', '12345', '0911', '0912', '0913', '0915', '0916', '0000', 'x125', '12\n34']
         .map(v => ini.replace('0125', v))]) expect(() => readLinkPair(text)).toThrow();
     for (const source of [0, -1, 0x0915, 0x10000, NaN, 0.5]) expect(() => writeLinkPair({ ...pair, source })).toThrow();
     await expect(openLinkPair(new Blob([ini, ' '.repeat(65536)]))).rejects.toThrow(/64 KiB/);

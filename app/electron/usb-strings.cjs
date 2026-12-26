@@ -8,7 +8,7 @@ const indices = new Set([7, 8, 10, 12, 13, 15, 19, 20, 21, 22, 23, 24, 25, 26, 2
 
 function helperArguments(product, mode, granted) {
   if (!Number.isInteger(product) || product < 0x100 || product > 0x41ff ||
-      (product >= 0x912 && product <= 0x916) || !granted.has(product) ||
+      (product >= 0x911 && product <= 0x916) || !granted.has(product) ||
       (mode !== 'info' && mode !== 'labels')) return;
   return [product.toString(16).padStart(4, '0'), mode];
 }

@@ -4,7 +4,7 @@ export type HidLayout = Pick<HIDDevice, 'vendorId' | 'productId' | 'collections'
 export const RECORD_SIZE = 272;
 export const VKB_VENDOR_ID = 0x231d;
 export const LOADER_IDS = [0x0915, 0x0916];
-export const BOOT_PIDS = [0x0912, 0x0913, ...LOADER_IDS];
+export const BOOT_PIDS = [0x0911, 0x0912, 0x0913, ...LOADER_IDS];
 
 export function reportBits({ items }: HIDReportInfo) {
   if (!items?.length) return;

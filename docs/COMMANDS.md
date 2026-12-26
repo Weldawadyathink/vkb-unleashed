@@ -291,6 +291,12 @@ Outside the range the bootloader PIDs give type `0x21` ("VKB-Bootloader"; Restar
 `Form16`) and `0x0000` gives type `0x64` ("Zero Controller"). *Inferred*: the bootloader PIDs
 lie inside the first range, so the type `0x21` branch looks unreachable.
 
+**Older loaders.** The separate 2014 FirmwareLoader utility accepts vendor `0x231D` and
+products `0x0911` or `0x0912` as loaders (filter at `0x0046B6F8`). Its transfer routine
+uses output reports with a length taken from the HID capabilities. The app therefore
+keeps `0x0911` out of normal configuration as well. This observation does not establish
+that the later recovery protocol works on these devices.
+
 **Hand and mount** come from the product ID: below `0x0600`, even is right-handed and odd is
 left-handed; `0x3200` and `0x3201` are the same pair for a stick with Omni firmware. The hand
 itself is set by the grip type in the configuration ([`BLOCK-GLOBAL.md`](BLOCK-GLOBAL.md) §3).

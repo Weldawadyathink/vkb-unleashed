@@ -46,7 +46,7 @@ describe('USB interfaces', () => {
     expect(describeInterface(data([config], 0)).match).toBe(false);
   });
 
-  it.each([0x0915, 0x0916, 0x0912, 0x0913])('keeps controller and bootloader paths separate for %i', pid => {
+  it.each([0x0915, 0x0916, 0x0911, 0x0912, 0x0913])('keeps controller and bootloader paths separate for %i', pid => {
     const loader = data([{ ...link, featureReports: [report(272)] }], pid);
     expect(describeInterface(loader)).toMatchObject({ match: pid >= 0x0915, link: false });
     expect(describeInterface(data([config], pid)).match).toBe(false);

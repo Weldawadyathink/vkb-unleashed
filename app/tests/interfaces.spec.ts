@@ -21,7 +21,8 @@ async function fixture(page: Page) {
     const granted = controller('MCG Personal', 0x1234, 1024);
     const first = controller('Recovery mode', 0x0916, 2176);
     const other = { ...controller('Other brand', 0x1234, 1024), vendorId: 227 };
-    let visible = [first, other, controller('Partial report', 0x200, 1023), controller('Old loader', 0x0912, 2176)];
+    let visible = [first, other, controller('Partial report', 0x200, 1023), controller('Old loader', 0x0912, 2176),
+      controller('Early loader', 0x0911, 1024)];
     let cancelled = false, delayed = false, fail = false;
     let resume: (() => void) | undefined;
     const hid = Object.assign(bus, {
@@ -62,11 +63,14 @@ for (const width of [1440, 390]) test('USB inspection can grant, export and refr
   await button('USB interfaces').click();
   const dialog = page.getByRole('dialog', { name: 'USB interfaces' });
   const partial = dialog.locator('section').filter({ hasText: 'Partial report' });
-  await expect(dialog.getByText('3 visible')).toBeVisible();
+  await expect(dialog.getByText('4 visible')).toBeVisible();
   await expect(dialog).not.toContainText('Other brand');
   await expect(dialog).toContainText('231D:0916');
   await expect(dialog).toContainText('Recovery layout matches the 272-byte');
-  await expect(dialog).toContainText('older bootloader is unsupported');
+  const early = dialog.locator('section').filter({ hasText: '231D:0911' });
+  await expect(early).toContainText('older bootloader is unsupported');
+  await expect(early).not.toContainText('Configuration layout matches');
+  await expect(early).not.toContainText('Link output 0x58');
   await expect(partial).toContainText('Expected one complete 128-byte');
   await partial.locator('summary').click();
   await expect(partial.getByRole('cell', { name: '1023' })).toBeVisible();
@@ -92,7 +96,7 @@ for (const width of [1440, 390]) test('USB inspection can grant, export and refr
   await run(page, 'remove');
   await expect(dialog).not.toContainText('Recovery mode');
   await run(page, 'resume');
-  await expect(dialog.getByText('3 visible')).toBeVisible();
+  await expect(dialog.getByText('4 visible')).toBeVisible();
   await expect(dialog).not.toContainText('Recovery mode');
   await run(page, 'fail');
   await button('Refresh list').click();
@@ -101,6 +105,7 @@ for (const width of [1440, 390]) test('USB inspection can grant, export and refr
   await expect(dialog.getByRole('alert')).toHaveCount(0);
   await button('Close dialog').click();
   await expect(page.getByRole('button', { name: /MCG Personal/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Early loader/ })).toHaveCount(0);
   expect(await run(page, 'state')).toEqual({ transfers: [], filters: Array(2).fill({ filters: [{ vendorId: 0x231d }] }) });
 });
 

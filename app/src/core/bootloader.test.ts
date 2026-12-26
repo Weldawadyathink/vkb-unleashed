@@ -255,7 +255,7 @@ describe('bootloader safety and faults', () => {
       vendorId: 0x231d, productId, collections: [{ featureReports: [{ reportId: 89, items: [{ reportSize: 8, reportCount: n }] }] }],
     }) as HIDDevice;
     expect(isLoader(device(0x200, 272))).toBe(false);
-    expect(isLoader(device(0x912, 272))).toBe(false);
+    for (const pid of [0x911, 0x912, 0x913]) expect(isLoader(device(pid, 272))).toBe(false);
     expect(isLoader(device(0x916, 128))).toBe(false);
     expect(isLoader(device(0x915, 272))).toBe(true);
     const malformed = device(0x915, 128);
