@@ -2,7 +2,7 @@
 
 An independent web and desktop configurator for VKB flight controllers. Edit a local profile, see what the buttons and axes send, and review each change before writing to a controller.
 
-[Open the web app](https://weldawadyathink.github.io/vkb-unleashed/) · [Download for Apple Silicon](https://github.com/Weldawadyathink/vkb-unleashed/releases/download/v0.18.0/VKB-Unleashed-0.18.0-macos-arm64.zip) · [Choose a desktop download](https://weldawadyathink.github.io/vkb-unleashed/?downloads) · [All releases](https://github.com/Weldawadyathink/vkb-unleashed/releases) · [Research and pilot’s guide](https://weldawadyathink.github.io/vkb-unleashed/guide/)
+[Open the web app](https://weldawadyathink.github.io/vkb-unleashed/) · [Download for Apple Silicon](https://github.com/Weldawadyathink/vkb-unleashed/releases/download/v0.19.0/VKB-Unleashed-0.19.0-macos-arm64.zip) · [Choose a desktop download](https://weldawadyathink.github.io/vkb-unleashed/?downloads) · [All releases](https://github.com/Weldawadyathink/vkb-unleashed/releases) · [Research and pilot’s guide](https://weldawadyathink.github.io/vkb-unleashed/guide/)
 
 ## Get started
 

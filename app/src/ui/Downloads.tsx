@@ -2,7 +2,7 @@ import { Download, ExternalLink } from 'lucide-react';
 import { Modal, REPO } from './shared';
 
 // Pin to a published preview. The package version changes before all files are available.
-const release = '0.18.0';
+const release = '0.19.0';
 const directory = REPO + '/releases/download/v' + release + '/';
 const builds = [
   { id: 'macos', ext: 'zip', name: 'macOS', arch: [['arm64', 'Apple Silicon'], ['x64', 'Intel Mac']] },
