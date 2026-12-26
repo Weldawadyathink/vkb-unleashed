@@ -1,0 +1,54 @@
+import { expect, test } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
+import { virtualUsb, invoke } from './usbFixture';
+import { blockCrcOk, cfgDecrypt } from '../src/core/block';
+
+for (const size of [1024, 2048]) test('matching legacy captures offer only an offline workspace at ' + size, async ({ page }) => {
+  await virtualUsb(page);
+  const click = (name: string) => page.getByRole('button', { name, exact: true }).click();
+  await page.goto('/?tab=buttons');
+  await invoke(page, 'format', size);
+  const original = Uint8Array.from(await invoke(page, 'withoutChecksum'));
+  expect(blockCrcOk(original)).toBe(false);
+  await click('USB format · XT2');
+  await page.getByRole('button', { name: new RegExp(size + ' bytes') }).click();
+  await click('Connect controller');
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('Unverified legacy configuration');
+  await expect(dialog).toContainText('internal checksum failed');
+  expect(await invoke(page, 'state')).toMatchObject({ writes: 0, commands: [], open: false });
+  await click('Cancel');
+  await expect(page.getByRole('heading', { name: 'Buttons' })).toHaveCount(0);
+  await click('Connect controller');
+  await click('Inspect offline copy');
+  await expect(page.locator('.device-card')).toContainText('Offline file');
+  await expect(page.getByRole('alert').first()).toContainText('recalculated checksum');
+  await page.getByLabel('Line number', { exact: true }).fill('10');
+  await page.getByLabel('Joystick button', { exact: true }).fill('66');
+  const unedited = page.waitForEvent('download');
+  await click('Save original read');
+  expect(new Uint8Array(await readFile(await (await unedited).path()))).toEqual(original);
+  await click('Save profile');
+  await expect(dialog).toContainText('does not verify');
+  const converted = page.waitForEvent('download');
+  await click('Export .cfg');
+  const exported = cfgDecrypt(new Uint8Array(await readFile(await (await converted).path())));
+  expect(exported).toHaveLength(size);
+  expect(blockCrcOk(exported)).toBe(true);
+  expect(exported[0x20c + 18]).toBe(0x80 | 65);
+  await page.getByRole('button', { name: /^Review/ }).click();
+  await expect(dialog.getByRole('button', { name: /write/i })).toHaveCount(0);
+  expect(await invoke(page, 'features')).toBe(12);
+  expect(await invoke(page, 'state')).toMatchObject({ writes: 0, commands: [], open: false });
+});
+
+test('an incorrect internal checksum on XT2 never opens the legacy dialog', async ({ page }) => {
+  await virtualUsb(page);
+  await page.goto('/');
+  await invoke(page, 'withoutChecksum');
+  await page.getByRole('button', { name: 'Connect controller', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('Invalid configuration header or checksum');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(await invoke(page, 'state')).toMatchObject({ writes: 0, commands: [], open: false });
+  expect(await invoke(page, 'features')).toBe(3);
+});

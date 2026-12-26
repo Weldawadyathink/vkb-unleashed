@@ -134,6 +134,7 @@ Object.assign(window, { usbTest: {
     stick.flash = withFixedCrc(stick.flash);
     stick.calibrationMask = 65535;
   },
+  withoutChecksum: () => { stick.flash[4] ^= 1; return [...stick.flash]; },
   format: (size: 1024 | 2048) => { stick.flash = withFixedCrc(stick.flash.slice(0, size)); },
   cancel: () => { cancelled = true; },
   lostSource: () => disconnect(second),

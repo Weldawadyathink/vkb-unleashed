@@ -8,7 +8,7 @@ This page describes the current source tree. The [release notes](https://github.
 
 | Area | Available now | Evidence and limits |
 | --- | --- | --- |
-| [Profiles](FORMATS.md) | Open, compare, edit and export Classic, XT and XT2. Native file size and unknown settings are preserved. | File tests include 16 public profiles. The original project observed a Gladiator EVO configuration read, change and restoration. New USB paths use simulations. Old firmware with a different internal checksum can be refused. |
+| [Profiles](FORMATS.md) | Open, compare, edit and export Classic, XT and XT2. Native file size and unknown settings are preserved. | File tests include 16 public profiles. The original project observed a Gladiator EVO configuration read, change and restoration. New USB paths use simulations. Matching legacy reads with an unverified internal checksum may open for offline inspection only. |
 | [Controls](CONTROL-MAPS.md) | Illustrated SCG Gladiator controls, module lists, contact lookup, axes, shift layers, advanced buttons, logic, detents, lighting and device settings. | Nine synthetic controller examples. Model detection and wiring can vary with modules, grip and firmware. A demo is not a factory profile. |
 | [Testing](TESTER.md) | Live reports, axes, button and hat events, plots, measurements, capture and replay. | Browser tests with synthetic Gamepad and USB devices. Host scheduling and permissions affect measurements. |
 | [Storage](PROFILES.md) | Local library, backups, ZIP transfer, section imports, [game binding sheets](BINDINGS.md), print and export. [Macros](MACROS.md) have a separate editor and bank. | Local transactions and file round trips are tested. Device slots, partial writes, macro transfers and resets need hardware verification. |

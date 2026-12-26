@@ -1,4 +1,4 @@
-import { BLOCK_SIZE, blockCrcOk, cfgEncrypt, descriptorSize, DiffRun, diffBlocks, firmwareWord, isProfileSize, loadBlockFile, looksLikeBlock, NG_RECORD, withFixedCrc, transferRefusal } from './core/block';
+import { BLOCK_SIZE, CLASSIC_SIZE, XT_SIZE, blockCrcOk, cfgEncrypt, descriptorSize, DiffRun, diffBlocks, firmwareWord, isProfileSize, loadBlockFile, looksLikeBlock, NG_RECORD, withFixedCrc, transferRefusal } from './core/block';
 import { activeRestriction } from './core/activeSlot';
 import { fromHex, hex } from './core/bytes';
 import { saveBackup } from './core/library';
@@ -24,6 +24,8 @@ export interface Session {
   /** Local contact names are separate from USB labels and profile bytes. */
   names?: ReadonlyMap<number, string>;
   layout?: LayoutHints;
+  /** Untouched legacy USB read with no verified internal checksum. Offline workspaces only. */
+  unverifiedRead?: Uint8Array;
   /** A slot command may have left the device addressing an alternate configuration. */
   slotPending?: boolean;
   maskPending?: boolean;
@@ -71,7 +73,7 @@ async function identify(token: Uint8Array) {
 }
 
 interface ReadOptions { target?: 'flash' | 'ram'; restorePrimary?: boolean; size?: number }
-export async function readDevice(t: Transport, expected?: string, { size, target, restorePrimary }: ReadOptions = {}) {
+async function fetchDevice(t: Transport, expected: string | undefined, { size, target, restorePrimary }: ReadOptions) {
   const stick = new Stick(t, size);
   const token = await stick.readToken();
   const unit = t instanceof MockStick && !globalThis.crypto?.subtle ? 'demo-' + hex(token, '') : await identify(token);
@@ -81,14 +83,49 @@ export async function readDevice(t: Transport, expected?: string, { size, target
     if (t.pace) await sleep(50);
   }
   const block = await stick.readBlock(token, target);
+  return { stick, token, unit, block };
+}
+
+function requireVerified(block: Uint8Array) {
   if (!looksLikeBlock(block) || !blockCrcOk(block))
     throw new Error('Invalid configuration header or checksum. This device may use a different generation of NJoy32.');
-  return { stick, token, unit, block };
+}
+
+export async function readDevice(t: Transport, expected?: string, options: ReadOptions = {}) {
+  const result = await fetchDevice(t, expected, options);
+  requireVerified(result.block);
+  return result;
+}
+
+export interface LegacyCapture { name: string; raw: Uint8Array }
+
+/** The legacy read handler does not require XT2's internal checksum. Never
+ * return an identity or a live device for the unverified inspection path. */
+export async function initialRead(t: Transport, size: number, version?: number, inspect = false) {
+  const { unit, block } = await fetchDevice(t, undefined, { size });
+  if (version && version !== firmwareWord(block))
+    throw new Error('The USB firmware version and configuration disagree. Check the selected controller.');
+  if (inspect && (size === CLASSIC_SIZE || size === XT_SIZE) && !blockCrcOk(block) &&
+    looksLikeBlock(block) && block[2] !== 0 && block[2] !== 255 && [1, 2].includes(block[9] >> 4)) {
+    // Each independent transfer must pass the HID CRC and contain the same
+    // bytes, including the four bytes that older firmware may use differently.
+    const second = await fetchDevice(t, unit, { size });
+    if (!block.every((v, i) => v === second.block[i]))
+      throw new Error('The two legacy reads differ. Close other utilities and check the controller before trying again.');
+    return { raw: block } as const;
+  }
+  requireVerified(block);
+  return { unit, block } as const;
+}
+
+export function inspectLegacy(capture: LegacyCapture): Session {
+  return { source: 'file', name: capture.name + ' (unverified)', original: withFixedCrc(capture.raw), unverifiedRead: capture.raw.slice() };
 }
 
 type DetectFormat = (transport: WebHidTransport) => Promise<Capability | null>;
 
-export async function connectDevice(existing?: HIDDevice, format: number | DetectFormat = BLOCK_SIZE): Promise<Session | null> {
+export async function connectDevice(existing?: HIDDevice, format: number | DetectFormat = BLOCK_SIZE,
+  offerLegacy?: (capture: LegacyCapture) => void): Promise<Session | null> {
   const transport = existing ? await openGranted(existing) : await requestStick();
   if (!transport) return null;
   const session: Session = { source: 'device', name: transport.name, original: new Uint8Array(), transport, productId: transport.productId };
@@ -108,9 +145,13 @@ export async function connectDevice(existing?: HIDDevice, format: number | Detec
       session.capability = info;
       size = detected;
     }
-    const { block, unit } = await exclusive(session, () => readDevice(transport, undefined, { size }));
-    if (session.capability?.version && session.capability.version !== firmwareWord(block))
-      throw new Error('The USB firmware version and configuration disagree. Check the selected controller.');
+    const response = await exclusive(session, () => initialRead(transport, size, session.capability?.version, !!offerLegacy));
+    if (response.raw) {
+      await transport.close();
+      offerLegacy?.({ name: transport.name, raw: response.raw });
+      return null;
+    }
+    const { block, unit } = response;
     return { ...session, unit, original: block, checked: { at: new Date(), how: 'read', ok: true }, late: settleUnchecked(block, unit) };
   } catch (e) {
     await transport.close();

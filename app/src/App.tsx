@@ -1,9 +1,9 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { isPairFile, readProfile } from './core/block';
+import { firmwareText, formatName, isPairFile, readProfile } from './core/block';
 import { pickController, WebHidTransport } from './core/webhid';
 import { demoKey, type DemoKey } from './core/demoCatalog';
 import type { MacroSource } from './ui/useMacroDraft';
-import type { Session } from './session';
+import type { LegacyCapture, Session } from './session';
 import type { NgPair } from './core/v20';
 import type { Capability } from './core/metadata';
 import { Help } from './ui/Help';
@@ -37,6 +37,7 @@ export function App() {
   const [pair, setPair] = useState<NgPair>();
   const [macro, setMacro] = useState<MacroSource>();
   const [busy, setBusy] = useState('');
+  const [capture, offerLegacy] = useState<LegacyCapture>();
   const [usbPrompt, prompt] = useState<{ name: string; check: () => void; cancel: () => void }>();
   const [error, setError] = useState('');
   const starting = useRef(false);
@@ -161,6 +162,18 @@ export function App() {
       updates={showUpdates} hasUpdate={!!updateState?.available}
       switchController={() => switchController(true)}
       leave={() => { setEntries(list => list.filter(entry => entry.id !== id)); resume(); }}/>)}
+    {capture && <Modal title="Unverified legacy configuration" onClose={() => offerLegacy(undefined)}>
+      <p><b>{capture.name}</b> · {formatName(capture.raw.length)} · Firmware {firmwareText(capture.raw)}</p>
+      <p>Both USB reads matched and passed the transfer checks. The internal checksum failed. Some older devices use a different layout. The settings could also be damaged.</p>
+      <p>The controller is disconnected. Inspect a separate offline copy with a recalculated checksum, or cancel and check your USB format. You can save the untouched read in the offline workspace.</p>
+      <div className="actions">
+        <button className="btn" onClick={() => offerLegacy(undefined)}>Cancel</button>
+        <button className="btn primary" onClick={() => {
+          offerLegacy(undefined);
+          void start(async () => capture, (tools, copy) => tools.inspectLegacy(copy), 'Opening offline copy…');
+        }}>Inspect offline copy</button>
+      </div>
+    </Modal>}
     {usbPrompt && <Modal title="Check USB format" onClose={usbPrompt.cancel}>
       <p>Select <b>{usbPrompt.name}</b> again to read its USB generation and available profiles. Only one device of this model can be connected for detection.</p>
       <p className="dim">If access is unavailable, cancel and choose the size of a known .cfg under USB format. No controller settings have been read or changed.</p>
@@ -188,7 +201,7 @@ export function App() {
     </Suspense></ToolBoundary>}
     {current === undefined && modal !== 'tester' && modal !== 'macros' && modal !== 'v20' &&
       <Home connect={(device, size) => start(() => device ? Promise.resolve(device) : pickController(),
-        (tools, picked) => picked ? tools.connectDevice(picked, size === 'auto' ? detectFormat : size) : null, 'Reading device…')} demo={demo} file={file} macros={macros} v20={v20}
+        (tools, picked) => picked ? tools.connectDevice(picked, size === 'auto' ? detectFormat : size, offerLegacy) : null, 'Reading device…')} demo={demo} file={file} macros={macros} v20={v20}
         updates={showUpdates} hasUpdate={!!updateState?.available}
         tester={() => { show('tester'); window.scrollTo(0, 0); }}
         library={() => show('library')} recovery={() => show('recovery')} help={() => show('help')} busy={busy} error={error} setError={setError}>

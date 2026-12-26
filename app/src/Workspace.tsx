@@ -4,7 +4,7 @@ import { activeRestriction, observeSlot } from './core/activeSlot';
 import { BLOCK_SIZE, CLASSIC_SIZE, firmwareWord, firmwareText, formatName, withFixedCrc } from './core/block';
 import { changesByArea, draft, push, type Snapshot } from './core/draft';
 import { type Control, wiring } from './core/wiring';
-import { type Session, sameConfig } from './session';
+import { download, slug, type Session, sameConfig } from './session';
 import { LateWrite } from './ui/Overview';
 import { Changes } from './ui/Changes';
 import { useLive } from './ui/useLive';
@@ -286,6 +286,9 @@ export function Workspace({ id, initial, visible, attention, pauseGames, updates
         </button>}
       </header>
       <main className="work-page">
+        {session.unverifiedRead && <Notice kind="warn">Unverified legacy read. This offline copy has a recalculated checksum. Verify settings independently before using an export.{' '}
+          <button className="link" onClick={() => download(slug(session.name) + '-unverified-read.bin', session.unverifiedRead!)}>Save original read</button>
+        </Notice>}
         {gone && <Notice kind="warn">USB disconnected. You can still save edits. <button className="link" onClick={() => show('review')}>Reconnect</button></Notice>}
         {legacy && page === 'stick' && <Notice>{formatName(block.length)} · {block.length} bytes. Support for this generation is experimental. Keep a copy of your original profile.</Notice>}
         <LateWrite session={session}/>

@@ -24,7 +24,15 @@ Availability depends on firmware and connected modules. Classic and XT device wr
 
 The app keeps the native profile size through undo, comparison, section imports, recovery archives, writes and post-restart checks. It neither pads nor truncates profiles. A mismatch of size, controller type, device-owned header bytes or firmware prevents a profile transfer. If optional USB metadata reports a conflicting generation, a preflight check stops the operation.
 
-The current USB path requires a valid internal configuration checksum as well as the USB transfer checksum. The Windows utility checks the internal checksum on XT2 and may accept older devices without it. If the app refuses a legacy controller, use an exported file for offline work. Keep the device name, firmware, USB generation and file size when reporting an issue. Do not post a personal profile or a device identifier.
+Live workspaces require both the internal configuration checksum and the USB transfer checksum. The Windows utility checks the internal checksum on XT2 and may accept older devices without it.
+
+## Inspect an unverified legacy read
+
+A Classic or XT controller may return a plausible profile with a different internal checksum. The app requests a second independent read from the same unit. Both transfers must pass the USB checksum. The two blocks must be identical, including all header bytes. A new identity, USB firmware mismatch, implausible type or firmware, or a single changed byte stops inspection. An XT2 checksum failure always stops the connection.
+
+Before offering **Inspect offline copy**, the app closes the hardware connection. Check the format and size carefully. Two matching reads may still contain damaged or incomplete data. **Save original read** keeps the exact bytes as a raw file for reference. The normal file reader still rejects an invalid raw checksum. The editable offline copy uses a recalculated checksum and has no device identity or write connection. Its exports cannot establish that the original settings are correct.
+
+Keep the device name, firmware, USB generation and file size when reporting an issue. Do not post a personal profile or a device identifier.
 
 ## Evidence
 

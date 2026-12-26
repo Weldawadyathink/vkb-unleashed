@@ -17,7 +17,7 @@ export function SaveProfile({ session, block, onClose, onSaved }: {
   session: Session; block: Uint8Array; onClose: () => void; onSaved: (msg: string) => void;
 }) {
   const [name, setName] = useState(session.name.replace(/\.(cfg|bin)$/i, ''));
-  const [notes, setNotes] = useState('');
+  const [notes, setNotes] = useState(session.unverifiedRead ? 'From an unverified legacy USB read. Check the original settings before use.' : '');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   return <Modal title="Save profile" onClose={onClose} locked={busy}>
@@ -34,6 +34,7 @@ export function SaveProfile({ session, block, onClose, onSaved }: {
       <label className="stack">Profile name<input autoFocus value={name} maxLength={120} required onChange={e => setName(e.target.value)}/></label>
       <label className="stack">Notes<textarea rows={3} maxLength={2000} value={notes} placeholder="Game, aircraft or setup details" onChange={e => setNotes(e.target.value)}/></label>
       <p className="dim">Includes the current edits, even if you haven’t written them. The local library stays in this {window.unleashed ? 'app' : 'browser'}. Export a .cfg for use elsewhere.</p>
+      {session.unverifiedRead && <Notice kind="warn">A new file checksum does not verify the original device data. Keep the unmodified read for reference.</Notice>}
       {session.source === 'demo' && <Notice>Demo profiles contain simulated hardware and calibration. Keep them off real controllers.</Notice>}
       {error && <Notice kind="warn">{error}</Notice>}
       <div className="actions">
