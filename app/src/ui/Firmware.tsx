@@ -3,7 +3,8 @@ import { ArrowRight, Check, ExternalLink, FileUp, HardDriveDownload, RotateCcw, 
 import { BLOCK_SIZE, firmwareText, firmwareWord, formatFirmware, formatName, profileSizes, type ProfileSize } from '../core/block';
 import { requestBootloader } from '../core/bootHid';
 import { DEVELOPER_VERSION, modelCandidates, openFirmware, type FirmwareChoice, type FirmwareImage, type FirmwareModel } from '../core/firmware';
-import { firmwareGuides, guidedModels, hardwareNote, mounts } from '../core/firmwareGuide';
+import { guidedModels, hardwareNote } from '../core/firmwareGuide';
+import { FirmwareQuestions, emptyGuide } from './FirmwareQuestions';
 import { requestStick, webHidAvailable, type WebHidTransport } from '../core/webhid';
 import { readDevice, usbLock, type Session } from '../session';
 import { readRestartGeneration } from '../usbMetadata';
@@ -12,18 +13,6 @@ import { useOperation, type DeviceActions, type Interact } from './operations';
 import { Inventory } from './Recovery';
 import { DOWNLOADS, messageOf, Modal, Notice, Toggle } from './shared';
 
-const emptyGuide = { family: -1, variant: -1, mount: -1 };
-
-function GuideStep({ label, options, value, set, disabled }: {
-  label: string; options: string[]; value: number; set: (v: number) => void; disabled?: boolean;
-}) {
-  return <label className="field"><span>{label}</span>
-    <select disabled={disabled} value={value} onChange={e => set(Number(e.target.value))}>
-      <option value={-1}>Choose…</option>
-      {options.map((name, i) => <option key={name} value={i}>{name}</option>)}
-    </select></label>;
-}
-
 function Picker({ session, selected, choose, disabled }: {
   session?: Session; selected?: FirmwareImage; choose: (v?: FirmwareImage) => void; disabled?: boolean;
 }) {
@@ -31,7 +20,6 @@ function Picker({ session, selected, choose, disabled }: {
   const [choice, open] = useState<FirmwareChoice>();
   const [family, filter] = useState('');
   const [guide, identify] = useState(emptyGuide);
-  const step = firmwareGuides[guide.family], variant = step?.options[guide.variant];
   const note = selected && hardwareNote(selected.model);
   const [busy, reading] = useState(false);
   const input = useRef<HTMLInputElement>(null);
@@ -88,17 +76,7 @@ function Picker({ session, selected, choose, disabled }: {
           <option value="">All families</option>
           {families.map(v => <option key={v}>{v}</option>)}
         </select></label>
-      {family === 'guide' && <>
-        <GuideStep label="Device family" options={firmwareGuides.map(v => v.name)} disabled={busy || disabled}
-          value={guide.family} set={family => changeGuide({ ...emptyGuide, family })}/>
-        {step && <GuideStep label={step.question} options={step.options.map(v => v.name)} disabled={busy || disabled}
-          value={guide.variant} set={variant => changeGuide({ ...guide, variant, mount: -1 })}/>}
-        {variant && <>
-          <p>{variant.note}</p>
-          {guide.family === 0 && <GuideStep label="Grip connection" options={mounts} disabled={busy || disabled}
-            value={guide.mount} set={mount => changeGuide({ ...guide, mount })}/>}
-        </>}
-      </>}
+      {family === 'guide' && <FirmwareQuestions guide={guide} changeGuide={changeGuide} disabled={busy || !!disabled}/>}
       <label className="field"><span>Firmware image</span>
         <select value={selected?.model.digest ?? ''} disabled={busy || disabled || !models?.length} onChange={e => void select(models?.find(m => m.digest === e.target.value))}>
           <option value="">Choose the exact model…</option>

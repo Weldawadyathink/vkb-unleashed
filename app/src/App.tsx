@@ -22,6 +22,7 @@ const MacroHome = lazy(() => import('./ui/MacroHome').then(m => ({ default: m.Ma
 const TesterHome = lazy(() => import('./ui/Tester').then(m => ({ default: m.TesterHome })));
 const V20 = lazy(() => import('./ui/V20').then(m => ({ default: m.V20 })));
 const GameGroup = lazy(() => import('./ui/GameGroup').then(m => ({ default: m.GameGroup })));
+const FirmwareCheck = lazy(() => import('./ui/FirmwareCheck'));
 const Recovery = lazy(() => import('./ui/Firmware').then(m => ({ default: m.FirmwareRecovery })));
 
 type Opened = OpenWorkspace & { Workspace: typeof import('./Workspace').Workspace };
@@ -37,7 +38,8 @@ export function App() {
   const report = useCallback((id: number, status: WorkspaceStatus) => {
     setEntries(list => list.map(entry => entry.id === id ? { ...entry, ...status } : entry));
   }, []);
-  const [modal, show] = useState<'library' | 'help' | 'recovery' | 'tester' | 'macros' | 'dtb' | 'v20' | 'games' | null>(null);
+  const [modal, show] = useState<'library' | 'help' | 'recovery' | 'firmware' | 'tester' | 'macros' | 'dtb' | 'v20' | 'games' | null>(null);
+  const [firmware, setFirmware] = useState<File[]>();
   const [recording, setRecording] = useState<File[]>();
   const [pair, setPair] = useState<NgPair>();
   const [macro, setMacro] = useState<MacroSource>();
@@ -153,6 +155,7 @@ export function App() {
     const model = new URLSearchParams(location.search).get('demo');
     if (model === 'v20') void v20('demo');
     else if (model !== null) void demo(demoKey(model));
+    else if (new URLSearchParams(location.search).has('firmware')) show('firmware');
   }, []);
 
   useEffect(() => {
@@ -166,6 +169,9 @@ export function App() {
       if (files.some(file => /\.(csv|vkbtest)$/i.test(file.name))) {
         setRecording(files); show('tester'); window.scrollTo(0, 0); return;
       }
+      if (files.every(file => /\.vkb$/i.test(file.name) || /^v2_20_c\.zip$/i.test(file.name))) {
+        setFirmware(files); show('firmware'); return;
+      }
       if (/\.dtb$/i.test(f.name)) { void detents(f); return; }
       if (isPairFile(f)) { void v20(f); return; }
       if (/\.mcr$/i.test(f.name)) { void macros(f); return; }
@@ -175,7 +181,7 @@ export function App() {
     return () => { window.removeEventListener('dragover', prevent); window.removeEventListener('drop', dropped); };
   }, [current, entries, modal]);
 
-  const close = () => { show(null); setMacro(undefined); setDatabase(undefined); setPair(undefined); setRecording(undefined); };
+  const close = () => { show(null); setFirmware(undefined); setMacro(undefined); setDatabase(undefined); setPair(undefined); setRecording(undefined); };
   const manageGames = () => { switchController(false); show('games'); };
   const attention = entries.some(e => e.id !== current && (e.attention || e.gone));
   return <>
@@ -232,11 +238,14 @@ export function App() {
         (tools, picked) => picked ? tools.connectDevice(picked, size === 'auto' ? detectFormat : size, offerLegacy) : null, 'Reading device…')} demo={demo} file={file} macros={macros} detents={detents} v20={v20}
         updates={showUpdates} hasUpdate={!!updateState?.available}
         tester={() => { show('tester'); window.scrollTo(0, 0); }}
-        library={() => show('library')} recovery={() => show('recovery')} help={() => show('help')} busy={busy} error={error} setError={setError}>
+        firmware={() => show('firmware')} library={() => show('library')} recovery={() => show('recovery')} help={() => show('help')} busy={busy} error={error} setError={setError}>
         <WorkspaceList entries={entries} manageGames={manageGames} resume={resume} busy={!!busy}/>
       </Home>}
     {modal === 'library' && <ToolBoundary close={close}><Suspense fallback={<p role="status">Opening library…</p>}>
       <Library onClose={close} load={file}/>
+    </Suspense></ToolBoundary>}
+    {modal === 'firmware' && <ToolBoundary close={close}><Suspense fallback={<p role="status">Opening firmware guide…</p>}>
+      <FirmwareCheck close={close} initial={firmware}/>
     </Suspense></ToolBoundary>}
     {modal === 'recovery' && <ToolBoundary close={close}><Suspense fallback={<p role="status">Opening recovery…</p>}>
       <Recovery close={close}/>

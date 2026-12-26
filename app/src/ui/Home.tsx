@@ -69,13 +69,14 @@ export interface HomeProps {
   v20: (file?: File | 'demo') => void;
   help: () => void;
   tester: () => void;
+  firmware: () => void;
   recovery: () => void;
   error: string;
   setError: (message: string) => void;
   busy: string;
 }
 
-export function Home({ children, updates, hasUpdate, connect, demo, file, library, macros, detents, v20, help, recovery, tester, busy, error, setError }: HomeProps) {
+export function Home({ children, updates, hasUpdate, connect, demo, file, library, macros, detents, v20, help, firmware, recovery, tester, busy, error, setError }: HomeProps) {
   const [devices, setDevices] = useState<HIDDevice[]>([]);
   const [choose, showDemos] = useState(false);
   const [format, selectFormat] = useState<ProfileSize | 'auto'>(BLOCK_SIZE);
@@ -159,6 +160,7 @@ export function Home({ children, updates, hasUpdate, connect, demo, file, librar
       <button className="link" onClick={help}>Getting started</button>
       {canSaveSite && <button className="link" disabled={!!busy} onClick={() => showOffline(true)}>Offline use</button>}
       <button className="link" disabled={!!busy} onClick={() => detents()}>New detent database</button>
+      <button className="link" disabled={!!busy} onClick={firmware}>Firmware guide</button>
       <button className="link" disabled={!!busy} onClick={recovery}>Firmware recovery</button>
       <a href={REPO} target="_blank" rel="noreferrer">Source code</a>
       <a href={REPO + '/tree/master/docs'} target="_blank" rel="noreferrer"><FileText size={14}/>Protocol notes</a>

@@ -1,0 +1,23 @@
+.fw-check { display: grid; gap: 16px; min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.fw-check .seg { flex-wrap: wrap; }
+.fw-check p { margin: 0; }
+.fw-check > button { justify-self: start; }
+.fw-questions, .fw-detail { display: grid; gap: 10px; min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.fw-questions .field { flex-wrap: wrap; gap: 8px 24px; }
+.fw-questions :is(input, select) { width: 100%; flex: 1 1 280px; min-width: 0; max-width: 100%; }
+.fw-result { padding: 12px 15px; min-width: 0; background: #11212c; border: 1px solid #294151; border-radius: 10px; overflow-wrap: anywhere; }
+.fw-result summary { cursor: pointer; display: grid; grid-template-columns: 1em minmax(0,1fr) auto; align-items: center; gap: 10px; }
+.fw-result summary::before { content: '›'; color: var(--accent); font-size: 1.25rem; text-align: center; }
+.fw-result[open] summary::before { transform: rotate(90deg); }
+.fw-result[open] summary { padding-bottom: 12px; margin-bottom: 12px; border-bottom: 1px solid #294151; }
+.fw-result code { display: block; white-space: normal; overflow-wrap: anywhere; font-size: .88rem; }
+.fw-result > p { margin-bottom: 12px; }
+.fw-detail { gap: 8px; }
+.fw-detail code { color: var(--accent); }
+@media (max-width: 620px) {
+  .fw-questions .field { flex-direction: column; align-items: stretch; }
+  .fw-questions :is(input, select) { flex-basis: auto; }
+  .fw-result summary { grid-template-columns: 1em minmax(0,1fr); }
+  .fw-result summary .pill { grid-column: 2; justify-self: start; }
+}
+.fw-detail .fw-warning { color: var(--warn); }

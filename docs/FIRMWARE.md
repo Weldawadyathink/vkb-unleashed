@@ -2,6 +2,18 @@
 
 **Experimental. No physical firmware update has been verified for VKB Unleashed.** These tests exercise the protocol against an in-memory device. A wrong image, interrupted update or protocol incompatibility can leave a controller unusable. Keep access to VKB’s official recovery tools and the hardware guide. If you are only adjusting mappings or calibrating, you do not need to flash firmware.
 
+## Identify files before connecting
+
+Open [Firmware guide](https://weldawadyathink.github.io/vkb-unleashed/?firmware) from the home screen. It works without WebHID, does not open a USB connection, and never starts an update.
+
+- **Identify hardware** narrows the 2.20.C release by the physical features below. Compare the exact filename with the entry in the VKB archive. A shared base may have several images for different grips.
+- **Check files** compares SHA-256 digests calculated locally. Select the original 2.20.C ZIP or individual `.vkb` files. You can also drop firmware files on the home screen. Expand a result to see its catalog name, expected version, size and digest. A matching digest identifies the file, even after a rename. Check the actual hardware separately.
+- **Catalog** searches by title, filename, family, version or at least eight characters of a digest. The guide includes 54 release images, the complete ZIP, 57 developer builds and 50 archived V20 images. Unknown results include modified downloads and other versions.
+
+Select up to 192 files at once, totaling up to 32 MB. The checker reads one file at a time. It never opens the contents of a ZIP or sends files to a server. Duplicate numbers refer to the first identical file in the list.
+
+Archived **V20 testing** images come from the NG folder in the [NJoy32 developer’s firmware archive](https://alex-oz.strana.de/). The folder’s introductory note warns that configurations may differ across builds. The guide can identify 2.03.8, 2.06.0, 2.06.5 and 2.06.8 NG files. Neither normal updates nor recovery can install these experimental images.
+
 ## Supported files and controllers
 
 Use the original **2.20.C** firmware ZIP from [VKB downloads](https://vkbsimcontrollers.com/pages/downloads) or one of its 54 extracted `.vkb` files. The app compares SHA-256 digests with a pinned catalog. Filenames have no bearing on acceptance. When a ZIP is selected, the app checks the whole archive before expanding a single known member. The same check against the individual image digest follows extraction. Selecting a file does not start a USB transfer.
@@ -87,3 +99,13 @@ npm run test:e2e -- firmware.spec.ts
 ```
 
 The developer test verifies 57 complete files, replays the records, and rejects a change to the last byte of each file. The optional archive test checks all 54 files, compares the vendor container checksum, simulates each transfer, and compares all transmitted records byte for byte. The browser tests supply a virtual HID bus, including a bootloader with a different identity. The standalone rehearsal and fault tests need no vendor files. Tests never request physical USB devices.
+
+Reproduce the inspection-only index using the complete NG directory. The additional tests check each file under an unrelated name and verify that it cannot become an installable image.
+
+```sh
+export VKB_FIRMWARE_NG=/absolute/path/to/NG
+python3 scripts/firmware-catalog.py --ng "$VKB_FIRMWARE_NG"
+git diff --exit-code src/core/firmware-ng.ts
+npm test
+npm run test:e2e -- firmwareCheck.spec.ts
+```
