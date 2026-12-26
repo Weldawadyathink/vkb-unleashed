@@ -29,6 +29,12 @@ Set `UNLEASHED_PACKAGED=1` for a smoke test of the actual packaged executable. O
 
 [App updates](../docs/UPDATES.md) use an isolated Electron session. The normal unit and UI tests cover the updater offline. To exercise the Apple Silicon download path from any computer, set `TEST_APPLE_SILICON=1` for the live check. This test never launches the downloaded archive.
 
+## Static deployment and offline use
+
+Publish the contents of `dist/` at a directory URL on HTTPS. Deploy the folder as a unit, including the web manifest, icons and `offline-worker.js`. Serve the worker as JavaScript, with revalidation enabled. Vite’s hashed asset names can be cached long term. If you rewrite the HTML or JavaScript after building, the [offline copy](../docs/OFFLINE.md) will fail its integrity checks.
+
+The production browser app registers a service worker only when the user saves a copy. The build records the final app files before copying the independent guide. The worker uses an all-or-nothing cache install, waits for existing tabs and keeps caches separate per deployment path. The Vite dev server and Electron do not offer this action. `tests/offline.spec.ts` checks a cold offline launch, repair, removal, a corrupt deployment and update timing across two tabs.
+
 ## Linux device permissions
 
 With systemd-logind, grant the active local session access to VKB devices by putting the following rule in `/etc/udev/rules.d/70-vkb.rules` as an administrator.

@@ -20,7 +20,7 @@ This page describes the current source tree. The [release notes](https://github.
 
 ## Web and desktop
 
-- **Web** runs from static files. File editing and replay work independently of USB. Controller access needs a secure context, WebHID and permission. Optional USB strings need WebUSB access. The page cannot watch local processes. Background tabs may throttle or suspend input.
+- **Web** runs from static files. File editing and replay work independently of USB. [Offline use](OFFLINE.md) lets you save the app locally in supported browsers. Controller access needs a secure context, WebHID and permission. Optional USB strings need WebUSB access. The page cannot watch local processes. Background tabs may throttle or suspend input.
 - **Desktop** targets Windows, macOS and Linux on x64 and ARM64. It adds native USB string access, [game rules](../app/README.md#desktop-game-profiles) and [update checks](UPDATES.md). Hardware access is still subject to OS permissions. Browser and desktop libraries are separate.
 - **Distribution** uses portable archives. Builds run launch checks and the Apple Silicon archive has a separate native test. Windows packages lack a publisher signature. Mac packages have an ad hoc signature and are not notarized. Installation is manual.
 

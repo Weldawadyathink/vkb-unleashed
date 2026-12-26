@@ -16,6 +16,8 @@ export function Help({ close }: { close: () => void }) {
     <p>For optional USB labels and slot information, the separate rule below grants the active local user raw access to VKB USB devices.</p>
     <pre>SUBSYSTEM=="usb", ENV{'{DEVTYPE}'}=="usb_device", ATTR{'{idVendor}'}=="231d", TAG+="uaccess"</pre>
     <pre>sudo udevadm control --reload-rules</pre>
+    {!window.unleashed && <><h3>Offline use</h3>
+      <p>On supported browsers choose <b>Offline use → Save for offline use</b> at the bottom of the home page. Wait for the confirmation, then reopen the same address. Close all tabs after saving your work to allow a downloaded web update to take effect.</p></>}
     <h3>Profiles and backups</h3>
     <p>Keep a .cfg copy of the original settings. The library, including automatic recovery copies, stays on this computer. Use <b>Profile library → Transfer library</b> to move selected profiles and macro banks between your browser, the desktop app and other computers. Keep this ZIP private.</p>
     <div className="row">

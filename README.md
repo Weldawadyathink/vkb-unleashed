@@ -15,6 +15,8 @@ For a stick, throttle and pedals, click the controller name in the sidebar and c
 
 Use [Axes](docs/AXES.md) to measure resting travel and adjust a group of deadzones. Use [Buttons](docs/BUTTONS.md) to number contacts by pressing them, move ranges or configure individual outputs. Open the [macro editor](docs/MACROS.md) to work on a bank offline. Use **Device report** to print assignments, save a PDF or export CSV, JSON and a [MobiFlight controller definition](docs/MOBIFLIGHT.md). The [controller tester](docs/TESTER.md) checks inputs and report timing independently. [Replay a capture](docs/TESTER.md#replay-a-recording) without connecting any hardware. Use [T-Link](docs/LINK.md) for pedal controls and [Z-Link](docs/ZLINK.md) to route inputs between two controllers.
 
+On the web, choose **[Offline use](docs/OFFLINE.md) → Save for offline use** to keep the app available without a network connection. Finish controller operations and save drafts before closing all tabs to activate a web update.
+
 Desktop 0.4 and later include [app updates](docs/UPDATES.md). Check on demand or enable a daily check. Choose when to download, verify and install an archive. Earlier versions need a manual download.
 
 ## Hardware status

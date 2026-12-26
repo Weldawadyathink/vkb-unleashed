@@ -1,11 +1,14 @@
-import { type ReactNode, useEffect, useState } from 'react';
+import { lazy, type ReactNode, Suspense, useEffect, useState } from 'react';
 import { Activity, ArrowRight, Cable, ChevronDown, ChevronRight, CircleHelp, Download, FileText, FolderOpen, Gamepad2, ListOrdered, Monitor, Play, Usb } from 'lucide-react';
 import { BLOCK_SIZE, formatName, profileSizes, type ProfileSize } from '../core/block';
 import { DEMOS, demoKeys, type DemoKey } from '../core/demoCatalog';
 import { browserFit, grantedSticks, webHidAvailable } from '../core/webhid';
 import { Downloads } from './Downloads';
+import { ToolBoundary } from './ToolBoundary';
 import { artSize, spot, StickArt } from './StickArt';
 import { hexId, Modal, Notice, ProfileFile, range, REPO } from './shared';
+
+const Offline = lazy(() => import('./Offline').then(module => ({ default: module.Offline })));
 
 export function Brand() {
   return <span className="brand"><img alt="" src="./mark.svg"/><span>VKB <strong>Unleashed</strong></span></span>;
@@ -78,6 +81,9 @@ export function Home({ children, updates, hasUpdate, connect, demo, file, librar
   const canDetect = !!window.unleashed?.usbStrings || 'usb' in navigator;
   const [downloads, showDownloads] = useState(() => !window.unleashed && new URLSearchParams(location.search).has('downloads'));
   const [formats, showFormats] = useState(false);
+  const [offline, showOffline] = useState(false);
+  const canSaveSite = import.meta.env.PROD && !window.unleashed && isSecureContext &&
+    /^https?:$/.test(location.protocol) && 'serviceWorker' in navigator && 'caches' in window;
   const supported = webHidAvailable();
   useEffect(() => {
     if (!supported) return;
@@ -150,10 +156,14 @@ export function Home({ children, updates, hasUpdate, connect, demo, file, librar
     </main>
     <footer><span>Independent software for VKB devices</span>
       <button className="link" onClick={help}>Getting started</button>
+      {canSaveSite && <button className="link" disabled={!!busy} onClick={() => showOffline(true)}>Offline use</button>}
       <button className="link" disabled={!!busy} onClick={recovery}>Firmware recovery</button>
       <a href={REPO} target="_blank" rel="noreferrer">Source code</a>
       <a href={REPO + '/tree/master/docs'} target="_blank" rel="noreferrer"><FileText size={14}/>Protocol notes</a>
     </footer>
+    {offline && <ToolBoundary close={() => showOffline(false)}><Suspense fallback={<p role="status">Opening offline settings…</p>}>
+      <Offline close={() => showOffline(false)}/>
+    </Suspense></ToolBoundary>}
     {downloads && <Downloads close={() => showDownloads(false)}/>}
     {formats && <Modal title="USB profile format" onClose={() => showFormats(false)}>
       <p>Use XT2 for modern controllers or match the size of a .cfg from this device. Your choice applies to the next connection.</p>

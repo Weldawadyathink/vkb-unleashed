@@ -1,3 +1,4 @@
+import { buildOfflineApp } from './offline.mjs';
 import { Resvg } from '@resvg/resvg-js';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 
@@ -41,3 +42,4 @@ for (const name of [...runtime].sort()) {
   licenses.push(name + '\n\n' + text);
 }
 await writeFile('dist/licenses.txt', licenses.join('\n\n' + '-'.repeat(76) + '\n\n'));
+await buildOfflineApp(png);
