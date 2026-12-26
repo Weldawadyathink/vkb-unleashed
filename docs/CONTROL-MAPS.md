@@ -2,6 +2,8 @@
 
 Open **Control map** and press a switch. Select a line or an axis to edit it. In the diagram view for a Gladiator with SCG grip, use **All controls** to reach the entire profile, including any expansion modules.
 
+On a small screen the SCG **Diagram** uses 12 markers around the drawing. **TRG** selects the main trigger, **RAP** the rapid-fire trigger and **DIAL** the base encoder. Choose a marker or use **Control group**, then pick the stage, switch or direction to edit. Choose **Axes** to see the six axis readouts. **List** displays every group together. The **Names** button starts at the first contact in the selected group.
+
 The module map lists enabled axes and groups contacts by slot. Search by control, line, physical function or output. Use **All 128 lines** to include spare lines. **Edit last press** remembers even a brief tap received between frames. Resting contacts in the first sample do not count. Physical selection requires a joystick report containing the extended contact map. On controllers without that data, use **Input monitor** to watch logical outputs.
 
 With **Live** selected, holding Shift changes the displayed routes. Choose Normal, Shift 1 or Shift 2 to inspect a layer without holding the button. The names and routes follow the draft. Live values follow the stored controller settings until a write succeeds. Use [Device report](PROFILES.md#print-or-share-assignments) for a printable version.

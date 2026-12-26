@@ -39,6 +39,7 @@
 .btngrid span.on { background: var(--accent); border-color: var(--accent); color: #000; box-shadow: 0 0 10px rgba(93,227,203,.6); }
 .btngrid span.on.line { background: var(--accent-2); border-color: var(--accent-2); box-shadow: 0 0 10px rgba(47,180,255,.6); }
 
+.charttools .short { display: none; }
 .charttools { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; margin: 0 0 8px; font-size: 13px; }
 .chart svg { display: block; width: 100%; height: auto; user-select: none; }
 
@@ -107,3 +108,37 @@
 .chart .modal-body select { max-width: 100%; }
 .chart .modal-body p { margin-top: 10px; }
 .chart .inspector .sends { flex-wrap: wrap; }
+
+/* Compact SCG map. The outside buttons stay clear of the closely spaced
+   switches on the grip. SVG and markers share the same aspect ratio. */
+.compact-map { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(260px, 1fr); gap: 20px; align-items: center; }
+.compact-map .control-list { grid-template-columns: minmax(0, 1fr); gap: 10px; align-content: center; }
+.compact-map .control-list p { font-size: 13px; }
+.compact-map .control-list section { border-radius: 10px; }
+.compact-map .control-list button:first-child { border-top: 0; }
+.compact-map .compact-title { display: flex; align-items: center; gap: 8px; }
+.compact-title select { flex: 1; font-weight: 600; height: 42px; color: var(--accent); }
+.compact-map .compact-title .btn { min-height: 42px; width: auto; border: 1px solid var(--line-2); padding: 8px 14px; }
+.compact-map .compact-title .btn[aria-pressed=true] { border-color: var(--accent); color: var(--accent); }
+.compact-stick { position: relative; width: 100%; max-width: 550px; margin: auto; }
+.compact-stick button {
+  position: absolute; transform: translateY(-50%); border: 1px solid var(--line-2);
+  font-size: clamp(11px, 2.7vw, 13px); font-weight: 650; min-width: 41px; width: 14%;
+  max-width: 70px; max-height: 52px; height: 14.5%; border-radius: 9px;
+  color: var(--fg-dim); background: var(--bg-2);
+}
+.compact-stick button:hover, .compact-stick button:focus-visible { color: var(--fg); border-color: var(--accent-2); }
+.compact-stick button[aria-pressed=true] { background: var(--accent-2); color: var(--bg); border-color: transparent; }
+.compact-stick line { stroke: var(--accent-2); stroke-width: 1.2; opacity: .55; }
+.compact-stick circle { fill: var(--bg-2); stroke: var(--accent-2); stroke-width: 1.5; }
+.compact-stick .chosen :is(line, circle) { opacity: 1; stroke-width: 2; fill: var(--accent-2); }
+.compact-stick .lit :is(line, circle) { stroke: var(--accent); fill: var(--accent); stroke-width: 2; opacity: 1; }
+.compact-stick button.lit { color: var(--bg); background: var(--accent); }
+@media(max-width: 680px) {
+  .charttools .short { display: inline; }
+  .charttools { gap: 8px; margin-bottom: 14px; }
+  .charttools .btn { min-height: 34px; padding-inline: 9px; font-size: 12px; }
+  .charttools .seg button { font-size: 12px; padding-inline: 9px; }
+  .compact-map { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .compact-stick { max-width: 408px; }
+}

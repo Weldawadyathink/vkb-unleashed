@@ -6,6 +6,7 @@ import { stickModel } from '../core/identity';
 import { partner } from '../core/axes';
 import { HID_USAGES, LOGICAL_AXIS, logicalAxisBase, logicalEntry, logicalFunction, physicalEntry, physicalFunction, readField } from '../core/schema';
 import type { Session } from '../session';
+import { CompactStick } from './CompactStick';
 import { CurveEditor } from './CurveEditor';
 import { Field } from './Field';
 import type { LiveState } from './Live';
@@ -13,6 +14,7 @@ import { Hand, Mount, StickArt } from './StickArt';
 import { COL, VIEW, edge, stickLayout, x0 } from './stickLayout';
 import { Modal, Numeric } from './shared';
 
+const GROUPS = [...SCG_CHART.inner, ...SCG_CHART.outer];
 type Selection = { kind: 'row'; key: string } | { kind: 'axis'; slot: number } | null;
 const LAYERS = ['Normal', 'SHIFT1 held', 'SHIFT2 held'];
 
@@ -23,6 +25,8 @@ export function Chart({ session, ed, live }: { session: Session; ed: Editor; liv
   const [follow, setFollow] = useState(true);
   const [compact, setCompact] = useState(() => matchMedia('(max-width: 1079px)').matches);
   const [list, showList] = useState(false);
+  const [groupId, selectGroup] = useState('trigger');
+  const compactMap = compact && !list;
   const listing = compact || list;
   useEffect(() => {
     const query = matchMedia('(max-width: 1079px)');
@@ -65,27 +69,35 @@ export function Chart({ session, ed, live }: { session: Session; ed: Editor; liv
     previous.current = event;
     if (!follow || (listing && sel) || document.querySelector('dialog[open]')) return;
     const key = ed.controls.get(event.control)?.key;
-    if (key && placed.groups.some(p => p.group.rows.some(r => r.key === key))) setSel({ kind: 'row', key });
+    const found = key && placed.groups.find(p => p.group.rows.some(r => r.key === key));
+    if (key && found) {
+      selectGroup(found.group.id);
+      setSel({ kind: 'row', key });
+    }
   }, [live, follow, listing, sel, ed.controls, placed]);
 
   const changed = (l: number) => [physicalEntry(l - 1), physicalEntry(l - 1) + 1, logicalEntry(l - 1), logicalEntry(l - 1) + 1].some((o) => ed.block[o] !== ed.original[o]);
   const f = (k: string) => LOGICAL_AXIS.find((d) => d.key === k)!;
+  const activeGroup = compactMap ? GROUPS.find(g => g.id === groupId) : undefined;
+  const named = sel?.kind === 'row' ? sel.key : activeGroup?.rows[0].key;
   const picked = sel?.kind === 'row' ? placed.groups.find((p) => p.group.rows.some((r) => r.key === sel.key)) : undefined;
 
   return (
     <div className="chartwrap">
       <div className="charttools">
-        {!compact && <div className="seg">
-          <button className={!list ? 'on' : ''} aria-pressed={!list} onClick={() => showList(false)}>Diagram</button>
+        <div className="seg">
+          <button className={!list ? 'on' : ''} aria-pressed={!list} onClick={() => { setSel(null); showList(false); }}>Diagram</button>
           <button className={list ? 'on' : ''} aria-pressed={list} onClick={() => { setSel(null); showList(true); }}>List</button>
-        </div>}
+        </div>
         <button className="btn" onClick={() => ed.go('stick', 1)}>All controls</button>
-        <button className="btn" onClick={() => ed.rename(sel?.kind === 'row' ? line(sel.key) ?? 1 : 1)}>Control names</button>
+        <button className="btn" aria-label="Control names" onClick={() => ed.rename(named ? line(named) ?? 1 : 1)}>
+          <span className="optional">Control names</span><span className="short">Names</span>
+        </button>
         <span className="seg">
           {LAYERS.map((name, i) => (
-            <button key={name} className={layer === i ? 'on' : ''} disabled={(i === 1 && !shifts.shift1) || (i === 2 && !shifts.shift2)}
+            <button key={name} aria-label={name} className={layer === i ? 'on' : ''} disabled={(i === 1 && !shifts.shift1) || (i === 2 && !shifts.shift2)}
               title={i && !(i === 1 ? shifts.shift1 : shifts.shift2) ? 'No control is set up as this shift key yet. Select a button and make it one.' : ''}
-              onClick={() => setLayer(i as Layer)}>{name}</button>
+              onClick={() => setLayer(i as Layer)}>{i ? <span>SHIFT{i}<span className="optional"> held</span></span> : name}</button>
           ))}
         </span>
         {live && <label className="toggle"><input type="checkbox" checked={follow} onChange={(e) => setFollow(e.target.checked)} /> Select what I press</label>}
@@ -94,27 +106,38 @@ export function Chart({ session, ed, live }: { session: Session; ed: Editor; liv
       </div>
       <div className="chart">
         {listing ? <>
-          <div className="control-list">
-            {[...SCG_CHART.inner, ...SCG_CHART.outer].map(group => <section key={group.id}>
-              <h3>{group.title}</h3>
-              {group.rows.map(row => {
-                const l = line(row.key)!;
-                const sends = rowSends(ed.block, l, layer);
-                const name = stickWay(group, row) ? miniStickWay(row.label, mode, sends.text) : sends.text;
-                const caption = ed.controls.get(l)?.custom ? ed.controls.get(l)!.name : row.label;
-                return <button key={row.key} onClick={() => setSel({ kind: 'row', key: row.key })}
-                  className={lit(row.key) ? 'pressed' : ''} aria-label={group.title + ' ' + caption + ', ' + name}>
-                  <span>{caption}{changed(l) ? ' •' : ''}</span><b>{name}</b>
+          <div className={compactMap ? 'compact-map' : undefined}>
+            {compactMap && <CompactStick hand={hand} mount={mount} lit={lit} active={groupId} select={selectGroup}/>}
+            <div className="control-list">
+              {compactMap && <div className="compact-title">
+                <select aria-label="Control group" value={groupId} onChange={e => selectGroup(e.target.value)}>
+                  {GROUPS.map(g => <option key={g.id} value={g.id}>{g.title}</option>)}
+                  <option value="axes">Axes</option>
+                </select>
+                <button className="btn" aria-label="Show axes" aria-pressed={groupId === 'axes'} onClick={() => selectGroup('axes')}>Axes</button>
+              </div>}
+              {(compactMap ? activeGroup ? [activeGroup] : [] : GROUPS).map(group => <section key={group.id} aria-label={group.title}>
+                {!compactMap && <h3>{group.title}</h3>}
+                {group.rows.map(row => {
+                  const l = line(row.key)!;
+                  const sends = rowSends(ed.block, l, layer);
+                  const name = stickWay(group, row) ? miniStickWay(row.label, mode, sends.text) : sends.text;
+                  const caption = ed.controls.get(l)?.custom ? ed.controls.get(l)!.name : row.label;
+                  return <button key={row.key} onClick={() => setSel({ kind: 'row', key: row.key })}
+                    className={lit(row.key) ? 'pressed' : ''} aria-label={group.title + ' ' + caption + ', ' + name}>
+                    <span>{caption}{changed(l) ? ' •' : ''}</span><b>{name}</b>
+                  </button>;
+                })}
+              </section>)}
+              {(!compactMap || groupId === 'axes') && <section aria-label="Axes">{!compactMap && <h3>Axes</h3>}{SCG_AXES.map(a => {
+                const base = logicalAxisBase(a.slot);
+                const on = !!readField(ed.block, base, f('en'));
+                return <button key={a.slot} onClick={() => setSel({ kind: 'axis', slot: a.slot })}>
+                  <span>{a.label}</span><b>{on ? live?.axes[a.slot] ?? HID_USAGES[readField(ed.block, base, f('usage'))] : 'Off'}</b>
                 </button>;
-              })}
-            </section>)}
-            <section><h3>Axes</h3>{SCG_AXES.map(a => {
-              const base = logicalAxisBase(a.slot);
-              const on = !!readField(ed.block, base, f('en'));
-              return <button key={a.slot} onClick={() => setSel({ kind: 'axis', slot: a.slot })}>
-                <span>{a.label}</span><b>{on ? live?.axes[a.slot] ?? HID_USAGES[readField(ed.block, base, f('usage'))] : 'Off'}</b>
-              </button>;
-            })}</section>
+              })}</section>}
+              {compactMap && <p className="dim">Choose a marker on the diagram, then select an assignment to edit it.</p>}
+            </div>
           </div>
           {sel && <Modal title={sel.kind === 'row' ? 'Button assignment' : 'Axis settings'} onClose={() => setSel(null)}>
             {sel.kind === 'row' ? rowPanel() : axisPanel(sel.slot)}
