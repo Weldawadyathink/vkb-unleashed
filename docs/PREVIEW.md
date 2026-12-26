@@ -1,24 +1,22 @@
 VKB Unleashed is an independent preview for VKB flight controllers. [Try it in your browser](https://weldawadyathink.github.io/vkb-unleashed/) or download a desktop build below. Both versions support profiles, the control map, assignments, curves, detents, macros, lighting, calibration, diagnostics, T-Link and testing. Desktop adds process-based game profiles and direct PDF export.
 
-### Check Shift assignments copied in earlier versions
+### Before editing an older profile
 
-If you copied, moved, swapped or pasted physical button lines in a Classic, XT or XT2 profile, [check both Shift destinations](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/BUTTONS.md#copy-between-workspaces). Some files store the button’s own line as the default. Previous versions could leave that line number behind, so pressing Shift sent the old button. This release keeps those defaults with the new line. It leaves existing files unchanged.
+If you edited **POV hats** on firmware 1.8x in desktop 0.20 or earlier, compare the type, axes and first button with an untouched backup. Those files can use a [different hat layout](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/DEVICE.md#earlier-hat-formats). The new editor leaves uncertain fields alone. It cannot reconstruct settings changed by an earlier edit.
 
-### What’s new in 0.20
+If you copied, moved, swapped or pasted physical lines before 0.20, [check both Shift destinations](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/BUTTONS.md#copy-between-workspaces). Some defaults could keep the old line number.
 
-* **Extra joystick axes** — Check [outputs 9–16](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/AXES.md#outputs-916) during setup, calibration and pedal tests. The input monitor keeps separate plots and statistics for each joystick report.
-* **V20** — [Watch live axis travel](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/V20.md#watch-axis-travel) against the saved bindings. Measurements clear on a slot change. The button editor distinguishes **Line off** from **No function**.
-* **Classic macros** — [Edit older timing sets](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/MACROS.md#check-the-timing-format), keep the format in the library and preview a conversion before accepting it. Experimental Classic transfers on firmware 1.82 through 1.98.6 compare two reads and preserve reserved data.
-* **Stored settings** — Fields outside the editor’s supported choices or ranges are marked. Check them before replacing them, particularly on older firmware.
+### What’s new in 0.21
 
-### Also new since 0.18
+* [Check a profile](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/PROFILES.md#check-a-profile) from **Device report** or V20 **Report**. Examine the original or draft, filter to new conflicts, jump to unlisted values and export filtered results without including the file name or raw profile.
+* [Open several files at once](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/PROFILES.md#open-several-files-from-home). Select profiles, backups, macro banks or a profile ZIP on the home screen. Dropping a library or recovery ZIP opens its own preview. Check items before saving local copies.
+* [Review button ranges](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/DEVICE.md#button-lines-and-mouse-sources) for hats, check overlaps and open the corresponding button editor. Experimental XT2 **Buttons P** uses an inferred 2.21.3 cutoff. Later mouse outputs expose **Mouse source** from 2.22.5.
+* [Identify historical firmware](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/FIRMWARE.md#identify-an-older-package). The offline guide recognizes 73 older images and 51 ZIP or RAR packages. Installation and recovery refuse these files. USB product 0911 joins 0912 and 0913 as an identification-only bootloader.
 
-* **Move a collection of profiles** — In **Profile library → Transfer library → Import**, [select a folder or individual files](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/PROFILES.md#bring-in-vkb-files-from-a-folder). Preview Classic, XT and XT2 profiles, backups and macro banks. Choose **Select VKB files** for compressed profile downloads, including 14 public VKB examples checked against the originals.
-* **V20 library** — [Move V20 copies between computers](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/V20.md#transfer-a-v20-library) in a separate ZIP or open several V20 files together. Imported copies are for offline editing and comparison. They cannot authorize controller restores.
-* **Button assignments** — [Follow V20 Shift and SubShift combinations](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/V20.md#follow-a-modified-button) to the affected virtual function or logical output. Trace a destination back to its contacts and check for unreachable lines.
-* **Input monitor** — See [high-resolution POV angles](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/TESTER.md#high-resolution-pov-hats) and raw values. Export the USB layout with a capture and open both in Replay.
-* **Windows game rules** — Match Unicode game names in the current Windows session. A failed process scan stops game detection without applying the exit rule.
-* **Large libraries** — Faster controller checksums and duplicate checks. The importer compares the original bytes before skipping a copy.
+### Also available since 0.20
+
+* Check [joystick outputs 9–16](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/AXES.md#outputs-916) during setup, calibration and brake tests. V20 can [watch axis travel](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/V20.md#watch-axis-travel) against saved bindings.
+* [Classic macro banks](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/MACROS.md#check-the-timing-format) retain their timing format. Check the preview before converting it.
 
 ### Check older V20 profiles
 
@@ -27,7 +25,7 @@ If you copied, moved, swapped or pasted physical button lines in a Classic, XT o
 
 ### Updating an existing desktop app
 
-In 0.4 through 0.19, choose **App updates → Include preview releases → Check for updates → Download and verify**. You can enable a daily check. [Install the archive manually](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/UPDATES.md) after finishing controller operations. Versions before 0.4 need a manual download. To switch from a Linux archive to the Debian package, download the matching `.deb` below.
+In 0.4 through 0.20, choose **App updates → Include preview releases → Check for updates → Download and verify**. You can enable a daily check. [Install the archive manually](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/UPDATES.md) after finishing controller operations. Versions before 0.4 need a manual download. To switch from a Linux archive to the Debian package, download the matching `.deb` below.
 
 ### Also included
 
