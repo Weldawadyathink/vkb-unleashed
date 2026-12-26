@@ -34,7 +34,15 @@ Use [Binding sheets](BINDINGS.md#print-and-share) for a printable panel with gam
 6. Open that ZIP from the home screen and choose **Open in Dual Gladiators** to restore the pair as new offline workspaces. You can also select two profiles from a larger batch or the library. Verify the selected hands when several workspaces are open.
 7. **Both binding sheets** opens a [combined game reference](BINDINGS.md#both-gladiator-binding-sheets). Edit actions and export one landscape page with separate layers for the left and right hands.
 
-An offline profile does not identify the mount. Check the physical controls before relying on labels. Each hand needs its own calibration.
+An offline profile does not identify the mount. Check the physical controls before relying on labels. Each hand needs its own calibration. To match response curves without moving that calibration, [copy just the gains](AXES.md#copy-a-curve-between-sticks).
+
+### Check both grips
+
+Open **Contact check** under each diagram with the pair connected, or use **Demo controls** to try it on the simulated sticks. Leave the controls at rest and choose **Reset readings**. Exercise both stages of each trigger, move hats in all directions and turn dials both ways. The summary counts physical contacts that switched both on and off after the first sample. A quick tap counts even if the screen only shows the released state.
+
+**Show all contacts** includes the completed rows. Choose a group name to show it on the diagram. The count reflects the layout under **Grip & base**. A mini-stick may need to be in hat mode, and some lines depend on the profile and wiring. A missing change alone does not prove a fault. USB reports without extended contact data cannot run this check.
+
+Checks restart when you reset, leave the paired view, change the selected workspace or switch the running slot. They need no configuration commands. This check measures contact changes only. Use [Quick setup](AXES.md#quick-setup) for axis travel and [Diagnostics](CHECKS.md) to test configuration reads.
 
 ## Match the installed grip and base
 

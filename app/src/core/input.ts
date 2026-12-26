@@ -182,6 +182,9 @@ export class ReportMonitor {
   lastTime = 0;
   readonly presses = new Uint32Array(128);
   readonly physicalPresses = new Uint32Array(128);
+  /** Transitions observed after the initial sample. Bit 0 = on, bit 1 = off. */
+  readonly contactEdges = new Uint8Array(128);
+  contactRevision = 0;
   /** Most recent rising edge after the first physical sample (which can include resting contacts). */
   lastPress?: InputEvent;
   private hasPhysical = false;
@@ -244,7 +247,14 @@ export class ReportMonitor {
         const bit = changed & -changed, n = i * 8 + 31 - Math.clz32(bit);
         const down = !!(value & bit);
         if (type === 'button' && down) this.presses[n]++;
-        if (type === 'physical' && down) this.physicalPresses[n]++;
+        if (type === 'physical') {
+          if (down) this.physicalPresses[n]++;
+          const edge = down ? 1 : 2;
+          if (this.hasPhysical && !(this.contactEdges[n] & edge)) {
+            this.contactEdges[n] |= edge;
+            this.contactRevision++;
+          }
+        }
         this.event(time, type, n + 1, +down);
         changed &= changed - 1;
       }

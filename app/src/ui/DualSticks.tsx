@@ -1,13 +1,13 @@
-import { lazy, Suspense, useMemo, useState } from 'react';
+import { lazy, memo, Suspense, useMemo, useState } from 'react';
 import { zipSync } from 'fflate';
 import { ArrowLeft, ChevronRight, Download, NotebookText, RotateCcw } from 'lucide-react';
 import { blockCrcOk, cfgEncrypt } from '../core/block';
 import { activeRestriction } from '../core/activeSlot';
 import { bindingRows, layerAction, LAYERS, type BindingRow } from '../core/bindings';
-import { gladiatorChart, lineOf } from '../core/chart';
+import { gladiatorChart, lineOf, type GroupDef } from '../core/chart';
 import { axisInfo } from '../core/input';
 import { deviceReport } from '../core/report';
-import { wiring } from '../core/wiring';
+import { wiring, type Control } from '../core/wiring';
 import { download, type Source } from '../session';
 import { CompactStick } from './CompactStick';
 import { GladiatorSetup } from './GladiatorSetup';
@@ -110,7 +110,7 @@ function Stick({ entry, resume, reset }: { entry: OpenWorkspace; resume: Resume;
   const offline = source === 'file';
   const restriction = activeRestriction(session.transport);
   const paused = !!(gone || busy || restriction || offline);
-  const state = useLive(paused ? null : session, reset);
+  const state = useLive(paused ? null : session, reset, 'pair');
   const live = paused ? null : state;
   const [active, select] = useState('trigger');
   const { groups, second } = useMemo(() => gladiatorChart(block, layout?.gladiator), [block, layout?.gladiator]);
@@ -176,6 +176,9 @@ function Stick({ entry, resume, reset }: { entry: OpenWorkspace; resume: Resume;
         return row ? contact(row) : null;
       })}
     </div>
+    {live?.tail && <ContactCheck controls={controls} groups={groups} select={select} edges={live.monitor.contactEdges}
+      revision={live.monitor.contactRevision}/>}
+    {live && !live.tail && <p className="dim">Contact checks need extended physical reports. USB buttons and axes are still shown.</p>}
     <div className="row dual-actions">
       <button className="btn primary" disabled={busy} onClick={() => open('stick')}>Edit {hand} stick</button>
       <GladiatorSetup session={session} set={setGladiator} disabled={busy}/>
@@ -185,3 +188,40 @@ function Stick({ entry, resume, reset }: { entry: OpenWorkspace; resume: Resume;
     {source === 'demo' && !paused && <DemoPad session={session}/>}
   </>;
 }
+
+// Motion can redraw both diagrams every frame. Rebuild the checklist only
+// when the layout changes or a new edge has been observed for a contact.
+const ContactCheck = memo(function ContactCheck({ groups, controls, select, edges }: {
+  groups: GroupDef[]; controls: Map<number, Control>; select: (id: string) => void;
+  edges: Uint8Array; revision: number;
+}) {
+  const [all, showAll] = useState(false);
+  let total = 0, done = 0;
+  const rows = groups.map(g => {
+    const contacts = g.rows.flatMap(r => {
+      const line = lineOf(controls, r.key);
+      if (line === null) return [];
+      const seen = edges[line - 1];
+      total++;
+      if (seen === 3) done++;
+      if (seen === 3 && !all) return [];
+      return [<span key={r.key} className={seen === 3 ? 'checked' : ''}>
+        {line} · {controls.get(line)?.custom ? controls.get(line)!.name : r.label}
+        <small>{['No change', 'On only', 'Off only', 'Both ways'][seen]}</small>
+      </span>];
+    });
+    return contacts.length ? <div key={g.id}>
+      <button className="link" onClick={() => select(g.id)}>{g.title}</button>
+      <div className="contact-grid">{contacts}</div>
+    </div> : null;
+  });
+  return <details className="contact-check">
+    <summary>Contact check · {done} of {total} changed both ways</summary>
+    <p className="dim">Press and release each control. Exercise both trigger stages and turn each dial both ways. Some contacts depend on the mode or installed parts. An unchanged line alone doesn’t mean a fault.</p>
+    <div className="spread">
+      <span>{done === total ? 'All listed contacts changed both ways.' : (total - done) + ' still to check'}</span>
+      <button className="link" onClick={() => showAll(!all)}>{all ? 'Show remaining' : 'Show all contacts'}</button>
+    </div>
+    {rows}
+  </details>;
+});

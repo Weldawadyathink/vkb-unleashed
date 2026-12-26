@@ -43,3 +43,12 @@
 @media (max-width: 385px) {
   .dual-axes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+.contact-check { margin: 13px 0; padding: 10px; border: 1px solid var(--line); border-radius: 7px; }
+.contact-check summary { cursor: pointer; font-weight: 600; }
+.contact-check .dim { font-size: 13px; margin: 12px 0; }
+.contact-check > div { margin-top: 10px; }
+.contact-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 110px), 1fr)); gap: 5px; margin-top: 5px; }
+.contact-grid span { background: var(--bg); padding: 6px 9px; font-size: 13px; border-radius: 6px; }
+.contact-grid small { display: block; color: var(--fg-dim); }
+.contact-grid .checked small { color: var(--accent); }

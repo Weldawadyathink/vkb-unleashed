@@ -20,6 +20,20 @@ describe('input monitor', () => {
     for (let n = 0; n < 10; n++) m.accept(12, new Uint8Array(32).fill(n % 2 ? 0 : 255));
     expect(m.lastPress).toMatchObject({ control: 128, type: 'physical', value: 1 });
   });
+  it('checks changes both ways from a resting baseline, including contacts initially closed', () => {
+    const m = new ReportMonitor(), b = packet();
+    b[47] = 1; b[62] = 128; m.accept(1, b);
+    expect(m.contactRevision).toBe(0);
+    b[47] = 2; m.accept(1, b);
+    expect([...m.contactEdges.slice(0, 2)]).toEqual([2, 1]);
+    expect(m.contactEdges[127]).toBe(0);
+    b[47] = 1; m.accept(1, b);
+    expect([...m.contactEdges.slice(0, 2)]).toEqual([3, 3]);
+    b[47] = 2; m.accept(1, b);
+    m.accept(12, new Uint8Array(32).fill(255));
+    expect(m.contactRevision).toBe(4);
+    expect(m.contactEdges[127]).toBe(0);
+  });
   it('captures taps between render frames and resets independently of the USB buffers', () => {
     const m = new ReportMonitor(), b = packet();
     m.accept(1, b, 0);
