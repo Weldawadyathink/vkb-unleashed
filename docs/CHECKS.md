@@ -12,6 +12,8 @@ Use **Diagnostics → Run read-only checks** after a successful connection to a 
 
 For two Space Combat grips use [Review both checks](CONTROL-MAPS.md#check-travel-on-both-sticks) to save an input snapshot with travel, contact changes and diagram choices. The paired snapshot uses incoming reports. Run the configuration checks in each workspace separately.
 
+Developers can exercise this flow through the [Linux HID integration test](../app/tests/linux-hid/README.md). Chromium and the packaged Linux ARM64 app read both simulated XT2 controllers, detected a twist, caught both directions of the switch, encoder and rapid-fire trigger, and kept the right side active after removal of the left device. A separate simulated write also verified the backup and readback. The test uses the kernel HID subsystem and synthetic controllers. It does not verify physical hardware.
+
 ## Interpret a result
 
 - **Identity and stored settings** rechecks that the same controller is connected and still holds the settings the editor last read. It checks the USB transfer and configuration checksums. Unsaved edits do not affect the result.

@@ -21,6 +21,7 @@ Run from this directory using Node.js 24. Install dependencies with `npm ci`. Bu
 | `npm run desktop` | Build and launch Electron |
 | `npm run package` | Locally packaged Electron app in `release/` |
 | `npm run test:desktop` | Launch and exercise Electron after building |
+| `npm run test:linux-hid` | Optional [Linux HID test](tests/linux-hid/README.md) with two temporary kernel joysticks |
 | `npm run test:updates` | Optional live check that downloads and verifies one public release archive in a temporary directory |
 | `npm run archive` | Archive a packaged build in `artifacts/` |
 
