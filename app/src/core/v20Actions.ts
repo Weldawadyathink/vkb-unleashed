@@ -7,6 +7,13 @@ export const actionNames = {
 };
 type Action = keyof typeof actionNames;
 
+// Form 11 reuses the same 15 bits across two payload bytes. In FA0 the
+// timer occupies the last five bits in place of the third axis.
+export function axisTargets(x: number, count = 3) {
+  return Array.from({ length: count }, (_, i) =>
+    setting('Axis ' + (i + 1) + ' index', x, i * 5, 5, { hint: '0 leaves this target off.' }));
+}
+
 // These V20 functions have the same three-byte layout on either layer.
 // An explicit change of type resets only the payload now shared with a
 // different type. Unknown values are otherwise left in the record.
@@ -98,7 +105,9 @@ export function actionFields(b: Uint8Array, key: Action, at: number, line: numbe
     case 'fix': {
       const fields = [modeField(at, 'Fix axes mode', ['FA0', 'FA1', 'FA2', 'FA3', 'DR', 'FA5'], (d, n) => {
         if (n === 5 || (d[at] & 7) === 5) { d[x] = 0; d[y] = 0; }
+        else if (!n || !(d[at] & 7)) d[y] &= 0x83;
       })];
+      if (mode < 5) fields.push(...axisTargets(x, mode === 0 ? 2 : 3));
       if (mode === 0) fields.push(choice('Timer', y, 2, 3, ['Off', '300 ms', '400 ms', '500 ms', '600 ms', '700 ms', '800 ms', '1,000 ms']),
         choice('Timer mode', y, 5, 2, ['Mode 2', 'Mode 3']));
       if (mode === 5) fields.push(axis, setting('Value (%)', y, 0, 7, { max: 100 }),

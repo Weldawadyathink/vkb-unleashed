@@ -12,7 +12,7 @@ describe('V20 curve controls', () => {
     b[ngVirtual(0) + 1] = 5;
     b[ngVirtual(31) + 1] = 13;
     b[ngAxis(5)] = 32 | 31;
-    b.set([0x6c, 1 | 2 << 5, 0], ngContact(6));
+    b.set([0x6c, 1, 0], ngContact(6));
     b.set([0x69, 31 | 7 << 5, 0 | 3 << 5], ngLayer(3));
     b.set([0x60, 0, 0, 0x69, 31 | 4 << 5, 0], ngContact(8));
     b.set([0x69, 1 | 6 << 5, 0], ngLayer(128));
@@ -30,6 +30,21 @@ describe('V20 curve controls', () => {
     b[ngVirtual(0) + 1] = 4;
     expect(ngCurveUses(b)[4].switches[0].kind).toBe(1);
     expect(ngCurveUses(b)[7].switches[0].kind).toBe(2);
+  });
+
+  it('protects gains used by the second and third packed targets even when continuous processing is off', () => {
+    const b = ngExample();
+    b[ngVirtual(18) + 1] = 4;
+    b[ngVirtual(30) + 1] = 6;
+    b.set([0x6c, 0x60, 0xfe], ngLayer(127));
+    const uses = ngCurveUses(b);
+    expect(uses[4].switches).toEqual([{ table: 'layer', line: 128, axis: 19, kind: 1 }]);
+    expect(uses[6].switches).toEqual([{ table: 'layer', line: 128, axis: 31, kind: 1 }]);
+    expect(uses[0].switches).toHaveLength(0);
+    for (const index of [4, 6]) expect(() => copyNgCurve(b, 7, index)).toThrow(/used by a button/);
+    const changed = b.slice();
+    setNgGain(changed, 6, 0, 54);
+    expect(ngReviewIssues(b, changed)).toContain('Check all assignments for curve 7 · Switches on virtual 128.');
   });
 
   it('keeps shared activation, unused bytes and controller settings unchanged when editing gains', () => {

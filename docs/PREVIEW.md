@@ -4,7 +4,8 @@ VKB Unleashed is an independent preview for VKB flight controllers. [Try it in y
 
 This release includes the changes from the 0.15 source tag. We stopped the 0.15 release before publication to correct the V20 radio group editor.
 
-* **V20 correction** — If you changed a radio group in an older build, [check the number, master and alternate flags against your backup](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/V20.md#edit-button-functions). The old editor could change all three together. Group and flag edits are now independent. Alternate latches have three reset sets and an Off option.
+* **V20 correction** — If you changed a radio group in an older build, [check the number, master and alternate flags against your backup](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/V20.md#edit-button-functions). The old editor could change all three together. Group and flag edits are now independent. Select one startup master for a group with one undoable action. Alternate latches have three reset sets and an Off option.
+* **V20 curve switches** — Check Crv1 switches edited in older previews against your backup. Crv1 has three packed targets. Earlier versions showed Crv2’s two pairs instead. Copy protection and review now include all three targets. Relative axes, deadzone switches and fixed-position buttons expose their target fields. GTR and GTR2 offer all four pulse multipliers.
 * **Searchable help** — Press **F1** or choose **Help** to find instructions for your current tool. The guides work offline in the desktop app.
 * **Small screens** — Use the SCG grip diagram on phones and tablets. Choose a marker, check its assignment and edit the button or axis.
 

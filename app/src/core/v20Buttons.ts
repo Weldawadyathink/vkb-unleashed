@@ -1,6 +1,6 @@
 import { latchFields, radioContacts, radioFields } from './buttonGroups';
 import { NG_PAIR } from './block';
-import { actionFields, actionNames } from './v20Actions';
+import { actionFields, actionNames, axisTargets } from './v20Actions';
 import { ngContact, ngLayer } from './v20';
 import { boundedIndex, choice, computed, flag, packed, setting, type Setting } from './settings';
 
@@ -159,24 +159,34 @@ export function ngButtonFields(b: Uint8Array, table: NgTable, index: number): Se
       setting('First virtual button', y, 0, 7, { hint: '0 disables virtual button output.' }), flag('Static output', y, 7),
     ];
     case 'profile': return [setting('Profile number', x, 0, 4, { offset: 1, max: 9 }), alternate(y)];
-    case 'curves': return [choice('Curve mode', at, 0, 2, ['Crv1', 'Crv2']), flag('Alternate action', at, 2),
-      ...[x, y].flatMap((p, n) => [setting('Axis ' + (n + 1) + ' index', p, 0, 5),
-        setting('Curve ' + (n + 1), p, 5, 3, { offset: 1 })])];
+    case 'curves': {
+      const mode = computed('Curve mode', d => d[at] & 3, (d, n) => {
+        if ((d[at] & 3) === n) return;
+        d[at] = (d[at] & 0xfc) | n;
+        d[x] = d[y] = 0;
+      }, { choices: ['Crv1', 'Crv2'], hint: 'Changing mode clears the switch targets.' });
+      if (mode.read(b) > 1) return [mode];
+      const targets = mode.read(b) === 0 ? axisTargets(x) :
+        [x, y].flatMap((p, n) => [setting('Axis ' + (n + 1) + ' index', p, 0, 5, { hint: '0 leaves this target off.' }),
+          setting('Curve ' + (n + 1), p, 5, 3, { offset: 1 })]);
+      return [mode, flag('Alternate action', at, 2), ...targets];
+    }
     case 'dz': {
       const mode = choice('Deadzone selection', at, 0, 3, { 7: 'By mask', 5: 'By number' });
-      return [mode, ...((b[at] & 7) === 5 ? [0, 1, 2].map(i => setting('Axis ' + (i + 1) + ' index', x, i * 5, 5)) : []), alternate(y)];
+      return [mode, ...axisTargets(x), alternate(y)];
     }
-    case 'relative': return [choice('Relative function', at, 0, 3, { 4: 'Reset', 5: 'Set value' })];
+    case 'relative': return [choice('Relative function', at, 0, 3, { 4: 'Reset', 5: 'Set value' }), ...axisTargets(x)];
     case 'generator': {
       const mode = b[at] & 7, bits = mode === 4 || mode === 5 ? 6 : 7;
-      const value = computed('Generator value', d => (d[x] + 1) & ((1 << bits) - 1), (d, v) => {
-        d[x] = (((d[x] + 1) & ~((1 << bits) - 1)) | v) - 1;
-      }, { min: 1, max: (1 << bits) - 1 });
+      const value = packed('Generator value', x, 0, bits, { min: 1 });
       const kind = computed('Pulse mode', d => d[at] & 7, (d, v) => {
+        if ((d[at] & 7) === v) return;
         d[at] = d[at] & 0xf8 | v;
         d[x] = 0;
       }, { choices: ['G1', 'G8', 'GT', 'GT+', 'GTR', 'GTR2', 'GTE', 'GTE+'], hint: 'Changing mode resets the value and multiplier.' });
-      return [kind, value, packed('Multiplier', x, bits, 8 - bits, { choices: ['1×', '10×'] })];
+      return [kind, value, packed('Multiplier', x, bits, 8 - bits, {
+        choices: bits === 6 ? ['1×', '10×', '100×', '1,000×'] : ['1×', '10×'],
+      })];
     }
     case 'sync': return [choice('Sync mode', x, 7, 1, ['Set', 'Synchronize']),
       choice('Sync set', x, 3, 2, ['Set 1', 'Set 2', 'Set 3', 'All']), flag('Toggles', x, 0), flag('BA', x, 1)];

@@ -56,10 +56,61 @@ describe('V20 button tables', () => {
     expect(b[at + 1] | b[at + 2] << 8).toBe(0x8000 | (31 << 10) | (21 << 5) | 12);
     expect(field(b, 'layer', 5, 'Alternate action').read(b)).toBe(1);
     setNgFunction(b, 'layer', 5, 'curves');
+    field(b, 'layer', 5, 'Curve mode').write(b, 1);
     field(b, 'layer', 5, 'Curve 1').write(b, 8);
     field(b, 'layer', 5, 'Axis 1 index').write(b, 23);
-    expect([...b.slice(at, at + 3)]).toEqual([0x68, 247, 0]);
+    expect([...b.slice(at, at + 3)]).toEqual([0x69, 247, 0]);
   });
+
+  for (const table of ['contact', 'layer'] as const) {
+    it('separates three packed axis targets from two curve pairs on ' + table, () => {
+      const b = ngExample(), at = buttonRecord(table, 127);
+      const set = (label: string, n: number) => field(b, table, 127, label).write(b, n);
+      const names = () => ngButtonFields(b, table, 127).map(item => item.label);
+      for (const opcode of [0x6c, 0x1d, 0x1f, 0x2c, 0x2d, 0x11, 0x12, 0x13, 0x14]) {
+        b.set([opcode, 0, 0x80], at);
+        const before = b.slice();
+        expect(names()).not.toContain('Curve 1');
+        set('Axis 3 index', 31); set('Axis 2 index', 19); set('Axis 1 index', 5);
+        expect(() => set('Axis 2 index', 32)).toThrow();
+        before.set([0x65, 0xfe], at + 1);
+        expect(b).toEqual(before);
+      }
+      b.set([0x6c, 0x65, 0xfe], at);
+      set('Curve mode', 0);
+      expect(b[at + 1]).toBe(0x65);
+      set('Curve mode', 1);
+      expect([...b.slice(at, at + 3)]).toEqual([0x6d, 0, 0]);
+      expect(names()).not.toContain('Axis 3 index');
+      set('Axis 2 index', 31); set('Curve 2', 8);
+      expect(b[at + 2]).toBe(255);
+      set('Curve mode', 0);
+      expect([...b.slice(at, at + 3)]).toEqual([0x6c, 0, 0]);
+    });
+
+    it('round trips all supported pulse values and multipliers on ' + table, () => {
+      const b = ngExample(), at = buttonRecord(table, 9);
+      for (let mode = 0; mode < 8; mode++) {
+        b.set([8 + mode, 0, 0xf5], at);
+        const bits = mode === 4 || mode === 5 ? 6 : 7;
+        const multiplier = field(b, table, 9, 'Multiplier');
+        const value = field(b, table, 9, 'Generator value');
+        const levels = 1 << (8 - bits);
+        for (let m = 0; m < levels; m++) {
+          for (let n = 1; n < (1 << bits); n++) {
+            multiplier.write(b, m);
+            value.write(b, n);
+            expect(b[at + 1]).toBe((m << bits) + n - 1);
+            expect(multiplier.read(b)).toBe(m);
+            expect(value.read(b)).toBe(n);
+          }
+        }
+        expect(() => multiplier.write(b, levels)).toThrow();
+        expect(() => value.write(b, 1 << bits)).toThrow();
+        expect(b[at + 2]).toBe(0xf5);
+      }
+    });
+  }
 
   it('distinguishes the 6-bit and 7-bit pulse values and preserves their multipliers', () => {
     const b = ngExample(), at = ngContact(0);

@@ -64,6 +64,14 @@ describe('V20 switch and axis functions', () => {
     b[at + 2] = 0x83;
     set('Timer', 6); set('Timer mode', 1);
     expect(bytes()).toEqual([16, 0, 187]);
+    set('Axis 1 index', 17); set('Axis 2 index', 26);
+    expect(() => set('Axis 3 index', 1)).toThrow(/Missing field/);
+    expect(bytes()).toEqual([16, 0x51, 187]);
+    set('Fix axes mode', 3);
+    expect(bytes()).toEqual([19, 0x51, 0x83]);
+    set('Axis 3 index', 31);
+    set('Fix axes mode', 0);
+    expect(bytes()).toEqual([16, 0x51, 0x83]);
     set('Fix axes mode', 5);
     set('Group', 3); set('Alternate action', 1); set('Value (%)', 53); set('Axis', 29);
     expect(bytes()).toEqual([21, 124, 181]);

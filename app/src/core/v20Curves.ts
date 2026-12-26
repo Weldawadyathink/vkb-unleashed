@@ -1,5 +1,5 @@
 import { storedShape, validateGains } from './curve';
-import { CURVE_COUNT, CURVE_POINTS } from './schema';
+import { CURVE_COUNT, CURVE_POINTS, getBits } from './schema';
 import { boundedIndex } from './settings';
 import { checkPair, ngAxis, ngCurve, ngVirtual } from './v20';
 import { buttonRecord, ngFunction, type NgTable } from './v20Buttons';
@@ -35,8 +35,11 @@ export function ngCurveUses(data: Uint8Array) {
       if (ngFunction(b, table, i) !== 'curves') continue;
       const at = buttonRecord(table, i), mode = b[at] & 3;
       if (mode > 1) continue;
-      for (const p of [at + 1, at + 2]) {
-        const axis = b[p] & 31;
+      // Crv1 has three consecutive five-bit fields. Crv2 has two bytes
+      // with an axis and a curve each. Never interpret one as the other.
+      for (let slot = 0; slot < (mode ? 2 : 3); slot++) {
+        const p = at + 1 + slot;
+        const axis = mode ? b[p] & 31 : getBits(b, at + 1, slot * 5, 5);
         if (!axis) continue;
         const curve = mode ? b[p] >> 5 : ngAssignedCurve(b, axis - 1);
         use[curve].switches.push({ table, line: i + 1, axis, kind: mode ? 2 : 1 });
