@@ -1,5 +1,5 @@
-import { firmwareWord } from './block';
-import { maxMacro, MEDIA, outputAt, outputFieldsAt, outputLabels, outputNameAt, setOutputAt, type Output } from './outputs';
+import { firmwareWord, NG_PAIR } from './block';
+import { extendedKeys, maxMacro, MEDIA, outputAt, outputFieldsAt, outputLabels, outputNameAt, setOutputAt, type Output } from './outputs';
 import { getBits, setBits } from './schema';
 import { boundedIndex, computed, flag, setting, type Setting } from './settings';
 
@@ -30,7 +30,7 @@ export function validateBank(b: Uint8Array) {
 
 export const enabled = (b: Uint8Array) => b[ENABLE] === 0xa5;
 export const hasLegacyMarker = (b: Uint8Array) => !enabled(b) && b[TIMES] === 0xa5;
-export const macroSupport = (profile: Uint8Array) => firmwareWord(profile) > 0x1986;
+export const macroSupport = (profile: Uint8Array) => firmwareWord(profile) > (profile.length === NG_PAIR ? 0x1988 : 0x1986);
 export function enableBank(b: Uint8Array, on: boolean) {
   validateBank(b);
   b[ENABLE] = on ? 0xa5 : 0xff;
@@ -203,12 +203,12 @@ export function macroProblems(b: Uint8Array, profile?: Uint8Array) {
       const value = (b[at + 1] + 1) & 255;
       if (profile && kind === 'hat' && (value >> 6) >= (profile[0x1e] & 7))
         warnings.add(detail + ' refers to a hat that is hidden over USB.');
-      if (profile && kind === 'mouse' && !(profile[0x2a] & 3)) warnings.add('Mouse actions require a virtual mouse.');
+      if (profile && kind === 'mouse' && !(profile[profile.length === NG_PAIR ? 0x34 : 0x2a] & 3)) warnings.add('Mouse actions require a virtual mouse.');
       if (profile && kind === 'button' && ((b[at] & 127) >= profile[0x1d] || value > profile[0x1d]))
         warnings.add(detail + ' refers to a button beyond the reported count.');
       if (kind === 'unknown') errors.add(detail + ' has an unknown output. Inspect the file before writing.');
       if (profile && kind === 'key' && (profile[0x0b] & 12) !== 12) warnings.add('Keyboard actions require logical mapping and a virtual keyboard.');
-      if (profile && kind === 'key' && b[at] >= 103 && !(profile[0x10] & 128)) warnings.add('Enable extended keys for F13–F24.');
+      if (profile && kind === 'key' && b[at] >= 103 && !extendedKeys(profile)) warnings.add('Enable extended keys for F13–F24.');
       if (kind === 'system') warnings.add(row + ' contains system controls that can interrupt your session.');
       if (kind === 'void' && (b[at + 1] & 127) > 125) errors.add(detail + ' has an unsupported delay.');
     }

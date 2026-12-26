@@ -3,6 +3,7 @@ import { concat, hex } from './bytes';
 import { waitForSlot } from './activeSlot';
 import { reportedSlot } from './input';
 import { parseUnits, sendShort, type Unit } from './commands';
+import { BANK_SIZE, macroProblems, macroSupport, sameBank, validateBank } from './macros';
 import type { Capability } from './metadata';
 import { CMD_READ_CPUID, CMD_READ_FLASH, CMD_WRITE_FLASH, FRAME, longWriteFrames, receiveFrame, sleep,
   STATUS_OK, Stick, WRITE_STATUS, type Transport } from './protocol';
@@ -29,6 +30,7 @@ type CalibrationDevice = { productId: number; name: string };
 export type CalibrationChoice = 'finish' | 'cancel' | 'interrupted';
 export type SavedPair = { slot: number; data: Uint8Array };
 export type NgActivation = { slot: number; mode: 'temporary' | 'active'; from: number };
+export type NgMacroBackup = (copy: Uint8Array, unit: string) => Promise<void>;
 export type NgBackup = (copies: SavedPair[]) => Promise<void>;
 const same = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.every((v, i) => b[i] === v);
 const address = (slot: number) => NG_RECORD * (1 + slot);
@@ -75,6 +77,12 @@ async function readUnits(stick: Stick) {
   return parseUnits(await stick.longRead(0x19, 80));
 }
 
+// In V20 mode the macro commands carry the plain, separate 1,024-byte
+// bank. The generation must be established by a full settings read first.
+async function macroBank(stick: Stick) {
+  return validateBank(await stick.longRead(6, BANK_SIZE));
+}
+
 function readiness(info: Capability, unit: Uint8Array) {
   if (!/^V20(?:$|[ ._-])/i.test(info.generation) || !Number.isInteger(info.version) || info.version < 0x1988 || info.version >= 0x3000)
     return 'This USB generation or firmware revision is unconfirmed.';
@@ -110,6 +118,7 @@ export class NgRead {
   #running?: number;
   #uncertain = false;
   #expected?: SavedPair[];
+  #macros?: Uint8Array;
   #calibration?: 'pending' | 'finished';
   get calibration() { return this.#calibration; }
   get canRestart() { return !this.writeRefusal && !this.#calibration && !this.#restartSent && (!this.#sent || !!this.#expected); }
@@ -288,6 +297,91 @@ export class NgRead {
       await this.#recheck(stick, copies, progress, true);
       if (purpose === 'games') await this.#requirePrimary(t, progress);
       return copies;
+    } finally { this.#busy = false; }
+  }
+
+  get macroRefusal() {
+    return this.writeRefusal || (this.#sent ? 'Read the controller again before transferring macros.' :
+      this.#info.multiDevice !== false ? 'Macro transfers need confirmed single-device mode.' :
+      this.slot !== 0 ? 'Read slot 0 first to manage the shared macro bank.' :
+      !macroSupport(this.#baseline) ? 'This firmware uses an earlier macro timing format.' : '');
+  }
+
+  async readMacros(t: Transport, current: Capability, progress: Progress) {
+    this.#checkDevice(current);
+    if (this.macroRefusal) throw new Error(this.macroRefusal);
+    this.#busy = true;
+    this.#macros = undefined;
+    try {
+      const stick = new Stick(t);
+      await this.#requirePrimary(t, progress);
+      await this.#capture(stick, false, progress);
+      progress('Reading the V20 macro bank…');
+      const first = await macroBank(stick);
+      progress('Verifying the controller and the macro bank…');
+      await this.#confirmUnit(stick);
+      if (!sameBank(first, await macroBank(stick)))
+        throw new Error('The two macro reads differed. Read the bank again.');
+      await this.#requirePrimary(t, progress);
+      this.#macros = first.slice();
+      return first;
+    } finally { this.#busy = false; }
+  }
+
+  /** The macro bank is shared by the controller. Confirm every occupied
+   * profile and the previous bank again after committing the backup. */
+  async writeMacros(t: Transport, current: Capability, before: Uint8Array, draft: Uint8Array,
+    backup: NgMacroBackup, progress: Progress) {
+    this.#checkDevice(current);
+    if (this.macroRefusal) throw new Error(this.macroRefusal);
+    const expected = this.#macros;
+    if (!expected || !sameBank(expected, before)) throw new Error('Read this controller’s macro bank before writing.');
+    const next = validateBank(draft).slice();
+    if (sameBank(expected, next)) throw new Error('No macro changes to write.');
+    if (next[0x3fc] !== 0xff && next[0x3fc] !== 0xa5) throw new Error('Convert the older macro timing format before writing.');
+    const { errors } = macroProblems(next, this.#baseline);
+    if (errors.length) throw new Error(errors[0]);
+    this.#busy = true;
+    try {
+      const stick = new Stick(t);
+      const verify = async () => {
+        progress('Checking the previous macro bank…');
+        if (!sameBank(expected, await macroBank(stick))) {
+          this.#macros = undefined;
+          throw new Error('Macros changed on this controller. Read the bank again.');
+        }
+      };
+      await this.#requirePrimary(t, progress);
+      const copies = await this.#capture(stick, true, progress);
+      await verify();
+      progress('Saving and checking the local macro backup…');
+      const tag = concat(new TextEncoder().encode('VKB Unleashed V20 macros 1'), this.#unit);
+      const key = 'v20:' + hex(new Uint8Array(await crypto.subtle.digest('SHA-256', tag.slice())), '');
+      await backup(expected.slice(), key);
+      await this.#recheck(stick, copies, progress, true);
+      await verify();
+      await this.#requirePrimary(t, progress);
+      progress('Writing the shared V20 macro bank…');
+      const frames = longWriteFrames(7, 0, next);
+      this.#sent = true;
+      this.#macros = undefined;
+      for (const frame of frames) {
+        await t.send(frame);
+        await sleep(t.pace);
+      }
+      progress('Verifying all 1,024 bytes on the original controller…');
+      if (t.pace) await sleep(150);
+      const actual = await macroBank(stick);
+      if (!sameBank(actual, next)) throw new Error('The macro bank read back differently.');
+      await this.#confirmUnit(stick);
+      await this.#requirePrimary(t, progress);
+      this.#macros = actual.slice();
+      this.#sent = false;
+      return actual;
+    } catch (e) {
+      if (!this.#sent) throw e;
+      throw new Error('Unverified macro write. Reconnect and read the controller before continuing. ' +
+        (e instanceof Error ? e.message : ''));
     } finally { this.#busy = false; }
   }
 

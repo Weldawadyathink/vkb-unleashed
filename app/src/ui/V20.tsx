@@ -1,10 +1,13 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Download, FileUp, Usb } from 'lucide-react';
 import type { Editor } from '../App';
 import { firmwareText, firmwareWord, typeId } from '../core/block';
 import { draft, push } from '../core/draft';
 import type { Capability } from '../core/metadata';
-import { outputAt, outputFieldsAt, outputLabels, setOutputAt, type Output } from '../core/outputs';
+import { keyboardShortcut, lineMacro, outputAt, outputFieldsAt, outputLabels, setOutputAt, type Output } from '../core/outputs';
+import { useMacroDraft } from './useMacroDraft';
+import { ToolBoundary } from './ToolBoundary';
+import { KeyboardCapture } from './KeyboardCapture';
 import { ngAssignedCurve } from '../core/v20Curves';
 import { checkPair, ngAdvanced, ngAxisFields, ngBinding, ngCombine, ngDifferences, ngLine, ngOutput,
   ngVirtualFields, openPair, type NgPair as Pair } from '../core/v20';
@@ -32,6 +35,7 @@ import { Sections, Settings } from './Settings';
 import { Differences, RestoreV20, type Comparison } from './V20Compare';
 import { hexId, messageOf, Modal, Notice, NumberField, range, Toggle } from './shared';
 
+const Macros = lazy(() => import('./Macros').then(m => ({ default: m.Macros })));
 type Editable = Pick<Editor, 'block' | 'original' | 'edit'>;
 
 function PairFile({ label, load, error, disabled }: {
@@ -163,6 +167,10 @@ function PairEditor({ pair, source, close, back, reopen }: {
   const [history, update] = useState(() => draft(checkPair(pair.data)));
   const [saved, mark] = useState(pair.data);
   const [section, show] = useState(0);
+  const bank = useMacroDraft();
+  const [message, notify] = useState('');
+  const macros = section === 9;
+  const saveBank = () => { ask(undefined); show(9); bank.show('save'); };
   const [route, chooseRoute] = useState(0);
   const [target, startButtons] = useState<{ index: number; tab: number }>();
   const [record, selectRecord] = useState(0);
@@ -206,18 +214,20 @@ function PairEditor({ pair, source, close, back, reopen }: {
     } catch (e) { ask(undefined); warn(messageOf(e)); }
   };
   const save = () => saveFile(format);
-  useEditorKeys({ guard: dirty, save, step, busy: !!discard });
-  const exit = (where: 'back' | 'home') => dirty ? ask(where) : where === 'back' ? back() : close();
+  useEditorKeys({ guard: dirty || bank.dirty, save: macros ? saveBank : save, step: macros ? bank.step : step,
+    busy: !!discard || !!bank.dialog });
+  const exit = (where: 'back' | 'home') => dirty || bank.dirty ? ask(where) : where === 'back' ? back() : close();
   return <>
     <header className="workspace-bar">
       <button className="icon-btn" aria-label="Back to home" onClick={() => exit('home')}><ArrowLeft/></button>
       <h1>V20 profiles</h1>
-      <HistoryButtons history={history} step={step}/>
-      <button className="btn primary" onClick={save}><Download/>Export<span className="optional"> {format}</span></button>
+      <HistoryButtons history={macros ? bank.history : history} step={macros ? bank.step : step}/>
+      {macros ? <button className="btn primary" onClick={saveBank}>Save bank</button> :
+        <button className="btn primary" onClick={save}><Download/>Export<span className="optional"> {format}</span></button>}
     </header>
     <main className="work-page v20-page">
       <div className="spread"><div><h2>{pair.name}</h2>
-        <small>6,144 bytes · Type 0x{hexId(typeId(block), 2)}{firmwareWord(block) > 0 && firmwareWord(block) !== 0xffff && ' · Firmware ' + firmwareText(block)} · {changes.length} changed{dirty ? ' · Unsaved' : ''}</small></div>
+        <small>6,144 bytes · Type 0x{hexId(typeId(block), 2)}{firmwareWord(block) > 0 && firmwareWord(block) !== 0xffff && ' · Firmware ' + firmwareText(block)} · {changes.length} changed{dirty ? ' · Unsaved profile' : ''}{bank.dirty ? ' · Unsaved macros' : ''}</small></div>
         <div className="row">
           <SaveV20 source={source?.read} pair={{ ...pair, data: block }} saved={() => { mark(block); warn(''); }}/>
           <button className="btn" onClick={() => saveFile(other)}><Download/>Save as {other}</button>
@@ -230,11 +240,11 @@ function PairEditor({ pair, source, close, back, reopen }: {
         Offline example with invented values. Keep it off real hardware. Try the two-button chord in{' '}
         <button className="link" onClick={() => { selectRecord(0); show(7); }}>Boolean record 1</button>, then follow its LED rule.
         {' '}Axis 3 also drives four <button className="link" onClick={() => { chooseRoute(8); show(2); }}>button zones</button>.
-      </Notice> : source ? <V20Write source={source} dirty={dirty} reopen={reopen} draft={block} original={original} changed={!!changes.length}
+      </Notice> : source ? <V20Write source={source} bank={bank} macros={macros} dirty={dirty || bank.dirty} reopen={reopen} draft={block} original={original} changed={!!changes.length}
         saved={() => mark(block)}><Differences data={block} baseline={original} warnings={false}/></V20Write> :
         <Notice>Offline V20 draft. {pair.header ? 'Both .cfg checksums passed when opened.' : 'Raw records have no verified file checksum.'} Export keeps the {format} format. Experimental .cfg export replaces the first four controller bytes with a file checksum. Raw .bin export keeps those bytes as opened. Keep the original and match the NG firmware revision.</Notice>}
       {error && <Notice kind="warn">{error}</Notice>}
-      <Sections names={['Axes', 'Curves', 'Routing', 'Buttons', 'Units', 'Device', 'Lighting', 'Boolean', 'Compare']} label="V20 tools" selected={section}
+      <Sections names={['Axes', 'Curves', 'Routing', 'Buttons', 'Units', 'Device', 'Lighting', 'Boolean', 'Compare', 'Macros']} label="V20 tools" selected={section}
         select={n => { startButtons(undefined); selectLight(0); show(n); }}/>
       {section === 0 && <div className="cols">
         <section className="panel">
@@ -258,7 +268,13 @@ function PairEditor({ pair, source, close, back, reopen }: {
       {section === 2 && <V20Routing ed={ed} selected={route} choose={chooseRoute}
         axis={n => { selectSensor(n); show(0); }} sensor={sensor}
         open={n => { startButtons({ index: n, tab: ngAdvanced.read(block) ? 2 : 0 }); show(3); }}/>}
-      {section === 3 && <Lines ed={ed} target={target}/>}
+      {section === 3 && <Lines ed={ed} target={target} macro={n => { bank.select(n); show(9); }}/>}
+      {macros && <ToolBoundary><Suspense fallback={<p>Opening macros…</p>}>
+        <h2>{bank.name || (bank.device ? 'Controller macro bank' : 'Macro bank')}</h2>
+        {message && <Notice kind="ok">{message} <button className="link" onClick={() => notify('')}>Dismiss</button></Notice>}
+        <Macros bank={bank} session={{ name: source?.device.productName || pair.name }} actions={{ notify }} connected={!!source}
+          assignments={{ block, edit: ed.edit, open: index => { startButtons({ index, tab: 0 }); show(3); } }}/>
+      </Suspense></ToolBoundary>}
       {section === 4 && <V20Units ed={ed} inventory={source?.read.inventory}/>}
       {section === 5 && <V20Device ed={ed} buttons={() => { startButtons(undefined); show(3); }}
         contact={index => { startButtons({ index, tab: 1 }); show(3); }}/>}
@@ -280,15 +296,16 @@ function PairEditor({ pair, source, close, back, reopen }: {
       </section>}
     </main>
     {discard && <Modal title="Unsaved V20 changes" onClose={() => ask(undefined)}>
-      <p>Export your draft to keep these edits.</p>
+      <p>{dirty && 'Export your draft to keep these edits. '}{bank.dirty && 'Save the macro bank separately to keep your sequences.'}</p>
       <div className="actions"><button className="btn" onClick={() => ask(undefined)}>Keep editing</button>
         <button className="btn risky" onClick={discard === 'home' ? close : back}>Discard and close</button>
-        <button className="btn primary" onClick={save}>Export {format}</button></div>
+        {dirty && <button className="btn primary" onClick={save}>Export {format}</button>}
+        {bank.dirty && <button className="btn primary" onClick={saveBank}>Save macros</button>}</div>
     </Modal>}
   </>;
 }
 
-function Lines({ ed, target }: { ed: Editable; target?: { index: number; tab: number } }) {
+function Lines({ ed, target, macro }: { ed: Editable; macro: (index: number) => void; target?: { index: number; tab: number } }) {
   const [line, select] = useState(target?.index ?? 0);
   const [tab, switchTab] = useState(target?.tab ?? 0);
   const [search, filter] = useState('');
@@ -317,7 +334,7 @@ function Lines({ ed, target }: { ed: Editable; target?: { index: number; tab: nu
     if (item.top < box.top) list.scrollTop -= box.top - item.top;
     else if (item.bottom > box.bottom) list.scrollTop += item.bottom - box.bottom;
   }, [line, tab, rowIndex]);
-  const at = ngOutput(line), kind = outputAt(ed.block, at);
+  const at = ngOutput(line), kind = outputAt(ed.block, at), binding = lineMacro(ed.block, line);
   const label = table === 'contact' ? 'Physical contact' : table ? 'Virtual line' : 'Logical line';
   return <>
     <div className="spread ng-mode">
@@ -350,7 +367,10 @@ function Lines({ ed, target }: { ed: Editable; target?: { index: number; tab: nu
             {kind === 'unknown' && <option value="unknown">Stored value</option>}
             {Object.entries(outputLabels).map(([value, text]) => <option key={value} value={value}>{text}</option>)}
           </select></label>
-          <Settings ed={ed} fields={outputFieldsAt(ed.block, at)}/>
+          {kind === 'key' && <KeyboardCapture apply={(usage, mods) => ed.edit(b => keyboardShortcut(b, line, usage, mods))}/>}
+          <Settings ed={ed} fields={outputFieldsAt(ed.block, at, ed.block)}/>
+          {binding !== undefined && binding >= 0 && binding < 118 &&
+            <button className="btn" onClick={() => macro(binding)}>Open macro {binding + 1}</button>}
         </>}
         <div className="row">
           {['Logical', 'Physical', 'Virtual'].map((name, i) => i === tab ? null :

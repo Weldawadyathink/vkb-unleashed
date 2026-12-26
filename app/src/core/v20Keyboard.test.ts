@@ -1,0 +1,70 @@
+import { describe, expect, it } from 'vitest';
+import { NG_RECORD } from './block';
+import { ngKeySettings } from './device';
+import { macroUsage, composeShortcuts } from './macroBuilder';
+import { assignStep, emptyBank, macroProblems, macroSupport } from './macros';
+import { assignOutput, extendedKeys, fieldsForOutput, keyboardShortcut, lineMacro, outputName } from './outputs';
+import { field } from './testFields';
+import { ngWritePlan } from './v20Areas';
+import { ngDemo } from './v20Demo';
+import { ngReviewIssues } from './v20Review';
+
+const extension = field(ngKeySettings, 'Extended keys F13–F24');
+
+describe('V20 keyboard and macro compatibility', () => {
+  it('uses bit 2 of 0x0E and edits keys at the V20 logical output address', () => {
+    const b = ngDemo().data;
+    b[0xb] |= 12;
+    b[0xe] = 0xab; b[0x10] |= 128;
+    const before = b.slice();
+    expect(extendedKeys(b)).toBe(false);
+    expect(() => keyboardShortcut(b, 127, 104, 33)).toThrow(/extended/);
+    expect(b).toEqual(before);
+    keyboardShortcut(b, 127, 103, 33);
+    const key = () => field(fieldsForOutput(b, 127), 'Key');
+    expect(key().choices?.[104]).toBeUndefined();
+    extension.write(b, 1);
+    expect(b[0xe]).toBe(0xaf);
+    expect(extendedKeys(b)).toBe(true);
+    expect(key().choices?.[104]).toBe('F13');
+    keyboardShortcut(b, 127, 115, 33);
+    expect(outputName(b, 127)).toContain('F24');
+    expect(ngWritePlan(before, b)).toMatchObject({ global: 1, profile: 2 });
+    const expected = before.slice();
+    expected[14] |= 4;
+    expected.set([114, 32], NG_RECORD + 0x6c0 + 254);
+    expect(b).toEqual(expected);
+    extension.write(b, 0);
+    expect(ngReviewIssues(expected, b).join(' ')).toMatch(/Logical button 128.*extended keys/);
+  });
+
+  it('uses the V20 macro timing threshold, assigned lines, key and mouse flags', () => {
+    const b = ngDemo().data, bank = emptyBank();
+    b.set([0x88, 0x19], 6);
+    expect(macroSupport(b)).toBe(false);
+    b[6]++;
+    expect(macroSupport(b)).toBe(true);
+    b.set([0x0c, 0x22], 6);
+    b[0xb] |= 12;
+    b[0x2a] = 3; b[0x34] = 0; b[0x10] |= 128;
+    extension.write(b, 0);
+    const shared = b.slice(0, NG_RECORD);
+    assignOutput(b, 42, 'macro');
+    fieldsForOutput(b, 42)[0].write(b, 118);
+    fieldsForOutput(b, 42)[1].write(b, 1);
+    expect(b.subarray(0, NG_RECORD)).toEqual(shared);
+    expect(lineMacro(b, 42)).toBe(117);
+    expect(macroUsage(bank, b)[117].lines).toEqual([43]);
+    const build = () => composeShortcuts(bank, b, 0, 0, [{ usage: 104, modifiers: 0, pause: 0 }]);
+    expect(build).toThrow(/extended/);
+    extension.write(b, 1);
+    expect(build).not.toThrow();
+    assignStep(bank, 0, 0, 'mouse');
+    bank.set([103, 255], 2);
+    expect(macroProblems(bank, b).warnings.join(' ')).toMatch(/mouse/);
+    b[0x34] = 1;
+    expect(macroProblems(bank, b).warnings.join(' ')).not.toMatch(/mouse|extended/);
+    extension.write(b, 0);
+    expect(macroProblems(bank, b).warnings.join(' ')).toMatch(/extended/);
+  });
+});

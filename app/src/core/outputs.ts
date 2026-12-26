@@ -1,4 +1,4 @@
-import { CLASSIC_SIZE, firmwareWord, hatCount } from './block';
+import { CLASSIC_SIZE, firmwareWord, hatCount, NG_PAIR, NG_RECORD } from './block';
 import { logicalEntry, setLogical, type Confidence } from './schema';
 import { boundedIndex, choice, computed, packed, setting, verified, type Setting } from './settings';
 
@@ -53,8 +53,20 @@ export function heldModifiers(held: number, e: Pick<KeyboardEvent, 'ctrlKey' | '
 }
 export const usageForKey = (code: string) => keyCodes.includes(code) ? keyCodes.indexOf(code) + 4 : null;
 
+/** The same logical entry has different addresses in a standard profile
+ * and a V20 record pair. Never address the V20 controller record as output. */
+export const ngOutput = (i: number) => NG_RECORD + 0x6c0 + boundedIndex(i, 128) * 2;
+export const outputAddress = (profile: Uint8Array, i: number) => profile.length === NG_PAIR
+  ? ngOutput(i) : logicalEntry(boundedIndex(i, 128));
+export const extendedKeys = (profile: Uint8Array) => profile.length === NG_PAIR
+  ? !!(profile[0xe] & 4) : !!(profile[0x10] & 128);
+export const lineMacro = (profile: Uint8Array, i: number) => {
+  const at = outputAddress(profile, i);
+  return outputAt(profile, at) === 'macro' ? ((profile[at + 1] + 1) & 127) - 1 : undefined;
+};
+
 export function outputOf(b: Uint8Array, i: number): Output | 'unknown' {
-  return outputAt(b, logicalEntry(boundedIndex(i, 128)));
+  return outputAt(b, outputAddress(b, i));
 }
 
 /** Both a logical line and a macro step hold a two-byte output. */
@@ -72,10 +84,10 @@ export function outputConfidence(kind: Output): Confidence {
 }
 
 export function assignOutput(b: Uint8Array, i: number, kind: Output) {
-  const at = logicalEntry(boundedIndex(i, 128));
+  const at = outputAddress(b, i);
   if (!Object.hasOwn(outputLabels, kind)) throw new Error('Unknown output function.');
   if (outputOf(b, i) === kind) return;
-  if (kind === 'auto' || kind === 'none' || kind === 'button') return setLogical(b, i, kind, Math.min(i + 1, 127));
+  if (b.length !== NG_PAIR && (kind === 'auto' || kind === 'none' || kind === 'button')) return setLogical(b, i, kind, Math.min(i + 1, 127));
   setOutputAt(b, at, kind);
 }
 
@@ -91,7 +103,7 @@ export function setOutputAt(b: Uint8Array, at: number, kind: Output) {
 export const maxMacro = (block: Uint8Array) => firmwareWord(block) >= 0x2000 ? 118 : 32;
 
 export function keyboardShortcut(b: Uint8Array, i: number, usage: number, mods: number) {
-  shortcutAt(b, logicalEntry(boundedIndex(i, 128)), usage, mods, !!(b[0x10] & 128));
+  shortcutAt(b, outputAddress(b, i), usage, mods, extendedKeys(b));
 }
 
 export function shortcutAt(b: Uint8Array, at: number, usage: number, mods: number, extended: boolean) {
@@ -103,7 +115,7 @@ export function shortcutAt(b: Uint8Array, at: number, usage: number, mods: numbe
 }
 
 export function fieldsForOutput(b: Uint8Array, i: number): Setting[] {
-  return outputFieldsAt(b, logicalEntry(boundedIndex(i, 128)), b);
+  return outputFieldsAt(b, outputAddress(b, i), b);
 }
 
 export function outputFieldsAt(b: Uint8Array, at: number, profile?: Uint8Array): Setting[] {
@@ -116,7 +128,7 @@ export function outputFieldsAt(b: Uint8Array, at: number, profile?: Uint8Array):
       packed('Second button', hi, 0, 8, { max: 127, hint: '0 sends only one button', ...verified }),
     ];
     case 'key': return [
-      computed('Key', d => d[at] + 1, (d, n) => { d[at] = n - 1; }, { choices: keyboardChoices(!profile || !!(profile[0x10] & 128)), key: 'key-' + at }),
+      computed('Key', d => d[at] + 1, (d, n) => { d[at] = n - 1; }, { choices: keyboardChoices(!profile || extendedKeys(profile)), key: 'key-' + at }),
       ...MODS.map((m, bit) => packed(m, hi, bit, 1, { toggle: true })),
     ];
     case 'hat': return [
@@ -142,7 +154,7 @@ export function outputFieldsAt(b: Uint8Array, at: number, profile?: Uint8Array):
 }
 
 export function outputName(b: Uint8Array, i: number) {
-  return outputNameAt(b, logicalEntry(boundedIndex(i, 128)), 'Auto · ' + (i + 1));
+  return outputNameAt(b, outputAddress(b, i), 'Auto · ' + (i + 1));
 }
 
 export function outputNameAt(b: Uint8Array, at: number, fallback = 'Empty') {

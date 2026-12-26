@@ -44,6 +44,11 @@ export class V20Peer implements Transport {
   responses: Uint8Array[] = [];
   readonly records = new Map<number, Uint8Array>();
   readonly writes: number[] = [];
+  readonly bank = new Uint8Array(1024).fill(0xff);
+  bankReads = 0;
+  bankWrites = 0;
+  bankMismatch = false;
+  bankCallback?: () => void;
   readonly unit = Uint8Array.from({ length: 12 }, (_, n) => n + 20);
   readonly status: number[] = [];
   readonly inventory = new Uint8Array(80);
@@ -56,6 +61,7 @@ export class V20Peer implements Transport {
   sentFrames = 0;
   private incoming?: { at: number; count: number; crc: number; body: Uint8Array };
   constructor() {
+    this.bank.fill(0x8a, 944, 960);
     const bytes = ngExample();
     this.records.set(0, bytes.slice(0, 3072));
     for (let i = 0; i < 8; i++) {
@@ -68,12 +74,19 @@ export class V20Peer implements Transport {
   private accept(data: Uint8Array) {
     const write = this.incoming!;
     if (this.sentFrames++ === this.refuseFrame) throw new Error('Interrupted in payload');
-    const payload = data.subarray(0, 3072 - write.count);
+    const payload = data.subarray(0, write.body.length - write.count);
     if (data.subarray(payload.length).some(Boolean)) throw new Error('Nonzero V20 padding');
     write.body.set(payload, write.count);
     write.count += payload.length;
-    if (write.count < 3072) return;
+    if (write.count < write.body.length) return;
     if (crc16(write.body) !== write.crc) throw new Error('Wrong write checksum');
+    if (write.body.length === 1024) {
+      this.bank.set(write.body);
+      this.bankWrites++;
+      if (this.bankMismatch) this.bank[42] ^= 1;
+      this.incoming = undefined;
+      return;
+    }
     this.writes.push(write.at);
     const status = this.status.shift() ?? 0x0088a55a;
     if (status === 0x0088a55a) {
@@ -124,18 +137,25 @@ export class V20Peer implements Transport {
       return;
     }
     const at = data[4] | data[5] << 8, n = data[2] | data[3] << 8;
+    if (data[1] === 0x87) {
+      if (n !== 1024 || at || this.slot !== 0 || this.running !== 0) throw new Error('Wrong V20 macro address');
+      this.incoming = { at, count: 0, crc: data[6] | data[7] << 8, body: new Uint8Array(1024) };
+      return this.accept(data.subarray(8));
+    }
     if (data[1] === 0xa4) {
       if (n !== 3072 || at !== 0 && at !== 3072 * (1 + this.slot)) throw new Error('Wrong V20 write address');
       this.incoming = { at, count: 0, crc: data[6] | data[7] << 8, body: new Uint8Array(3072) };
       return this.accept(data.subarray(8));
     }
     const handshake = data[1] === 0xcb && n === 120 && !at;
+    const bank = data[1] === 0xc6 && n === 1024 && !data.subarray(4).some(Boolean) && this.slot === 0;
+    if (bank) { this.bankReads++; this.bankCallback?.(); }
     const inventory = data[1] === 0xd9 && n === 80 && !data.subarray(4).some(Boolean) && this.requestedInventory;
     if (inventory) { this.inventoryReads++; this.requestedInventory = false; }
-    if (!handshake && !inventory && (data[1] !== 0xc2 || n !== 3072 || at !== 0 && at !== 3072 * (1 + this.slot)))
+    if (!bank && !handshake && !inventory && (data[1] !== 0xc2 || n !== 3072 || at !== 0 && at !== 3072 * (1 + this.slot)))
       throw new Error('Unexpected V20 read or a write attempt.');
-    if (!handshake && !inventory) this.reads.push(at);
-    const bytes = inventory ? this.inventory : handshake ? new Uint8Array(n) : this.records.get(this.duplicate ? 0 : at)!.slice();
+    if (!bank && !handshake && !inventory) this.reads.push(at);
+    const bytes = bank ? this.bank.slice() : inventory ? this.inventory : handshake ? new Uint8Array(n) : this.records.get(this.duplicate ? 0 : at)!.slice();
     if (handshake) bytes.set(this.unit, 88);
     const crc = crc16(bytes);
     const reply = new Uint8Array(Math.ceil((n + 8) / 128) * 128);

@@ -113,28 +113,49 @@ function Files({ bank, actions }: MacroView) {
 
 function ReadBank({ bank, session, actions }: ConnectedView) {
   const close = () => bank.show(undefined);
-  const compare = bank.dirty || bank.device || !sameBank(bank.block, emptyBank());
   const read = (keep: boolean) => {
     close();
     actions.run(progress => { progress('Reading controller macros…'); return readMacros(session); },
       data => { bank.read(data, keep); actions.notify(keep ? 'Controller bank read. Editor contents kept.' : 'Read macro bank into editor.'); });
   };
+  return <ReadBankDialog bank={bank} session={session} read={read} close={close}/>;
+}
+
+type BankTarget = Pick<Session, 'original' | 'name' | 'source'>;
+type BankDialog = { bank: MacroDraft; session: BankTarget; close: () => void; disabled?: boolean; shared?: boolean };
+
+export function ReadBankDialog({ bank, session, read, close, disabled, shared }: BankDialog & { read: (keep: boolean) => void }) {
+  const compare = bank.dirty || bank.device || !sameBank(bank.block, emptyBank());
   return <Modal title="Read controller macros" onClose={close}>
+    {disabled && <Notice kind="warn">Controller disconnected. Reopen the controller to read macros.</Notice>}
+    {shared && <Notice>V20 uses a shared bank. This checks slot 0 and reads the entire bank twice.</Notice>}
     {macroSupport(session.original) ? <>
       <p>Read the separate 1,024-byte macro bank from {session.name}. Profile edits stay in your workspace.</p>
       {compare && <Notice>Keep your draft to compare it with the current bank before writing. Loading the controller bank replaces the draft and can be undone.</Notice>}
       <div className="actions">
         <button className="btn" onClick={close}>Cancel</button>
-        <button className={'btn' + (compare ? '' : ' primary')} onClick={() => read(false)}>Read into editor</button>
-        {compare && <button className="btn primary" onClick={() => read(true)}>Read and keep draft</button>}
+        <button className={'btn' + (compare ? '' : ' primary')} disabled={disabled} onClick={() => read(false)}>Read into editor</button>
+        {compare && <button className="btn primary" disabled={disabled} onClick={() => read(true)}>Read and keep draft</button>}
       </div>
     </> : <Notice kind="warn">This controller uses an older timing format. Hardware transfers are unavailable. You can still import a legacy .mcr file to convert its time sets.</Notice>}
   </Modal>;
 }
 
 function WriteBank({ bank, session, actions, before }: ConnectedView & { before: Uint8Array }) {
-  const [confirmed, accept] = useState(false);
   const close = () => bank.show(undefined);
+  return <WriteBankDialog bank={bank} session={session} close={close} before={before} write={() => {
+    close();
+    actions.run(progress => writeMacros(session, before, bank.block, progress), verified => {
+      bank.read(verified);
+      actions.notify('Macro bank written and verified byte for byte.');
+    });
+  }}/>;
+}
+
+export function WriteBankDialog({ bank, session, close, before, write, disabled, shared }: BankDialog & {
+  before: Uint8Array; write: () => void;
+}) {
+  const [confirmed, accept] = useState(false);
   const b = bank.block, rows = affectedRows(before, b);
   const { warnings, errors } = macroProblems(b, session.original);
   const sets = range(TIME_SETS).filter(i => {
@@ -144,6 +165,8 @@ function WriteBank({ bank, session, actions, before }: ConnectedView & { before:
   const real = session.source === 'device';
   return <Modal title="Review macro changes" onClose={close}>
     <p>Replace the full macro bank on <b>{session.name}</b>. The main profile and its button assignments stay unchanged.</p>
+    {disabled && <Notice kind="warn">Controller disconnected. Reopen the controller before writing.</Notice>}
+    {shared && <Notice kind="warn">V20 shares this bank across slots. All stored profiles can be affected. Checks use the controller settings you read, excluding any edits in your draft.</Notice>}
     <p>Macros will be <b>{enabled(b) ? 'enabled' : 'disabled'}</b>. {macros.filter(i => isUsed(b, i)).length} of 118 rows are in use.</p>
     {!!rows.length && <p>Changed rows · {rows.map(i => i + 1).join(', ')}</p>}
     {!!sets.length && <p>Changed timing sets · {sets.map(i => i + 1).join(', ')}</p>}
@@ -152,13 +175,7 @@ function WriteBank({ bank, session, actions, before }: ConnectedView & { before:
     {!!errors.length && <><h3>Resolve before writing</h3><Issues list={errors}/></>}
     {real && <Toggle checked={confirmed} set={accept} label="I have reviewed all actions and want to replace the device bank."/>}
     <div className="actions"><button className="btn" onClick={close}>Cancel</button>
-      <button className="btn risky" disabled={!bank.different || !!errors.length || (real && !confirmed)} onClick={() => {
-        close();
-        actions.run(progress => writeMacros(session, before, b, progress), verified => {
-          bank.read(verified);
-          actions.notify('Macro bank written and verified byte for byte.');
-        });
-      }}>Write macro bank</button>
+      <button className="btn risky" disabled={disabled || !bank.different || !!errors.length || (real && !confirmed)} onClick={write}>Write macro bank</button>
     </div>
   </Modal>;
 }

@@ -1,5 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Download, Usb } from 'lucide-react';
+import { saveBank } from '../core/library';
+import type { MacroDraft } from './useMacroDraft';
 import { formatFirmware } from '../core/block';
 import { createNgArchive } from '../core/v20Archive';
 import { backupNg, type NgEntry } from '../core/v20Library';
@@ -16,13 +18,16 @@ import { V20Return } from './V20Return';
 import { ToolBoundary } from './ToolBoundary';
 import { Issues, messageOf, Modal, Notice, Toggle } from './shared';
 
+const ReadBank = lazy(() => import('./MacroFiles').then(m => ({ default: m.ReadBankDialog })));
+const WriteBank = lazy(() => import('./MacroFiles').then(m => ({ default: m.WriteBankDialog })));
 const V20Games = lazy(() => import('./V20Games').then(m => ({ default: m.V20Games })));
 const DeviceTester = lazy(() => import('./Tester').then(m => ({ default: m.DeviceTester })));
 export type V20Connection = { device: HIDDevice; version: number; read: NgRead };
 const byteCount = (count: number) => count + ' changed byte' + (count === 1 ? '' : 's');
 type Review = ReturnType<typeof ngWritePlan> & { hid: WebHidTransport; target: Uint8Array; issues: string[] };
 
-export function V20Write({ source, draft, original, changed, dirty, saved, reopen, children }: {
+export function V20Write({ source, bank, macros, draft, original, changed, dirty, saved, reopen, children }: {
+  bank: MacroDraft; macros: boolean;
   dirty: boolean; reopen: (next: V20Connection) => void;
   source: V20Connection; draft: Uint8Array; original: Uint8Array; changed: boolean; saved: () => void; children: ReactNode;
 }) {
@@ -42,6 +47,7 @@ export function V20Write({ source, draft, original, changed, dirty, saved, reope
   const [text, type] = useState('');
   const [risk, accept] = useState(false);
   const [progress, status] = useState('');
+  const [macroMessage, notify] = useState('');
   const [error, warn] = useState('');
   const [lost, disconnected] = useState(false);
   const [verified, finish] = useState(false);
@@ -81,18 +87,48 @@ export function V20Write({ source, draft, original, changed, dirty, saved, reope
     finally { busy.current = false; }
   }
 
+  async function openOriginal() {
+    const matches = (await grantedSticks()).filter(d => d.productId === device.productId);
+    if (matches.length !== 1 || matches[0] !== device) throw new Error('Reconnect just the original controller and read it again.');
+    return handle.current = await openGranted(device);
+  }
+
+  async function transferBank(mode: 'read' | 'write', keepDraft = false) {
+    if (busy.current || !macros || lost || read.macroRefusal) return;
+    const before = bank.device;
+    if (mode === 'write' && (!before || !bank.different)) return;
+    busy.current = true;
+    bank.show(undefined); notify(''); warn(''); status('Checking USB access…');
+    try {
+      const hid = await openOriginal();
+      if (!mounted.current) return;
+      const bytes = await withGeneration(hid, info => mode === 'read'
+        ? read.readMacros(hid, info, status)
+        : read.writeMacros(hid, info, before!, bank.block, async (file, unit) => {
+          await saveBank({ name: device.productName, unit }, file, 'Before V20 macro write · ' + new Date().toLocaleString(), true);
+        }, status));
+      bank.read(bytes, keepDraft);
+      notify(mode === 'write' ? 'Macro bank written and verified byte for byte.' :
+        keepDraft ? 'Controller bank read. Editor contents kept.' : 'Read and verified the V20 macro bank.');
+    } catch (e) {
+      bank.clearBaseline();
+      warn(messageOf(e));
+    } finally {
+      await release();
+      status(''); busy.current = false;
+    }
+  }
+
   async function prepare(action: 'games' | 'profile' | 'backup' | 'write' | 'restart' | 'calibrate') {
-    if (action === 'games' && (changed || read.switchRefusal || !window.unleashed?.usbStrings)) return;
-    if (action === 'calibrate' && (changed || calibrationReason)) return;
+    if (action === 'games' && (changed || bank.dirty || read.switchRefusal || !window.unleashed?.usbStrings)) return;
+    if (action === 'calibrate' && (changed || bank.dirty || calibrationReason)) return;
     if (busy.current || lost || (action === 'restart' ? !read.canRestart : read.attempted)) return;
     busy.current = true;
     warn(''); reportCancel(false); status('Checking USB access…'); type(''); accept(false);
     try {
       const target = draft.slice();
       const plan = action !== 'write' ? undefined : { ...ngWritePlan(original, target), issues: ngReviewIssues(original, target) };
-      const matches = (await grantedSticks()).filter(d => d.productId === device.productId);
-      if (matches.length !== 1 || matches[0] !== device) throw new Error('Reconnect just the original controller and read it again.');
-      const hid = handle.current = await openGranted(device);
+      const hid = await openOriginal();
       if (!mounted.current) await release();
       else if (plan) show({ hid, target, ...plan });
       else if (action === 'games') games(hid);
@@ -105,7 +141,7 @@ export function V20Write({ source, draft, original, changed, dirty, saved, reope
   }
 
   const runGame: V20GameRun = async operation => {
-    if (!gaming || busy.current || lost || !gaming.connected || read.attempted || changed || !mounted.current)
+    if (!gaming || busy.current || lost || !gaming.connected || read.attempted || changed || bank.dirty || !mounted.current)
       throw new Error('Reconnect the controller and start detection again with a clean draft.');
     busy.current = true;
     status('Checking USB details…');
@@ -213,10 +249,10 @@ export function V20Write({ source, draft, original, changed, dirty, saved, reope
         {!read.refusal && !lost && !read.attempted && read.slots.length > 1 &&
           <button className="btn" disabled={!!progress} onClick={() => prepare('profile')}>Running profile</button>}
         {window.unleashed?.usbStrings && !read.switchRefusal && !lost &&
-          <button className="btn" disabled={!!progress || changed} title={changed ? 'Start from an unchanged controller read.' : undefined}
+          <button className="btn" disabled={!!progress || changed || bank.dirty} title={bank.dirty ? 'Save your macros first.' : changed ? 'Start from an unchanged controller read.' : undefined}
             onClick={() => prepare('games')}>Game profiles</button>}
-        {!calibrationReason && !lost && !read.attempted && <button className="btn" disabled={!!progress || changed}
-          title={changed ? 'Begin with the original read before making edits.' : undefined}
+        {!calibrationReason && !lost && !read.attempted && <button className="btn" disabled={!!progress || changed || bank.dirty}
+          title={bank.dirty ? 'Save your macros first.' : changed ? 'Begin with the original read before making edits.' : undefined}
           onClick={() => prepare('calibrate')}>Calibrate axes</button>}
         {read.canRestart && !lost && <button className="btn" disabled={!!progress} onClick={() => prepare('restart')}>Restart controller</button>}
         {read.canCompare && lost && <button className="btn primary" disabled={!!progress} onClick={reconnect}>Check after restart</button>}
@@ -224,6 +260,24 @@ export function V20Write({ source, draft, original, changed, dirty, saved, reope
           disabled={!changed || !!progress} onClick={() => prepare('write')}><Usb/>Review write</button>}
       </div>
     </div>
+    {macros && !lost && !read.attempted && (read.macroRefusal ?
+      <p className="dim">{read.macroRefusal}</p> :
+      <div className="row">
+        <button className="btn" disabled={!!progress} onClick={() => { notify(''); bank.show('read'); }}><Usb/>{bank.device ? 'Read macros again' : 'Read macros'}</button>
+        <button className="btn" disabled={!!progress || !bank.device || !bank.different}
+          onClick={() => { notify(''); bank.show('write'); }}>Review macro write</button>
+        <small>The macro bank is separate from profile files and shared by all slots.</small>
+      </div>)}
+    {macros && (bank.dialog === 'read' || bank.dialog === 'write') && <ToolBoundary close={() => bank.show(undefined)}>
+      <Suspense fallback={<Modal title="Controller macros" onClose={() => bank.show(undefined)}>Opening macros…</Modal>}>
+        {bank.dialog === 'read' ?
+          <ReadBank bank={bank} shared session={{ name: device.productName, source: 'device', original }} close={() => bank.show(undefined)}
+            disabled={lost} read={keep => transferBank('read', keep)}/> :
+          bank.device && <WriteBank bank={bank} shared before={bank.device} session={{ name: device.productName, source: 'device', original }}
+            close={() => bank.show(undefined)} disabled={lost} write={() => transferBank('write')}/>}
+      </Suspense>
+    </ToolBoundary>}
+    {macros && macroMessage && <Notice kind="ok">{macroMessage} <button className="link" onClick={() => notify('')}>Dismiss</button></Notice>}
     {testing && <ToolBoundary><Suspense fallback={<Modal title="Test controller inputs" onClose={() => test(false)}><p>Opening tester…</p></Modal>}>
       <DeviceTester device={device} close={() => test(false)}/>
     </Suspense></ToolBoundary>}

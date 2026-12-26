@@ -5,8 +5,7 @@ import {
   affectedRows, assignStep, clearRow, columns, convertOldTimes, enabled, enableBank, hasLegacyMarker, isUsed, macroOptions, macroProblems,
   macros, sequence, setOptions, stepAt, stepFields, stepInfo, stepLabels, TIME_SETS, timing, timingFields,
 } from '../core/macros';
-import { assignOutput, fieldsForOutput, outputName, outputOf, shortcutAt, type Output } from '../core/outputs';
-import { logicalEntry } from '../core/schema';
+import { assignOutput, extendedKeys, fieldsForOutput, lineMacro, maxMacro, outputName, shortcutAt, type Output } from '../core/outputs';
 import { MacroClipboard } from './MacroClipboard';
 import { MacroBuilder } from './MacroBuilder';
 import { KeyboardCapture } from './KeyboardCapture';
@@ -15,8 +14,13 @@ import { Sections, Settings } from './Settings';
 import { Issues, Modal, Notice, Numeric, range, Toggle } from './shared';
 import type { MacroDraft } from './useMacroDraft';
 
-export function Macros(props: MacroView) {
+type Assignments = Pick<Editor, 'block' | 'edit'> & { open: (line: number) => void; name?: (line: number) => string | undefined };
+
+export function Macros(props: MacroView & { assignments?: Assignments; connected?: boolean }) {
   const { bank, session, ed } = props, { block, row } = bank;
+  const lines: Assignments | undefined = ed ? {
+    block: ed.block, edit: ed.edit, open: i => ed.go('buttons', i), name: i => ed.controls.get(i + 1)?.name,
+  } : props.assignments;
   const [tab, show] = useState(0), [col, focus] = useState(0);
   const [audit, inspect] = useState(false);
   const [building, build] = useState(false);
@@ -49,14 +53,14 @@ export function Macros(props: MacroView) {
       <Sections names={['Sequences', 'Timing sets']} selected={tab} select={i => i === 1 ? clock(opt.set) : show(i)} label="Macro tools"/>
       <div className="row">
         <button className="btn" onClick={() => bank.show('library')}><FolderOpen/>Macro files</button>
-        {bank.device && <button className="btn" onClick={() => bank.show('read')}>Read again</button>}
+        {bank.device && ed && <button className="btn" onClick={() => bank.show('read')}>Read again</button>}
         <button className="btn" onClick={() => build(true)}>Build sequence</button>
         <button className="btn" onClick={() => inspect(true)}>Check bank</button>
-        <MacroClipboard bank={bank} profile={ed?.block} source={bank.name || ed?.workspace || 'Standalone macro bank'} select={n => choose(n)}/>
+        <MacroClipboard bank={bank} profile={lines?.block} source={bank.name || ed?.workspace || 'Standalone macro bank'} select={n => choose(n)}/>
         <button className="btn" onClick={() => bank.show('group')}><Copy/>Edit range</button>
       </div>
     </div>
-    {building && <MacroBuilder bank={bank} profile={ed?.block} close={() => build(false)} done={(first, count) => {
+    {building && <MacroBuilder bank={bank} profile={lines?.block} close={() => build(false)} done={(first, count) => {
       choose(first); build(false);
       props.actions.notify('Added ' + count + (count === 1 ? ' macro row' : ' linked rows') + ' to the draft.');
     }}/>}
@@ -64,7 +68,7 @@ export function Macros(props: MacroView) {
       <div className="row"><Toggle label="Enable macros" checked={enabled(block)} set={v => bank.edit(b => enableBank(b, v))}/>
         <small>{rows.filter(r => r.used).length} / 118 in use</small></div>
       <small>{bank.device ? bank.different ? 'Draft differs from controller' : 'Matches controller' :
-        session.transport ? 'Read the device bank before writing.' : 'Offline · save as .mcr'} {bank.dirty && '· Unsaved'}</small>
+        session.transport || props.connected ? 'Read the device bank before writing.' : 'Offline · save as .mcr'} {bank.dirty && '· Unsaved'}</small>
     </div>
     {bank.error && <Notice kind="warn">{bank.error} <button className="link" onClick={() => bank.warn('')}>Dismiss</button></Notice>}
     {hasLegacyMarker(block) && <Notice kind="warn">Possible legacy timing format. If this is an older macro file, convert its time sets and check each duration before enabling.
@@ -83,7 +87,7 @@ export function Macros(props: MacroView) {
               className={r.changed ? 'edited' : ''} onClick={() => choose(r.i)}>
               <code>{r.i + 1}</code>
               <span>{r.steps[0]?.label ?? (r.opt.next ? 'Continue' : 'Empty')}
-                {r.used && <small>Set {r.opt.set + 1} · {r.steps.length} steps{r.opt.next ? ' · linked' : ''}</small>}
+                {r.used && <small>Set {r.opt.set + 1} · {r.steps.length} {r.steps.length === 1 ? 'step' : 'steps'}{r.opt.next ? ' · linked' : ''}</small>}
               </span><i/>
             </button>)}
             {!filtered.length && <div className="empty">No matching macros.</div>}
@@ -108,7 +112,7 @@ export function Macros(props: MacroView) {
             })}
           </div>
           <div className="mapping-panels">
-            <Point bank={bank} ed={ed} col={col} key={row + '/' + col} choose={choose}/>
+            <Point bank={bank} profile={lines?.block} col={col} key={row + '/' + col} choose={choose}/>
             <section className="panel">
               <h3>Playback</h3>
               <label className="field"><span>Timing set</span>
@@ -125,7 +129,7 @@ export function Macros(props: MacroView) {
                   set={v => bank.edit(b => setOptions(b, row, opt.set, v))}/>
                 {opt.next && row < 117 && <button className="link" onClick={() => choose(row + 1)}>Macro {row + 2} →</button>}
               </div>
-              {ed ? <Assigned ed={ed} row={row}/> :
+              {lines ? <Assigned ed={lines} row={row}/> :
                 <small>Open this bank alongside a profile to assign buttons and check controller interfaces.</small>}
             </section>
           </div>
@@ -135,11 +139,11 @@ export function Macros(props: MacroView) {
         </div>
       </div>}
     <MacroDialogs {...props} col={col}/>
-    {audit && <BankCheck bank={bank} profile={ed?.block} close={() => inspect(false)}/>}
+    {audit && <BankCheck bank={bank} profile={lines?.block} close={() => inspect(false)}/>}
   </>;
 }
 
-function Point({ bank, ed, col, choose }: { bank: MacroDraft; ed?: Editor; col: number; choose: (n: number) => void }) {
+function Point({ bank, profile, col, choose }: { bank: MacroDraft; profile?: Uint8Array; col: number; choose: (n: number) => void }) {
   const { block, row } = bank, p = stepInfo(block, row, col);
   const at = stepAt(row, col);
   return <section className="panel">
@@ -151,9 +155,9 @@ function Point({ bank, ed, col, choose }: { bank: MacroDraft; ed?: Editor; col: 
     </select>
     {p.kind === 'auto' && <p className="dim">Pick a button, key or other action. Use a delay to leave a pause in the sequence.</p>}
     {p.kind === 'key' && <div className="row"><KeyboardCapture apply={(key, mods) =>
-      bank.edit(b => shortcutAt(b, at, key, mods, !ed || !!(ed.block[0x10] & 128)))}/></div>}
+      bank.edit(b => shortcutAt(b, at, key, mods, !profile || extendedKeys(profile)))}/></div>}
     {p.kind === 'system' && <Notice kind="warn">System commands can shut down or restart your computer.</Notice>}
-    <Settings ed={bank} fields={stepFields(block, row, col, ed?.block)}/>
+    <Settings ed={bank} fields={stepFields(block, row, col, profile)}/>
     {p.target !== null && p.target >= 0 && p.target < 118 &&
       <button className="link" onClick={() => choose(p.target!)}>Open macro {p.target + 1} →</button>}
     <div className="binary-summary">
@@ -164,17 +168,19 @@ function Point({ bank, ed, col, choose }: { bank: MacroDraft; ed?: Editor; col: 
   </section>;
 }
 
-function Assigned({ ed, row }: { ed: Editor; row: number }) {
+function Assigned({ ed, row }: { ed: Assignments; row: number }) {
   const [target, pick] = useState<number>();
-  const lines = range(128).filter(i => outputOf(ed.block, i) === 'macro' && ((ed.block[logicalEntry(i) + 1] + 1) & 127) === row + 1);
+  const lines = range(128).filter(i => lineMacro(ed.block, i) === row);
+  const limit = maxMacro(ed.block);
   return <div className="binary-summary">
     <small>{lines.length ? 'Assigned to logical lines' : 'No assignment in this profile'}</small>
-    <div className="row">{lines.map(i => <button key={i} className="link" onClick={() => ed.go('buttons', i)}>Line {i + 1}</button>)}
-      <button className="link" onClick={() => pick(0)}>Assign to line…</button></div>
+    <div className="row">{lines.map(i => <button key={i} className="link" onClick={() => ed.open(i)}>Line {i + 1}</button>)}
+      {row < limit ? <button className="link" onClick={() => pick(0)}>Assign to line…</button> :
+        <small>This firmware can assign only macros 1–{limit}.</small>}</div>
     {target !== undefined && <Modal title={'Assign macro ' + (row + 1)} onClose={() => pick(undefined)}>
       <label className="field"><span>Logical button line</span>
         <select aria-label="Logical button line" value={target} onChange={e => pick(+e.target.value)}>
-          {range(128).map(i => <option key={i} value={i}>{i + 1} · {ed.controls.get(i + 1)?.name || outputName(ed.block, i)}</option>)}
+          {range(128).map(i => <option key={i} value={i}>{i + 1} · {ed.name?.(i) || outputName(ed.block, i)}</option>)}
         </select>
       </label>
       <p>Replace <strong>{outputName(ed.block, target)}</strong> on logical line {target + 1} with macro {row + 1}. This changes the profile draft. Write the profile and the macro bank separately.</p>
@@ -185,7 +191,7 @@ function Assigned({ ed, row }: { ed: Editor; row: number }) {
           ed.edit(b => {
             assignOutput(b, target, 'macro');
             fieldsForOutput(b, target)[0].write(b, row + 1);
-          }, 'static', undefined, () => ed.go('buttons', target));
+          }, 'static', undefined, () => ed.open(target));
         }}>Assign in profile</button>
       </div>
     </Modal>}

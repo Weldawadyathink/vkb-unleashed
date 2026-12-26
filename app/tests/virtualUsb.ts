@@ -123,7 +123,7 @@ Object.assign(window, { usbTest: {
       setTimeout(() => connect(normal), 340);
     };
   },
-  v20Status: () => ({ open: normal.opened, connected: connected.includes(normal), writes: stick.writes, reads: pair?.reads, selectors: pair?.selected, unitReads: pair?.inventoryReads,
+  v20Status: () => ({ bankReads: pair?.bankReads, bankWrites: pair?.bankWrites, open: normal.opened, connected: connected.includes(normal), writes: stick.writes, reads: pair?.reads, selectors: pair?.selected, unitReads: pair?.inventoryReads,
     activations: pair?.activations, commands: stick.commands, restarts: pair?.restarts, calibration: pair?.calibration, sent: pair?.sentFrames, transfers: pair?.writes }),
   v20Inventory: (invalid: boolean) => {
     pair!.inventory.set([0xfe, 0xff, 0xff], 0); // prefix only
@@ -140,6 +140,8 @@ Object.assign(window, { usbTest: {
   v20Swap: () => { pair!.unit[0]++; },
   v20Drift: () => { pair!.records.get(0)![0x15]++; },
   v20Reject: () => { pair!.status.push(0x0088a55a, 0x33dead33); },
+  v20BankMismatch: () => { pair!.bankMismatch = true; },
+  v20BankDrift: () => { pair!.bank[7] ^= 1; },
   v20BadReadback: () => { pair!.badReadback = true; },
   disconnect: () => disconnect(normal), reconnect: () => connect(normal),
   other: () => { connect(second); next = second; },

@@ -1,6 +1,5 @@
 import { columns, isUsed, MACRO_COUNT, macroOptions, macros, POINTS, setOptions, stepAt, stepInfo, timing, validTiming, validateBank } from './macros';
-import { maxMacro, outputOf, shortcutAt } from './outputs';
-import { logicalEntry } from './schema';
+import { extendedKeys, lineMacro, maxMacro, shortcutAt } from './outputs';
 import { boundedIndex } from './settings';
 
 export interface Stroke {
@@ -34,8 +33,8 @@ export function macroUsage(b: Uint8Array, profile?: Uint8Array) {
     }
   }
   if (profile) for (let i = 0; i < 128; i++) {
-    if (outputOf(profile, i) !== 'macro') continue;
-    const row = ((profile[logicalEntry(i) + 1] + 1) & 127) - 1;
+    const row = lineMacro(profile, i);
+    if (row === undefined) continue;
     rows[row]?.lines.push(i + 1);
   }
   return rows.slice(0, profile ? maxMacro(profile) : MACRO_COUNT);
@@ -78,7 +77,7 @@ export function composeShortcuts(b: Uint8Array, profile: Uint8Array | undefined,
   const at = stepAt(first, 0);
   next.fill(255, at, at + count * 8);
   for (let i = 0; i < count; i++) setOptions(next, first + i, set, i + 1 < count);
-  const extended = !profile || !!(profile[0x10] & 128);
+  const extended = !profile || extendedKeys(profile);
   let cursor = at, duration = 0;
   for (const { usage, modifiers, pause } of strokes) {
     shortcutAt(next, cursor, usage, modifiers, extended);

@@ -48,7 +48,7 @@ export const keySettings = [
   modifierDelay(0x327),
   ...keyInterfaces,
 ];
-export const ngKeySettings = [...keyBasics, modifierDelay(0x24), ...keyInterfaces];
+export const ngKeySettings = [...keyBasics, flag('Extended keys F13–F24', 0xe, 2), modifierDelay(0x24), ...keyInterfaces];
 export const globalShift = flag('Global Shift', 0x1a, 2);
 export const globalSub = flag('Global SubShift', 0x1a, 3);
 const pulseTime = [

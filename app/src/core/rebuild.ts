@@ -5,7 +5,7 @@ import { hatRecord, povBase, povOutput, pulseSettings } from './device';
 import { fieldText, type FieldDifference } from './fieldDifferences';
 import { axisInfo } from './input';
 import { moduleAxisCount, moduleBase } from './modules';
-import { fieldsForOutput, outputAt, outputFieldsAt, outputName, outputNameAt, outputOf, setOutputAt, shortcutAt } from './outputs';
+import { extendedKeys, fieldsForOutput, outputAt, outputFieldsAt, outputName, outputNameAt, outputOf, setOutputAt, shortcutAt } from './outputs';
 import { owners, physicalOf, physicalSettings } from './physical';
 import { CURVE_COUNT, CURVE_POINTS, curveBase, EXT_TYPES, extDevice, logicalAxisBase, logicalEntry, physicalAxisBase, sensorType } from './schema';
 import { validateValue, type Setting } from './settings';
@@ -69,9 +69,8 @@ function outputEdit(current: Uint8Array, source: Uint8Array, i: number, target: 
   if (kind === 'key') {
     if ((current[0xb] & 12) !== 12) return 'Enable logical mapping and a virtual keyboard first.';
     const usage = source[at] + 1, modifiers = (source[at + 1] + 1) & 255;
-    if (ng && usage > 103) return 'Check extended keyboard assignments manually on V20.';
     if (usage === 102) return 'A power key needs manual configuration.';
-    return b => shortcutAt(b, target, usage, modifiers, !ng && !!(b[0x10] & 128));
+    return b => shortcutAt(b, target, usage, modifiers, extendedKeys(b));
   }
   if (kind !== 'auto' && kind !== 'none' && kind !== 'button' && kind !== 'hat')
     return 'Only joystick outputs and keyboard shortcuts can be rebuilt.';

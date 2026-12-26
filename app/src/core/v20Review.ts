@@ -3,7 +3,7 @@ import { povWarnings } from './device';
 import { destination, logicBase, logicOutputCount } from './logic';
 import { logicGraph } from './logicGraph';
 import { moduleWarnings, portWarnings } from './modules';
-import { outputAt } from './outputs';
+import { extendedKeys, lineMacro, maxMacro, outputAt } from './outputs';
 import { ngAdvanced, ngCombine, ngCurve, ngLayer, ngOutput, ngVirtual } from './v20';
 import { describeNgCurve, ngCurveUses } from './v20Curves';
 import { ngFunction } from './v20Buttons';
@@ -63,6 +63,11 @@ function conflicts(b: Uint8Array) {
     const kind = outputAt(b, ngOutput(i));
     const line = 'Logical button ' + (i + 1) + ' · ';
     if (kind === 'key' && (b[0xb] & 12) !== 12) issues.add(line + 'Keyboard shortcuts need logical mapping and a virtual keyboard.');
+    if (kind === 'key' && b[ngOutput(i)] >= 103 && !extendedKeys(b)) issues.add(line + 'Enable extended keys for F13–F24.');
+    if (kind === 'macro') {
+      const target = lineMacro(b, i)!;
+      if (target < 0 || target >= maxMacro(b)) issues.add(line + 'This macro number exceeds the firmware range.');
+    }
     if (kind === 'mouse' && !(b[0x34] & 3)) issues.add(line + 'Enable a virtual mouse.');
     if (kind === 'system' && !(b[0x17] & 1)) issues.add(line + 'Enable system controls.');
     if ((kind === 'media' || kind === 'app' || kind === 'audio') && !(b[0x17] & 2))

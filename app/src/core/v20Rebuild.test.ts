@@ -81,6 +81,19 @@ describe('convert older profile settings onto an existing offline V20 pair', () 
     expect(skipped.join(' ')).toMatch(/unshared.*circular.*range/);
   });
 
+  it('rebuilds extended keys only if the V20 destination already enables them', () => {
+    const target = ngDemo().data, old = demoBlock();
+    target[0xb] |= 12; target[0xe] &= ~4; target[0x10] |= 128;
+    old[0x10] |= 128;
+    keyboardShortcut(old, 100, 115, 65);
+    const at = ngOutput(100);
+    const blocked = migrate(target, old);
+    expect(blocked.result.slice(at, at + 2)).toEqual(target.slice(at, at + 2));
+    expect(blocked.skipped.join(' ')).toMatch(/extended keys/i);
+    target[0xe] |= 4;
+    expect(migrate(target, old).result.slice(at, at + 2)).toEqual(Uint8Array.of(114, 64));
+  });
+
   it('respects logical output limits and refuses to enable USB features', () => {
     const target = ngDemo().data, old = demoBlock();
     setLogicalButton(old, 60, 33);

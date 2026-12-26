@@ -1,7 +1,7 @@
 import { hex } from './bytes';
 import { isPairFile, NG_RECORD, NG_PAIR } from './block';
 import { readNgFile } from './v20File';
-import { outputNameAt } from './outputs';
+import { ngOutput, outputNameAt } from './outputs';
 import { boundedIndex, choice, computed, flag, setting } from './settings';
 
 // Next Generation uses a global record followed by the profile for one slot.
@@ -9,7 +9,7 @@ import { boundedIndex, choice, computed, flag, setting } from './settings';
 export const ngVirtual = (i: number) => NG_RECORD + 0x20 + boundedIndex(i, 32) * 12;
 export const ngAxis = (i: number) => NG_RECORD + 0x1a0 + boundedIndex(i, 32) * 4;
 export const ngCurve = (i: number) => NG_RECORD + 0x220 + boundedIndex(i, 8) * 10;
-export const ngOutput = (i: number) => NG_RECORD + 0x6c0 + boundedIndex(i, 128) * 2;
+export { ngOutput };
 export const ngContact = (i: number) => NG_RECORD + 0x800 + boundedIndex(i, 128) * 3;
 export const ngLayer = (i: number) => NG_RECORD + 0x9e0 + boundedIndex(i, 160) * 3;
 export const ngAdvanced = flag('Advanced mapping', NG_RECORD + 12, 0);

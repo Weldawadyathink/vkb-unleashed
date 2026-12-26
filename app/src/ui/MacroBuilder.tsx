@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { ArrowDown, ArrowUp, Keyboard, Plus, Square, Trash2 } from 'lucide-react';
 import { composeShortcuts, countSteps, emptyRange, impact, macroUsage, roundPause, type Stroke } from '../core/macroBuilder';
 import { macroOptions, POINTS, sameBank, TIME_SETS, timing } from '../core/macros';
-import { heldModifiers, keyboardChoices, keyName, modifierIndex, MODS, usageForKey } from '../core/outputs';
+import { extendedKeys, heldModifiers, keyboardChoices, keyName, modifierIndex, MODS, usageForKey } from '../core/outputs';
 import { Issues, messageOf, Modal, Notice, NumberField, Numeric, range, Toggle } from './shared';
 import type { MacroDraft } from './useMacroDraft';
 
@@ -19,7 +19,7 @@ export function MacroBuilder({ bank, profile, done, close }: {
   const [checked, confirm] = useState(false), [message, warn] = useState('');
   const held = useRef(0), previous = useRef<number>(), recordedSteps = useRef(0);
   const list = useRef<HTMLDivElement>(null);
-  const extended = !profile || !!(profile[0x10] & 128);
+  const extended = !profile || extendedKeys(profile);
   const { press, release } = timing(bank.block, set);
   const steps = countSteps(strokes), rows = Math.ceil(steps / POINTS);
   const free = emptyRange(usage, Math.max(1, rows));

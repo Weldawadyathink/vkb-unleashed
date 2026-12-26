@@ -4,6 +4,8 @@ The controller stores its macros separately from the main profile. A profile
 maps a logical line to a macro number. Changing that mapping leaves the sequence
 itself intact. Back up both files when moving to a new controller.
 
+For two-record profiles, follow [V20 macro editing and transfers](V20.md#edit-a-v20-macro-bank).
+
 ## Work offline
 
 Choose **Macro editor** on the start screen to create a bank or access **Macro files**. You can also drop an existing `.mcr` on the start screen. Use **Check bank** for a review of calls, timings and actions. A circular chain blocks a device write but can still be saved for later repair. The standalone editor supports the full range of actions. It cannot check the available outputs of a specific controller.
@@ -83,14 +85,16 @@ Legacy banks use an enable marker at `3B0` and a different timing table at
 (`CheckMacroOldFormat`, `0041FC78`). A modern press time of 370 ms can
 produce the same marker. Unleashed offers conversion on request, leaves the
 converted bank disabled and keeps an undo step. It uses the newer format
-for standard profiles with firmware words above `1986`.
+for standard profiles with firmware words above `1986` and for V20 above `1988`.
 
 ## Wire behavior
 
 The read command is `C6` and the write command is `87`, both at address
-zero. The vendor handlers at `0041FEF0` and `0042011C` use the same
+zero. For standard controllers the vendor handlers at `0041FEF0` and `0042011C` use the same
 session encoding as the main block. See [protocol](PROTOCOL.md). The write
 handler does not check a status word. Unleashed checks the device identity,
 profile and previous bank under an exclusive lock. It saves and checks a
 local backup, then writes once and reads back all 1,024 bytes. If the readback
 fails, reconnect and use **Read and keep draft** before deciding what to do.
+
+V20 uses the same two macro commands and byte count with a plain bank after a V20 settings read. The 0.94.52 device handler at `0x00415EF0` distinguishes Next Generation and chooses the modern timing format above firmware word `0x1988`. The V20 settings path at `0x00412634` selects the transfer format used by the bank handlers at `0x00420C0C` and `0x00420E38`. Changing a profile’s logical macro number does not transfer any sequences. The app checks the shared bank twice before establishing a baseline, compares all occupied profiles before and after a local backup, and checks the previous bank again before writing. All of these hardware tests use a simulated device.
