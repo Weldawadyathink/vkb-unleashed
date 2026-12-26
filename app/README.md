@@ -68,7 +68,7 @@ Use [Transfer library](../docs/PROFILES.md#transfer-a-library) in the profile li
 
 ## Desktop game profiles
 
-[Move or edit desktop rules](../docs/PROFILES.md#transfer-game-rules) after setting up your local profiles. This feature is available in the development build after 0.5.0.
+[Move or edit desktop rules](../docs/PROFILES.md#transfer-game-rules) after setting up your local profiles. Rule transfers require 0.6.0 or later.
 
 Connect the controller and save a named profile. In **Game profiles**, add the executable's file name, including the extension on Windows. Matching is case-insensitive. Move rules up to give them priority. An optional exit rule runs after all matched games close. Rules are stored per controller, and watching starts only when requested for the current session.
 

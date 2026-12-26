@@ -1,17 +1,19 @@
 VKB Unleashed is an independent preview for VKB flight controllers. [Try it in your browser](https://weldawadyathink.github.io/vkb-unleashed/) or download a desktop archive below. Both versions support profiles, the control map, assignments, curves, detents, macros, lighting, calibration, diagnostics, T-Link and testing. Desktop adds process-based game profiles and direct PDF export.
 
-### What’s new in 0.5
+### What’s new in 0.6
 
-* [Move a library](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/PROFILES.md#transfer-a-library) between browsers, the desktop app and other computers. Select profiles, notes, backups and macro banks. Imported copies stay separate from verified hardware settings.
-* [Replay controller input](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/TESTER.md#replay-a-recording) without a controller. Step through reports, compare button transitions and inspect timing gaps. The tester also imports older CSV recordings and uses less CPU per report.
-* The [firmware tool](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/FIRMWARE.md) recognizes 57 additional 2.22.9 developer images. These are experimental. Normal updates require a readable XT2 configuration for post-restart verification. Firmware files remain separate.
-* **Updating from 0.4?** Choose **App updates → Include preview releases → Check for updates → Download and verify**. [Install the archive manually](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/UPDATES.md) after finishing any controller operations. Versions before 0.4 need a manual download.
+* **USB format → Detect from USB** checks the generation before loading controller settings. **Diagnostics → [Run read-only checks](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/CHECKS.md)** verifies repeated reads and a profile round trip. Preview a local report before sharing it.
+* Review changes by setting name, with old and new values. Inspect the underlying bytes for unrecognized data. Large comparisons now load in smaller groups.
+* [Edit and transfer desktop game rules](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/PROFILES.md#transfer-game-rules) between computers. Imported rules start disabled. Check the profile or review the destination slot before enabling one.
+* The experimental [V20 editor](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/V20.md) supports two-record `.cfg` and `.bin` files, physical and virtual buttons, shifts and the 24-unit table. V20 USB access stays read-only. The file format needs validation with a real controller.
+* **Updating from 0.4 or 0.5?** Choose **App updates → Include preview releases → Check for updates → Download and verify**. [Install the archive manually](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/UPDATES.md) after finishing any controller operations. Versions before 0.4 need a manual download.
 
 ### Also included
 
+* [Transfer profiles and macro banks](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/PROFILES.md#transfer-a-library) in a local ZIP and [replay input recordings](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/TESTER.md#replay-a-recording) offline.
 * [Use multiple controllers](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/PROFILES.md#switch-controllers) with separate drafts, undo history and desktop game rules. Switch between stored XT2 profiles, or use a game rule to activate a reviewed slot.
 * Follow guided calibration steps, measure noise across several axes and tune deadzones together. Try [Z-Link](https://weldawadyathink.github.io/vkb-unleashed/?demo=gunfighter&tab=zlink) to route controls between two VKB devices.
-* Edit [Classic and XT files](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/FORMATS.md), configure SEM and STEM switch positions and export [MobiFlight definitions](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/MOBIFLIGHT.md). Read experimental [V20 pairs](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/V20.md) and edit copies offline.
+* Edit [Classic and XT files](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/FORMATS.md), configure SEM and STEM switch positions and export [MobiFlight definitions](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/MOBIFLIGHT.md).
 
 ### Choose a download
 
