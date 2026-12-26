@@ -6,6 +6,10 @@ on:
         description: Desktop builds run ID for a master or version tag push
         type: string
         required: true
+      rebuild:
+        description: Rebuild both Mac archives on macOS 26 Intel if the original builder was unavailable
+        type: boolean
+        default: false
       image:
         description: Apple Silicon runner
         type: choice
@@ -20,11 +24,11 @@ permissions:
   actions: read
 
 jobs:
-  launch:
-    runs-on: ${{ inputs.image }}
-    # Hosted ARM runners can spend more than 15 minutes waiting for capacity.
-    # Bound the actual launch separately so a stuck process fails quickly.
-    timeout-minutes: 90
+  source:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      commit: ${{ steps.build.outputs.commit }}
     steps:
       - name: Verify the source of the archive
         id: build
@@ -33,22 +37,85 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           [[ "$RUN" =~ ^[0-9]+$ ]]
-          source_run="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" --jq '[.path,.event,.head_branch,.head_sha] | join(" ")')"
-          read -r workflow event branch commit <<< "$source_run"
+          source_run="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" --jq '[.path,.event,.head_branch,.head_sha,.head_repository.full_name] | join(" ")')"
+          read -r workflow event branch commit repository <<< "$source_run"
+          [[ "$repository" == "$GITHUB_REPOSITORY" ]]
           [[ "$workflow" == .github/workflows/desktop.yml && "$event" == push ]]
           [[ "$branch" == master || "$branch" == v* ]]
           [[ "$commit" =~ ^[a-f0-9]{40}$ ]]
           echo "commit=$commit" >> "$GITHUB_OUTPUT"
-          test "$(uname -m)" = arm64
+
+  # This optional path only produces artifacts. It has no release permission.
+  rebuild:
+    needs: source
+    if: inputs.rebuild
+    runs-on: macos-26-intel
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: app
+    steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ steps.build.outputs.commit }}
+          ref: ${{ needs.source.outputs.commit }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run package
+      - name: Launch Intel package
+        env:
+          UNLEASHED_PACKAGED: 1
+        run: |
+          test "$(uname -m)" = x86_64
+          npm run test:desktop
+          npm run archive
+      - name: Build and verify Apple Silicon from the same renderer and main process
+        env:
+          TARGET_ARCH: arm64
+        run: |
+          node scripts/package.mjs
+          contents="VKB Unleashed.app/Contents"
+          arm="release/VKB Unleashed-darwin-arm64/$contents"
+          intel="release/VKB Unleashed-darwin-x64/$contents"
+          test "$(lipo -archs "$arm/MacOS/VKB Unleashed")" = arm64
+          test "$(lipo -archs "$intel/MacOS/VKB Unleashed")" = x86_64
+          test "$(lipo -archs "$arm/Resources/usb-info")" = arm64
+          test "$(lipo -archs "$intel/Resources/usb-info")" = x86_64
+          cmp "$arm/Resources/app.asar" "$intel/Resources/app.asar"
+          npm run archive
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: desktop-macos-26-intel
+          path: app/artifacts
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  launch:
+    needs: [source, rebuild]
+    if: >-
+      !cancelled() && needs.source.result == 'success' &&
+      (needs.rebuild.result == 'success' || needs.rebuild.result == 'skipped')
+    runs-on: ${{ inputs.image }}
+    # Hosted ARM runners can spend more than 15 minutes waiting for capacity.
+    # Bound the actual launch separately so a stuck process fails quickly.
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ needs.source.outputs.commit }}
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          name: desktop-macos-15-intel
+          pattern: desktop-macos-*
+          merge-multiple: true
           github-token: ${{ github.token }}
-          run-id: ${{ inputs.build }}
+          run-id: ${{ inputs.rebuild && github.run_id || inputs.build }}
           path: builds
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
@@ -61,6 +128,7 @@ jobs:
         env:
           UNLEASHED_PACKAGED: 1
         run: |
+          test "$(uname -m)" = arm64
           npm ci --ignore-scripts
           dir="release/VKB Unleashed-darwin-arm64"
           ditto -x -k ../builds/*-macos-arm64.zip "$dir"
