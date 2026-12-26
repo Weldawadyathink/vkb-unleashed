@@ -107,7 +107,7 @@ export interface LegacyCapture { name: string; raw: Uint8Array }
 /** The legacy read handler does not require XT2's internal checksum. Never
  * return an identity or a live device for the unverified inspection path. */
 export async function initialRead(t: Transport, size: number, version?: number, inspect = false) {
-  const { unit, block } = await fetchDevice(t, undefined, { size });
+  const { unit, block, stick, token } = await fetchDevice(t, undefined, { size });
   if (version && version !== firmwareWord(block))
     throw new Error('The USB firmware version and configuration disagree. Check the selected controller.');
   if (inspect && (size === CLASSIC_SIZE || size === XT_SIZE) && !blockCrcOk(block) &&
@@ -120,7 +120,19 @@ export async function initialRead(t: Transport, size: number, version?: number, 
     return { raw: block } as const;
   }
   requireVerified(block);
-  return { unit, block } as const;
+  // A late check continues an earlier write. The first read could be from
+  // a spare left selected after the session was interrupted.
+  const pending = pendingWrite(size, unit);
+  let stored = block;
+  if (pending && hasProfileSelector(block)) {
+    await selectProfile(t, token, 0);
+    stored = await stick.readBlock(token);
+    requireVerified(stored);
+    if (firmwareWord(stored) !== firmwareWord(block))
+      throw new Error('The primary profile uses a different firmware version. Check the selected controller.');
+  }
+  const late = pending ? settleUnchecked(stored, unit) : undefined;
+  return { unit, block: stored, late } as const;
 }
 
 export function inspectLegacy(capture: LegacyCapture): Session {
@@ -157,7 +169,7 @@ export async function connectDevice(existing?: HIDDevice, format: number | Detec
       return null;
     }
     const { block, unit } = response;
-    return { ...session, unit, original: block, checked: { at: new Date(), how: 'read', ok: true }, late: settleUnchecked(block, unit) };
+    return { ...session, unit, original: block, checked: { at: new Date(), how: 'read', ok: true }, late: response.late };
   } catch (e) {
     await transport.close();
     throw e;
@@ -297,7 +309,7 @@ export async function applyToStick(session: Session, next: Uint8Array, progress:
       session.slotPending = true;
       await selectProfile(stick.transport, token, 0, 'write');
       assertCurrent();
-      session.slotPending = false;
+      // Leave slotPending set until the same unit's primary is read after restart.
     }
     if (mask !== DEVICE_SECTIONS) {
       progress('Confirming the section mask…');
@@ -432,16 +444,26 @@ export function noteUnchecked(w: { wanted: Uint8Array; at: number } | null, unit
   } catch { /* The durable backup is separate. */ }
 }
 
-export function settleUnchecked(block: Uint8Array, unit = ''): Session['late'] {
+function pendingWrite(size: number, unit: string): { at: number; wanted: string } | undefined {
   try {
     const raw = store()?.getItem(UNCHECKED + unit);
-    if (!raw) return undefined;
-    const { at, wanted } = JSON.parse(raw) as { at: number; wanted: string };
-    if (Date.now() - at > DAY || wanted.length !== block.length * 2) { noteUnchecked(null, unit); return undefined; }
-    const ok = sameConfig(block, fromHex(wanted));
-    if (ok) noteUnchecked(null, unit);
-    return { ok, writtenAt: new Date(at) };
+    if (!raw) return;
+    const { at, wanted } = JSON.parse(raw);
+    if (!Number.isSafeInteger(at) || Math.abs(Date.now() - at) > DAY ||
+        typeof wanted !== 'string' || wanted.length !== size * 2 || !/^[a-f0-9]+$/i.test(wanted)) {
+      noteUnchecked(null, unit);
+      return;
+    }
+    return { at, wanted };
   } catch { return undefined; }
+}
+
+export function settleUnchecked(block: Uint8Array, unit = ''): Session['late'] {
+  const pending = pendingWrite(block.length, unit);
+  if (!pending) return;
+  const ok = sameConfig(block, fromHex(pending.wanted));
+  if (ok) noteUnchecked(null, unit);
+  return { ok, writtenAt: new Date(pending.at) };
 }
 
 export const forgetUnchecked = (unit?: string) => noteUnchecked(null, unit);

@@ -41,6 +41,7 @@ for (const width of [1440, 390]) test('write one section and keep pending edits 
   if (realPath) {
     expect(await invoke(page, 'state')).toMatchObject({ writes: 1, commands: [
       { name: 'profile', arg: 0 }, { name: 'profile', arg: 0 }, { name: 'sections', arg: 5 },
+      { name: 'profile', arg: 0 },
     ] });
     expect(await invoke(page, 'spare')).toEqual(spare);
     expect(await invoke(page, 'active')).toMatchObject({ selector: 0, reported: 0 });

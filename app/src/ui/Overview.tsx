@@ -15,9 +15,8 @@ export function LateWrite({ session }: { session: Session }) {
   return (
     <div className={`note ${late.ok ? 'ok' : 'warn'}`}>
       {late.ok
-        ? <><b>The earlier write lasted.</b> A configuration written at {late.writtenAt.toLocaleTimeString()} was never read back at the time. This stick holds it.</>
-        : <><b>An earlier write is unaccounted for.</b> A configuration written at {late.writtenAt.toLocaleTimeString()} was never read back, and this
-            stick does not hold it. If this is a different stick, connect the one you wrote to. Otherwise the write did not last.
+        ? <><b>The earlier write matches.</b> The stored profile matches the settings sent at {late.writtenAt.toLocaleTimeString()}.</>
+        : <><b>An earlier write needs review.</b> The stored profile differs from the settings sent at {late.writtenAt.toLocaleTimeString()}. Compare the current settings and any alternate slots against your backups before writing again.
             <div className="row"><button className="btn" onClick={() => { forgetUnchecked(session.unit); setLate(undefined); }}>Dismiss</button></div></>}
     </div>
   );

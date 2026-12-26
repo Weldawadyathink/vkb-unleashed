@@ -5,6 +5,7 @@ import { emptyBank } from '../src/core/macros';
 import { MockStick } from '../src/core/mock';
 import { VirtualLoader } from '../src/core/virtualLoader';
 import { FRAME } from '../src/core/protocol';
+import { fromHex } from '../src/core/bytes';
 import { withFixedCrc } from '../src/core/block';
 
 const bus = new EventTarget();
@@ -201,6 +202,13 @@ Object.assign(window, { usbTest: {
     stick.slots.set(2, withFixedCrc(block));
   },
   staleSelector: () => { stick.slots.set(2, stick.flash.slice()); stick.slot = 2; },
+  pendingOnSpare: () => {
+    const key = Object.keys(localStorage).find(k => k.startsWith('vkb-unleashed:unchecked-write:'));
+    if (!key) throw new Error('Expected an interrupted write');
+    const pending = JSON.parse(localStorage.getItem(key)!);
+    stick.slots.set(2, fromHex(pending.wanted));
+    stick.slot = 2;
+  },
   spare: () => [...stick.slots.get(2)!],
   active: () => ({ reported: stick.activeSlot, startup: stick.startupSlot, selector: stick.slot, writes: stick.writes }),
   drift: () => { stick.flash[0x60] ^= 1; stick.flash = withFixedCrc(stick.flash); },

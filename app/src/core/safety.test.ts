@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { applyToStick, checkStick, connectDemo, exclusive, readDevice, type Session } from '../session';
+import { applyToStick, checkStick, connectDemo, exclusive, initialRead, noteUnchecked, readDevice, type Session } from '../session';
 import { BLOCK_SIZE, blockCrcOk, cfgEncrypt, loadBlockFile, readProfile, withFixedCrc, writeRefusal } from './block';
 import { deleteProfile, getProfile, KEEP_BACKUPS, listProfiles, saveBackup, saveProfile, updateProfile } from './library';
 import { demoBlock, MockStick } from './mock';
@@ -250,7 +250,48 @@ describe('transactions', () => {
     await expect(applyToStick(s, wanted, () => {}, undefined, { confirmGame })).resolves.toEqual(wanted);
     expect(t.flash).toEqual(wanted);
     expect(t.slots.get(2)).toEqual(spare);
-    expect(t.commands).toEqual([0, 0].map(arg => ({ name: 'profile', arg })));
+    expect(t.commands).toEqual([0, 0, 0].map(arg => ({ name: 'profile', arg })));
+  });
+
+  it('addresses primary for read-back even if the selector changes at restart', async () => {
+    const s = await connectDemo(true), t = s.transport as MockStick;
+    const wanted = withFixedCrc(changed(s));
+    const pick = async () => {
+      t.slots.set(2, wanted);
+      t.flash = s.original.slice();
+      t.slot = 2;
+      return t;
+    };
+    await expect(applyToStick(s, wanted, () => {}, pick)).rejects.toThrow(/does not hold/);
+    expect(t.slot).toBe(0);
+    expect(s.checked?.ok).toBe(false);
+    expect(t.writes).toBe(1);
+  });
+
+  it('never settles an interrupted write against an identical spare on reconnect', async () => {
+    const data = new Map<string, string>();
+    vi.stubGlobal('sessionStorage', {
+      getItem: (key: string) => data.get(key) ?? null,
+      setItem: (key: string, value: string) => data.set(key, value),
+      removeItem: (key: string) => data.delete(key),
+    });
+    const s = await connectDemo(), t = s.transport as MockStick;
+    const wanted = withFixedCrc(changed(s));
+    noteUnchecked({ wanted, at: Date.now() }, s.unit);
+    t.slots.set(2, wanted);
+    t.slot = 2;
+    const read = await initialRead(t, BLOCK_SIZE);
+    expect(read.block).toEqual(s.original);
+    expect(read.late).toMatchObject({ ok: false });
+    expect(t.commands).toEqual([{ name: 'profile', arg: 0 }]);
+    expect(data.size).toBe(1);
+    t.flash = wanted;
+    t.slot = 2;
+    const confirmed = await initialRead(t, BLOCK_SIZE);
+    expect(confirmed.late).toMatchObject({ ok: true });
+    expect(data.size).toBe(0);
+    await initialRead(t, BLOCK_SIZE);
+    expect(t.commands).toHaveLength(2);
   });
 
   it('keeps ordinary checks free of selectors and skips them on pre-slot firmware', async () => {

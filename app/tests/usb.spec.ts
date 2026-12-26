@@ -36,6 +36,45 @@ test('WebHID review detects drift, verifies a backed-up write and checks the sam
   await expect(page.getByText(/Before write/).first()).toBeVisible();
 });
 
+test('a stale spare cannot conceal a changed primary during review', async ({ page }) => {
+  const button = await connect(page, 'axes');
+  const field = page.getByLabel('Anti-deadzone (%)', { exact: true });
+  await field.fill('4.5');
+  await page.locator('header.workspace-bar').getByRole('button', { name: /^Review/ }).click();
+  await invoke(page, 'staleSelector');
+  await invoke(page, 'drift');
+  await button('Write to controller').click();
+  const failure = page.getByRole('dialog', { name: /complete operation/ });
+  await expect(failure).toContainText('primary profile differs');
+  await failure.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(button('Write to controller')).toBeDisabled();
+  await page.getByRole('dialog').getByRole('button', { name: 'Check now' }).click();
+  await button('Load controller settings').click();
+  await button('Check device').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Check now' }).click();
+  await expect(page.getByText('The controller matches the last read.')).toBeVisible();
+  expect(await invoke(page, 'state')).toMatchObject({ writes: 0, commands: [
+    { name: 'profile', arg: 0 }, { name: 'profile', arg: 0 }, { name: 'profile', arg: 0 },
+  ] });
+});
+
+test('a late check never confirms an interrupted write from the spare on a new page', async ({ page }) => {
+  const button = await connect(page, 'axes');
+  await page.getByLabel('Anti-deadzone (%)', { exact: true }).fill('4.5');
+  await page.locator('header.workspace-bar').getByRole('button', { name: /^Review/ }).click();
+  await button('Write to controller').click();
+  await page.waitForFunction(() => (window as any).usbTest.state().writes === 1);
+  await page.reload();
+  await invoke(page, 'pendingOnSpare');
+  await button('Connect controller').click();
+  await expect(page.getByText('An earlier write needs review.')).toBeVisible();
+  expect(await invoke(page, 'state')).toMatchObject({ commands: [{ name: 'profile', arg: 0 }], writes: 0 });
+  expect(await invoke(page, 'active')).toMatchObject({ selector: 0, reported: 0 });
+  await expect(page.getByLabel('Anti-deadzone (%)', { exact: true })).not.toHaveValue('4.5');
+  await button('Dismiss').click();
+  expect(await page.evaluate(() => Object.keys(localStorage).some(k => k.startsWith('vkb-unleashed:unchecked-write:')))).toBe(false);
+});
+
 test('WebHID reconnect refuses another unit, preserves the active draft, and checks the original', async ({ page }) => {
   const button = await connect(page, 'axes');
   const field = page.getByLabel('Anti-deadzone (%)', { exact: true });
