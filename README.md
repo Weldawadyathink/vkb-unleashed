@@ -25,7 +25,7 @@ Desktop 0.4 and later include [app updates](docs/UPDATES.md). Check on demand or
 
 ## Hardware status
 
-See [what works and what still needs hardware testing](docs/STATUS.md). Use **Diagnostics → [Run read-only checks](docs/CHECKS.md)** to verify repeated reads and preview a shareable local report.
+See [what works and what still needs hardware testing](docs/STATUS.md). Use **Diagnostics → [Run read-only checks](docs/CHECKS.md)** to verify repeated reads and preview a shareable local report. For V20 choose [Controller check](docs/V20.md#check-the-controller).
 
 This is **preview software**. The best-supported hardware is the Gladiator EVO with an SCG grip. Four illustrated control maps cover left and right sticks, standard and Omni Throttle. Other controllers with a compatible NJoy32 parameter block use the [module map](docs/CONTROL-MAPS.md) and table editors. Model-specific wiring, sensors and firmware revisions vary. A recognized profile does not establish that every setting is safe on that model.
 

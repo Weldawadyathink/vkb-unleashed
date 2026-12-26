@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Download, Usb } from 'lucide-react';
 import { saveBank } from '../core/library';
+import type { RunV20Check } from './ControllerCheck';
 import type { MacroDraft } from './useMacroDraft';
 import { formatFirmware } from '../core/block';
 import { createNgArchive } from '../core/v20Archive';
@@ -20,6 +21,7 @@ import { Issues, messageOf, Modal, Notice, Toggle } from './shared';
 
 const ReadBank = lazy(() => import('./MacroFiles').then(m => ({ default: m.ReadBankDialog })));
 const WriteBank = lazy(() => import('./MacroFiles').then(m => ({ default: m.WriteBankDialog })));
+const V20Check = lazy(() => import('./ControllerCheck').then(m => ({ default: m.V20Check })));
 const V20Games = lazy(() => import('./V20Games').then(m => ({ default: m.V20Games })));
 const DeviceTester = lazy(() => import('./Tester').then(m => ({ default: m.DeviceTester })));
 export type V20Connection = { device: HIDDevice; version: number; read: NgRead };
@@ -34,6 +36,7 @@ export function V20Write({ source, bank, macros, draft, original, changed, dirty
   const { device, version, read } = source;
   const [review, show] = useState<Review>();
   const [testing, test] = useState(false);
+  const [checking, showCheck] = useState(false);
   const [gaming, games] = useState<WebHidTransport>();
   const [running, profiles] = useState<WebHidTransport>();
   const [observed, reportSlot] = useState<number>();
@@ -140,6 +143,21 @@ export function V20Write({ source, bank, macros, draft, original, changed, dirty
     } catch (e) { warn(messageOf(e)); }
     finally { status(''); busy.current = false; }
   }
+
+  const runCheck: RunV20Check = async operation => {
+    if (!checking || busy.current || lost || read.attempted || !mounted.current)
+      throw new Error('Read the controller again before checking.');
+    busy.current = true;
+    status('Checking USB access…');
+    try {
+      const hid = await openOriginal();
+      if (!mounted.current || !hid.connected) throw new Error('USB disconnected before the check.');
+      return await withGeneration(hid, info => operation(hid, info, status));
+    } finally {
+      await release();
+      status(''); busy.current = false;
+    }
+  };
 
   const runGame: V20GameRun = async operation => {
     if (!gaming || busy.current || lost || !gaming.connected || read.attempted || changed || bank.dirty || !mounted.current)
@@ -257,8 +275,10 @@ export function V20Write({ source, bank, macros, draft, original, changed, dirty
         <button className="btn" disabled={!!progress} onClick={() =>
           download(slug(device.productName) + '-v20-slot-' + read.slot + '-original.bin', original)}><Download/>Original .bin</button>
         {!lost && <button className="btn" disabled={!!progress} onClick={() => test(true)}>Test inputs</button>}
-        {!read.refusal && !lost && !read.attempted && <button className="btn" disabled={!!progress}
-          onClick={() => prepare('backup')}>Back up all slots</button>}
+        {!read.refusal && !lost && !read.attempted && <>
+          <button className="btn" disabled={!!progress} onClick={() => showCheck(true)}>Controller check</button>
+          <button className="btn" disabled={!!progress} onClick={() => prepare('backup')}>Back up all slots</button>
+        </>}
         {!read.refusal && !lost && !read.attempted && read.slots.length > 1 &&
           <button className="btn" disabled={!!progress} onClick={() => prepare('profile')}>Running profile</button>}
         {window.unleashed?.usbStrings && !read.switchRefusal && !lost &&
@@ -306,7 +326,11 @@ export function V20Write({ source, bank, macros, draft, original, changed, dirty
     {verified && <Notice kind="ok">Both records matched the draft immediately after writing. Check again after restarting to confirm persistence. The app did not activate another slot.</Notice>}
     {error && !running && <Notice kind="warn">{error}</Notice>}
     {!!copies.length && !progress && <p className="dim">Original records saved to the V20 library for {copies.length === 1 ? 'slot' : 'slots'} {copies.map(c => c.slot).join(', ')}.</p>}
-    {gaming ? <ToolBoundary close={cancel}>
+    {checking ? <ToolBoundary close={() => showCheck(false)}>
+      <Suspense fallback={<Modal title="V20 controller check" onClose={() => showCheck(false)}>Opening checks…</Modal>}>
+        <V20Check read={read} run={runCheck} progress={progress} lost={lost} close={() => showCheck(false)}/>
+      </Suspense>
+    </ToolBoundary> : gaming ? <ToolBoundary close={cancel}>
       <Suspense fallback={<Modal title="V20 game profiles" onClose={cancel}><p>Opening game detection…</p></Modal>}>
         <V20Games read={read} run={runGame} progress={progress} lost={lost} close={cancel}/>
       </Suspense>

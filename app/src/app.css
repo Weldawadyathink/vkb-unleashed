@@ -252,7 +252,10 @@ dialog::backdrop { background: #03070dd9; }
 .maintenance-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 18px; border-top: 1px solid var(--line); padding-block: 18px; }
 .maintenance-row div { flex: 1 1 290px; max-width: 760px; }
 .maintenance-row p { margin-top: 4px; }
-.controller-check td:last-child { white-space: nowrap; }
+.check-results td:not(:first-child) { white-space: nowrap; }
+@media (max-width: 520px) {
+  .check-results :is(td, th) { padding: 8px 5px; }
+}
 .controller-check .table-scroll + p, .controller-check details + .row { margin-top: 14px; }
 .check-json { max-height: 18rem; overflow: auto; }
 .panel details { margin-top: 14px; }

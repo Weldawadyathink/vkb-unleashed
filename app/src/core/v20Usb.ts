@@ -31,6 +31,8 @@ export type CalibrationChoice = 'finish' | 'cancel' | 'interrupted';
 export type SavedPair = { slot: number; data: Uint8Array };
 export type NgActivation = { slot: number; mode: 'temporary' | 'active'; from: number };
 export type NgMacroBackup = (copy: Uint8Array, unit: string) => Promise<void>;
+export type NgInspection = { all: boolean; macros: boolean; inventory: boolean };
+export type NgReadStep = 'flash' | 'repeat' | 'macros' | 'inventory';
 export type NgBackup = (copies: SavedPair[]) => Promise<void>;
 const same = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.every((v, i) => b[i] === v);
 const address = (slot: number) => NG_RECORD * (1 + slot);
@@ -281,6 +283,49 @@ export class NgRead {
       this.#uncertain = true;
       await sendShort(t, token, 'profile', (mode === 'temporary' ? 0x50 : 0xa0) | slot);
       return await this.#reported(t, slot);
+    } finally { this.#busy = false; }
+  }
+
+  /** Diagnostics never prime the macro editor, update restore marks or
+   * retain copies. A callback only sees counters from completed reads. */
+  async inspectRecords(t: Transport, current: Capability, options: NgInspection, progress: Progress,
+    complete: (step: NgReadStep, retries: number) => void) {
+    this.#checkDevice(current);
+    const { all, macros, inventory } = options;
+    if (macros && this.macroRefusal) throw new Error(this.macroRefusal);
+    this.#busy = true;
+    try {
+      const stick = new Stick(t);
+      let previous = 0;
+      const pass = (step: NgReadStep) => {
+        complete(step, stick.retries - previous);
+        previous = stick.retries;
+      };
+      const copies = await this.#capture(stick, all, progress);
+      pass('flash');
+      await this.#recheck(stick, copies, progress, true);
+      pass('repeat');
+      if (inventory) {
+        progress('Comparing unit inventories…');
+        const first = await readUnits(stick);
+        const second = await readUnits(stick);
+        const matches = (other: readonly Unit[]) => other.length === first.length &&
+          first.every((u, i) => u.index === other[i].index && same(u.raw, other[i].raw));
+        if (!matches(second) || this.inventory && !matches(this.inventory))
+          throw new Error('The reported unit inventory changed.');
+        await this.#confirmUnit(stick);
+        pass('inventory');
+      }
+      if (macros) {
+        await this.#requirePrimary(t, progress);
+        progress('Comparing the shared macro bank twice…');
+        if (!sameBank(await macroBank(stick), await macroBank(stick)))
+          throw new Error('The two macro reads differed.');
+        await this.#confirmUnit(stick);
+        await this.#requirePrimary(t, progress);
+        pass('macros');
+      }
+      return copies;
     } finally { this.#busy = false; }
   }
 
