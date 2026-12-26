@@ -9,6 +9,7 @@ import { BLOCK_SIZE, withFixedCrc } from './block';
 import { CPUID_KEY, FRAME, Transport } from './protocol';
 import { LED_EVENTS_AT, logicalAxisBase, logicalEntry, physicalAxisBase, physicalEntry, curveBase } from './schema';
 import { rowSends } from './chart';
+import { brakeLines, brakePairs, brakePreview, type BrakePair } from './pedals';
 import { physicalOwner } from './physical';
 import type { DemoKey } from './demoCatalog';
 import { BANK_SIZE, emptyBank } from './macros';
@@ -103,6 +104,7 @@ export class MockStick implements Transport {
   readonly held = new Set<number>();
   private listeners = new Set<(reportId: number, data: Uint8Array) => void>();
   private timer?: ReturnType<typeof setInterval>;
+  private pedals?: { profile: Uint8Array; pair?: BrakePair; lines: number[] };
   bus = false;
   readonly commands: { name: Short; arg: number }[] = [];
   readonly lamps = new Map<number, Uint8Array>();
@@ -141,14 +143,20 @@ export class MockStick implements Transport {
     const input = new Uint8Array(63), layers = new Uint8Array(63), sensors = new Uint8Array(63);
     sensors[0] = 0x37;
     // Demonstrate split braking using the virtual button sent by T-Link.
-    const yaw = this.axes[0] * 2 - 1, brake = this.linked[0] & 1 || this.held.has(1) ? 1 : 0;
+    if (this.model === 'rudder' && this.pedals?.profile !== profile) {
+      const pair = brakePairs(profile)[0];
+      this.pedals = { profile, pair, lines: pair ? brakeLines(profile, pair.drive) : [] };
+    }
+    const pair = this.pedals?.pair;
+    const brake = pair && brakePreview(pair, this.axes[pair.yaw] * 2 - 1, this.pedals!.lines.some(line =>
+      this.held.has(line) || !!(this.linked[(line - 1) >> 3] & (1 << ((line - 1) & 7)))));
     for (let n = 0; n < 8; n++) {
       const info = axisInfo(profile, n);
       let value = this.axes[n];
-      if (this.model === 'rudder') {
-        if (n === 1) value = brake * Math.min(1, 1 - yaw);
-        if (n === 2) value = brake * Math.min(1, 1 + yaw);
-        if (n === 3) value = brake;
+      if (pair && brake) {
+        if (n === pair.minus) value = brake.minus;
+        if (n === pair.plus) value = brake.plus;
+        if (n === pair.drive) value = brake.drive;
       }
       const v = Math.round((info.enabled ? value : 0) * info.max);
       input[n * 2] = v;

@@ -365,7 +365,7 @@ function PageView({ page, ed, session, actions, changed }: {
     case 'live': return <Live ed={ed} session={session}/>;
     case 'report': return <DeviceReport ed={ed} session={session}/>;
     case 'zlink': return <ZLink ed={ed} session={session} actions={actions} changed={changed}/>;
-    case 'link': return <TLink ed={ed} session={session} actions={actions}/>;
+    case 'link': return <TLink ed={ed} session={session} actions={actions} changed={changed}/>;
     case 'diagnostics': return <Diagnostics session={session} actions={actions} ed={ed}/>;
     case 'block': return <BlockMap ed={ed}/>;
   }

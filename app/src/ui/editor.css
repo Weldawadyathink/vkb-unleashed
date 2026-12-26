@@ -435,3 +435,14 @@ dialog:has(.name-actions) { scroll-padding-block: 74px; }
 .bus-statistics > :is(.table-scroll,.notice,.spread) + *, .bus-statistics > div + .spread, .bus-statistics > p + div { margin-top: 12px; }
 .bus-statistics > .table-scroll + small { display: block; }
 .bus-statistics b + .row { margin: 10px 0 18px; font-size: 13px; gap: 14px; }
+.map-track { background: var(--line); height: 6px; border-radius: 2px; margin: 10px 0; overflow: hidden; }
+.map-track i { display: block; height: 100%; width: 100%; transform-origin: 0 50%; background: var(--accent-2); }
+.pedal-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 288px), 1fr)); gap: 0 24px; align-items: center; margin-block: 12px; }
+.pedal-fields .field { min-width: 0; }
+.pedal-preview { padding: 14px 18px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; margin-top: 14px; }
+.pedal-preview > label { margin-top: 14px; display: flex; gap: 14px; align-items: center; white-space: nowrap; }
+.pedal-preview input[type=range] { min-width: 0; flex: 1; }
+.pedal-preview .pedal-fields { margin-bottom: 0; grid-template-columns: 1fr 1fr; }
+.pedal-preview .map-track { height: 9px; }
+.pedal-preview small { font-size: 12px; }
+.pedal-preview b { font-variant-numeric: tabular-nums; }

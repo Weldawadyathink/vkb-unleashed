@@ -107,9 +107,11 @@ export function demoProfile(key: DemoKey) {
       axis(1, 1, false, 3); axis(2, 2, false, 3); axis(3, 6);
       b[logicalAxisBase(3)] &= ~32;
       b[physicalAxisBase(3)] |= 8;
+      b[physicalAxisBase(3) + 3] = 0x68; // Virtual, trimmed by buttons.
+      for (const i of [1, 2, 3]) b[logicalAxisBase(i) + 4] = 0;
       for (const i of [1, 2]) b.set([40 | (i === 2 ? 128 : 0), 8], logicalAxisBase(i) + 5);
       b[0x18] = 1; b[0x20] = 1;
-      b.set([0x33, 3], physicalEntry(0));
+      b.set([0x33, 0x33, 0x2a, 1], physicalEntry(0));
       extra.set(1, 'Linked brake'); extra.set(2, 'Precision');
     }
   }

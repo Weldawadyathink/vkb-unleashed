@@ -32,6 +32,17 @@ export function linkLine(register: number, target: number) {
   return 8 * boundedIndex(register - 1, 16) + 1 + boundedIndex(target - 1, 8 * (17 - register));
 }
 
+/** Change the local target without moving the precision contact. */
+export function routeBrake(c: LinkConfig, line: number): LinkConfig {
+  const register = Math.min(c.register, 1 + (boundedIndex(line - 1, 128) >> 3));
+  const first = 8 * (register - 1);
+  const second = linkLine(c.register, c.routes[1].target);
+  return validateLink({ register, routes: [
+    { ...c.routes[0], target: line - first },
+    { ...c.routes[1], target: second - first },
+  ] });
+}
+
 export function validateLink(c: LinkConfig) {
   if (!c || !Number.isInteger(c.register) || !Array.isArray(c.routes) || c.routes.length !== 2) throw new Error('Invalid link settings.');
   for (const r of c.routes) {

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Cable, Link2, Save, Unlink } from 'lucide-react';
 import type { Editor } from '../App';
 import {
-  HEARTBEAT, LINK_LABELS, linkDefaults, linkLine, linkUnsupported, padButtons, sourceButtons, SOURCE_NAMES, validateLink,
+  HEARTBEAT, LINK_LABELS, linkDefaults, linkLine, linkUnsupported, padButtons, routeBrake, sourceButtons, SOURCE_NAMES, validateLink,
   type LinkConfig, type LinkRoute, type LinkStream,
 } from '../core/link';
 import { physicalFunction } from '../core/schema';
@@ -15,6 +15,7 @@ import type { DeviceActions } from './operations';
 import { messageOf, Notice, NumberField, Toggle } from './shared';
 import { findPad, useGamepads, type PadRef } from './useGamepads';
 import { useLive } from './useLive';
+import { PedalControls } from './PedalSetup';
 import { MockStick } from '../core/mock';
 
 const keyFor = (s: Session) => 'vkb-unleashed:link:' + (s.unit || s.source);
@@ -24,7 +25,7 @@ function stored(s: Session) {
   catch { return linkDefaults(s.original); }
 }
 
-export function TLink({ ed, session, actions }: { ed: Editor; session: Session; actions: DeviceActions }) {
+export function TLink({ ed, session, actions, changed }: { ed: Editor; session: Session; actions: DeviceActions; changed: boolean }) {
   const [config, update] = useState(() => stored(session));
   const [confirmed, confirm] = useState(false), [error, warn] = useState('');
   const [pad, choose] = useState<PadRef>();
@@ -130,6 +131,12 @@ export function TLink({ ed, session, actions }: { ed: Editor; session: Session; 
         <button className="link" onClick={() => ed.go('device', 5)}>Inspect virtual register →</button>
       </section>
     </div>
+    <PedalControls ed={ed} config={config} route={line => {
+      try { update(routeBrake(config, line)); warn(''); }
+      catch (e) { warn(messageOf(e)); }
+    }}/>
+    {changed &&
+      <Notice>Starting a link uses stored controller settings. The draft takes effect after a verified write.</Notice>}
     {usePad && <section className="panel">
       <h3>Gamepad input</h3>
       <select className="full" value={selected?.index ?? -1} aria-label="Source gamepad" onChange={e => {

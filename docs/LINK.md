@@ -8,6 +8,18 @@ Use **T-Link** with a target whose installed firmware supports T-Link and whose 
 * Stop the link with Escape or **Stop link** before closing the window or unplugging either controller. The browser stops when the page is hidden. Electron disables background timer throttling for the active link. Keys are local to the focused window. Losing focus releases keys and on-screen controls. Background gamepad availability can vary by operating system. Prefer a second VKB HID device for background use.
 * For an input test, choose **Try demo → T-Link**. The demo accepts the same virtual button reports and displays the routed inputs. Its sensor motion is synthetic.
 
+## Differential brakes
+
+[Try the T-Rudder example](https://weldawadyathink.github.io/vkb-unleashed/?demo=rudder&tab=link). **Set up brakes** edits a controller profile. **Save routing** stores the T-Link input choices on this computer. Starting the link uses the controller’s stored profile, even while you have edits in the app.
+
+1. Start with a backup and an enabled, centred yaw axis. If the profile already has a matching pair, the app shows the hidden input, both outputs and the detected brake button lines. **Route brake to line** changes the local target while keeping the precision destination in place.
+2. To create a pair, choose three unused slots in the first eight axes. The hidden slot needs a Virtual sensor. The two visible outputs need different HID usages such as Y and Z. Check their precision and any other uses in **Axes**.
+3. Choose the mode and threshold. **BrakeV** releases one side past the threshold. **BrakeV 3** releases progressively. **BrakeV 2** introduces a deadzone as the brake input moves. **BrakeV 1** also uses yaw alone to apply one side. Toggle the brake and drag yaw in **Preview**. This illustrates the expected direction. It omits trim timing, inversion, calibration and response curves.
+4. Confirm the brake line. For a new assignment the tool sets **Trimmer → Auto +** with a 64× multiplier. An existing Auto + for the same axis keeps its speed. The optional precision switch activates the yaw curve while pressed. Check the curve before use. Both assignments replace ordinary button behavior, including any underlying button output. Custom functions and two-line records need individual review in **Buttons**.
+5. **Apply to draft** makes one undoable edit. Check the comparison, write separately and verify in **Input monitor**. Use **Swap sides** if needed, then assign both brake axes in the simulator. With the button released, check for unintended braking across the whole range.
+
+The setup follows the [NJoy32 2.19 guide](https://cdn.shopify.com/s/files/1/0808/7827/2731/files/Njoy32_2_19_En.pdf?v=1769327192#page=37), sections 3.5.4 and 4.3.19. Tests include the public [BlackBox profiles](http://ftp.vkb-sim.pro/Profiles/BlackBox/) with brake buttons on lines 7 and 121. Reapplying their detected setups preserves every byte. This does not establish T-Link USB support for historical firmware. Verify on hardware before relying on the result.
+
 ## Report layout
 
 This implementation follows the modern path in T-Link 0.7.8, `SendData2Target` at `0x00408058`, and the 40-byte state assembled by the timer at `0x00408D40`. The report has a separate WebHID output ID of `0x58`. Offsets below start at the first byte after the ID.

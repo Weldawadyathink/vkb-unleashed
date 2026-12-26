@@ -16,8 +16,6 @@
 .map-axes button > div:first-child { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
 .map-axes b span { color: var(--fg-faint); font: 12px var(--mono); padding-right: 10px; }
 .map-axes code { font-size: 12px; color: var(--accent-2); }
-.map-track { background: var(--line); height: 6px; border-radius: 2px; margin: 10px 0; overflow: hidden; }
-.map-track i { display: block; height: 100%; width: 100%; transform-origin: 0 50%; background: var(--accent-2); }
 .map-bar { padding: 14px 0; border-block: 1px solid var(--line); gap: 10px; }
 .map-bar > .row, .map-bar input { max-width: 100%; min-width: 0; }
 .map-bar .toggle { margin-inline-start: 4px; }
