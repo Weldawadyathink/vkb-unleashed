@@ -4,6 +4,14 @@ Open **Buttons → Assignments**. A line's physical function tells the firmware 
 
 Select a control on the map or choose **Select what I press**. A controller must supply physical button data for press selection. The list also accepts a name, line number or output as a filter. **All 128** includes spare lines. **Edited** compares your draft with the last device read or opened file.
 
+## Boolean logic
+
+**XT and XT2** have a **Boolean logic** tab for their separate table. Choose a function, its input layers and numbers, then the output layer and number. Review any affected virtual lines and logical outputs.
+
+On **Classic** profiles, choose **Assignments → Physical function → Boolean · Classic**. This older format reserves two adjacent physical lines within the same group of eight contacts. It can start on lines 7 and 15. Lines 8 and 16 are at the end of a group and cannot start a pair. Confirm the pair before entering the operation. AND, OR, XOR, RS and RT combine two operands. CMP uses numeric operands with limits of 32 and 100. JMP uses a physical or virtual destination. The first operand can also use Shift or SubShift.
+
+Each half keeps a separate logical output. Select the second half to edit its output, or follow **Edit line** to change the Boolean function. **Reset line** on the first half restores the physical pair and the first line’s original output. The Classic layout is based on static analysis and needs hardware tests.
+
 ## Edit several lines
 
 Choose **Edit range**. Enter the first and last line, including both endpoints. Check the preview and choose **Apply to draft**. One undo restores the entire batch. USB writes still need a separate review.

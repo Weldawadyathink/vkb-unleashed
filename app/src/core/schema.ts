@@ -129,6 +129,8 @@ export const LINES = 128;
 export const physicalEntry = (line: number) => 0x10c + 2 * line;
 export const logicalEntry = (line: number) => 0x20c + 2 * line;
 
+export const inlineOperators = ['AND', 'OR', 'XOR', 'RS', 'RT', 'CMP', 'JMP'];
+export const inlineOperation = (flags: number) => ((flags >> 5) & 3) | ((flags >> 2) & 4);
 const PHYS_TYPES: Record<number, string> = { 2: 'Fix axes', 4: 'Boolean', 6: 'Trimmer', 13: 'Curves v2' };
 const POV_DIR = ['up', 'right', 'down', 'left'];
 const GENERATORS = ['G1', 'G8', 'GT', 'GT+', 'GTR', 'GTR2', 'GTE', 'GTE+'];
@@ -154,6 +156,7 @@ export function physicalFunction(block: Uint8Array, line: number): PhysicalFn {
   if (type === 0) { kind = 'AUX axes'; detail = `axis ${((b1 >> 3) & 7) + 1} → axis ${(b1 & 7) + 1}`; }
   else if (type === 1) { kind = 'Generator'; detail = `${GENERATORS[sub]}, value ${((b1 + 1) & (sub === 4 || sub === 5 ? 0x3f : 0x7f))}`; }
   else if (type === 3) { kind = 'Cyclic switch'; detail = `${sub + 1} positions from line ${((b1 + 1) & 0x7f)}`; }
+  else if (type === 4) detail = line === 127 ? 'Incomplete' : inlineOperators[inlineOperation(block[at + 3])] ?? 'Unknown operation';
   else if (type === 5) {
     kind = ['Sync', 'Replica button', 'Curves', 'Curves (alt)', 'Rel axes', 'Rel axes', 'uStick switch', 'Parametric'][sub];
     if (sub === 1) detail = `of line ${to}`;

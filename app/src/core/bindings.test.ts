@@ -37,7 +37,7 @@ describe('binary settings', () => {
 describe('physical and logical assignments', () => {
   it('selects and edits each physical type without changing logical output bytes', () => {
     for (const type of Object.keys(functions) as Physical[]) {
-      const b = demoBlock(), saved = b.slice();
+      const b = type === 'inline' ? demoBlock().slice(0, 1024) : demoBlock(), saved = b.slice();
       assignPhysical(b, 100, type, true);
       expect(physicalOf(b, 100)).toBe(type);
       checkValues(b, physicalSettings(b, 100));

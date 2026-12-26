@@ -9,7 +9,9 @@ export function assignments(block: Uint8Array, original: Uint8Array, controls: M
   return Array.from({ length: 128 }, (_, i) => {
     const at = physicalEntry(i);
     const wired = controls.get(i + 1);
-    const changed = lineChanged(block, original, i);
+    // Changing only the second half must still make the owner selectable for reset.
+    const changed = lineChanged(block, original, i) || (i < 127 && owner[i + 1] === i &&
+      (block[at + 2] !== original[at + 2] || block[at + 3] !== original[at + 3]));
     const paired = owner[i] !== i;
     const job = paired ? 'Pair · ' + (owner[i] + 1) : physicalFunction(block, i).kind;
     const output = outputName(block, i);

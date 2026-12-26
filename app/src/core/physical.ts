@@ -1,6 +1,7 @@
 import { zoneInfo } from './axes';
 import { BLOCK_SIZE, CLASSIC_SIZE, firmwareWord, hatCount } from './block';
 import { gripLines } from './grip';
+import { inlineFields } from './inlineLogic';
 import { boundedIndex, choice, computed, flag, packed, setting, verified, type Setting } from './settings';
 import { getBits, logicalEntry, physicalEntry, physicalFunction, setBits } from './schema';
 
@@ -9,7 +10,7 @@ import { getBits, logicalEntry, physicalEntry, physicalFunction, setBits } from 
 export const functions = {
   button: 'Button', shift: 'Shift', sub: 'SubShift', subButton: 'ButtonS · SubShift', modal: 'ButtonM · modal switch',
   buttonX: 'ButtonX · SubShift 7', hat: 'POV switch', mini: 'Mini-stick switch', miniHat: 'Micro POV switch',
-  encoder: 'Encoder', cyclic: 'Cyclic switch', tempo: 'Tempo', toggle: 'Toggle pulse', alt: 'Alternate latch',
+  encoder: 'Encoder', inline: 'Boolean · Classic', cyclic: 'Cyclic switch', tempo: 'Tempo', toggle: 'Toggle pulse', alt: 'Alternate latch',
   radio: 'Radio group', complement: 'Complementary switch', dependent: 'Dependent button', replica: 'Replica button',
   generator: 'Pulse generator', sync: 'Synchronize', trim: 'Trimmer', fix: 'Fix axes', aux: 'AUX axes',
   curves: 'Switch curves', curve2: 'Select numbered curves', relative: 'Relative axes',
@@ -18,7 +19,7 @@ export const functions = {
 export type Physical = keyof typeof functions;
 export const extensionEntry = (i: number) => 0x800 + boundedIndex(i, 128) * 2;
 export const hasExtension = (b: Uint8Array) => b.length === BLOCK_SIZE && firmwareWord(b) >= 0x2130;
-export function physicalOf(b: Uint8Array, i: number): Physical | 'unknown' | 'inline' | 'rotary' {
+export function physicalOf(b: Uint8Array, i: number): Physical | 'unknown' | 'rotary' {
   const at = physicalEntry(boundedIndex(i, 128)), code = b[at], data = b[at + 1];
   if (code >= 128) return 'button';
   if (code < 8) return 'aux';
@@ -77,8 +78,10 @@ export function assignPhysical(b: Uint8Array, i: number, kind: Physical, allowPa
   if (physicalOwner(b, i) !== i) throw new Error('Edit the preceding two-line record first.');
   if (physicalOf(b, i) === kind) return;
   const oldWide = physicalFunction(b, i).wide;
-  if (kind === 'encoder') {
-    if (i % 2 || i >= 127) throw new Error('Encoders need a pair beginning on an odd-numbered line.');
+  if (kind === 'inline' || kind === 'encoder') {
+    if (kind === 'inline' && b.length !== CLASSIC_SIZE) throw new Error('Use the Boolean logic table on XT and XT2.');
+    if (kind === 'inline' && (i & 7) === 7) throw new Error('A Classic Boolean pair must fit in the same eight-line register.');
+    if (kind === 'encoder' && (i % 2 || i >= 127)) throw new Error('Encoders need a pair beginning on an odd-numbered line.');
     if (physicalFunction(b, i + 1).wide && !oldWide) throw new Error('The next line already owns a two-line record.');
     if (!allowPair) throw new Error('Confirm replacing both physical lines first.');
   }
@@ -86,7 +89,7 @@ export function assignPhysical(b: Uint8Array, i: number, kind: Physical, allowPa
   const defaults: Record<Physical, number[]> = {
     button: [255, 127], shift: [0x49, 255], sub: [0x70, 1], subButton: [0x71, partner],
     modal: [0x71, partner | 128], buttonX: [0x40, partner], hat: [0x38, 0], mini: [0x2e, 0x80], miniHat: [0x3c, 0],
-    encoder: [0x61, i, i, i], cyclic: [0x19, Math.min(i, 126)], tempo: [0x50, partner], toggle: [0x5a, i],
+    encoder: [0x61, i, i, i], inline: [0x20, i, i, 0], cyclic: [0x19, Math.min(i, 126)], tempo: [0x50, partner], toggle: [0x5a, i],
     alt: [0x5c, 0xfe], radio: [0x5c, 0], complement: [0x44, partner], dependent: [0x5e, partner], replica: [0x29, partner],
     generator: [9, 0], sync: [0x28, 255], trim: [0x31, 0], fix: [0x10, 1], aux: [0, 8],
     curves: [0x2a, 1], curve2: [0x68, 0], relative: [0x2c, 1], param: [0x2f, 1], param2: [0x6a, 0], none: [0x7f, 255],
@@ -175,6 +178,7 @@ export function physicalSettings(b: Uint8Array, i: number): Setting[] {
         if (extended) fields.push(flag('No axes', ext, 0));
       } else fields.push(setting('Position count', data, 5, 2, { offset: 1 }));
       break;
+    case 'inline': return inlineFields(b, i);
     case 'encoder': return i < 127 ? encoderFields(b, at, ext, extended) : [];
     case 'cyclic':
       fields.push(setting('Positions', at, 0, 3, { offset: 1, min: 2 }), packed('First output line', data, 0, 7, { min: 1 }),
@@ -289,7 +293,10 @@ export function referencedLines(b: Uint8Array) {
         if (target && target < 128) mark(target, 2);
       }
     } else if (type === 'inline') {
-      mark(i + 2); mark((v & 127) + 1); mark((b[at + 2] & 127) + 1); i++;
+      if (++i === 128) break;
+      mark(i + 1);
+      if ((b[at + 3] & 3) !== 3) mark((v & 127) + 1);
+      if ((b[at + 3] & 12) !== 12) mark((b[at + 2] & 127) + 1);
     } else if (type === 'alt' && hasExtension(b) && !(v & 2)) mark((ext & 127) + 1);
     else if (type === 'cyclic') mark((v + 1) & 127, (b[at] & 7) + 1);
     else if (type === 'complement') mark((v & 127) + 1, 1 + ((b[at] & 3) | ((v >> 5) & 4)));

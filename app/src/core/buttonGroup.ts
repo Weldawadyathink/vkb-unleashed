@@ -34,7 +34,10 @@ function checkPairs(b: Uint8Array, first: number, last: number, moveBy = 0) {
   if (owner[last] === last && physicalFunction(b, last).wide)
     throw new Error('The two-line record beginning at line ' + (last + 1) + ' needs the following line.');
   for (let i = first; i <= last; i++) {
-    if (owner[i] === i && physicalOf(b, i) === 'encoder' && ((i + moveBy) & 1))
+    if (owner[i] !== i) continue;
+    if (physicalOf(b, i) === 'inline' && ((i + moveBy) & 7) === 7)
+      throw new Error('A Classic Boolean pair must fit in the same eight-line register.');
+    if (physicalOf(b, i) === 'encoder' && ((i + moveBy) & 1))
       throw new Error('An encoder must start on an odd-numbered line. Change the destination.');
   }
 }

@@ -104,13 +104,14 @@ export function Buttons({ ed, live }: { ed: Editor; live: LiveState | null }) {
 }
 
 function PhysicalPanel({ ed, n, select, owner, on }: { ed: Editor; n: number; select: (i: number) => void; owner: number; on?: boolean }) {
-  const [pair, confirm] = useState(false);
+  const [pair, confirm] = useState<'inline' | 'encoder'>();
   const b = ed.block, at = physicalEntry(n), ext = extensionEntry(n);
   const kind = physicalOf(b, n), fn = physicalFunction(b, n);
   const set = (id: Physical) => {
-    if (id === 'encoder') { confirm(true); return; }
+    if (id === 'encoder' || id === 'inline') { confirm(id); return; }
     ed.edit(d => assignPhysical(d, n, id), ['button', 'hat', 'shift', 'none'].includes(id) ? 'verified' : 'static');
   };
+  const classic = b.length === CLASSIC_SIZE;
   const fields = owner === n ? physicalSettings(b, n) : [];
   const record = hex(b.subarray(at, at + (fn.wide && owner === n ? 4 : 2)));
   return <section className="panel">
@@ -120,11 +121,15 @@ function PhysicalPanel({ ed, n, select, owner, on }: { ed: Editor; n: number; se
       <button className="btn" onClick={() => select(owner)}>Edit line {owner + 1}</button>
     </> : <>
       <select className="full" aria-label="Physical function" value={kind} onChange={e => set(e.target.value as Physical)}>
-        {!Object.hasOwn(functions, kind) && <option value={kind}>{fn.kind} · preserved</option>}
-        {Object.entries(functions).map(([id, label]) => <option key={id} value={id} disabled={id === 'encoder' && !!(n % 2)}>{label}</option>)}
+        {(!Object.hasOwn(functions, kind) || (kind === 'inline' && !classic)) && <option value={kind}>{fn.kind} · preserved</option>}
+        {Object.entries(functions).map(([id, label]) => id === 'inline' && !classic ? null :
+          <option key={id} value={id} disabled={(id === 'encoder' && !!(n % 2)) || (id === 'inline' && n % 8 === 7)}>{label}</option>)}
       </select>
       {kind === 'encoder' && (n < 127 ? <p className="dim">Paired with line {n + 2}. Outputs are configured on their destination lines.</p> :
         <Notice kind="warn">An encoder cannot start on the last line. Choose a different function to repair this entry.</Notice>)}
+      {kind === 'inline' && classic && (n % 8 === 7 ?
+        <Notice kind="warn">A Classic Boolean pair cannot span two registers. Choose a different function to repair this entry.</Notice> :
+        <p className="dim">Paired with line {n + 2}. Both physical assignments share this operation. Each line keeps its own logical output.</p>)}
       {kind === 'tempo' && <p className="dim">Tempo threshold {[100, 150, 200, 250, 300, 400, 500, 1000][(b[0x1a] >> 4) & 7]} ms · pulse {b[0x14]} ms.</p>}
       {kind === 'toggle' && <p className="dim">Close for a pulse on this line. Open for a pulse on the release line.</p>}
       {kind === 'shift' && <p className="dim">Assign the shifted lines on each button, or use the diagram to choose shifted outputs.</p>}
@@ -134,11 +139,11 @@ function PhysicalPanel({ ed, n, select, owner, on }: { ed: Editor; n: number; se
     </>}
     <div className="binary-summary"><code>{record}</code>
       {hasExtension(b) && <code>Ext {hex(b.subarray(ext, ext + 2))}</code>}</div>
-    {pair && <Modal title="Reserve two physical lines?" onClose={() => confirm(false)}>
-      <p>An encoder uses adjacent contacts. This replaces physical functions on lines {n + 1} and {n + 2}. Both logical outputs will be kept.</p>
+    {pair && <Modal title="Reserve two physical lines?" onClose={() => confirm(undefined)}>
+      <p>{pair === 'inline' ? 'A Classic Boolean function' : 'An encoder'} uses adjacent contacts. This replaces physical functions on lines {n + 1} and {n + 2}. Both logical outputs will be kept.</p>
       <Notice>Line {n + 2} currently uses {physicalFunction(b, n + 1).kind} {ed.controls.get(n + 2)?.name}.</Notice>
-      <div className="actions"><button className="btn" onClick={() => confirm(false)}>Cancel</button>
-        <button className="btn primary" onClick={() => { confirm(false); ed.edit(d => assignPhysical(d, n, 'encoder', true), 'static'); }}>Use both lines</button></div>
+      <div className="actions"><button className="btn" onClick={() => confirm(undefined)}>Cancel</button>
+        <button className="btn primary" onClick={() => { confirm(undefined); ed.edit(d => assignPhysical(d, n, pair, true), 'static'); }}>Use both lines</button></div>
     </Modal>}
   </section>;
 }

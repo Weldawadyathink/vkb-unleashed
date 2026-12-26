@@ -396,20 +396,31 @@ line, and the manual's statement that there are two independent modifiers.
 
 ### 6.1 In the physical table: type 4 (`0x20`–`0x27`), 4-byte record
 
-Offered by the tool only when the flag at `0x00F081A4` is 0 (`SetComboSL` adds
-"Boolean" only then). Layout read from reader case 4; default written by
-`FunctionChange`. Confidence **medium–low**: not verified bit by bit.
+Offered by the tool only when the flag at `0x00F081A4` is 0. For single-block
+profiles this means Classic. The record must stay in one eight-line register.
+`TForm10::FunctionChange` (0x0045CB64) refuses the last position, sets
+byte 0 to `0x20`, writes the zero-based contact index to both operands and
+clears the flags. The reader at 0x0045556C, case 4, and
+`Logic_OP_Change` at 0x004609CC agree on the following fields. These are
+static observations.
 
 | Byte | Bits | Field | Encoding / values |
 |---|---|---|---|
 | 1 | 7 | invert operand 1 | 0/1 |
-| 1 | 0–6 | value of operand 1 | |
+| 1 | 0–6 | value of operand 1 | line − 1 or special value below |
 | 2 | 7 | invert operand 2 | 0/1 |
-| 2 | 0–6 | value of operand 2 | |
-| 3 | 0–1 | source kind of operand 1 | |
-| 3 | 2–3 | source kind of operand 2 | kind 3 is "special"; the analysis's wording is "value >> 5 selects 0 = none, 1 = 0..3 small, 2 = 1..8 small", without saying which value |
-| 3 | 4–6 | operation | code = ((b3 AND `0x60`) >> 5) OR (((b3 AND `0x10`) >> 4) << 2); 8 operations |
+| 2 | 0–6 | value of operand 2 | line − 1 or disabled |
+| 3 | 0–1 | source kind of operand 1 | 0 physical, 1 virtual, 2 logical, 3 special |
+| 3 | 2–3 | source kind of operand 2 | 0 physical, 1 virtual, 2 logical, 3 off |
+| 3 | 4–6 | operation | code = ((b3 AND `0x60`) >> 5) OR (((b3 AND `0x10`) >> 4) << 2), 0–6 AND, OR, XOR, RS, RT, CMP, JMP |
 | 3 | 7 | invert result | 0/1 |
+
+For operand 1 with source 3 the low seven bits of byte 1 carry 0 for off,
+`0x20` plus the Shift index (0–2), or `0x40` plus the SubShift number minus
+one (1–7). The reader also recognizes these patterns for operand 2, but the
+form only offers off as the fourth source there. Unrecognized values should
+be preserved. JMP restricts operand 2 to a physical or virtual line. For CMP
+the reader sets the input maxima to 32 and 100.
 
 `Get_ButtonsP_Active` marks the line named by the low byte (AND `0x7F`) of
 entry *i* + 1 as a boolean / complement output (`0x800`) for operation code 6.

@@ -1,4 +1,6 @@
 import { expect, test } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
+import { cfgDecrypt, withFixedCrc } from '../src/core/block';
 
 for (const width of [1440, 390]) test('line assignments and Boolean routes at ' + width, async ({ page }) => {
   await page.setViewportSize({ width, height: 900 });
@@ -53,4 +55,50 @@ test('a failed on-demand tool does not cost the current draft', async ({ page })
   await page.getByRole('button', { name: 'Control map' }).click();
   await page.getByRole('button', { name: 'List', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Main trigger first stage, Button 73' })).toBeVisible();
+});
+
+for (const width of [1440, 390]) test('edit a Classic Boolean pair without changing adjacent assignments at ' + width, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 });
+  const original = new Uint8Array(1024);
+  original.set([255, 255, 17, 255]);
+  original.set([0x10, 0x19], 8);
+  original.fill(255, 0x10c, 0x30c);
+  const at = 0x10c + 124 * 2;
+  original.set([32, 124, 124, 0], at);
+  await page.goto('/?tab=buttons');
+  const field = (name: string) => page.getByLabel(name, { exact: true });
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  await field('Choose profile file').setInputFiles({ name: 'classic.bin', mimeType: 'application/octet-stream', buffer: Buffer.from(withFixedCrc(original)) });
+  const line = field('Line number');
+  await line.fill('125');
+  await expect(field('Physical function')).toHaveValue('inline');
+  await field('Invert result').check();
+  await expect(button('Reset line')).toBeEnabled();
+  await button('Reset line').click();
+  await expect(field('Invert result')).not.toBeChecked();
+  await line.fill('120');
+  await expect(field('Physical function').locator('option[value=inline]')).toBeDisabled();
+  await line.fill('119');
+  await field('Physical function').selectOption('inline');
+  await expect(page.getByRole('dialog')).toContainText('119 and 120');
+  await button('Use both lines').click();
+  await field('Operand 1 source').selectOption('5');
+  await field('SubShift number').fill('6');
+  await field('Operand 2 source').selectOption('2');
+  await field('Boolean operation').selectOption('6');
+  await expect(field('Operand 2 source')).toHaveValue('1');
+  await field('Operand 2 destination').fill('128');
+  await field('Invert operand 2').check();
+  await field('Invert result').check();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  await button('Next line').click();
+  await expect(button('Edit line 119')).toBeVisible();
+  await expect(page.locator('.output-summary')).toHaveText('Auto · 120');
+  await button('Save profile').click();
+  const ready = page.waitForEvent('download');
+  await button('Export .cfg').click();
+  const saved = cfgDecrypt(await readFile(await (await ready).path()));
+  const expected = original.slice();
+  expected.set([32, 0x45, 255, 0xd7], 0x10c + 118 * 2);
+  expect(saved).toEqual(withFixedCrc(expected));
 });
