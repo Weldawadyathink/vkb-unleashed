@@ -26,6 +26,24 @@ A sheet with any action on axes 17–32 uses JSON version 2. Open it in VKB Unle
 
 The comparison uses the displayed labels and routes. Firmware timing, macros, Boolean rules, game mapping, module wiring and the fitted hardware can change the result without changing those labels. Test the actual outputs in the [controller tester](TESTER.md).
 
+## Transfer VKB diagram labels
+
+Open **VKB diagram INI** from a binding sheet. Use the INI saved by **Visual Mapping → Diagram** in VKBDevCfg. A diagram holds text for physical contacts, and some versions also have an axis list. The file does not describe the joystick outputs that those controls send.
+
+1. Select **Open diagram INI**. Check the encoding if accents or Cyrillic labels look wrong. Select the source diagram when the file has more than one. Early files can have seven, starting with `[Diagram]` and ending with `[Diagram7]`. A numbered diagram is a separate set of labels. Choose the intended module or controller yourself.
+2. Confirm **Line numbering** against a familiar control. The [NJoy32 guide](https://www.njoy32.vkb-sim.pro/home/configurator/visual-mapping-diagram) and VKBDevCfg-C 0.93.89 use `Line10` for physical line 10. A later build appears to store it under `Line11`. **0.94.52** moves each button label back one position on import and forward one on export. It is experimental. The INI file cannot reliably identify that version.
+3. Choose **Normal**, **Shift 1** or **Shift 2**. The chosen layer affects the button labels only. Check **Include shared axis labels** to include the file's `[Axes]` section when present. Axis numbers never shift. The diagram supports axes 1–16.
+4. Review the controls and their outputs. Only empty cells start selected. Check a row to replace its note. A name over 96 characters, an unavailable control or an unchanged entry cannot be selected. Changing a section, encoding or layer resets the selection. **Apply labels** is one undo step.
+5. To create a new INI, choose **Export INI**. Check the numbering, layer, text preview and any omissions. Changed assignments need review before export. The 0.94.52 layout cannot fit physical line 128. **Save diagram INI** writes the selected layer and available axes in UTF-16 LE. It excludes device IDs, profile IDs, sheet notes, font settings and other INI sections. Use **Export JSON** to retain all sheet data.
+
+The reader accepts INI files up to 256 KiB. Import and export act on the current sheet only. Confirm actual line numbers if the fitted grip, register assignments or module order change.
+
+### Diagram format evidence
+
+In VKBDevCfg-C 0.93.89, the diagram editor at `0x0048CA40` subtracts one from the physical number before indexing the edit boxes. `SyncENs` at `0x004A1E38` copies those labels. The saver at `0x004A1F34` adds one to each index and writes up to seven sections.
+
+VKBDevCfg-C 0.94.52 passes the physical number directly to the edit box creator at `0x0049347C` from `0x0049560F`. Axis edit boxes start at tag 1000. `SyncEdits` at `0x004AEC20` copies the input arrays by index. The writer at `0x004AED3C` still adds one when creating `Line` and `Axis` keys. This is a static interpretation. Verify the preview against the source diagram before applying it.
+
 ## Import DCS World bindings
 
 1. In DCS World, save the joystick column for one aircraft and controller. Use the matching controller workspace in Unleashed. A [DCS joystick profile](https://forum.dcs.world/topic/183972-help-understanding-joystick-profiles/) stores changes to the aircraft defaults. It can leave out working bindings that you never changed.

@@ -136,7 +136,7 @@ function Review({ preview, done, close }: { preview: Preview; done: Applied; clo
       })}
     </div>
     {error && <Notice kind="warn">{error}</Notice>}
-    <div className="actions dcs-actions">
+    <div className="actions sheet-transfer-actions">
       <strong>{choices.size} selected in all</strong>
       <button className="btn" onClick={() => set(new Map())} disabled={!choices.size}>Clear all</button>
       <button className="btn" onClick={close}>Cancel</button>

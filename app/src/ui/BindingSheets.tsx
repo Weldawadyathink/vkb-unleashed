@@ -19,6 +19,7 @@ import { messageOf, Notice, Toggle } from './shared';
 import './report.css';
 import './bindings.css';
 
+const DiagramTransfer = lazy(() => import('./DiagramTransfer'));
 const DcsImport = lazy(() => import('./DcsImport'));
 
 export function BindingSheets({ draft, session, ed }: { draft: BindingDraft; session: Session; ed: Editor }) {
@@ -115,6 +116,9 @@ export function BindingPage({ block, draft, name, dirty, jump, rows, visuals, wa
     finally { wait(false); }
   };
   const reset = () => { show('active'); search(''); select(0); expand(undefined); diagram(''); warn(''); note(''); };
+  function imported(next: typeof sheet) {
+    draft.edit(next); draft.show(undefined); reset(); show('actions'); listen(false);
+  }
   const shiftsToggle = (v: boolean) => { expand(v); if (!v) select(0); };
   const actions = Object.keys(sheet.actions).length;
   return <article ref={article} className={'device-report binding-sheet' + (illustrated ? ' illustrated' : '')}>
@@ -145,7 +149,8 @@ export function BindingPage({ block, draft, name, dirty, jump, rows, visuals, wa
         </div>
         <p className="dim small">Record the actions you assigned in your game. This sheet stays separate from the game and controller settings.
           {' '}<button className="link" onClick={() => draft.show('library')}>Open or import a sheet</button>
-          {' · '}<button className="link" onClick={() => draft.show('dcs')}>Import DCS bindings</button></p>
+          {' · '}<button className="link" onClick={() => draft.show('dcs')}>Import DCS bindings</button>
+          {' · '}<button className="link" onClick={() => draft.show('diagram')}>VKB diagram INI</button></p>
       </div>
       {notice && !draft.dirty && <Notice kind="ok">{notice}</Notice>}
       {error && <Notice kind="warn">{error}</Notice>}
@@ -204,9 +209,10 @@ export function BindingPage({ block, draft, name, dirty, jump, rows, visuals, wa
     </>}
     {draft.dialog === 'dcs' && <Suspense fallback={<p role="status">Opening DCS import…</p>}>
       <DcsImport rows={rows} block={block} sheet={sheet} close={() => draft.show(undefined)}
-        done={next => {
-          draft.edit(next); draft.show(undefined); reset(); show('actions'); listen(false);
-        }}/>
+        done={imported}/>
+    </Suspense>}
+    {draft.dialog === 'diagram' && <Suspense fallback={<p role="status">Opening diagram labels…</p>}>
+      <DiagramTransfer rows={rows} sheet={sheet} close={() => draft.show(undefined)} done={imported}/>
     </Suspense>}
     {draft.dialog === 'save' && <SaveSheet draft={draft} device={name} done={note}/>}
     {draft.dialog === 'library' && <SheetLibrary draft={draft} rows={rows} opened={reset}/>}

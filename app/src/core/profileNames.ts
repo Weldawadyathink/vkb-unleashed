@@ -1,17 +1,9 @@
+import { decodeIniText, unicodeIniFile, type IniEncoding } from './iniText';
 import type { Capability } from './metadata';
 
 export type ProfileNames = ReadonlyMap<number, string>;
 export const MAX_PROFILE_NAME = 120;
 export const PROFILE_NAMES_LIMIT = 256 * 1024;
-export const nameEncodings = {
-  auto: 'Automatic · UTF-8 or UTF-16',
-  'windows-1252': 'Western European · Windows-1252',
-  'windows-1251': 'Cyrillic · Windows-1251',
-  'windows-1250': 'Central European · Windows-1250',
-  gb18030: 'Chinese · GB18030',
-  shift_jis: 'Japanese · Shift JIS',
-};
-export type NameEncoding = keyof typeof nameEncodings;
 
 export function checkedName(id: number, raw: string) {
   const value = raw.trim();
@@ -46,15 +38,9 @@ export function parseProfileNames(text: string): ProfileNames {
   return names;
 }
 
-export function decodeProfileNames(data: Uint8Array, encoding: NameEncoding = 'auto') {
+export function decodeProfileNames(data: Uint8Array, encoding: IniEncoding = 'auto') {
   if (data.length > PROFILE_NAMES_LIMIT) throw new Error('Choose a profile name INI file up to 256 KiB.');
-  const format = data[0] === 255 && data[1] === 254 ? 'utf-16le'
-    : data[0] === 254 && data[1] === 255 ? 'utf-16be'
-    : encoding === 'auto' ? 'utf-8' : encoding;
-  let text;
-  try { text = new TextDecoder(format, { fatal: true }).decode(data); }
-  catch { throw new Error('Choose the text encoding used by your Windows file.'); }
-  return parseProfileNames(text);
+  return parseProfileNames(decodeIniText(data, encoding));
 }
 
 export function nameIni(names: ProfileNames) {
@@ -62,13 +48,8 @@ export function nameIni(names: ProfileNames) {
     'Profile ' + id + '=' + checkedName(id, name))].join('\r\n') + '\r\n';
 }
 
-/** Windows INI APIs recognize Unicode files with a UTF-16LE byte-order mark. */
 export function profileNameFile(names: ProfileNames) {
-  const text = '\ufeff' + nameIni(names);
-  const data = new Uint8Array(text.length * 2);
-  const view = new DataView(data.buffer);
-  for (let i = 0; i < text.length; i++) view.setUint16(i * 2, text.charCodeAt(i), true);
-  return data;
+  return unicodeIniFile(nameIni(names));
 }
 
 export function mergeProfileNames(before: ProfileNames, incoming: ProfileNames, replace: boolean) {

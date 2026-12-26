@@ -1,8 +1,9 @@
 import { useMemo, useRef, useState } from 'react';
 import { Download, FileUp, List, Save } from 'lucide-react';
 import type { Editor } from '../App';
-import { checkedName, decodeProfileNames, MAX_PROFILE_NAME, mergeProfileNames, nameEncodings, profileNameFile,
-  PROFILE_NAMES_LIMIT, type NameEncoding, type ProfileNames } from '../core/profileNames';
+import { iniEncodings, type IniEncoding } from '../core/iniText';
+import { checkedName, decodeProfileNames, MAX_PROFILE_NAME, mergeProfileNames, profileNameFile,
+  PROFILE_NAMES_LIMIT, type ProfileNames } from '../core/profileNames';
 import { download } from '../session';
 import { messageOf, Modal, Notice, NumberField, Toggle } from './shared';
 import { saveProfileNames, useProfileNames } from './useProfileNames';
@@ -29,7 +30,7 @@ function ManageNames({ current, close, use }: { current: number; close: () => vo
   const [edit, type] = useState<{ id: number; base?: string; text: string }>();
   const [query, filter] = useState('');
   const [file, open] = useState<Uint8Array>();
-  const [encoding, decode] = useState<NameEncoding>('auto');
+  const [encoding, decode] = useState<IniEncoding>('auto');
   const [approved, approve] = useState<ProfileNames>();
   const replace = approved === names;
   const overwrite = (enabled: boolean) => approve(enabled ? names : undefined);
@@ -77,8 +78,8 @@ function ManageNames({ current, close, use }: { current: number; close: () => vo
     {file ? <>
       <h3>Review imported names</h3>
       <label className="stack"><span>File encoding</span>
-        <select aria-label="File encoding" disabled={busy} value={encoding} onChange={e => { decode(e.target.value as NameEncoding); overwrite(false); }}>
-          {Object.entries(nameEncodings).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
+        <select aria-label="File encoding" disabled={busy} value={encoding} onChange={e => { decode(e.target.value as IniEncoding); overwrite(false); }}>
+          {Object.entries(iniEncodings).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
         </select>
       </label>
       {preview?.problem && <Notice kind="warn">{preview.problem}</Notice>}

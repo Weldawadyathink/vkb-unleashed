@@ -81,16 +81,31 @@
 .dcs-row input[type=checkbox] { width: 18px; height: 18px; }
 .dcs-row > :only-child { grid-column: 1 / -1; }
 .dcs-row .link { min-height: 32px; }
-.modal-body:has(> .dcs-actions) { padding-bottom: 0; }
-.dcs-actions { position: sticky; bottom: 0; padding-block: 10px; background: var(--bg-2); }
-.dcs-actions strong { margin-right: auto; }
-@media (max-height: 510px) { .dcs-actions { position: static; } }
+.modal-body:has(> .sheet-transfer-actions) { padding-bottom: 0; }
+.sheet-transfer-actions { position: sticky; bottom: 0; padding-block: 10px; background: var(--bg-2); }
+.sheet-transfer-actions strong { margin-right: auto; }
+@media (max-height: 510px) { .sheet-transfer-actions { position: static; } }
 @media (max-width: 620px) {
   .dcs-row { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; padding-inline: 0; }
   .dcs-row > div:nth-child(2) { grid-column: 1; }
   .dcs-row .row { grid-column: 2; grid-row: 1 / span 2; flex-direction: column; }
-  .dcs-actions { gap: 6px; }
-  .dcs-actions strong { width: 100%; }
+  .sheet-transfer-actions { gap: 6px; }
+  .sheet-transfer-actions strong { width: 100%; }
   .dcs-list { max-height: none; }
-  .dcs-actions .btn { padding-inline: 8px; }
+  .sheet-transfer-actions .btn { padding-inline: 8px; }
+}
+
+.diagram-selectors { display: flex; flex-wrap: wrap; gap: 12px; }
+.diagram-selectors label { min-width: 0; flex: 1 1 155px; grid-template-columns: minmax(0, 1fr); }
+.diagram-selectors label:first-child, .diagram-selectors label:nth-child(3) { flex-grow: 2; }
+.diagram-selectors select { min-width: 0; width: 100%; }
+.diagram-labels { max-height: 36dvh; overflow: auto; white-space: pre-wrap; }
+.diagram-label { display: flex; gap: 12px; align-items: center; padding: 9px 4px; cursor: pointer; }
+.diagram-label + .diagram-label { border-top: 1px solid var(--line); }
+.diagram-label > input { flex-shrink: 0; width: 18px; height: 18px; }
+.diagram-label small { display: block; color: var(--fg-dim); margin-top: 4px; }
+.diagram-label .diagram-old { color: var(--fg); }
+@media (max-width: 620px) {
+  .diagram-selectors { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .diagram-labels { max-height: none; }
 }
