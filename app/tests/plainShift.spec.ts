@@ -24,8 +24,15 @@ for (const source of cases) test('default Shift routes follow physical line 29 t
   };
   await field('Line number').fill('29');
   await check('29');
-  await field('SHIFT2 output line').fill('75');
-  await field('SHIFT2 output line').fill('0');
+  const route = field('SHIFT2 output line');
+  await route.fill('75');
+  await route.press('Enter');
+  await route.selectText();
+  await route.pressSequentially('128');
+  await route.press('Tab');
+  await expect(route).toHaveValue('75');
+  await route.fill('0');
+  await route.press('Enter');
   await expect(page.locator('.work-page')).toContainText('9c 1c');
   await click('Edit range');
   await page.getByRole('combobox', { name: 'Operation' }).selectOption('copy');

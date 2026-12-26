@@ -127,14 +127,14 @@ export function ngShiftRoute(index: number, bit: 0 | 1) {
       if (d[line] >= 128) d[line] = index;
     } else d[at] |= 1 << bit;
   }, { toggle: true });
-  return { enabled, destination: setting('Shift ' + (bit + 1) + ' destination', line, 0, 8, { offset: 1, max: 128 }) };
+  return { enabled, destination: setting('Shift ' + (bit + 1) + ' destination', line, 0, 8, { offset: 1, max: 128, commitOnBlur: true }) };
 }
 
 // VKBDevCfg reads ButtonS, ButtonCS and Toggle as (stored + 1) & 127. For Toggle
 // the same addition also precedes the Slave test. A stored 127 or 255
 // changes meaning when reopened. Preserve existing bytes until edited.
 const shortTarget = (label: string, at: number) => setting(label, at, 0, 7, {
-  offset: 1, max: 127, hint: 'Use 1–127. VKBDevCfg reads target 128 as zero.',
+  offset: 1, max: 127, commitOnBlur: true, hint: 'Use 1–127. VKBDevCfg reads target 128 as zero.',
 });
 
 /** A virtual function can generate several outputs or none. Stop there
@@ -243,14 +243,14 @@ export function ngButtonFields(b: Uint8Array, table: NgTable, index: number): Se
     }
     case 'subButton': return [shortTarget('Virtual button', x), setting('SubShift number', y, 0, 3, { min: 1 }),
       choice('SubShift type', y, 7, 1, ['Single', 'Multi'])];
-    case 'buttonX': return [setting('Virtual button', x, 0, 7, { offset: 1 }), setting('SubShift number', y, 0, 3, { min: 1 }),
+    case 'buttonX': return [setting('Virtual button', x, 0, 7, { offset: 1, commitOnBlur: true }), setting('SubShift number', y, 0, 3, { min: 1 }),
       flag('Use Shift 1', y, 6), flag('Use Shift 2', y, 7)];
-    case 'dependent': return [setting('Master button', x, 0, 7, { offset: 1 })];
+    case 'dependent': return [setting('Master button', x, 0, 7, { offset: 1, commitOnBlur: true })];
     case 'radio': return radioFields(x);
     case 'alt': return latchFields(x);
     case 'toggle': return [shortTarget('Toggle button', x), flag('Slave', x, 7)];
     case 'cycleButton': return [shortTarget('First virtual button', x), setting('Cyclic switch', y, 0, 4, { offset: 1, max: 7 })];
-    case 'complement': return [setting('Complementary button', x, 0, 7, { offset: 1 }), setting('Switch number', y, 0, 3, { offset: 1 })];
+    case 'complement': return [setting('Complementary button', x, 0, 7, { offset: 1, commitOnBlur: true }), setting('Switch number', y, 0, 3, { offset: 1 })];
     case 'cyclic': return [
       computed('Switch direction', d => d[at] & 1 ? 2 : d[x] >> 7, (d, n) => {
         d[at] = (d[at] & 0xf8) | +(n === 2);
@@ -259,7 +259,7 @@ export function ngButtonFields(b: Uint8Array, table: NgTable, index: number): Se
       setting('Positions', x, 0, 3, { offset: 1, min: 2, max: Math.max(2, Math.min(8, 128 - (b[y] & 127))),
         hint: 'Move the first button lower to make room for more positions.' }),
       setting('Switch ID', x, 3, 4, { max: 9 }),
-      setting('First virtual button', y, 0, 7, { max: 127 - (b[x] & 7),
+      setting('First virtual button', y, 0, 7, { max: 127 - (b[x] & 7), commitOnBlur: true,
         hint: '0 disables output. The last button can be at most 127.' }), flag('Static output', y, 7),
     ];
     case 'profile': return [setting('Profile number', x, 0, 4, { offset: 1, max: 9 }), alternate(y)];

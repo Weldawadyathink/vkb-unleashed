@@ -124,8 +124,8 @@ export function outputFieldsAt(b: Uint8Array, at: number, profile?: Uint8Array):
   const v = (b[hi] + 1) & 255;
   switch (kind) {
     case 'button': return [
-      setting('Joystick button', at, 0, 7, { offset: 1, max: 127, ...verified }),
-      packed('Second button', hi, 0, 8, { max: 127, hint: '0 sends only one button', ...verified }),
+      setting('Joystick button', at, 0, 7, { offset: 1, max: 127, commitOnBlur: true, hint: '1–127. Button 128 requires Auto on line 128.', ...verified }),
+      packed('Second button', hi, 0, 8, { max: 127, commitOnBlur: true, hint: '1–127, or 0 for a single button', ...verified }),
     ];
     case 'key': return [
       computed('Key', d => d[at] + 1, (d, n) => { d[at] = n - 1; }, { choices: keyboardChoices(!profile || extendedKeys(profile)), key: 'key-' + at }),
@@ -136,7 +136,7 @@ export function outputFieldsAt(b: Uint8Array, at: number, profile?: Uint8Array):
       packed('Direction', hi, 0, 3, { choices: DIRECTIONS, ...verified }),
       packed('Virtual controller', hi, 3, 3, { offset: 1 }),
     ];
-    case 'macro': return [packed('Macro number', hi, 0, 7, { min: 1, max: profile ? maxMacro(profile) : 118 }), packed('Repeat while held', hi, 7, 1, { toggle: true })];
+    case 'macro': return [packed('Macro number', hi, 0, 7, { min: 1, max: profile ? maxMacro(profile) : 118, commitOnBlur: true }), packed('Repeat while held', hi, 7, 1, { toggle: true })];
     case 'mouse': return [
       computed('Mouse action', d => (d[hi] + 1) >> 7 & 1, (d, n) => { d[hi] = n ? 0xbf : 0xff; }, { choices: ['Button or point', 'Scroll wheel'] }),
       ...(v & 128 ? [

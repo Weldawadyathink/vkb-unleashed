@@ -4,6 +4,8 @@ Open **Buttons → Assignments**. A line's physical function tells the firmware 
 
 Select a control on the map or choose **Select what I press**. A controller must supply physical button data for press selection. The list also accepts a name, line number or output as a filter. **All 128** includes spare lines. **Edited** compares your draft with the last device read or opened file.
 
+For **Joystick button**, enter 1–127. To send button 128, use **Auto** on logical line 128. **Second button** accepts 1–127 or 0 for no second button. Press Enter or Tab to apply a new number, or Escape to cancel. Leaving the field with an incomplete or invalid value restores the previous assignment.
+
 ## Radio groups and alternate latches
 
 Choose **Radio group** for switches that select one member of a group. Assign each participating contact the same number from 1 to 7. Turn on **Master at startup** on the contact you want selected when the controller starts. Avoid marking several masters in one group. **Alternate action** is independent of the startup selection. Verify its behavior on your firmware.

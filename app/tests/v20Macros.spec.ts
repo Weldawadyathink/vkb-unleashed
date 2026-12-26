@@ -25,6 +25,7 @@ async function add(p: Page) {
   await field(p, 'Enable macros').check();
   await field(p, 'Step action').selectOption('button');
   await field(p, 'Joystick button').fill('18');
+  await field(p, 'Joystick button').press('Enter');
   await expect(p.locator('.macro-preview')).toContainText('Button 18');
 }
 async function review(p: Page) {

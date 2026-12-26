@@ -33,8 +33,9 @@ export function useEditorKeys(options: { guard: boolean; save: () => void; step:
         e.preventDefault();
         const field = e.target;
         if (field instanceof HTMLInputElement && field.dataset.commitOnBlur) {
-          // Keyboard save can happen while a multi-digit encoder route is
-          // still being entered. Commit the editor before capturing the file.
+          // Preserve an incomplete edit so the user can correct it. Valid
+          // edits must reach the draft before the file is captured.
+          if (!field.reportValidity()) return;
           flushSync(() => field.blur());
           if (latest.current.busy || document.querySelector('dialog[open]')) return;
         }

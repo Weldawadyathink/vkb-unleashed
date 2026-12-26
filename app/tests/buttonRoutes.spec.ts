@@ -42,6 +42,7 @@ for (const width of [1440, 390]) test('follow modifier outputs and the defining 
   await expect(panel).toContainText('Line 61 · Auto · 61');
   await expect(panel).toContainText('Check on hardware');
   await field('Alternate output line').fill('127');
+  await field('Alternate output line').press('Enter');
   await expect(panel).toContainText('Out of range');
   await expect(panel.getByRole('button', { name: /Out of range/ })).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);

@@ -592,7 +592,14 @@ test('V20 protects toggle boundaries, SubShift routes and cyclic outputs through
   await expect(warning).toBeVisible();
   await expect(field('Toggle button')).toHaveValue('128');
   await expect(field('Toggle button')).toHaveAttribute('max', '127');
-  await field('Toggle button').fill('127');
+  const toggle = field('Toggle button');
+  await toggle.selectText();
+  await toggle.pressSequentially('129');
+  await toggle.blur();
+  await expect(toggle).toHaveValue('128');
+  await expect(warning).toBeVisible();
+  await toggle.fill('127');
+  await toggle.press('Enter');
   await expect(warning).toHaveCount(0);
   await button(page, 'Undo').click();
   await expect(warning).toBeVisible();
@@ -636,6 +643,7 @@ test('V20 keeps packed switch targets, recognizes F3 and warns on both ButtonCS 
   await expect(field('First virtual button')).toHaveValue('128');
   await expect(field('First virtual button')).toHaveAttribute('max', '127');
   await field('First virtual button').fill('127');
+  await field('First virtual button').press('Enter');
   await expect(warning).toHaveCount(0);
   await expect(page.getByText(/refers to cyclic switch 15/)).toBeVisible();
   await field('Cyclic switch').fill('7');
@@ -655,6 +663,7 @@ test('V20 keeps packed switch targets, recognizes F3 and warns on both ButtonCS 
   await button(page, 'Virtual').click();
   await expect(warning).toBeVisible();
   await field('First virtual button').fill('7');
+  await field('First virtual button').press('Enter');
   await expect(warning).toHaveCount(0);
   await button(page, 'Undo').click();
   await expect(warning).toBeVisible();
@@ -696,6 +705,7 @@ for (const width of [1440, 390]) test('V20 follows ButtonX to a virtual function
   await expect(page.getByRole('heading', { name: 'Logical line 128' })).toBeVisible();
   await tap('ButtonX on contact 1');
   await field('Virtual button').fill('125');
+  await field('Virtual button').press('Enter');
   await expect(page.getByText(/range reaches line 129/)).toBeVisible();
   await expect(view).toContainText('Line 129 · Out of range');
   await expect(button(page, 'Go to Shift 2 + SubShift 3 destination · 129')).toHaveCount(0);

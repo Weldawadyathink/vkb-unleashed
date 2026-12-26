@@ -74,9 +74,14 @@ export function Numeric({ value, min = 0, max = 255, step = 1, set, label, disab
     if (value !== last.current) type(null);
     last.current = value;
   }, [value]);
-  return <input type="number" min={min} max={max} step={step} data-commit-on-blur={commitOnBlur || undefined} value={typing ?? value} aria-label={label} disabled={disabled}
+  const pending = commitOnBlur && typing !== null;
+  return <input type="number" min={min} max={max} step={step} data-commit-on-blur={pending || undefined}
+    value={typing ?? value} required={pending} aria-label={label} disabled={disabled}
     onKeyDown={e => {
-      if (e.key === 'Enter') e.currentTarget.blur();
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        if (!pending || e.currentTarget.reportValidity()) e.currentTarget.blur();
+      }
       if (e.key === 'Escape' && commitOnBlur) type(null);
     }}
     onChange={e => {
@@ -88,7 +93,7 @@ export function Numeric({ value, min = 0, max = 255, step = 1, set, label, disab
     }}
     onBlur={e => {
       const input = e.currentTarget;
-      if (commitOnBlur && typing !== null && Number.isFinite(input.valueAsNumber) && input.validity.valid) set(input.valueAsNumber);
+      if (pending && Number.isFinite(input.valueAsNumber) && input.validity.valid) set(input.valueAsNumber);
       type(null);
     }} />;
 }

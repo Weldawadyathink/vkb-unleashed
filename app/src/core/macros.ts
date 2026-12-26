@@ -109,7 +109,7 @@ export function timingFields(set: number): Setting[] {
   return ['Press', 'Release'].flatMap((name, i) => {
     const byte = at + i;
     return [
-      setting(name + ' (ms)', byte, 0, 7, { scale: 10, min: i ? 0 : 10, max: 1250 }),
+      setting(name + ' (ms)', byte, 0, 7, { scale: 10, min: i ? 0 : 10, max: 1250, commitOnBlur: true }),
       computed(name + ' ×10', b => (b[byte] >> 7) ^ 1, (b, value) => setBits(b, byte, 7, 1, value ^ 1), { toggle: true }),
     ];
   });
@@ -129,7 +129,7 @@ export function setOptions(b: Uint8Array, row: number, set: number, next: boolea
 export function stepFields(b: Uint8Array, row: number, col: number, profile?: Uint8Array) {
   const at = stepAt(row, col);
   if (outputAt(b, at) !== 'void') return outputFieldsAt(b, at, profile);
-  return [setting('Delay (ms)', at + 1, 0, 7, { scale: 10, max: 1250, hint: '0 uses the timing set' }),
+  return [setting('Delay (ms)', at + 1, 0, 7, { scale: 10, max: 1250, commitOnBlur: true, hint: '0 uses the timing set' }),
     flag('Delay ×10', at + 1, 7)];
 }
 

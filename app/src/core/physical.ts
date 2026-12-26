@@ -146,7 +146,7 @@ export function physicalSettings(b: Uint8Array, i: number, original = b): Settin
   const at = physicalEntry(i), data = at + 1, ext = extensionEntry(i);
   const sub = b[at] & 7, extended = hasExtension(b);
   const fields: Setting[] = [];
-  const line = (label: string) => setting(label, data, 0, 7, { offset: 1, ...verified });
+  const line = (label: string) => setting(label, data, 0, 7, { offset: 1, commitOnBlur: true, ...verified });
   const kind = physicalOf(b, i);
   if (unavailableFunction(b, kind)) return [];
   switch (kind) {
@@ -154,7 +154,7 @@ export function physicalSettings(b: Uint8Array, i: number, original = b): Settin
       const v = d[at + n] & 127;
       return v === 127 || v === i ? 0 : v + 1;
     }, (d, v) => setPlainShift(d, i, n, v, original),
-    { key: 'shift/' + i + '/' + n, max: 127, hint: '0 keeps the normal assignment', ...verified }));
+    { key: 'shift/' + i + '/' + n, max: 127, commitOnBlur: true, hint: '1–127, or 0 for the normal assignment', ...verified }));
     case 'shift': return [
       choice('Shift layer', at, 0, 2, { 1: 'SHIFT1', 2: 'SHIFT2', 3: 'Both' }, verified),
       packed('Shift behaviour', data, 0, 2, { choices: ['Momentary', 'Alternate', 'Cyclic'], ...verified }),
@@ -174,7 +174,7 @@ export function physicalSettings(b: Uint8Array, i: number, original = b): Settin
     case 'inline': return inlineFields(b, i);
     case 'encoder': return i < 127 ? encoderFields(b, i) : [];
     case 'cyclic':
-      fields.push(setting('Positions', at, 0, 3, { offset: 1, min: 2 }), packed('First output line', data, 0, 7, { min: 1 }),
+      fields.push(setting('Positions', at, 0, 3, { offset: 1, min: 2 }), packed('First output line', data, 0, 7, { min: 1, commitOnBlur: true }),
         packed('Reversible', data, 7, 1, { toggle: true }));
       if (extended) fields.push(flag('Detent set', ext, 7));
       break;
@@ -186,7 +186,7 @@ export function physicalSettings(b: Uint8Array, i: number, original = b): Settin
     case 'toggle': return [line('Release pulse line')];
     case 'alt':
       fields.push(...latchFields(data, true));
-      if (extended && !(b[data] & 2)) fields.push(setting('Second pulse line', ext, 0, 7, { offset: 1 }));
+      if (extended && !(b[data] & 2)) fields.push(setting('Second pulse line', ext, 0, 7, { offset: 1, commitOnBlur: true }));
       break;
     case 'radio': return radioFields(data, true);
     case 'complement': return [line('Complement line'), computed('Group size', d => ((d[at] & 3) | (d[data] >> 5 & 4)) + 1,
