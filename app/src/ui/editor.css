@@ -362,3 +362,12 @@ dialog:has(.tune-rows) { scroll-padding-block: 72px; }
 .ng-encoder h3, .ng-route .spread h3 { margin: 0; }
 .ng-route .spread { gap: 6px 10px; }
 .ng-route .link { font-size: 13px; }
+
+.ng-zone-preview { flex-wrap: wrap; }
+.ng-zone-preview span { min-width: 30px; }
+
+@media (max-width: 610px) {
+  .v20-page > .seg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .v20-page > .seg button { min-height: 36px; padding-inline: 4px; }
+  .ng-lines { max-height: 34vh; }
+}

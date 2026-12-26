@@ -94,24 +94,25 @@ export function sensorSettings(n: number) {
 
 export const zoneBase = (n: number) => 0x30c + 2 * boundedIndex(n, 8);
 export const zoneNames = ['Off', 'Edges 1', 'Edges 2', 'Zones', 'Upper limit', 'Lower limit', 'Both limits'];
-export function zoneInfo(b: Uint8Array, n: number) {
-  const at = zoneBase(n), type = b[at] & 3, count = b[at] >> 2 & 15, first = (b[at + 1] >> 1) + 1;
+export const zoneInfo = (b: Uint8Array, n: number) => zoneInfoAt(b, zoneBase(n));
+export function zoneInfoAt(b: Uint8Array, at: number) {
+  const type = b[at] & 3, count = b[at] >> 2 & 15, first = (b[at + 1] >> 1) + 1;
   const mode = !type || count > 1 ? type : count === 0 ? 5 : type === 2 ? 6 : 4;
   const length = !type ? 0 : count >= 2 ? count : type === 2 ? 2 : 1;
   return { mode, count, first, length, end: first + length - 1, hysteresis: [0, 1, 3, 5][b[at] >> 6] };
 }
 
-export function zoneSettings(b: Uint8Array, n: number) {
-  const at = zoneBase(n);
-  const mode = computed('Conversion', d => zoneInfo(d, n).mode, (d, v) => {
+export const zoneSettings = (b: Uint8Array, n: number) => zoneFieldsAt(b, zoneBase(n), 2);
+export function zoneFieldsAt(b: Uint8Array, at: number, hysteresisBits: 2 | 3) {
+  const mode = computed('Conversion', d => zoneInfoAt(d, at).mode, (d, v) => {
     if (v === 0) setBits(d, at, 0, 2, 0);
     else if (v >= 4) setBits(d, at, 0, 6, [7, 3, 6][v - 4]);
-    else setBits(d, at, 0, 6, Math.max(2, zoneInfo(d, n).count) * 4 + v);
+    else setBits(d, at, 0, 6, Math.max(2, zoneInfoAt(d, at).count) * 4 + v);
   }, { choices: zoneNames });
   const fields: Setting[] = [mode];
-  if (zoneInfo(b, n).mode < 4) fields.push(setting('Zones', at, 2, 4, { ...verified, min: 2 }));
+  if (zoneInfoAt(b, at).mode < 4) fields.push(setting('Zones', at, 2, 4, { ...verified, min: 2 }));
   fields.push(setting('First virtual button', at + 1, 1, 7, { offset: 1, ...verified }),
-    choice('Hysteresis (%)', at, 6, 2, ['0', '1', '3', '5']));
+    choice('Hysteresis (%)', at, 6, hysteresisBits, ['0', '1', '3', '5']));
   return fields;
 }
 

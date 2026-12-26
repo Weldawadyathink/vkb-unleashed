@@ -17,6 +17,7 @@ import { download, slug, usbLock } from '../session';
 import { readGeneration } from '../usbMetadata';
 import { V20Generator } from './V20Generator';
 import { V20Encoder } from './V20Encoder';
+import { V20Routing } from './V20Routing';
 import { V20Units } from './V20Units';
 import { HistoryButtons, useEditorKeys, type Step } from './EditorTools';
 import { Sections, Settings } from './Settings';
@@ -138,6 +139,8 @@ function PairEditor({ pair, close, back }: { pair: Pair; close: () => void; back
   const [history, update] = useState(() => draft(checkPair(pair.data)));
   const [saved, mark] = useState(pair.data);
   const [section, show] = useState(0);
+  const [route, chooseRoute] = useState(0);
+  const [target, startButtons] = useState<number>();
   const [axis, selectAxis] = useState(1);
   const [sensor, selectSensor] = useState(1);
   const [curve, selectCurve] = useState(1);
@@ -195,7 +198,8 @@ function PairEditor({ pair, close, back }: { pair: Pair; close: () => void; back
       </div>
       <Notice>Offline V20 draft. {pair.header ? 'Both .cfg checksums passed when opened.' : 'Raw records have no verified file checksum.'} Export keeps the {format} format. Experimental .cfg export replaces the first four controller bytes with a file checksum. Raw .bin export keeps those bytes as opened. Keep the original and match the NG firmware revision.</Notice>
       {error && <Notice kind="warn">{error}</Notice>}
-      <Sections names={['Axes', 'Curves', 'Buttons', 'Units', 'Compare']} label="V20 tools" selected={section} select={show}/>
+      <Sections names={['Axes', 'Curves', 'Routing', 'Buttons', 'Units', 'Compare']} label="V20 tools" selected={section}
+        select={n => { startButtons(undefined); show(n); }}/>
       {section === 0 && <div className="cols">
         <section className="panel">
           <h2>Logical output</h2>
@@ -215,9 +219,11 @@ function PairEditor({ pair, close, back }: { pair: Pair; close: () => void; back
         <p className="dim">Stored gains at ten points along the axis. Changing a curve affects every input assigned to it.</p>
         <Settings ed={ed} fields={range(10).map(i => setting((i + 1) * 10 + '% travel', ngCurve(curve - 1) + i, 0, 8))}/>
       </section>}
-      {section === 2 && <Lines ed={ed}/>}
-      {section === 3 && <V20Units ed={ed}/>}
-      {section === 4 && <section className="panel">
+      {section === 2 && <V20Routing ed={ed} selected={route} choose={chooseRoute}
+        open={n => { startButtons(n); show(3); }}/>}
+      {section === 3 && <Lines ed={ed} target={target}/>}
+      {section === 4 && <V20Units ed={ed}/>}
+      {section === 5 && <section className="panel">
         <div className="spread"><h2>Compare with {compare?.name ?? 'the original'}</h2>
           <div className="row"><PairFile label="Compare file" load={p => { choose(p); warn(''); }} error={warn}/>
             {compare && <button className="btn" onClick={() => choose(undefined)}>Use original</button>}</div>
@@ -235,9 +241,9 @@ function PairEditor({ pair, close, back }: { pair: Pair; close: () => void; back
   </>;
 }
 
-function Lines({ ed }: { ed: Editable }) {
-  const [line, select] = useState(0);
-  const [tab, switchTab] = useState(0);
+function Lines({ ed, target }: { ed: Editable; target?: number }) {
+  const [line, select] = useState(target ?? 0);
+  const [tab, switchTab] = useState(target !== undefined && ngAdvanced.read(ed.block) ? 2 : 0);
   const [search, filter] = useState('');
   const [changed, edited] = useState(false);
   const table: NgTable | undefined = tab === 1 ? 'contact' : tab === 2 ? 'layer' : undefined;
