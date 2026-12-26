@@ -3,6 +3,7 @@ import { mkdir, access, copyFile, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import assert from 'node:assert/strict';
+import { macMinimum } from './mac-deployment.mjs';
 
 const source = 'native/usb-info.cpp';
 
@@ -42,6 +43,7 @@ export async function buildHelpers(platform, arch) {
     const flags = ['-std=c++17', '-Wall', '-Wextra', '-O2', source, '-o', target];
     if (platform === 'darwin') {
       run('/usr/bin/clang++', [...flags, '-arch', arch === 'arm64' ? 'arm64' : 'x86_64',
+        '-mmacos-version-min=' + macMinimum, '-Werror=unguarded-availability-new',
         '-framework', 'IOKit', '-framework', 'CoreFoundation']);
       run('/usr/bin/codesign', ['--force', '--sign', '-', target]);
     } else run('c++', flags);

@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
+import { checkMacTargets } from '../scripts/mac-deployment.mjs';
 import { runtimeDownload, withNetworkRetry } from '../scripts/electron-download.mjs';
 
 const require = createRequire(import.meta.url);
@@ -35,4 +36,14 @@ test('only transient network failures retry, with bounded backoff', async () => 
   assert.equal(tries, 3);
   await assert.rejects(withNetworkRetry(async () => { tries++; throw new Error('checksum mismatch'); }, wait), /checksum/);
   assert.equal(tries, 4);
+});
+
+test('the macOS USB helper may not silently inherit a newer build-machine deployment target', () => {
+  const report = value => '      cmd LC_BUILD_VERSION\n platform MACOS\n    minos ' + value + '\n      sdk 26.5\n   ntools 1';
+  const app = report('13.0');
+  checkMacTargets('13.0', { app, framework: report('13'), helper: report('13.0.0') });
+  assert.throws(() => checkMacTargets('13.0', { app, helper: report('15.0') }), /helper must target macOS 13.0/);
+  assert.throws(() => checkMacTargets('13.0', { app, helper: 'sdk 13.0' }), /no build version/);
+  assert.throws(() => checkMacTargets('13.0', { app, helper: app + '\n' + app }), /must target/);
+  assert.throws(() => checkMacTargets('14.0', { app }), /Electron requires macOS/);
 });

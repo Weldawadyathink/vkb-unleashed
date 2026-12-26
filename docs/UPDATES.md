@@ -2,6 +2,10 @@
 
 Desktop 0.4 and later can find and verify a new app package. If you have an older version, [choose a download](https://weldawadyathink.github.io/vkb-unleashed/?downloads) for the first upgrade. The [web app](https://weldawadyathink.github.io/vkb-unleashed/) loads the current web build when you reload it. If you enabled [offline use](OFFLINE.md), save your work and close all tabs of the app to activate a downloaded update.
 
+## Mac compatibility
+
+Check **Apple menu → About This Mac** for your processor and OS version. Apple Silicon uses the ARM64 download. Intel uses x64. Both 0.20 apps specify macOS 13, but their USB helpers were built for macOS 15. On macOS 13 and 14, the editor might open while USB identification fails. The same issue can affect 0.21 and earlier downloads. Try the [web app](https://weldawadyathink.github.io/vkb-unleashed/) in a supported browser for file editing and USB diagnostics.
+
 ## Check for a new desktop version
 
 1. Open **App updates** from Home, the editor sidebar or the Help menu. If the home button already says **Update available**, choose it to see the details.

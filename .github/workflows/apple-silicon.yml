@@ -7,9 +7,16 @@ on:
         type: string
         required: true
       rebuild:
-        description: Rebuild both Mac archives on macOS 26 Intel if the original builder was unavailable
+        description: Rebuild both Mac archives if the original builder was unavailable
         type: boolean
         default: false
+      builder:
+        description: Intel runner for optional rebuild
+        type: choice
+        default: macos-26-intel
+        options:
+          - macos-26-intel
+          - macos-15-intel
       image:
         description: Apple Silicon runner
         type: choice
@@ -49,7 +56,7 @@ jobs:
   rebuild:
     needs: source
     if: inputs.rebuild
-    runs-on: macos-26-intel
+    runs-on: ${{ inputs.builder }}
     timeout-minutes: 25
     defaults:
       run:
@@ -90,7 +97,7 @@ jobs:
           npm run archive
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: desktop-macos-26-intel
+          name: desktop-${{ inputs.builder }}
           path: app/artifacts
           if-no-files-found: error
           compression-level: 0

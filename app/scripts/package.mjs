@@ -2,6 +2,7 @@ import { packager } from '@electron/packager';
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
+import { verifyMacDeployment } from './mac-deployment.mjs';
 import { buildHelpers } from './native.mjs';
 import { runtimeDownload, withNetworkRetry } from './electron-download.mjs';
 
@@ -31,6 +32,7 @@ const [out] = await withNetworkRetry(() => packager({
 }));
 if (platform === 'darwin' && process.platform === 'darwin') {
   const bundle = path.join(out, productName + '.app');
+  verifyMacDeployment(bundle, productName);
   execFileSync('/usr/bin/codesign', ['--force', '--deep', '--sign', '-', bundle], { stdio: 'inherit' });
   execFileSync('/usr/bin/codesign', ['--verify', '--strict', '--deep', bundle], { stdio: 'inherit' });
 }
