@@ -7,6 +7,7 @@ import {
 } from '../core/macros';
 import { assignOutput, fieldsForOutput, outputName, outputOf, shortcutAt, type Output } from '../core/outputs';
 import { logicalEntry } from '../core/schema';
+import { MacroBuilder } from './MacroBuilder';
 import { KeyboardCapture } from './KeyboardCapture';
 import { MacroDialogs, type MacroView } from './MacroFiles';
 import { Sections, Settings } from './Settings';
@@ -17,6 +18,7 @@ export function Macros(props: MacroView) {
   const { bank, session, ed } = props, { block, row } = bank;
   const [tab, show] = useState(0), [col, focus] = useState(0);
   const [audit, inspect] = useState(false);
+  const [building, build] = useState(false);
   const [set, select] = useState(0);
   const [query, find] = useState(''), [filter, narrow] = useState('all');
   const list = useRef<HTMLDivElement>(null);
@@ -47,10 +49,15 @@ export function Macros(props: MacroView) {
       <div className="row">
         <button className="btn" onClick={() => bank.show('library')}><FolderOpen/>Macro files</button>
         {bank.device && <button className="btn" onClick={() => bank.show('read')}>Read again</button>}
+        <button className="btn" onClick={() => build(true)}>Build sequence</button>
         <button className="btn" onClick={() => inspect(true)}>Check bank</button>
         <button className="btn" onClick={() => bank.show('group')}><Copy/>Edit range</button>
       </div>
     </div>
+    {building && <MacroBuilder bank={bank} profile={ed?.block} close={() => build(false)} done={(first, count) => {
+      choose(first); build(false);
+      props.actions.notify('Added ' + count + (count === 1 ? ' macro row' : ' linked rows') + ' to the draft.');
+    }}/>}
     <div className="bank-bar spread">
       <div className="row"><Toggle label="Enable macros" checked={enabled(block)} set={v => bank.edit(b => enableBank(b, v))}/>
         <small>{rows.filter(r => r.used).length} / 118 in use</small></div>

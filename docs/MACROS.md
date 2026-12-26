@@ -10,6 +10,16 @@ Choose **Macro editor** on the start screen to create a bank or access **Macro f
 
 To apply a bank, save a local copy or export the file. Connect the controller and open the same bank under **Macros → Macro files**. Check it again alongside your device settings. A bank can contain keyboard shortcuts, mouse actions or system commands. Review every imported sequence before enabling it.
 
+## Build a keyboard sequence
+
+In **Macros** or the standalone **Macro editor**, choose **Build sequence**. Select the first macro number and a timing set. The two durations are the press and release times in milliseconds.
+
+1. Select **Capture sequence** to enter shortcuts in order. Only this focused button receives the shortcuts. Press Escape to pause, or move focus away. **Add a key manually** also lets you choose Tab, Escape, either side of a modifier and shortcuts reserved by your operating system.
+2. Optionally enable **Include pauses between shortcuts** before capture. This measures the time from one key press to the next and subtracts one press and release cycle. Each positive pause takes a delay step. Pauses round to 10 ms up to 1,250 ms and to 100 ms above that. The maximum pause is 12,500 ms. Key holds use the selected timing set.
+3. Move or remove shortcuts and check each pause. Four actions fit in a row, including delays. **Use free range** looks for consecutive unused rows. It excludes rows called by other macros or assigned in the open profile. The standalone editor cannot see assignments in a separate profile.
+4. Check any conflicts. Replacing rows clears their old steps and continuation flags. Calls and control assignments to those rows will use the new actions. Other rows are unchanged.
+5. Choose **Add to draft**. The builder links the rows and stops at the end of the last row. Check the estimated duration in the rehearsal. **Undo** removes the entire edit. Enabling the bank, assigning it to a line and transferring it to hardware are separate actions.
+
 ## Workflow
 
 1. Open **Macros** and select **Read macros**. Use **Read and keep draft** to

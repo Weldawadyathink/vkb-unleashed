@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Keyboard } from 'lucide-react';
-import { keyName, MODS, modifierIndex, usageForKey } from '../core/outputs';
+import { heldModifiers, keyName, MODS, modifierIndex, usageForKey } from '../core/outputs';
 import { Modal, Notice } from './shared';
 
 export function KeyboardCapture({ apply }: { apply: (usage: number, mods: number) => void }) {
@@ -28,11 +28,7 @@ function Capture({ close, apply }: { close: () => void; apply: (usage: number, m
       } else if (e.type === 'keydown' && !e.repeat) {
         const usage = usageForKey(e.code);
         if (!usage) { warn('Unsupported key. Choose a key in the output menu.'); return; }
-        // A modifier can already be held when the dialog opens.
-        const held = heldKeys.current;
-        const fallback = [e.ctrlKey, e.shiftKey, e.altKey, e.metaKey].reduce((value, down, n) =>
-          down && !(held & (17 << n)) ? value | (1 << n) : value, 0);
-        warn(''); set({ key: usage, mods: held | fallback });
+        warn(''); set({ key: usage, mods: heldModifiers(heldKeys.current, e) });
       }
     };
     const release = () => { heldKeys.current = 0; };

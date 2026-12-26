@@ -44,6 +44,13 @@ export const keyName = (usage: number) => {
 export const keyboardChoices = (extended = true) => Object.fromEntries(keyCodes
   .slice(0, extended ? keyCodes.length : 100).map((_, i) => [i + 4, keyName(i + 4)]));
 export const modifierIndex = (code: string) => modifierCodes.indexOf(code);
+
+/** An already held modifier might have no keydown event in this window. Preserve a
+ * known left/right side and default to the left side only while the flag is present. */
+export function heldModifiers(held: number, e: Pick<KeyboardEvent, 'ctrlKey' | 'altKey' | 'shiftKey' | 'metaKey'>) {
+  return [e.ctrlKey, e.shiftKey, e.altKey, e.metaKey].reduce((value, down, n) =>
+    down ? value | ((held & (17 << n)) || (1 << n)) : value, 0);
+}
 export const usageForKey = (code: string) => keyCodes.includes(code) ? keyCodes.indexOf(code) + 4 : null;
 
 export function outputOf(b: Uint8Array, i: number): Output | 'unknown' {

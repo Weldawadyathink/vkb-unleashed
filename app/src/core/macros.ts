@@ -58,6 +58,12 @@ export function timing(b: Uint8Array, set: number) {
   return { press: duration(b[at]), release: duration(b[at + 1]) };
 }
 
+export function validTiming(b: Uint8Array, set: number) {
+  const at = timeAt(set);
+  const press = b[at] & 127, release = b[at + 1] & 127;
+  return press > 0 && press <= 125 && release <= 125;
+}
+
 export function timingFields(set: number): Setting[] {
   const at = timeAt(set);
   return ['Press', 'Release'].flatMap((name, i) => {
@@ -175,8 +181,7 @@ export function macroProblems(b: Uint8Array, profile?: Uint8Array) {
       else links.push(i + 1);
     }
     if (!isUsed(b, i)) return links;
-    const at = timeAt(set);
-    if (!(b[at] & 127) || (b[at] & 127) > 125 || (b[at + 1] & 127) > 125)
+    if (!validTiming(b, set))
       errors.add('Timing set ' + (set + 1) + ' needs valid press and release times.');
     for (const j of columns) {
       const { kind, at, target } = stepInfo(b, i, j);

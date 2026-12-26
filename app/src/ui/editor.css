@@ -409,3 +409,25 @@ dialog:has(.name-actions) { scroll-padding-block: 74px; }
 .host-switches { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-block: 16px; }
 .host-switches .btn { min-width: 0; flex-direction: column; gap: 3px; padding: 9px 4px; }
 .host-switches span { font-size: 11px; font-weight: 500; }
+
+.build-destination { display: grid; grid-template-columns: 0.85fr 1.15fr; gap: 22px; }
+.build-destination select, .build-destination input { min-width: 0; max-width: 64%; }
+.build-manual .row { margin: 12px 0; }
+.build-manual > div:last-child { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(124px, 1fr)); }
+.build-strokes { max-height: min(39dvh, 358px); overflow-y: auto; scrollbar-gutter: stable; overscroll-behavior: contain; }
+.build-strokes > div { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: center; font-size: 13px; border-top: 1px solid var(--line); padding-block: 8px; }
+.build-strokes > div > span { font-weight: 600; }
+.build-strokes small { padding-right: 8px; font-family: var(--mono); }
+.build-strokes .row { gap: 6px; }
+.build-strokes label { color: var(--fg-dim); }
+.build-strokes input { width: 86px; }
+.build-warning > .toggle { margin-top: 12px; }
+.modal-body:has(> .build-actions) { padding-bottom: 4px; }
+.modal-body .build-actions { margin: 0; padding: 12px 0; position: sticky; bottom: 0; background: var(--bg-2); }
+@media (max-width: 680px) {
+  .build-destination { grid-template-columns: 1fr; gap: 10px; }
+  .build-strokes > div { grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
+  .build-strokes > div > span { grid-column: 1 / -1; }
+  .build-strokes .row { gap: 2px; }
+  .build-strokes input { width: 74px; }
+}
