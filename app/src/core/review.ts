@@ -1,4 +1,5 @@
 import { axisCount, hatCount } from './block';
+import { radioWarnings } from './buttonGroups';
 import { axisWarnings } from './axes';
 import { fieldsForOutput, outputName, outputOf } from './outputs';
 import { povWarnings } from './device';
@@ -7,7 +8,7 @@ import { multiplierWarnings } from './encoderTable';
 import { gripWarnings } from './grip';
 import { moduleWarnings, portWarnings } from './modules';
 import { logicalEntry, physicalAxisBase, physicalEntry, physicalFunction } from './schema';
-import { extensionEntry, hasExtension, owners, physicalOf, physicalSettings } from './physical';
+import { extensionEntry, hasExtension, owners, physicalOf, physicalRadios, physicalSettings } from './physical';
 import { miniSwitchWarnings } from './miniSwitch';
 import { logicWarnings } from './logicGraph';
 import { fieldDifferences } from './fieldDifferences';
@@ -15,7 +16,7 @@ import { fieldDifferences } from './fieldDifferences';
 /** Only surface conflicts introduced by this draft. Informational warnings for an imported
  * profile already on the device must not obscure the current edit. */
 function conflicts(b: Uint8Array, throttle?: DetentLayout) {
-  const issues = [...multiplierWarnings(b), ...moduleWarnings(b), ...portWarnings(b), ...axisWarnings(b), ...gripWarnings(b), ...logicWarnings(b), ...miniSwitchWarnings(b), ...detentReview(b, throttle)];
+  const issues = [...radioWarnings(physicalRadios(b)), ...multiplierWarnings(b), ...moduleWarnings(b), ...portWarnings(b), ...axisWarnings(b), ...gripWarnings(b), ...logicWarnings(b), ...miniSwitchWarnings(b), ...detentReview(b, throttle)];
   for (let i = 0; i < hatCount(b); i++) for (const warning of povWarnings(b, i)) issues.push('Hat ' + (i + 1) + ' · ' + warning);
   let keyboard = false, media = false, system = false, mouse = false, extended = false;
   for (let i = 0; i < 128; i++) {

@@ -8,6 +8,8 @@ Select a control on the map or choose **Select what I press**. A controller must
 
 Choose **Radio group** for switches that select one member of a group. Assign each participating contact the same number from 1 to 7. Turn on **Master at startup** on the contact you want selected when the controller starts. Avoid marking several masters in one group. **Alternate action** is independent of the startup selection. Verify its behavior on your firmware.
 
+The list under a radio assignment shows the other physical lines in the same group. Select a line to inspect it. **Use line … at startup** selects the current line and clears the startup flag on the other members in one undoable edit. Review warns about newly introduced duplicate startup selections. Existing duplicates remain visible in the group even if you have changed nothing.
+
 Use **Alternate latch** for a control that changes state on each press. Choose **Start on** to set the initial state and **Pulse** for momentary outputs. The standard editor shows the second pulse line on supported profiles. **Reset set** can be Off, Set 1, Set 2 or Set 3. Check your **Synchronize** assignment when using reset sets. The editor preserves the original bytes until you make a change.
 
 For V20 use the physical contact table. Review any V20 radio group previously edited in desktop 0.14 or earlier against a backup. See [V20 button functions](V20.md#edit-button-functions).

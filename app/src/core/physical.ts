@@ -1,5 +1,5 @@
 import { auxiliaryFields, axisMask, relativeFields, trimFields } from './axisButtons';
-import { latchFields, radioFields } from './buttonGroups';
+import { latchFields, radioContacts, radioFields } from './buttonGroups';
 import { zoneInfo } from './axes';
 import { CLASSIC_SIZE, firmwareWord, hasButtonExtension as hasExtension, hatCount } from './block';
 import { encoderFields, encoderRoute } from './encoder';
@@ -53,6 +53,8 @@ export function physicalOf(b: Uint8Array, i: number): Physical | 'unknown' | 'ro
   if (code === 127) return 'none';
   return 'unknown';
 }
+
+export const physicalRadios = (b: Uint8Array) => radioContacts(b, physicalEntry, i => physicalOwner(b, i) === i);
 
 export function owners(b: Uint8Array) {
   const out = new Int16Array(128);

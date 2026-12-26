@@ -5,7 +5,7 @@ import { assignments } from '../core/assignments';
 import { hex } from '../core/bytes';
 import { type LiveState } from '../core/input';
 import { assignOutput, fieldsForOutput, keyboardShortcut, outputConfidence, outputLabels, outputName, outputOf, type Output } from '../core/outputs';
-import { assignPhysical, extensionEntry, functions, hasExtension, physicalOf, physicalSettings,
+import { assignPhysical, extensionEntry, functions, hasExtension, physicalOf, physicalRadios, physicalSettings,
   resetLine, unavailableFunction, type Physical } from '../core/physical';
 import { logicalEntry, physicalEntry, physicalFunction } from '../core/schema';
 import { Settings } from './Settings';
@@ -14,6 +14,7 @@ import { KeyboardCapture } from './KeyboardCapture';
 import { Modal, Notice, Numeric, Toggle } from './shared';
 import { CLASSIC_SIZE } from '../core/block';
 import { RecordClipboard } from './RecordClipboard';
+import { RadioMembers } from './RadioMembers';
 import { ButtonGroup } from './ButtonGroup';
 import { Logic } from './Logic';
 import { miniSwitchWarnings } from '../core/miniSwitch';
@@ -148,6 +149,7 @@ function PhysicalPanel({ ed, n, select, owner, on }: { ed: Editor; n: number; se
       {kind === 'shift' && <p className="dim">Assign the shifted lines on each button, or use the diagram to choose shifted outputs.</p>}
       {kind === 'replica' && (b[at + 1] & 127) === n && <Notice kind="warn">A replica should refer to a different contact.</Notice>}
       <Settings ed={ed} fields={fields}/>
+      {kind === 'radio' && <RadioMembers ed={ed} table={physicalRadios} index={n} select={select}/>}
       {kind === 'encoder' && n < 127 && (b[ext] & 128) !== 0 && <EncoderTable ed={ed} line={n + 1}/>}
       {fields.some(f => f.conf !== 'verified') && <small>Some parameters depend on firmware and have only been checked against vendor software.</small>}
     </>}

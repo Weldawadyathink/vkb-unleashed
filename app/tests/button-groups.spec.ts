@@ -53,3 +53,39 @@ for (const width of [1440, 390]) test('V20 radio groups and alternate latches su
   await expect(field('Virtual function').locator('option[value="alt"]')).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
 });
+
+for (const ng of [true, false]) test('select a single startup contact, follow siblings and undo · ' + (ng ? 'V20' : 'XT2'), async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 840 });
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  const field = (name: string) => page.getByLabel(name, { exact: true });
+  await page.goto(ng ? '/?demo=v20' : '/?demo&tab=buttons');
+  if (ng) {
+    await button('Buttons').click();
+    await button('Physical').click();
+  }
+  const line = field(ng ? 'Line' : 'Line number');
+  for (const n of [77, 78, 79]) {
+    await line.fill(String(n));
+    await page.getByRole('combobox', { name: ng ? 'Contact function' : 'Physical function', exact: true }).selectOption('radio');
+    await field('Radio group').fill('5');
+    if (n < 79) await field('Master at startup').check();
+  }
+  const group = page.getByRole('group', { name: 'Radio group 5 members' });
+  await expect(group).toContainText('multiple startup selections');
+  await field('Alternate action').check();
+  await button('Use line 79 at startup').click();
+  await expect(group).not.toContainText('multiple startup selections');
+  await expect(field('Master at startup')).toBeChecked();
+  await expect(field('Alternate action')).toBeChecked();
+  await button('Undo').click();
+  await expect(group).toContainText('multiple startup selections');
+  await expect(field('Master at startup')).not.toBeChecked();
+  await button('Redo').click();
+  await group.getByRole('button', { name: 'Line 77' }).click();
+  await expect(line).toHaveValue('77');
+  await expect(field('Master at startup')).not.toBeChecked();
+  await group.getByRole('button', { name: 'Line 79 · Startup · Alternate' }).click();
+  await expect(line).toHaveValue('79');
+  await expect(field('Master at startup')).toBeChecked();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});

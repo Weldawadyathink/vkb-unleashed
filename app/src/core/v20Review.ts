@@ -6,14 +6,15 @@ import { moduleWarnings, portWarnings } from './modules';
 import { extendedKeys, lineMacro, maxMacro, outputAt } from './outputs';
 import { ngAdvanced, ngCombine, ngCurve, ngLayer, ngOutput, ngVirtual } from './v20';
 import { describeNgCurve, ngCurveUses } from './v20Curves';
-import { ngFunction } from './v20Buttons';
+import { radioWarnings } from './buttonGroups';
+import { ngFunction, ngRadios } from './v20Buttons';
 import { encoderPair, encoderWarnings } from './v20Encoder';
 import { ngGripPlan } from './v20Grip';
 import { routingPlan } from './v20Routing';
 import { ngAllocation } from './v20Units';
 
 function conflicts(b: Uint8Array) {
-  const issues = new Set<string>();
+  const issues = new Set(radioWarnings(ngRadios(b)));
   const report = (name: string, list: string[]) => {
     for (const item of list) issues.add(name + ' · ' + item);
   };

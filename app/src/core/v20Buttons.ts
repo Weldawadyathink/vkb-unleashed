@@ -1,4 +1,4 @@
-import { latchFields, radioFields } from './buttonGroups';
+import { latchFields, radioContacts, radioFields } from './buttonGroups';
 import { NG_PAIR } from './block';
 import { actionFields, actionNames } from './v20Actions';
 import { ngContact, ngLayer } from './v20';
@@ -83,6 +83,8 @@ export function ngFunction(b: Uint8Array, table: NgTable, index: number): Functi
   }
   return 'unknown';
 }
+
+export const ngRadios = (b: Uint8Array) => radioContacts(b, ngContact, i => ngFunction(b, 'contact', i) === 'radio');
 
 export const ngProtected = (key: FunctionCode) =>
   key === 'encoder' || key === 'continuation' || key === 'storage' || key === 'genF';

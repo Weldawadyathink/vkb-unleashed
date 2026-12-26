@@ -1,3 +1,4 @@
+import { RadioMembers } from './RadioMembers';
 import { HelpButton } from './Help';
 import { v20Help } from '../core/helpTopics';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
@@ -17,7 +18,7 @@ import { checkPair, ngAdvanced, ngAxisFields, ngBinding, ngCombine, ngDifference
 import { ngDemo } from '../core/v20Demo';
 import { ngSlots, NgRead } from '../core/v20Usb';
 import { writeNgFile } from '../core/v20File';
-import { buttonRecord, ngButtonFields, ngFunction, ngFunctionNames, ngLabel, ngOptions, ngProtected,
+import { buttonRecord, ngButtonFields, ngFunction, ngFunctionNames, ngLabel, ngOptions, ngProtected, ngRadios,
   setNgFunction, type NgFunction, type NgTable } from '../core/v20Buttons';
 import { requestStick, webHidAvailable, type WebHidTransport } from '../core/webhid';
 import { download, slug, usbLock } from '../session';
@@ -405,7 +406,7 @@ function Lines({ ed, target, macro, watch, slot }: V20Watch & { ed: Editable; ma
       <section className="panel">
         <div className="spread"><h2>{label} {line + 1}</h2><code>{rows[line].bytes}</code></div>
         <NumberField label="Line" value={line + 1} min={1} max={128} set={n => select(n - 1)}/>
-        {table ? <NgFunctionEditor ed={ed} table={table} line={line} open={select} select={n => { select(n); go(advanced ? 2 : 0); }}/> : <>
+        {table ? <NgFunctionEditor ed={ed} table={table} line={line} open={n => jump(n, tab)} select={n => jump(n, advanced ? 2 : 0)}/> : <>
           <label className="field">Output<select aria-label="Output" value={kind} onChange={e => {
             const value = e.target.value as Output;
             ed.edit(b => setOutputAt(b, at, value));
@@ -451,6 +452,7 @@ function NgFunctionEditor({ ed, table, line, select, open }: {
       protectedRecord ? <Notice>This assignment uses more than one record. Its bytes are preserved.</Notice> :
       unsupported ? <Notice kind="warn">The editor preserves this record. Choosing a new function replaces its three bytes.</Notice> :
       <Settings ed={ed} fields={fields}/>}
+    {kind === 'radio' && table === 'contact' && <RadioMembers ed={ed} table={ngRadios} index={line} select={open}/>}
     {kind === 'button' && table === 'contact' && <div className="row">
       {[0, 1].map(i => {
         const target = ed.block[at + 1 + i];

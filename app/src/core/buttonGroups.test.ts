@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { ngExample } from '../../tests/v20Peer';
 import { demoBlock } from './mock';
-import { physicalOf, physicalSettings } from './physical';
+import { chooseRadioMaster, radioWarnings } from './buttonGroups';
+import { reviewIssues } from './review';
+import { ngReviewIssues } from './v20Review';
+import { ngRadios } from './v20Buttons';
+import { physicalRadios, physicalOf, physicalSettings } from './physical';
 import { physicalEntry, physicalFunction } from './schema';
 import { ngContact, ngLayer } from './v20';
 import { ngButtonFields, ngFunction, ngOptions, setNgFunction } from './v20Buttons';
@@ -58,6 +62,33 @@ for (const ng of [true, false]) describe((ng ? 'V20' : 'XT2') + ' radio groups a
       expect(() => set.write(b, 4)).toThrow();
       expect(kind(b)).toBe('alt');
     }
+  });
+
+  it('moves startup flags in one group without changing paired storage, latches or other groups', () => {
+    const table = ng ? ngRadios : physicalRadios;
+    const review = ng ? ngReviewIssues : reviewIssues;
+    const pos = ng ? ngContact : physicalEntry;
+    const b = profile(0x42);
+    for (const [line, data] of [[0, 0x43], [1, 0x40], [2, 0x41], [3, 0x21], [4, 0xe1], [7, 0x41]]) {
+      b.set([0x5c, data], pos(line));
+    }
+    b.set([0x60, 0x10], pos(6)); // Encoder continuation on line 8 looks like a startup contact.
+    const snapshot = b.slice();
+    const members = table(b).filter(c => c.group === 3);
+    expect(members.map(c => c.index)).toEqual([0, 1, 2, 8]);
+    expect(radioWarnings(members)).toEqual(['Radio group 3 has multiple startup selections on lines 1, 3.']);
+    expect(() => chooseRadioMaster(b, table, 7, 3)).toThrow(/no longer/);
+    expect(() => chooseRadioMaster(b, table, 8, 4)).toThrow(/no longer/);
+    expect(b).toEqual(snapshot);
+    chooseRadioMaster(b, table, 8, 3);
+    const expected = snapshot.slice();
+    expected[pos(0) + 1] = 0x42;
+    expected[pos(2) + 1] = 0x40;
+    expected[pos(8) + 1] = 0x43;
+    expect(b).toEqual(expected);
+    expect(review(b, snapshot)).toContain('Radio group 3 has multiple startup selections on lines 1, 3.');
+    expect(review(snapshot, snapshot)).toEqual([]);
+    expect(review(snapshot, b)).toEqual([]);
   });
 
   it('reports the stored radio group and both flags', () => {
