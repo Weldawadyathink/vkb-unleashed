@@ -47,14 +47,21 @@
   .dual-axes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
-.contact-check { margin: 13px 0; padding: 10px; border: 1px solid var(--line); border-radius: 7px; }
-.contact-check summary { cursor: pointer; font-weight: 600; }
-.contact-check .dim { font-size: 13px; margin: 12px 0; }
+.travel-check, .contact-check { margin: 13px 0; padding: 10px; border: 1px solid var(--line); border-radius: 7px; }
+.travel-check summary, .contact-check summary { cursor: pointer; font-weight: 600; }
+.travel-check .dim, .contact-check .dim { font-size: 13px; margin: 12px 0; }
 .contact-check > div { margin-top: 10px; }
 .contact-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 110px), 1fr)); gap: 5px; margin-top: 5px; }
 .contact-grid span { background: var(--bg); padding: 6px 9px; font-size: 13px; border-radius: 6px; }
 .contact-grid small { display: block; color: var(--fg-dim); }
 .contact-grid .checked small { color: var(--accent); }
 
+.travel-grid { display: grid; gap: 6px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 162px), 1fr)); }
+.travel-grid > div { background: var(--bg); padding: 7px 10px; border-radius: 7px; }
+.travel-grid b { float: right; font-size: 12px; color: var(--fg-dim); }
+.travel-grid .complete b { color: var(--accent); }
+.travel-grid .outside b { color: var(--warn); }
+.travel-grid small { display: block; color: var(--fg-dim); font: 11px/1.6 var(--mono); }
+.pair-check-json { background: var(--bg); color: var(--fg-dim); padding: 10px; font-size: 12px; overflow: auto; max-height: 40vh; }
 .pair-inventory { padding: 12px; background: var(--bg-2); border: 1px solid var(--line); border-radius: 10px; overflow-wrap: anywhere; }
 .pair-inventory .spread { margin-top: 8px; gap: 8px; font-size: 13px; color: var(--fg-dim); }

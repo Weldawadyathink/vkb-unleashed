@@ -60,7 +60,17 @@ Open **Contact check** under each diagram with the pair connected, or use **Demo
 
 **Show all contacts** includes the completed rows. Choose a group name to show it on the diagram. The count reflects the layout under **Grip & base**. A mini-stick may need to be in hat mode, and some lines depend on the profile and wiring. A missing change alone does not prove a fault. USB reports without extended contact data cannot run this check.
 
-Checks restart when you reset, leave the paired view, change the selected workspace or switch the running slot. They need no configuration commands. This check measures contact changes only. Use [Quick setup](AXES.md#quick-setup) for axis travel and [Diagnostics](CHECKS.md) to test configuration reads.
+Checks restart when you reset, leave the paired view, change the selected workspace or switch the running slot. They need no configuration commands. Use [Diagnostics](CHECKS.md) to test configuration reads.
+
+### Check travel on both sticks
+
+Open **Travel check** under each diagram. On the paired demo, expand **Demo controls** on one stick and choose **Sweep axes** to see the readings change independently.
+
+1. Choose **Reset readings** with the controls at rest. Move each stick fully left, right, forward and back. Exercise the twist if unlocked and the small wheel on each base. Both mounts can stay upright.
+2. If a mini-stick is installed, [switch it to axes](BUTTONS.md#mini-stick-switching) and move it through both directions. Use hat mode for its contact check.
+3. Look for **Both ends** as you exercise each output. The check remembers the lowest and highest readings even if you release the control between screen refreshes. It uses the scale of each enabled primary output (1–8) in the last read. **Both ends** means the output reached 10% or below and 90% or above. Release spring-loaded controls and check where **Now** settles.
+4. **Check range** means a reading exceeds the expected maximum. Confirm the stored precision, routing and active profile. Limits, alternate modes and assignments can restrict travel. This check never starts calibration. Use [Quick setup](AXES.md#quick-setup) for more outputs or a separate inspection.
+5. Choose **Review both checks** to freeze the displayed results for both hands. **Preview JSON** shows exactly what **Save check JSON** will download. The snapshot includes app version, input source, firmware, diagram choices, axis values and contact activity. It omits device identifiers, free-text labels, assignments and raw packets. Close and reopen the report to refresh it. Nothing is sent automatically.
 
 ## Match the installed grip and base
 

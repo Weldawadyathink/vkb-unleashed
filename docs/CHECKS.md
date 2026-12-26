@@ -10,6 +10,8 @@ Use **Diagnostics → Run read-only checks** after a successful connection to a 
 4. If useful, include **RAM comparison** or **macro bank** and run again. These options add USB reads. Old firmware can lack the newer macro layout.
 5. Expand **Preview check report** to see exactly what **Save check report** will download. Save it before leaving Diagnostics. A new run replaces the previous result.
 
+For two Space Combat grips use [Review both checks](CONTROL-MAPS.md#check-travel-on-both-sticks) to save an input snapshot with travel, contact changes and diagram choices. The paired snapshot uses incoming reports. Run the configuration checks in each workspace separately.
+
 ## Interpret a result
 
 - **Identity and stored settings** rechecks that the same controller is connected and still holds the settings the editor last read. It checks the USB transfer and configuration checksums. Unsaved edits do not affect the result.

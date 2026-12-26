@@ -1,4 +1,4 @@
-import { lazy, memo, Suspense, useMemo, useState } from 'react';
+import { lazy, memo, Suspense, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
 import { zipSync } from 'fflate';
 import { ArrowLeft, ChevronRight, Columns2, Download, HardDriveDownload, NotebookText, RotateCcw } from 'lucide-react';
 import { blockCrcOk, cfgEncrypt } from '../core/block';
@@ -8,7 +8,9 @@ import { gladiatorChart, lineOf, type GroupDef } from '../core/chart';
 import { gripLabel, premium } from '../core/gladiator';
 import { pairedGrip } from '../core/gladiatorPair';
 import { MockStick } from '../core/mock';
-import { axisInfo } from '../core/input';
+import type { ReportMonitor } from '../core/input';
+import { contactStates, handReading, travelOutputs, type HandReading } from '../core/gladiatorCheck';
+import { CheckReport, TravelCheck, type PairReading } from './GladiatorCheck';
 import { deviceReport } from '../core/report';
 import { wiring, type Control } from '../core/wiring';
 import { download, type Source } from '../session';
@@ -16,7 +18,7 @@ import { CompactStick } from './CompactStick';
 import { GladiatorSetup } from './GladiatorSetup';
 import { DemoPad } from './DemoPad';
 import { Brand } from './Home';
-import { messageOf, Notice, range } from './shared';
+import { messageOf, Notice } from './shared';
 import { useLive } from './useLive';
 import { pairedSources, type OpenWorkspace } from './WorkspaceList';
 import './dual-sticks.css';
@@ -29,6 +31,7 @@ const sources = { demo: 'Simulated input', file: 'Offline files', device: 'USB c
 const hands = { left: 'Left', right: 'Right' };
 type Hand = keyof typeof hands;
 type Resume = (id?: number) => void;
+type Read = () => HandReading;
 
 export default function DualSticks({ entries, initial, resume, chosen, choose }: {
   chosen: Partial<Record<Source, Partial<Record<Hand, number>>>>;
@@ -36,6 +39,8 @@ export default function DualSticks({ entries, initial, resume, chosen, choose }:
   entries: OpenWorkspace[]; initial?: Source; resume: Resume;
 }) {
   const [backup, setBackup] = useState(false);
+  const [report, showReport] = useState<PairReading>();
+  const left = useRef<Read>(null), right = useRef<Read>(null);
   const [comparing, compare] = useState(false);
   const [preview, display] = useState<OpenWorkspace[]>();
   const [preferred, setPreferred] = useState(initial);
@@ -50,6 +55,14 @@ export default function DualSticks({ entries, initial, resume, chosen, choose }:
   });
   const canExport = source && sticks.every(({ entry }) => entry && !entry.busy && !entry.session.unverifiedRead);
   const edited = source && sticks.some(s => s.entry?.profileChanged);
+  function checks() {
+    warn('');
+    if (source !== 'device' && source !== 'demo') return;
+    try {
+      if (!left.current || !right.current) throw new Error('Wait for input from both sticks.');
+      showReport({ source, left: left.current(), right: right.current() });
+    } catch (e) { warn(messageOf(e)); }
+  }
   function save(drafts = false) {
     warn('');
     try {
@@ -101,12 +114,15 @@ export default function DualSticks({ entries, initial, resume, chosen, choose }:
           title="Both current profiles with draft edits, without other slots or macros"><Download/>Save drafts (ZIP)</button>}
         {source && source !== 'file' && <button className="btn" onClick={() => setBackup(true)}
           disabled={!canExport || sticks.some(s => s.entry.gone)}><HardDriveDownload/>Back up both sticks</button>}
+        {source && source !== 'file' && <button className="btn" disabled={sticks.some(s => s.entry.gone || s.entry.busy)}
+          onClick={checks}>Review both checks</button>}
         {source && source !== 'file' && <button className="btn" onClick={() => setReset(n => n + 1)}><RotateCcw/>Reset readings</button>}
       </div>
     </header>
     {backup && source && <Suspense fallback={<p role="status">Opening backup…</p>}>
       <PairedBackup close={() => setBackup(false)} entries={{ left: sticks[0].entry, right: sticks[1].entry }}/>
     </Suspense>}
+    {report && <CheckReport report={report} close={() => showReport(undefined)}/>}
     {error && <Notice kind="warn">{error}</Notice>}
     {!source ? <Notice>Both workspaces need a recognized Gladiator grip from the same source. Open one left and one right controller, two profiles, or the paired demo.</Notice> : <>
       <div className="dual-grid">
@@ -118,7 +134,7 @@ export default function DualSticks({ entries, initial, resume, chosen, choose }:
                 {options.map(o => <option key={o.id} value={o.id}>#{o.id} · {o.session.name}</option>)}
               </select> : <b>#{entry.id} · {entry.session.name}</b>}
             </div>
-            <Stick entry={entry} resume={resume} reset={reset}/>
+            <Stick entry={entry} resume={resume} reset={reset} reading={hand === 'left' ? left : right}/>
           </section>)}
       </div>
       <p className="dim dual-foot">The profile in each workspace determines the hand. {source === 'file'
@@ -129,21 +145,29 @@ export default function DualSticks({ entries, initial, resume, chosen, choose }:
   </main>;
 }
 
-function Stick({ entry, resume, reset }: { entry: OpenWorkspace; resume: Resume; reset: number }) {
+function Stick({ entry, resume, reset, reading }: { entry: OpenWorkspace; resume: Resume; reset: number; reading: Ref<Read> }) {
   const { session, profileChanged, gone, busy } = entry;
   const { hand, mount, sheet, jump, setGladiator } = entry.gladiator!;
   const { original: block, labels, productId, names, layout, name, source } = session;
   const offline = source === 'file';
   const restriction = activeRestriction(session.transport);
   const paused = !!(gone || busy || restriction || offline);
-  const state = useLive(paused ? null : session, reset, 'pair');
+  const latest = useRef<ReportMonitor | null>(null);
+  const state = useLive(paused ? null : session, reset, 'pair', undefined, latest);
   const live = paused ? null : state;
   const [active, select] = useState('trigger');
-  const { groups, second } = useMemo(() => gladiatorChart(block, layout?.gladiator), [block, layout?.gladiator]);
+  const { groups, second, mini } = useMemo(() => gladiatorChart(block, layout?.gladiator), [block, layout?.gladiator]);
   const selected = groups.find(g => g.id === active) ?? groups.find(g => g.id === 'trigger')!;
   const controls = useMemo(() => wiring(block, productId, labels, layout, names), [block, productId, labels, layout, names]);
   const rows = useMemo(() => bindingRows(deviceReport(name, block, block, controls)), [block, name, controls]);
-  const axes = useMemo(() => range(8).map(i => ({ i, ...axisInfo(block, i) })).filter(a => a.enabled), [block]);
+  const axes = useMemo(() => travelOutputs(block), [block]);
+  // Capture both hands on demand, without rerendering the other stick for every packet.
+  useImperativeHandle(reading, () => () => {
+    const monitor = latest.current;
+    if (paused || !monitor || activeRestriction(session.transport))
+      throw new Error('Wait for primary input from the ' + hand + ' stick.');
+    return handReading(block, layout?.gladiator, controls, monitor.snapshot());
+  }, [paused, block, controls, hand, layout?.gladiator, session]);
   const lines = useMemo(() => new Map(rows.filter(row => row.kind === 'Line').map(row => [row.number, row])), [rows]);
   const last = live?.monitor.lastPress?.control;
   const held = live?.lines;
@@ -211,6 +235,7 @@ function Stick({ entry, resume, reset }: { entry: OpenWorkspace; resume: Resume;
         return row ? contact(row) : null;
       })}
     </div>
+    {history && <TravelCheck outputs={axes} history={history} mini={mini}/>}
     {live?.tail && <ContactCheck controls={controls} groups={groups} select={select} edges={live.monitor.contactEdges}
       revision={live.monitor.contactRevision}/>}
     {live && !live.tail && <p className="dim">Contact checks need extended physical reports. USB buttons and axes are still shown.</p>}
@@ -250,7 +275,7 @@ const ContactCheck = memo(function ContactCheck({ groups, controls, select, edge
       if (seen === 3 && !all) return [];
       return [<span key={r.key} className={seen === 3 ? 'checked' : ''}>
         {line} · {controls.get(line)?.custom ? controls.get(line)!.name : r.label}
-        <small>{['No change', 'On only', 'Off only', 'Both ways'][seen]}</small>
+        <small>{contactStates[seen]}</small>
       </span>];
     });
     return contacts.length ? <div key={g.id}>

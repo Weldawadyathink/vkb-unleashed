@@ -183,6 +183,10 @@ Object.assign(window, { usbTest: {
   busState: () => ({ count: stick.busReports, data: stick.lastBus && [...stick.lastBus], shifts: source.busShifts,
     writes: source.writes + stick.writes, open: second.opened }),
   sourceDrift: () => { source.flash[0x60] ^= 1; source.flash = withFixedCrc(source.flash); },
+  axisBurst: (axis: number) => {
+    for (const value of [0, 1, 0.5]) { stick.axes[axis] = value; stick.report(); }
+  },
+  slotPulse: () => { stick.activeSlot = 2; stick.report(); stick.activeSlot = 0; stick.report(); },
   tap: (line: number) => { stick.held.add(line); stick.report(); stick.held.delete(line); stick.report(); },
   trigger: (state: boolean) => { if (state) stick.held.add(10); else stick.held.delete(10); stick.report(); },
   press: (state: boolean) => { if (state) source.held.add(10); else source.held.delete(10); source.report(); },

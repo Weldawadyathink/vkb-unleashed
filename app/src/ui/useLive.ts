@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 import { reportedSlot, ReportMonitor, sameEditorReport, type LiveState } from '../core/input';
 import { extraOutputs } from '../core/extraOutputs';
 import { reportFormats } from '../core/hidFields';
 import type { Session } from '../session';
 
-export function useLive(session: Pick<Session, 'transport'> | null, reset = 0, mode: 'editor' | 'buttons' | 'detailed' | 'v20' | 'pair' = 'editor', original?: Uint8Array) {
+export function useLive(session: Pick<Session, 'transport'> | null, reset = 0, mode: 'editor' | 'buttons' | 'detailed' | 'v20' | 'pair' = 'editor',
+  original?: Uint8Array, latest?: MutableRefObject<ReportMonitor | null>) {
   const [state, setState] = useState<LiveState | null>(null);
   const t = session?.transport;
   useEffect(() => {
@@ -14,6 +15,9 @@ export function useLive(session: Pick<Session, 'transport'> | null, reset = 0, m
     const formats = layout?.collections && reportFormats(layout.collections);
     const additional = original ? extraOutputs(original, layout, formats) : undefined;
     let monitor = new ReportMonitor(formats, additional);
+    // A snapshot command can run before the next frame. Keep it on the
+    // current monitor even if the active slot changed twice in one frame.
+    if (latest) latest.current = monitor;
     const detailed = mode === 'detailed';
     let frame = 0, last = -Infinity;
     function draw(time: number) {
@@ -31,14 +35,20 @@ export function useLive(session: Pick<Session, 'transport'> | null, reset = 0, m
         // Do not carry a previous profile's contact edges or layer lights
         // past a running-slot change, even when both reports arrive in one frame.
         if ((mode === 'v20' || mode === 'pair') && id === 1 && prev &&
-          (reportedSlot(prev) !== reportedSlot(data) || (prev.length >= 63 && prev[46] === 0xa5) !== (data.length >= 63 && data[46] === 0xa5)))
-          monitor = new ReportMonitor(formats);
+          (reportedSlot(prev) !== reportedSlot(data) || (prev.length >= 63 && prev[46] === 0xa5) !== (data.length >= 63 && data[46] === 0xa5))) {
+          monitor = new ReportMonitor(formats, additional);
+          if (latest) latest.current = monitor;
+        }
       }
       monitor.accept(id, data);
       if (!frame && monitor.reports && (detailed || monitor.joystickCount)) frame = requestAnimationFrame(draw);
     });
-    return () => { off(); cancelAnimationFrame(frame); };
-  }, [t, reset, mode, original]);
+    return () => {
+      if (latest) latest.current = null;
+      off();
+      cancelAnimationFrame(frame);
+    };
+  }, [t, reset, mode, original, latest]);
   return state;
 }
 
