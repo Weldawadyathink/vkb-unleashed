@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { BookMarked, Check, Download, Folder, Pencil, Save, Trash2 } from 'lucide-react';
 import { BLOCK_SIZE, blockCrcOk, cfgEncrypt, firmwareText, firmwareWord, formatName, loadBlockFile, modelRefusal, profileBaseName, writeRefusal } from '../core/block';
 import { changesByArea, importSettings, PROFILE_PARTS, type ImportMode, type Part } from '../core/draft';
-import { foreignSigns } from '../core/identity';
+import { foreignSigns, stickModel } from '../core/identity';
 import type { OpenBoth } from '../core/gladiatorPair';
 import type { LibraryDrop } from '../core/dropped';
 import type { ControllerBackup } from '../core/backup';
@@ -171,25 +171,33 @@ export function Library({ session, block, onClose, load, initial, openBoth }: {
 export function Compare({ session, current, incoming, load, cancel }: {
   session: Session; current: Uint8Array; incoming: { name: string; block: Uint8Array }; load: LoadProfile; cancel: () => void;
 }) {
-  const [mode, setMode] = useState<ImportMode>('preserve');
+  // Use recorded grip types only. Filenames and USB product IDs can be misleading.
+  const sourceHand = stickModel(incoming.block).hand;
+  const originalHand = stickModel(session.original).hand;
+  const draftHand = stickModel(current).hand;
+  const compareOriginal = originalHand && originalHand !== sourceHand;
+  const targetHand = compareOriginal ? originalHand : draftHand;
+  const opposite = sourceHand && targetHand && sourceHand !== targetHand;
+  const [mode, setMode] = useState<ImportMode>(() => opposite ? [] : 'preserve');
+  const empty = Array.isArray(mode) && !mode.length;
   const refusal = writeRefusal(current, incoming.block);
   const rebuild = !session.unverifiedRead && firmwareWord(current) !== firmwareWord(incoming.block) && !modelRefusal(current, incoming.block);
   const merged = useMemo(() => refusal ? null : importSettings(current, incoming.block, mode), [current, incoming, mode, refusal]);
   const changes = merged && changesByArea(current, merged);
   const signs = merged ? foreignSigns(session.original, merged) : [];
-  if (rebuild) return <>
-    <h3><BookMarked size={18}/> {incoming.name}</h3>
-    <Suspense fallback={<p>Checking profile…</p>}>
-      <RebuildOffer session={session} current={current} incoming={incoming} load={load} cancel={cancel}/>
-    </Suspense>
-  </>;
   return <>
     <h3><BookMarked size={18}/> {incoming.name}</h3>
     <p className="dim">Firmware {firmwareText(incoming.block)} · {blockCrcOk(incoming.block) ? 'Checksum valid' : 'Invalid checksum'}</p>
-    {refusal ? <Notice kind="warn">{refusal} Open the file from the start screen to edit it separately.</Notice> :
+    {opposite && <Notice kind="warn"><b>Opposite grip.</b> The incoming profile uses a {sourceHand}-hand grip.
+      The {compareOriginal ? 'original profile' : 'current draft'} uses a {targetHand}-hand grip.
+      {!refusal && <> <b>Keep calibration</b> and <b>Entire profile</b> both copy the grip settings.
+        To keep the current hardware setup, leave <b>Modules and grips</b> unchecked and verify the contact numbers.</>}</Notice>}
+    {rebuild ? <Suspense fallback={<p>Checking profile…</p>}>
+      <RebuildOffer session={session} current={current} incoming={incoming} load={load} cancel={cancel}/>
+    </Suspense> : refusal ? <Notice kind="warn">{refusal} Use the start screen to inspect the file in its own workspace.</Notice> :
       <>
         <div className="seg">{(['preserve', 'full', 'select'] as const).map((m, i) =>
-          <button key={m} className={(m === 'select' ? Array.isArray(mode) : mode === m) ? 'on' : ''} onClick={() => setMode(m === 'select' ? ['buttons'] : m)}>
+          <button key={m} className={(m === 'select' ? Array.isArray(mode) : mode === m) ? 'on' : ''} onClick={() => setMode(m === 'select' ? (opposite ? [] : ['buttons']) : m)}>
             {['Keep calibration', 'Entire profile', 'Select sections'][i]}
           </button>)}</div>
         {Array.isArray(mode) && <div className="part-list">
@@ -198,11 +206,11 @@ export function Compare({ session, current, incoming, load, cancel }: {
         </div>}
         <p>{mode === 'full' ? 'Includes saved calibration, module settings and undecoded tables.' : 'Keeps sensor calibration, controller address, USB identity, interface visibility and undecoded tables.'} Review the differences before loading.</p>
         {signs.map(s => <Notice kind="warn" key={s}>{s}</Notice>)}
-        {merged && changes?.length ? <Diff session={session} before={current} after={merged}/> :
+        {empty ? <Notice>Choose at least one section to compare.</Notice> : merged && changes?.length ? <Diff session={session} before={current} after={merged}/> :
           <Notice>No differences in the selected settings.</Notice>}
       </>}
-    <div className="actions"><button className="btn" onClick={cancel}>Back</button>
-      <button className="btn primary" disabled={!merged || !changes?.length} onClick={() => merged && load(incoming.name, merged)}><Check/>Load into editor</button>
-    </div>
+    {!rebuild && <div className="actions"><button className="btn" onClick={cancel}>Back</button>
+      <button className="btn primary" disabled={empty || !merged || !changes?.length} onClick={() => merged && load(incoming.name, merged)}><Check/>Load into editor</button>
+    </div>}
   </>;
 }

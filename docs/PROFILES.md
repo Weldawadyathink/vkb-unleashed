@@ -133,6 +133,8 @@ The reader requests [T-Link support](LINK.md) (7), platform (8), configuration s
 
 ## Compare and import
 
+For a left and right stick, check the hand shown in the incoming profile and in your workspace. The app checks grip records regardless of filenames. When these identify opposite hands, a compatible import opens **Select sections** with nothing selected. Leave **Modules and grips** unchecked to keep the local grip records. **Keep calibration** also imports the other profile’s grip settings. Button assignments follow line numbers, so check wiring, Shift destinations and any attached modules. Missing or conflicting grip records may prevent a warning. Header and firmware checks still apply.
+
 **Keep calibration** selects all available sections and keeps their protected fields. With **Select sections**, trigger and brake settings belong to **Modules and grips**. The encoder multiplier table belongs to **Global settings, hats and mouse**. If you only import button assignments, check their multiplier slots against your current table.
 
 Use **Entire profile** only for a backup you trust. It includes calibration, USB identity and data outside the decoded tables. The extra virtual mapping area at `0x900–0xAFF` appears under **Additional profile data** in write review. Selecting only **Buttons and logic** leaves it untouched. Automatic onboard switching rejects differences in that area.
