@@ -34,8 +34,9 @@ export function Notice({ children, kind = 'info' }: { children: ReactNode; kind?
   return <div className={'notice ' + kind} role={kind === 'warn' ? 'alert' : 'status'}><Icon size={18}/><div>{children}</div></div>;
 }
 
-export function ProfileFile({ label, load, macro, detents, v20, disabled, onError, className = 'btn' }: {
+export function ProfileFile({ label, load, macro, detents, v20, batch, disabled, onError, className = 'btn' }: {
   label: ReactNode; load: (name: string, block: Uint8Array) => void;
+  batch?: (files: File[]) => void;
   macro?: (file: File) => void; detents?: (file: File) => void; v20?: (file: File) => void; disabled?: boolean; onError: (message: string) => void; className?: string;
 }) {
   const ref = useRef<HTMLInputElement>(null);
@@ -44,12 +45,16 @@ export function ProfileFile({ label, load, macro, detents, v20, disabled, onErro
     <button className={className} onClick={() => ref.current?.click()} disabled={disabled || reading}>
       <FileUp size={17} />{reading ? 'Opening…' : label}
     </button>
-    <input type="file" hidden ref={ref} accept={PROFILE_ACCEPT + (macro ? ',.mcr' : '') + (detents ? ',.dtb' : '')} aria-label="Choose profile file" onChange={async e => {
-      const file = e.currentTarget.files?.[0]; e.currentTarget.value = '';
+    <input type="file" hidden ref={ref} multiple={!!batch}
+      accept={PROFILE_ACCEPT + (macro ? ',.mcr' : '') + (detents ? ',.dtb' : '') + (batch ? ',.zip,.rar,.vkb' : '')}
+      aria-label="Choose profile file" onChange={async e => {
+      const files = Array.from(e.currentTarget.files ?? []); e.currentTarget.value = '';
+      const file = files[0];
       if (!file) return;
+      if (batch && (files.length > 1 || /\.(zip|rar|vkb)$/i.test(file.name))) { batch(files); return; }
       if (detents && /\.dtb$/i.test(file.name)) { detents(file); return; }
       if (v20 && isPairFile(file)) { v20(file); return; }
-      if (macro && /\.mcr$/i.test(file.name)) { macro(file); return; }
+      if (macro && /\.mcr(?:\.bak)?$/i.test(file.name)) { macro(file); return; }
       setReading(true);
       try { load(file.name, await readProfile(file)); }
       catch (err) { onError(messageOf(err)); }

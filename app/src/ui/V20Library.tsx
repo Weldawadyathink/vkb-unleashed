@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { BookMarked, Download, Save, Trash2 } from 'lucide-react';
 import { formatFirmware, profileBaseName, typeId } from '../core/block';
 import { importLibrary } from '../core/library';
+import type { LibraryDrop } from '../core/dropped';
 import type { NgRead } from '../core/v20Usb';
 import type { NgPair } from '../core/v20';
 import { readNgArchive, type NgArchive } from '../core/v20Archive';
@@ -66,15 +67,16 @@ export function V20Library({ load, compare, disabled }: {
     <button className="btn" disabled={disabled} onClick={() => show(true)}>
       <BookMarked/>{compare ? 'Compare saved copy' : 'V20 library'}
     </button>
-    {active && <Copies close={() => show(false)} load={load} compare={compare}/>}
+    {active && <V20Copies close={() => show(false)} load={load} compare={compare}/>}
   </>;
 }
 
-function Copies({ close, load, compare }: { close: () => void; load: (pair: NgPair, entry: NgEntry) => void; compare?: boolean }) {
+export function V20Copies({ close, load, compare, initial }: { initial?: LibraryDrop; close: () => void; load: (pair: NgPair, entry: NgEntry) => void; compare?: boolean }) {
   const [items, list] = useState<NgEntry[]>();
   const picker = useRef<HTMLInputElement>(null);
   const [archive, review] = useState<NgArchive>();
-  const [transfer, moving] = useState(false);
+  const [input, consume] = useState(initial?.mode === 'backup' ? undefined : initial);
+  const [transfer, moving] = useState(!!input);
   const [bankResult, bankNote] = useState('');
   const [result, note] = useState('');
   const [search, change] = useState('');
@@ -83,9 +85,19 @@ function Copies({ close, load, compare }: { close: () => void; load: (pair: NgPa
   const [limit, more] = useState(40);
   useEffect(() => {
     let current = true;
-    void listNg().then(entries => { if (current) list(entries); }).catch(e => { if (current) warn(messageOf(e)); });
+    void listNg().then(entries => {
+      if (!current) return;
+      list(entries);
+      if (initial?.mode === 'backup') void inspect(initial.file);
+    }).catch(e => { if (current) warn(messageOf(e)); });
     return () => { current = false; };
   }, []);
+  async function inspect(file: File) {
+    wait(true); warn(''); note(''); bankNote('');
+    try { review(await readNgArchive(file)); }
+    catch (e) { warn(messageOf(e)); }
+    finally { wait(false); }
+  }
   const checked = (fn: () => void) => {
     warn('');
     try { fn(); } catch (e) { warn(messageOf(e)); }
@@ -118,8 +130,8 @@ function Copies({ close, load, compare }: { close: () => void; load: (pair: NgPa
   }
   if (transfer && items) return <Modal title="Transfer V20 library" wide onClose={close} locked={busy}>
     <Suspense fallback={<p>Opening library transfer…</p>}>
-      <TransferV20 items={items} busy={busy} lock={wait} back={result => {
-        moving(false);
+      <TransferV20 initial={input} items={items} busy={busy} lock={wait} back={result => {
+        consume(undefined); moving(false);
         if (!result) return;
         wait(true); warn(''); note(result); change(''); more(40);
         void listNg().then(list).catch(e => warn(messageOf(e))).finally(() => wait(false));
@@ -163,10 +175,7 @@ function Copies({ close, load, compare }: { close: () => void; load: (pair: NgPa
         const file = e.currentTarget.files?.[0];
         e.currentTarget.value = '';
         if (!file || busy || !items) return;
-        wait(true); warn(''); note(''); bankNote('');
-        try { review(await readNgArchive(file)); }
-        catch (e) { warn(messageOf(e)); }
-        finally { wait(false); }
+        await inspect(file);
       }}/>
       {result && <small role="status">{result}</small>}
     </div>
@@ -187,7 +196,7 @@ function Copies({ close, load, compare }: { close: () => void; load: (pair: NgPa
             catch (e) { warn(messageOf(e)); }
             finally { wait(false); }
           }}><Trash2/></button>
-          <button className="btn" disabled={busy} onClick={() => checked(() => { load(openNg(item), item); close(); })}>
+          <button className="btn" disabled={busy} onClick={() => checked(() => { const value = openNg(item); close(); load(value, item); })}>
             {compare ? 'Compare' : 'Open'}
           </button>
         </div>

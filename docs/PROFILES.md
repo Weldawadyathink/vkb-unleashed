@@ -10,6 +10,14 @@ Choose [the correct USB format](FORMATS.md) for older controllers. The library s
 - Loading settings updates the draft. Review the changes before writing. On a device write, VKB Unleashed checks the same physical unit, verifies the last configuration, saves a recovery file locally and compares the settings after restart. Firmware, controller type and interface checks still apply to imported files.
 - The library retains up to 20 recent automatic configuration backups per unit. [Desktop game rules](../app/README.md#desktop-game-profiles) can use the desktop library or switch between onboard slots. [Macro banks](MACROS.md) are separate files and have their own read, save and write actions.
 
+## Open several files from home
+
+Choose **Open a profile** or drop files onto the home screen. A single profile or macro bank, including a `.mcr.bak`, opens directly. Selecting several profiles, macro banks or a [profile ZIP](#open-a-zip-of-vkb-profiles) opens a local preview. Check the selected rows, then choose **Import selected copies**. Cancelling keeps your library unchanged. A preview never writes to a controller.
+
+* Select V20 pairs together, separately from ordinary profiles. A group of V20 pairs opens the V20 transfer preview.
+* Open one exported VKB Unleashed library or recovery ZIP at a time. The app routes original-format ZIPs to their own checks, including renamed copies. For an unusual archive, try the corresponding library or recovery ZIP picker directly.
+* Use **Firmware guide → Check files** to identify firmware. Open detent databases one at a time. Keep tester recordings separate from profiles.
+
 ## Rebuild settings after a firmware update
 
 Start by reading the controller on its new firmware. Follow the controller instructions for resetting defaults and recalibrating. Save the new profile separately so you can return to it.

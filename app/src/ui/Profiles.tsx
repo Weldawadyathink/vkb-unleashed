@@ -3,6 +3,7 @@ import { BookMarked, Check, Download, Folder, Pencil, Save, Trash2 } from 'lucid
 import { BLOCK_SIZE, blockCrcOk, cfgEncrypt, firmwareText, firmwareWord, formatName, loadBlockFile, modelRefusal, profileBaseName, writeRefusal } from '../core/block';
 import { changesByArea, importSettings, PROFILE_PARTS, type ImportMode, type Part } from '../core/draft';
 import { foreignSigns } from '../core/identity';
+import type { LibraryDrop } from '../core/dropped';
 import type { ControllerBackup } from '../core/backup';
 import { deleteProfile, importRecovery, listProfiles, saveProfile, updateProfile, type Profile } from '../core/library';
 import { download, profileName, slug, type Session } from '../session';
@@ -51,12 +52,13 @@ export function SaveProfile({ session, block, onClose, onSaved }: {
   </Modal>;
 }
 
-export function Library({ session, block, onClose, load }: {
-  session?: Session; block?: Uint8Array; onClose: () => void; load: LoadProfile;
+export function Library({ session, block, onClose, load, initial }: {
+  initial?: LibraryDrop; session?: Session; block?: Uint8Array; onClose: () => void; load: LoadProfile;
 }) {
   const [entries, setEntries] = useState<Profile[]>([]);
   const chooseZip = useRef<HTMLInputElement>(null);
-  const [transfer, move] = useState(false);
+  const [input, consume] = useState(initial?.mode === 'backup' ? undefined : initial);
+  const [transfer, move] = useState(!!input);
   const [archive, preview] = useState<ControllerBackup>();
   const [notice, notify] = useState('');
   const [busy, setBusy] = useState(true);
@@ -67,7 +69,13 @@ export function Library({ session, block, onClose, load }: {
   const [from, select] = useState<{ name: string; block: Uint8Array } | null>(null);
 
   const refresh = () => listProfiles().then(setEntries).catch(e => setError(messageOf(e))).finally(() => setBusy(false));
-  useEffect(() => { void refresh(); }, []);
+  useEffect(() => {
+    let active = true;
+    void refresh().then(() => {
+      if (active && initial?.mode === 'backup') void inspect(initial.file);
+    });
+    return () => { active = false; };
+  }, []);
   const filtered = entries.filter(p => (p.kind === 'backup') === backups &&
     (p.name + ' ' + p.description + ' ' + p.device).toLowerCase().includes(search.toLowerCase().trim()));
   const open: LoadProfile = (name, data) => {
@@ -91,8 +99,8 @@ export function Library({ session, block, onClose, load }: {
     {error && <Notice kind="warn">{error}</Notice>}
     {notice && <Notice kind="ok">{notice}</Notice>}
     {transfer ? <Suspense fallback={<p>Opening library transfer…</p>}>
-      <LibraryTransfer profiles={entries} lock={setBusy} busy={busy} back={(result, backups) => {
-        move(false);
+      <LibraryTransfer initial={input} profiles={entries} lock={setBusy} busy={busy} back={(result, backups) => {
+        consume(undefined); move(false);
         if (result) {
           setBusy(true); notify(result); setSearch(''); showBackups(!!backups);
           window.dispatchEvent(new Event('profiles-changed')); void refresh();

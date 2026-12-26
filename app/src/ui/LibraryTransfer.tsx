@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Download, FileUp, FolderOpen } from 'lucide-react';
 import { formatFirmware, formatName, PROFILE_ACCEPT } from '../core/block';
 import { FILE_LIMIT, LIBRARY_ACCEPT, selectLibraryFiles } from '../core/libraryFiles';
+import type { IncomingTransfer } from '../core/dropped';
 import type { FileCheck, TransferJob, TransferPreview, TransferReply } from '../core/transferWorker';
 import type { NgPortable } from '../core/v20Transfer';
 import { listBanks, type Profile } from '../core/library';
@@ -11,7 +12,7 @@ import { messageOf, Notice, Toggle } from './shared';
 import { Sections } from './Settings';
 
 type Copy = LibraryItem | NgPortable;
-type Options = { lock: (busy: boolean) => void; busy: boolean; back: (result?: string, backups?: boolean) => void };
+type Options = { initial?: IncomingTransfer; lock: (busy: boolean) => void; busy: boolean; back: (result?: string, backups?: boolean) => void };
 const PER_PAGE = 40;
 const backup = (item: Copy) => 'type' in item ? item.backup : item.slot !== undefined;
 
@@ -42,9 +43,9 @@ export function LibraryTransfer({ profiles, ...options }: Options & { profiles: 
 
 type Panel = Options & ({ v20: true; items: NgPortable[] } | { v20?: false; items: LibraryItem[] });
 
-export function TransferPanel({ items, v20, busy, lock, back }: Panel) {
+export function TransferPanel({ items, v20, busy, lock, back, initial }: Panel) {
   const [bundle, preview] = useState<TransferPreview<Copy>>();
-  const [mode, setMode] = useState(0);
+  const [mode, setMode] = useState(initial ? 1 : 0);
   const [selected, select] = useState<Set<Copy>>(() => new Set(items.filter(item => !backup(item))));
   const [search, filter] = useState('');
   const [page, move] = useState(0);
@@ -68,6 +69,17 @@ export function TransferPanel({ items, v20, busy, lock, back }: Panel) {
     select(new Set(next.filter(item => which === 1 || !backup(item))));
   };
   useEffect(() => () => { worker.current?.terminate(); }, []);
+  const consumed = useRef(false);
+  useEffect(() => {
+    if (!initial || consumed.current || busy) return;
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) return;
+      consumed.current = true;
+      run(initial);
+    });
+    return () => { active = false; };
+  }, [initial, busy]);
   function chooseFiles(source: HTMLInputElement) {
     if (!source.files?.length || busy || worker.current) return;
     try {

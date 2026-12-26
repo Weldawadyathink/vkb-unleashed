@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { firmwareText, formatName, isPairFile, readProfile } from './core/block';
 import { pickController, WebHidTransport } from './core/webhid';
 import { demoKey, type DemoKey } from './core/demoCatalog';
+import type { LibraryDrop } from './core/dropped';
 import type { DetentFile } from './core/detentBank';
 import type { MacroSource } from './ui/useMacroDraft';
 import type { LegacyCapture, Session } from './session';
@@ -17,6 +18,7 @@ export type { Editor, Page } from './Workspace';
 
 const AppUpdates = lazy(() => import('./ui/AppUpdates').then(m => ({ default: m.AppUpdates })));
 const Library = lazy(() => import('./ui/Profiles').then(m => ({ default: m.Library })));
+const V20Copies = lazy(() => import('./ui/V20Library').then(m => ({ default: m.V20Copies })));
 const DetentDatabase = lazy(() => import('./ui/DetentDatabase').then(m => ({ default: m.DetentDatabase })));
 const MacroHome = lazy(() => import('./ui/MacroHome').then(m => ({ default: m.MacroHome })));
 const TesterHome = lazy(() => import('./ui/Tester').then(m => ({ default: m.TesterHome })));
@@ -38,7 +40,8 @@ export function App() {
   const report = useCallback((id: number, status: WorkspaceStatus) => {
     setEntries(list => list.map(entry => entry.id === id ? { ...entry, ...status } : entry));
   }, []);
-  const [modal, show] = useState<'library' | 'help' | 'recovery' | 'firmware' | 'tester' | 'macros' | 'dtb' | 'v20' | 'games' | null>(null);
+  const [modal, show] = useState<'library' | 'v20Library' | 'help' | 'recovery' | 'firmware' | 'tester' | 'macros' | 'dtb' | 'v20' | 'games' | null>(null);
+  const [incoming, setIncoming] = useState<LibraryDrop>();
   const [firmware, setFirmware] = useState<File[]>();
   const [recording, setRecording] = useState<File[]>();
   const [pair, setPair] = useState<NgPair>();
@@ -67,7 +70,7 @@ export function App() {
   useHelpKey(current === undefined && !busy && !modal, () => show('help'));
 
   function resume(id?: number) {
-    show(null); setError(''); switchController(false); select(id);
+    show(null); setIncoming(undefined); setError(''); switchController(false); select(id);
     window.scrollTo(0, 0);
   }
 
@@ -97,7 +100,7 @@ export function App() {
       resume(id);
     } catch (e) {
       const detail = messageOf(e);
-      show(null);
+      show(null); setIncoming(undefined);
       setError(/dynamically imported module|module script|importing a module/i.test(detail) ?
         'The editor could not load. Check the connection and reload the app. No controller was opened.' : detail);
     }
@@ -125,6 +128,17 @@ export function App() {
       setPair(file === 'demo' ? (await import('./core/v20Demo')).ngDemo() :
         file ? await (await import('./core/v20')).openPair(file) : undefined);
       show('v20'); window.scrollTo(0, 0);
+    } catch (err) { setError(messageOf(err)); }
+    finally { setBusy(''); starting.current = false; }
+  };
+  const openFiles = async (files: File[]) => {
+    if (starting.current) return;
+    starting.current = true; setError(''); setBusy('Identifying files…');
+    try {
+      const route = await (await import('./core/dropped')).routeDrop(files);
+      if (route.target === 'firmware') setFirmware(files);
+      else setIncoming(route.input);
+      show(route.target);
     } catch (err) { setError(messageOf(err)); }
     finally { setBusy(''); starting.current = false; }
   };
@@ -166,22 +180,23 @@ export function App() {
       if (starting.current || current !== undefined || modal || document.querySelector('dialog[open]') || !e.dataTransfer?.files.length) return;
       const f = e.dataTransfer.files[0];
       const files = Array.from(e.dataTransfer.files);
-      if (files.some(file => /\.(csv|vkbtest)$/i.test(file.name))) {
+      if (files.every(file => /\.(csv|vkbtest)$/i.test(file.name))) {
         setRecording(files); show('tester'); window.scrollTo(0, 0); return;
       }
-      if (files.every(file => /\.vkb$/i.test(file.name) || /^v2_20_c\.zip$/i.test(file.name))) {
+      if (files.every(file => /\.(vkb|rar)$/i.test(file.name) || /^v2_20_c\.zip$/i.test(file.name))) {
         setFirmware(files); show('firmware'); return;
       }
+      if (files.length > 1 || /\.zip$/i.test(f.name)) { void openFiles(files); return; }
       if (/\.dtb$/i.test(f.name)) { void detents(f); return; }
       if (isPairFile(f)) { void v20(f); return; }
-      if (/\.mcr$/i.test(f.name)) { void macros(f); return; }
+      if (/\.mcr(?:\.bak)?$/i.test(f.name)) { void macros(f); return; }
       void start(() => readProfile(f), (tools, bytes) => tools.openFile(f.name, bytes), 'Opening profile…');
     };
     window.addEventListener('dragover', prevent); window.addEventListener('drop', dropped);
     return () => { window.removeEventListener('dragover', prevent); window.removeEventListener('drop', dropped); };
   }, [current, entries, modal]);
 
-  const close = () => { show(null); setFirmware(undefined); setMacro(undefined); setDatabase(undefined); setPair(undefined); setRecording(undefined); };
+  const close = () => { show(null); setIncoming(undefined); setFirmware(undefined); setMacro(undefined); setDatabase(undefined); setPair(undefined); setRecording(undefined); };
   const manageGames = () => { switchController(false); show('games'); };
   const attention = entries.some(e => e.id !== current && (e.attention || e.gone));
   return <>
@@ -235,14 +250,17 @@ export function App() {
     </Suspense></ToolBoundary>}
     {current === undefined && modal !== 'tester' && modal !== 'macros' && modal !== 'dtb' && modal !== 'v20' &&
       <Home connect={(device, size) => start(() => device ? Promise.resolve(device) : pickController(),
-        (tools, picked) => picked ? tools.connectDevice(picked, size === 'auto' ? detectFormat : size, offerLegacy) : null, 'Reading device…')} demo={demo} file={file} macros={macros} detents={detents} v20={v20}
+        (tools, picked) => picked ? tools.connectDevice(picked, size === 'auto' ? detectFormat : size, offerLegacy) : null, 'Reading device…')} demo={demo} file={file} batch={openFiles} macros={macros} detents={detents} v20={v20}
         updates={showUpdates} hasUpdate={!!updateState?.available}
         tester={() => { show('tester'); window.scrollTo(0, 0); }}
         firmware={() => show('firmware')} library={() => show('library')} recovery={() => show('recovery')} help={() => show('help')} busy={busy} error={error} setError={setError}>
         <WorkspaceList entries={entries} manageGames={manageGames} resume={resume} busy={!!busy}/>
       </Home>}
     {modal === 'library' && <ToolBoundary close={close}><Suspense fallback={<p role="status">Opening library…</p>}>
-      <Library onClose={close} load={file}/>
+      <Library initial={incoming} onClose={close} load={file}/>
+    </Suspense></ToolBoundary>}
+    {modal === 'v20Library' && <ToolBoundary close={close}><Suspense fallback={<p role="status">Opening V20 library…</p>}>
+      <V20Copies initial={incoming} close={close} load={value => { setPair(value); show('v20'); }}/>
     </Suspense></ToolBoundary>}
     {modal === 'firmware' && <ToolBoundary close={close}><Suspense fallback={<p role="status">Opening firmware guide…</p>}>
       <FirmwareCheck close={close} initial={firmware}/>
