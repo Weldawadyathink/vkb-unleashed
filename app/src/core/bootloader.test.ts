@@ -9,6 +9,7 @@ import { crc32Stm32, fromHex } from './bytes';
 import { DEVELOPER_MODELS, DEVELOPER_VERSION, firmwareData, infoRecord, MODELS, modelCandidates, openFirmware,
   PACK_SIZE, PACK_VERSION, sha256, validateRecords, type FirmwareImage } from './firmware';
 import { CATALOG } from './firmware-catalog';
+import { firmwareGuides, guidedModels, hardwareNote, mounts } from './firmwareGuide';
 import { rehearsalImage, VirtualLoader } from './virtualLoader';
 import { isController } from './webhid';
 import { restartSize } from '../updateFirmware';
@@ -49,6 +50,41 @@ describe('official firmware pack', () => {
     await expect(openFirmware(new Blob([new Uint8Array(2)]))).rejects.toThrow('size');
     await expect(openFirmware(new Blob([new Uint8Array(MODELS[0].size)]))).rejects.toThrow('SHA-256');
     expect(() => firmwareData({ model: MODELS[0], version: 0x220c })).toThrow('verified');
+  });
+
+  it('prioritizes explicit family names over a generic platform or a custom PID', () => {
+    const suggested = (name: string, platform = 'NJoy32 NXT') =>
+      modelCandidates(name, 0x0200, PACK_VERSION, platform).map(m => m.title);
+    expect(suggested('Gladiator EVO + GNX')).toEqual(['Gladiator EVO']);
+    expect(suggested('Gladiator NXT + GNX')).toEqual(['Gladiator NXT OTA', 'Gladiator NXT']);
+    expect(suggested('GNX USB Controller')).toEqual(['GNX USB Controller Mod Start', 'GNX USB Controller']);
+    expect(suggested('Gladiator-K')).toHaveLength(6);
+    expect(suggested('VKBsim Black Mamba')).toEqual(['BlackMamba MCG Pro', 'BlackMamba']);
+    expect(suggested('King Cobra')).toEqual(['KingCobra Fat', 'KingCobra']);
+    expect(suggested('Gunfighter MK.III', 'BB_Mk2')).toHaveLength(13);
+    expect(suggested('Gunfighter MK.III', '')).toHaveLength(28);
+  });
+
+  it('covers each of the 42 guided images and requires a mount for both stick variants', () => {
+    const paths = new Set<string>();
+    expect(guidedModels(MODELS, -1, -1, -1)).toEqual([]);
+    firmwareGuides.forEach((step, family) => {
+      expect(guidedModels(MODELS, family, -1, -1)).toEqual([]);
+      step.options.forEach((option, index) => {
+        if (!family) expect(guidedModels(MODELS, family, index, -1)).toEqual([]);
+        for (const mount of family === 0 ? mounts.keys() : [-1]) {
+          const results = guidedModels(MODELS, family, index, mount);
+          expect(results.length).toBeGreaterThan(0);
+          if (option.titles) expect(results.map(m => m.title).sort()).toEqual(family === 0 ?
+            [option.titles[mount]] : [...option.titles].sort());
+          for (const model of results) {
+            if (model.family !== 'Gladiator K & MK2') expect(hardwareNote(model)).toBeTruthy();
+            paths.add(model.digest);
+          }
+        }
+      });
+    });
+    expect(paths.size).toBe(42);
   });
 
   it('checks first page, count, page ranges and duplicates before touching hardware', () => {

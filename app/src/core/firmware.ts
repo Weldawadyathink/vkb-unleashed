@@ -30,31 +30,34 @@ const images = [...MODELS, ...DEVELOPER_MODELS];
 
 export function modelCandidates(name: string, product?: number, version: number = PACK_VERSION, platform = ''): readonly FirmwareModel[] {
   const models = version === PACK_VERSION ? MODELS : version === DEVELOPER_VERSION ? DEVELOPER_MODELS : [];
-  const s = (name + ' ' + platform).toLowerCase();
-  // A controller can have a custom product ID. Prefer explicit family names
-  // and BlackBox revisions over the fallback product ID hints.
-  const revision = /(?:black[ -]?box|\bbb)[ ._-]*(?:mk[ ._-]*)?(iii|ii|i|[123])\b/.exec(s)?.[1];
+  const s = (name + ' ' + platform).toLowerCase().replaceAll('_', ' ');
+  // Family and revision names take priority over changeable product IDs.
+  // "Gunfighter Mk.III" identifies the base, not the BlackBox.
+  const revision = /(?:black[ -]?box|\bbb)[ .-]*(?:mk[ .-]*)?(iii|ii|i|[123])\b/.exec(s)?.[1];
   if (revision) {
     const number = revision[0] === 'i' ? revision.length : Number(revision);
     return models.filter(m => m.family === 'BlackBox MK' + number);
   }
   if (/stecs/.test(s)) return models.filter(m => m.family === 'STECS');
-  const evo = /gladiator.*evo|\bevo\b/.test(s);
-  if (!evo && /gladiator.*nxt|\bnxt\b/.test(s)) return models.filter(m => m.title.startsWith('Gladiator NXT'));
-  if (/\bgnx\b|gnx usb/.test(s)) return models.filter(m => m.title.startsWith('GNX USB'));
   if (/black[ -]?box|\bbb\b|gun[ -]?fighter|t[ -]?rudder/.test(s))
     return models.filter(m => m.family.startsWith('BlackBox') || m.title === 'TinyBox');
   if (/gladiator[ -]?k\b/.test(s)) return models.filter(m => m.title.startsWith('Gladiator-K'));
   if (/gladiator[ -]?mk[ .-]?(2|ii)\b/.test(s)) return models.filter(m => m.title.startsWith('Gladiator-MK2'));
+  if (/mamba|king[ -]?cobra|mkxxi|throttle[ -]?box|tiny[ -]?box/.test(s)) {
+    const key = s.replace(/[^a-z0-9]/g, '');
+    return models.filter(m => m.family === 'First generation' && m.title !== 'NJoy32' && key.includes(m.title.split(' ')[0].toLowerCase()));
+  }
+  // GNX panels can be attached to a stick. Conversely a standalone USB
+  // controller can report the generic NXT platform.
+  const evo = /gladiator.*evo|\bevo\b/.test(s);
+  if (!evo && /gladiator.*nxt/.test(s)) return models.filter(m => m.title.startsWith('Gladiator NXT'));
+  if (!evo && !/gladiator/.test(s) && /\bgnx\b|gnx usb/.test(s)) return models.filter(m => m.title.startsWith('GNX USB'));
+  if (!evo && /\bnxt\b/.test(s)) return models.filter(m => m.title.startsWith('Gladiator NXT'));
   if (evo || /gladiator.*omni/.test(s) || [0x0200, 0x0201, 0x3200, 0x3201].includes(product ?? -1)) {
     const omni = /omni|\bota\b/.test(s) || product === 0x3200 || product === 0x3201;
     return models.filter(m => m.title.startsWith('Gladiator EVO') && m.title.includes('OTA') === omni);
   }
   if (/gladiator/.test(s)) return models.filter(m => /Gladiator/.test(m.title));
-  if (/mamba|king[ -]?cobra|mkxxi|throttle[ -]?box|tiny[ -]?box/.test(s)) {
-    const key = s.replace(/[^a-z0-9]/g, '');
-    return models.filter(m => m.family === 'First generation' && key.includes(m.title.split(' ')[0].toLowerCase()));
-  }
   return [];
 }
 

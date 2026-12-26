@@ -12,6 +12,20 @@ The catalog covers VKB's first generation, Gladiator, Gladiator NXT and EVO, GNX
 
 Suggestions use the connected name, product ID and the platform string when available. The app narrows the list when the controller explicitly reports a BlackBox revision. A custom name or product ID may change the match. They cannot identify every grip, twist module, generation or installed adapter. Check the physical labels and the illustrated guides inside the ZIP. The controller also checks the image signature. Never assume that a passed signature check identifies the correct grip.
 
+### Identify by hardware
+
+When you open the original ZIP, choose **Hardware family → Identify by hardware**. This filter is available both on the Firmware screen and in home-screen recovery. It leaves the final choice blank even if one image matches. Changing an answer clears your selection and risk confirmation. The filter cannot override a connected controller’s family check.
+
+| Hardware | Distinguishing feature |
+| --- | --- |
+| Gladiator NXT and EVO | Look beside the throttle on the base. Two encoders indicate original NXT electronics. A left up/down switch and a right encoder indicate EVO. A replacement gimbal alone does not change the electronics. Select the straight or Omni Throttle adapter variant as fitted. |
+| STECS | Modern Mk.I and Mk.II and the left Space grip use Unified. The right Space grip uses COSMO R. |
+| BlackBox | [VKB Europe’s revision guide](https://flightsimcontrols.com/product/vkb-main-controller-blackbox-stand-alone/) identifies Mk.I by the orange metal case, Mk.II by the black case with a grey button and Mk.III by the black case with a red button. Verify the attached grip, pedals, twist option and mode separately. |
+| GNX | A panel attached to a Gladiator follows the base firmware. A separate GNX USB controller has its own image, with a Mod Start variant for startup problems. |
+| Gladiator-K and Mk.II | Select the exact base and grip. The K series has a separate left SCG file. |
+
+These distinctions follow the included 2.20.C guides. Use **All families** to browse all images, including the first-generation models. If a label is ambiguous or the hardware has been modified, check with the manufacturer before flashing.
+
 ## Updating a Classic or XT controller
 
 **Check the bootloader model first.** Old controllers can use different bootloaders. Only proceed if you know the device uses the supported 0915 or 0916 interface. A controller with a different bootloader may need VKB’s tools to restart. The profile length alone cannot identify the bootloader.

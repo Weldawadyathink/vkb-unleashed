@@ -37,7 +37,7 @@ export function updateRefusal(session: Session, image?: FirmwareImage) {
     return 'Read device info first. Classic and XT updates require a matching USB generation and firmware version.';
   if (!image) return 'Open firmware for your controller.';
   if (firmwareWord(session.original) > image.version) return 'This controller already has newer firmware. Downgrades are unavailable.';
-  const candidates = modelCandidates(session.name, session.productId, image.version, session.capability?.platform);
+  const candidates = modelCandidates(session.name, legacy ? undefined : session.productId, image.version, session.capability?.platform);
   if (legacy && !candidates.length) return 'This legacy controller has no matching firmware family. Check the device name and platform.';
   // Fitting or removing an Omni adapter changes the appropriate firmware within the same base family.
   const evoVariant = candidates.some(m => m.title.startsWith('Gladiator EVO')) && image.model.title.startsWith('Gladiator EVO');

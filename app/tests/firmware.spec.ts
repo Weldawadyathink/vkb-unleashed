@@ -33,6 +33,56 @@ test('home recovery restarts an existing bootloader without installing firmware 
 });
 
 const archive = process.env.VKB_FIRMWARE_ZIP;
+for (const recovery of [true, false]) test('hardware guide clears approvals when a physical detail changes, recovery = ' + recovery, async ({ page }) => {
+  test.skip(!archive, 'Set VKB_FIRMWARE_ZIP to use the official 2.20.C archive.');
+  const width = recovery ? 390 : 1440;
+  await page.setViewportSize({ width, height: 920 });
+  await virtualUsb(page);
+  await page.goto(recovery ? '/' : '/?tab=firmware');
+  await page.getByRole('button', { name: recovery ? 'Firmware recovery' : 'Connect controller' }).click();
+  await page.getByLabel('Choose firmware file').setInputFiles(archive!);
+  const field = (name: string) => page.getByRole('combobox', { name, exact: true });
+  const image = field('Firmware image');
+  await field('Hardware family').selectOption('guide');
+  await expect(image).toBeDisabled();
+  await field('Device family').selectOption({ label: 'Gladiator NXT or EVO' });
+  await field('Controls beside the base throttle').selectOption('1');
+  await expect(image).toBeDisabled();
+  await field('Grip connection').selectOption('0');
+  await expect(image.locator('option')).toHaveCount(2);
+  if (recovery) expect(await image.evaluate(el => el.clientWidth / el.parentElement!.clientWidth)).toBeGreaterThan(.95);
+  await expect(image).toHaveValue('');
+  await image.selectOption({ index: 1 });
+  await expect(page.getByText(/EVO base with/)).toBeVisible();
+  const accept = page.getByLabel(/I checked the hardware/);
+  await accept.check();
+  const start = page.getByRole('button', { name: recovery ? 'Choose bootloader for recovery' : 'Back up and start bootloader' });
+  await expect(start).toBeEnabled();
+  await field('Grip connection').selectOption('1');
+  await expect(page.getByText('Digest matched')).toHaveCount(0);
+  await image.selectOption({ index: 1 });
+  await expect(page.getByText(/Requires an Omni/)).toBeVisible();
+  await expect(accept).not.toBeChecked();
+  await expect(start).toBeDisabled();
+  await page.screenshot({ path: 'test-results/hardware-guide-' + width + '.png', fullPage: true });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  await field('Device family').selectOption({ label: 'BlackBox' });
+  await expect(image).toBeDisabled();
+  await field('Box and boot button').selectOption('2');
+  await expect(image.locator('option')).toHaveCount(2);
+  await image.selectOption({ index: 1 });
+  await expect(page.getByText(/Verify the black BlackBox with a red button/)).toBeVisible();
+  await accept.check();
+  if (!recovery) {
+    await expect(page.getByText(/does not match the connected controller family/)).toBeVisible();
+    await expect(start).toBeDisabled();
+  }
+  await field('Hardware family').selectOption('');
+  await expect(image.locator('option')).toHaveCount(55);
+  await expect(image).toHaveValue('');
+  expect(await invoke(page, 'state')).toMatchObject({ prepared: false, pages: 0 });
+});
+
 for (const different of [false, true]) test('regular WebHID update with the official archive, different bootloader = ' + different, async ({ page }) => {
   test.skip(!archive, 'Set VKB_FIRMWARE_ZIP to the official 2.20.C archive to exercise the full path.');
   test.setTimeout(35000);

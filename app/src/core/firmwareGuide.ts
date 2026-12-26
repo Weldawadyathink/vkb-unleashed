@@ -1,0 +1,81 @@
+import type { FirmwareModel } from './firmware';
+
+interface Option {
+  name: string;
+  note: string;
+  titles?: string[];
+  family?: string;
+}
+
+export interface Guide {
+  name: string;
+  question: string;
+  options: Option[];
+}
+
+// Hardware distinctions from the 2.20.C ZIP's NXT, GNX and STECS guides
+// and VKB's BlackBox reference. Always ask the pilot to select the image.
+export const firmwareGuides: Guide[] = [
+  {
+    name: 'Gladiator NXT or EVO', question: 'Controls beside the base throttle', options: [
+      { name: 'Two encoders', titles: ['Gladiator NXT', 'Gladiator NXT OTA'],
+        note: 'Original NXT electronics. An upgraded gimbal or added GNX module does not change the base firmware.' },
+      { name: 'Up/down switch on left, encoder on right', titles: ['Gladiator EVO', 'Gladiator EVO OTA'],
+        note: 'EVO electronics. Check the grip connection, even if extra GNX panels are attached.' },
+    ],
+  },
+  {
+    name: 'STECS', question: 'Throttle grip', options: [
+      { name: 'Modern Mk.I or Mk.II', titles: ['STECS Unified'], note: 'Use the Unified variant for either Modern grip.' },
+      { name: 'Space · left hand', titles: ['STECS Unified'], note: 'The left Space grip shares the Unified image with Modern grips.' },
+      { name: 'Space · right hand', titles: ['STECS COSMO R'], note: 'The right Space grip uses its own COSMO R image.' },
+    ],
+  },
+  {
+    name: 'BlackBox', question: 'Box and boot button', options: [
+      { name: 'Orange metal case', family: 'BlackBox MK1', note: 'BlackBox Mk.I. Check the attached grip or pedals and the intended operating mode.' },
+      { name: 'Black case with grey button', family: 'BlackBox MK2', note: 'BlackBox Mk.II. Check the attached grip or pedals and the intended operating mode.' },
+      { name: 'Black case with red button', family: 'BlackBox MK3', note: 'BlackBox Mk.III. The box revision and the Gunfighter base revision can differ.' },
+    ],
+  },
+  {
+    name: 'Standalone GNX USB Controller', question: 'Controller startup', options: [
+      { name: 'Normal startup', titles: ['GNX USB Controller'], note: 'For the separate GNX USB controller. Panels plugged into a Gladiator follow its base.' },
+      { name: 'Trouble starting the controller', titles: ['GNX USB Controller Mod Start'], note: 'VKB provides the Mod Start variant for startup problems.' },
+    ],
+  },
+  {
+    name: 'Gladiator K or Mk.II', question: 'Base model', options: [
+      { name: 'Gladiator-K', titles: ['Gladiator-K SCG', 'Gladiator-K SCG L', 'Gladiator-K F14', 'Gladiator-K KG12 Pro', 'Gladiator-K MCG', 'Gladiator-K MCG Pro'],
+        note: 'Match the exact grip variant, including the left-hand SCG.' },
+      { name: 'Gladiator Mk.II with KG12', titles: ['Gladiator-MK2 KG12'], note: 'Check the base model and KG12 grip.' },
+    ],
+  },
+];
+
+export const mounts = ['Straight grip connection', 'Omni Throttle adapter'];
+
+export function guidedModels(models: readonly FirmwareModel[], family: number, variant: number, mount: number) {
+  const option = firmwareGuides[family]?.options[variant];
+  if (!option || (family === 0 && (mount !== 0 && mount !== 1))) return [];
+  return models.filter(m => option.family ? m.family === option.family :
+    family === 0 ? m.title === option.titles?.[mount] : option.titles?.includes(m.title));
+}
+
+export function hardwareNote(model: FirmwareModel) {
+  const { family, title } = model;
+  if (family === 'STECS') return (title === 'STECS COSMO R' ? 'For the right-hand Space grip.' :
+    'For Modern grips and the left-hand Space grip.') + ' Review the default configuration and connected modules after updating.';
+  if (title.startsWith('Gladiator EVO') || title.startsWith('Gladiator NXT')) {
+    const base = title.startsWith('Gladiator EVO') ? 'EVO base with a left switch and a right encoder.' : 'NXT base with two encoders.';
+    return base + (title.endsWith(' OTA') ? ' Requires an Omni Throttle adapter.' : ' For a straight grip connection.');
+  }
+  if (title.startsWith('GNX USB')) return title.endsWith('Mod Start') ? 'For a standalone GNX USB controller with startup problems.' :
+    'For a standalone GNX USB controller. Panels connected to a stick follow the stick firmware.';
+  if (family.startsWith('BlackBox')) return ({
+    'BlackBox MK1': 'Verify the orange metal BlackBox.',
+    'BlackBox MK2': 'Verify the black BlackBox with a grey button.',
+    'BlackBox MK3': 'Verify the black BlackBox with a red button.',
+  } as Record<string, string>)[family];
+  return '';
+}
