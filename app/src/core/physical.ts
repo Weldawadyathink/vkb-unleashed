@@ -1,3 +1,4 @@
+import { axisMask, relativeFields, trimFields } from './axisButtons';
 import { zoneInfo } from './axes';
 import { BLOCK_SIZE, CLASSIC_SIZE, firmwareWord, hatCount } from './block';
 import { gripLines } from './grip';
@@ -145,9 +146,6 @@ export function physicalSettings(b: Uint8Array, i: number): Setting[] {
   const sub = b[at] & 7, extended = hasExtension(b);
   const fields: Setting[] = [];
   const line = (label: string) => setting(label, data, 0, 7, { offset: 1, ...verified });
-  const mask = () => {
-    for (let n = 0; n < (extended ? 16 : 8); n++) fields.push(flag('Axis ' + (n + 1), n < 8 ? data : ext, n & 7));
-  };
   const kind = physicalOf(b, i);
   switch (kind) {
     case 'button': return [0, 1].map(n => computed('SHIFT' + (n + 1) + ' output line', d => {
@@ -219,15 +217,11 @@ export function physicalSettings(b: Uint8Array, i: number): Setting[] {
       setting('Set number', data, 3, 2), flag('AUX axes', data, 5), flag('Boolean functions', data, 6)];
     case 'fix':
       fields.push(choice('Fixed position', at, 0, 3, ['FA0', 'FA1', 'FA1 alternate', 'FA2', 'FA2 alternate', 'FA3', 'FA3 alternate', 'Dual rate']));
-      mask(); break;
-    case 'curves': case 'relative': case 'param':
-      if (kind === 'relative') fields.push(choice('Relative action', at, 0, 1, ['Reset', 'Set to FA3']));
+      fields.push(...axisMask(data, ext, extended)); break;
+    case 'curves': case 'param':
       if (kind === 'curves') fields.push(flag('Alternate', at, 0));
-      if (kind === 'relative' && sub === 5 && extended && (b[ext + 1] & 128)) {
-        fields.push(setting('First axis', data, 0, 4, { offset: 1 }), setting('Second axis', data, 4, 4),
-          setting('First value (%)', ext, 0, 7, { max: 100 }), setting('Second value (%)', ext + 1, 0, 7, { max: 100 }));
-      } else mask();
-      break;
+      fields.push(...axisMask(data, ext, extended)); break;
+    case 'relative': return relativeFields(b, at, ext, extended);
     case 'curve2': case 'param2':
       fields.push(setting('Axis', data, 0, 4, { offset: 1 }), flag('Alternate', data, 7));
       if (kind === 'curve2') {
@@ -238,21 +232,7 @@ export function physicalSettings(b: Uint8Array, i: number): Setting[] {
         }
       } else if (extended) fields.push(setting('Filter value', ext, 0, 8));
       break;
-    case 'trim':
-      fields.push(choice('Trimmer action', at, 0, 3, ['Reset', 'Trim +', 'Trim −', 'Auto +', 'Auto −', 'Set +', 'Set −', 'Return']));
-      if (sub > 0 && sub <= 4) {
-        fields.push(computed('Trim axis', d => 1 + (d[data] & 7) + ((d[data] & 128) ? 8 : 0),
-          (d, n) => { d[data] = (d[data] & 0x78) | (n - 1 & 7) | (n > 8 ? 128 : 0); }, { min: 1, max: 16 }),
-        choice('Trim multiplier', data, 3, 4, multipliers));
-        if (extended) fields.push(setting('Custom multiplier', ext, 0, 8, { offset: 1 }));
-      } else if (sub === 5 || sub === 6) {
-        fields.push(setting('Trim axis', data, 0, 3, { offset: 1 }), setting('Set position (%)', data, 3, 5, { scale: 5, max: 100 }));
-        if (extended && sub === 5) fields.push(flag('Set two values', ext + 1, 7));
-      } else {
-        if (extended && sub === 0) fields.push(flag('Disable trimming', ext + 1, 7));
-        mask();
-      }
-      break;
+    case 'trim': return trimFields(b, at, ext, extended);
     case 'aux': {
       const axis = (label: string, shift: number, bank: number) => computed(label,
         d => 1 + getBits(d, data, shift, 3) + (extended ? getBits(d, ext, bank, 1) * 8 : 0),

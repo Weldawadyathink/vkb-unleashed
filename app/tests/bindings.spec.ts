@@ -102,3 +102,36 @@ for (const width of [1440, 390]) test('edit a Classic Boolean pair without chang
   expected.set([32, 0x45, 255, 0xd7], 0x10c + 118 * 2);
   expect(saved).toEqual(withFixedCrc(expected));
 });
+
+for (const width of [1440, 390]) test('set a signed trimmer and two independent relative axis positions at ' + width, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 });
+  await page.goto('/?demo&tab=buttons');
+  const field = (name: string) => page.getByLabel(name, { exact: true });
+  await field('Line number').fill('122');
+  await field('Physical function').selectOption('trim');
+  await field('Trimmer action').selectOption('5');
+  await field('Trim axis').fill('16');
+  await field('Set position (%)').fill('80');
+  await field('Trimmer action').selectOption('8');
+  await expect(field('Set position (%)')).toHaveCount(0);
+  await field('Trim axis').fill('15');
+  await field('Signed position (%)').fill('-84');
+  await field('Incremental').check();
+  await field('Line number').fill('123');
+  await field('Physical function').selectOption('relative');
+  await field('Relative action').selectOption('2');
+  await field('First axis').fill('16');
+  await field('First value (%)').fill('75');
+  await expect(field('Second value (%)')).toHaveCount(0);
+  await field('Second axis').fill('4');
+  await field('Second value (%)').fill('25');
+  await field('Line number').fill('122');
+  await expect(field('Signed position (%)')).toHaveValue('-84');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  await page.getByRole('button', { name: 'Save profile' }).click();
+  const ready = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export .cfg' }).click();
+  const saved = cfgDecrypt(await readFile(await (await ready).path()));
+  expect([...saved.slice(0x10c + 242, 0x10c + 246)]).toEqual([0x35, 14, 0x2d, 0x4f]);
+  expect([...saved.slice(0x800 + 242, 0x800 + 246)]).toEqual([172, 192, 75, 153]);
+});

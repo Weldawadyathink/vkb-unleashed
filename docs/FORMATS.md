@@ -14,8 +14,8 @@ Some controllers omit the generation string and some drivers restrict descriptor
 
 | Format | Bytes | Settings available in this format |
 | --- | ---: | --- |
-| Classic | 1,024 | 8 axes, 8 fixed curves, 2 hat records, one mouse position, physical and logical button tables and module settings |
-| XT | 2,048 | The above plus a second axis bank, assignable curves, 4 hat records, 7 mouse positions, Boolean logic, trimmer sources and lighting |
+| Classic | 1,024 | 8 axes, 8 fixed curves, 2 hat records, one mouse position, physical and logical button tables, [inline Boolean pairs](BUTTONS.md#boolean-logic) and module settings |
+| XT | 2,048 | The above plus a second axis bank, assignable curves, 4 hat records, 7 mouse positions, a separate Boolean table, trimmer sources and lighting |
 | XT2 | 4,096 | Also includes extended button records, the advanced mapping layer and, on compatible throttles, detents |
 
 Availability depends on firmware and connected modules. Classic and XT device writes are **experimental**. A preserved field may be ignored or have a different meaning on old firmware. Keep the original profile and verify your inputs after every change. Alternate onboard slots, device section masks and automatic game switching require XT2. The [V20 tool](V20.md) reads two separate records and edits 6,144-byte raw pairs and 6,208-byte `.cfg` files offline. It has no hardware write action.

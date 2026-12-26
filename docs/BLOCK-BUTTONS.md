@@ -227,6 +227,26 @@ Questions earlier revisions left open, now settled:
   are those same two lines, which is why their logical entries are Buttons 23
   and 24.
 
+#### Trimmer and relative axis extensions
+
+On XT2 firmware 2.13 or later the first extension byte e0 has several uses.
+For Trimmer actions 1–4, multiplier index zero selects a free multiplier of
+e0 + 1. In actions 5 and 6 the high bit of e0 selects axes 9–16. In action 5
+with e1 bit 7 set, **Set 2** replaces that layout. The low nibble of b1 is
+the zero-based axis. The entire e0 byte is a signed percentage in the range
+−100 to +100. From 2.17, e1 bit 6 selects incremental behavior. For subcode 0
+on firmware newer than 2.19.D, e1 bit 7 selects **Disable trimming**.
+
+Relative axes use code `0x2D` with e1 bit 7 for two independent positions.
+The low nibble of b1 holds the first axis minus one. The upper nibble holds
+the second axis (zero disables it). Each extension byte uses the low seven bits
+for a percentage in the range 0–100.
+
+See VKBDevCfg-C 0.93.89, `TRIM_Change` (0x0045BBB4), `TRIM_FChange`
+(0x0045BDB4), `TRIM_MPL_FreeChange` (0x0045BB5C), `cmb_REL_AX_FChange`
+(0x00460DD4) and the reader at 0x0045556C. The 0.94.52 handlers at 0x00461D58,
+0x00461F58 and 0x00466F78 agree. This is static evidence.
+
 ### 2.4 Encoder record (type 12, 4 bytes)
 
 Writer: `TForm10::ENC_Change` (`0x0045B0F0`); reader `0x00454C08`. *Static.*

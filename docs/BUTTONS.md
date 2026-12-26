@@ -4,6 +4,14 @@ Open **Buttons → Assignments**. A line's physical function tells the firmware 
 
 Select a control on the map or choose **Select what I press**. A controller must supply physical button data for press selection. The list also accepts a name, line number or output as a filter. **All 128** includes spare lines. **Edited** compares your draft with the last device read or opened file.
 
+## Control an axis with a button
+
+Select **Trimmer** as the physical function. **Trim** and **Auto** apply a step to a selected axis. On newer XT2 firmware, choose **Custom** for a multiplier from 1 to 256. **Set +** and **Set −** use positions in 5% steps. **Set 2** stores one signed position from −100% to +100%. Firmware 2.17 and later also offers **Incremental** for that position. **Reset**, **Return** and **Disable trimming** use a check list of axes. The last option requires firmware newer than 2.19.D.
+
+For a relative axis choose **Relative axes**. Reset and FA3 use a check list of axes. On supported XT2 profiles **Set values** can set two positions. The first target is required. Set **Second axis** to 0 to disable the second target.
+
+These modes share storage. Switching between a mask and a position clears the previous targets. Review the new values before writing. The firmware-specific actions have been tested with constructed profiles only. See [the byte layout](BLOCK-BUTTONS.md#trimmer-and-relative-axis-extensions).
+
 ## Boolean logic
 
 **XT and XT2** have a **Boolean logic** tab for their separate table. Choose a function, its input layers and numbers, then the output layer and number. Review any affected virtual lines and logical outputs.
