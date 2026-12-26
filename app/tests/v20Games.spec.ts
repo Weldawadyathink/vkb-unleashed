@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
 import { invoke, virtualUsb } from './usbFixture';
 
 const btn = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
@@ -85,5 +86,61 @@ test('V20 rules require a fresh review after drift and desktop detection stays o
   await btn(page, 'Done').click();
   await page.getByLabel('Anti-deadzone (%)').fill('3.7');
   await expect(btn(page, 'Game profiles')).toBeDisabled();
+  expect(await invoke(page, 'v20Status')).toMatchObject({ activations: [], transfers: [], open: false });
+});
+
+test('move V20 rules without copying authorizations or accepting imported fingerprints', async ({ page }) => {
+  test.setTimeout(45000);
+  await page.setViewportSize({ width: 390, height: 900 });
+  await open(page);
+  await add(page, 2);
+  await btn(page, 'Transfer rules').click();
+  const dl = page.waitForEvent('download');
+  await btn(page, 'Export rules').click();
+  const raw = await readFile(await (await dl).path(), 'utf8');
+  expect(raw).not.toMatch(/unit|enabled|fingerprint|automatic|Glide|verified/);
+  const body = JSON.parse(raw);
+  expect(body.rules).toEqual([{ type: 'slot', game: 'Simulator', slot: 2 }]);
+  body.rules.push(
+    { type: 'slot', game: 'Alternate', slot: 2, fingerprint: 'e'.repeat(64), enabled: true },
+    { type: 'slot', game: '', slot: 0 },
+    { type: 'slot', game: 'Ghost', slot: 7 },
+    { type: 'library', game: 'Other', name: 'Trainer', sha256: 'f'.repeat(64) });
+  const load = () => page.getByLabel('Choose game rules file').setInputFiles({
+    name: 'rules.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(body)),
+  });
+  const before = await invoke(page, 'v20Status');
+  await load();
+  const check = (name: RegExp) => page.getByRole('checkbox', { name });
+  await expect(check(/Simulator.*Already assigned/)).toBeDisabled();
+  await expect(check(/Other.*V20 rules require/)).toBeDisabled();
+  await expect(check(/Ghost.*missing/)).toBeDisabled();
+  await expect(check(/Alternate.*Verify/)).toBeDisabled();
+  expect((await invoke(page, 'v20Status')).reads).toEqual(before.reads);
+  await btn(page, 'Verify stored profiles').click();
+  await expect(check(/Alternate.*Reviewed/)).toBeEnabled({ timeout: 9000 });
+  await check(/Alternate/).check();
+  await expect(btn(page, 'Import disabled rules')).toBeEnabled();
+  await load();
+  await expect(btn(page, 'Import disabled rules')).toBeDisabled();
+  await expect(check(/Alternate.*Verify/)).not.toBeChecked();
+  await btn(page, 'Verify stored profiles').click();
+  await expect(check(/Alternate.*Reviewed/)).toBeEnabled({ timeout: 9000 });
+  await check(/Alternate/).check();
+  await check(/When games close/).check();
+  const dialog = page.getByRole('dialog');
+  expect(await dialog.evaluate(e => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(1);
+  await dialog.screenshot({ path: 'test-results/v20-game-transfer.png' });
+  await btn(page, 'Import disabled rules').click();
+  await expect(dialog).toContainText('Added 2 disabled rules');
+  await expect(check(/Alternate/)).not.toBeChecked();
+  await expect(check(/When games close/)).not.toBeChecked();
+  await expect(check(/Simulator/)).toBeChecked();
+  await check(/Alternate/).check();
+  await btn(page, 'Start watching').click();
+  await btn(page, 'Enable for this session').click();
+  await expect(btn(page, 'Stop watching')).toBeVisible({ timeout: 9000 });
+  await btn(page, 'Stop watching').click();
+  await btn(page, 'Done').click();
   expect(await invoke(page, 'v20Status')).toMatchObject({ activations: [], transfers: [], open: false });
 });

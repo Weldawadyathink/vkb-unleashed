@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, Pause, Pencil, Play, Plus, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowRightLeft, ArrowUp, Pause, Pencil, Play, Plus, Trash2 } from 'lucide-react';
 import { MAX_RULES, ruleName, validGameName, type SlotRule } from '../core/games';
 import { loadRules, storeRules } from '../core/library';
 import type { NgRead } from '../core/v20Usb';
 import { gameSlotIssue, reviewV20Games, slotRules, watchV20Games, type V20GameReview, type V20GameRun } from '../v20Games';
 import { GameCheck, GameName } from './GameName';
+import { RuleFiles } from './RuleFiles';
 import { Differences } from './V20Compare';
 import { messageOf, Modal, Notice, Toggle } from './shared';
 
@@ -18,6 +19,8 @@ export function V20Games({ read, run, lost, progress, close }: {
   const [working, lock] = useState(false);
   const [review, verify] = useState<V20GameReview>();
   const [index, edit] = useState<number>();
+  const [transfer, showTransfer] = useState(false);
+  const [notice, notify] = useState('');
   const [confirm, ask] = useState(false);
   const [armed, watch] = useState(false);
   const watcher = useRef<AbortController>();
@@ -40,14 +43,15 @@ export function V20Games({ read, run, lost, progress, close }: {
   const busy = !!progress || working;
   const blocked = !unit || busy || lost || armed;
   const names = rules.filter(r => r.enabled && r.game).map(r => r.game);
-  const title = (slot: number) => 'Slot ' + slot + ' · ' + read.profileName(slot);
+  const title = (slot: number) => 'Slot ' + slot + (read.slots.includes(slot) ? ' · ' + read.profileName(slot) : '');
   const save = async (next: SlotRule[]) => {
-    if (blocked) return;
-    warn(''); lock(true);
+    if (blocked) return false;
+    warn(''); notify(''); lock(true); list(next);
     try {
       await storeRules(unit, next, rules);
-      list(next); edit(undefined);
-    } catch (e) { fail(e); }
+      edit(undefined);
+      return true;
+    } catch (e) { list(rules); fail(e); return false; }
     finally { lock(false); }
   };
   const move = (i: number, j: number) => {
@@ -55,9 +59,9 @@ export function V20Games({ read, run, lost, progress, close }: {
     [next[i], next[j]] = [next[j], next[i]];
     void save(next);
   };
-  const inspect = async (i: number) => {
+  const inspect = async (i?: number) => {
     if (blocked) return;
-    warn(''); lock(true); verify(undefined);
+    warn(''); notify(''); lock(true); verify(undefined);
     try {
       const fresh = await reviewV20Games(read, run);
       verify(fresh); edit(i);
@@ -80,9 +84,33 @@ export function V20Games({ read, run, lost, progress, close }: {
     if (confirm) { ask(false); return; }
     stop(); close();
   }
+  if (transfer) {
+    const verified = new Map(review?.map(row => [row.slot, row]));
+    const disconnected = 'USB disconnected. Reopen the controller to start a new session.';
+    return <RuleFiles games={{ rules, working: busy, error: lost ? disconnected : error, save: rows => save(slotRules(rows)) }}
+      title={title} reviews={verified} reset={() => { verify(undefined); warn(''); }}
+      refusal={n => lost ? disconnected : !read.slots.includes(n) ? 'Slot is missing on this controller' :
+        verified.get(n)?.issue ?? ''}
+      close={message => { notify(message ?? ''); warn(''); verify(undefined); showTransfer(false); }}
+      checks={(slots, locked) => !slots.length ? null : !review ? <>
+        <button className="btn" disabled={locked} onClick={() => inspect()}>Verify stored profiles</button>
+        {progress && <p role="status">{progress}</p>}
+      </> : <>
+        <p>Check each slot and its bindings before selecting the matching rules above.</p>
+        {slots.map(n => {
+          const row = verified.get(n);
+          if (!row) return null;
+          return <details key={n} open>
+            <summary>{title(n)}</summary>
+            {n ? <Differences data={row.data} baseline={row.primary}/> : <p>This rule selects the primary profile.</p>}
+          </details>;
+        })}
+      </>}/>;
+  }
   return <Modal title="V20 game profiles" wide locked={busy} onClose={dismiss}>
     {lost && <Notice kind="warn">USB disconnected. Reopen the controller to start a new session.</Notice>}
     {error && <Notice kind="warn">{error}</Notice>}
+    {notice && <Notice kind="ok">{notice} <button className="link" onClick={() => notify('')}>Dismiss</button></Notice>}
     {progress && <p role="status">{progress}</p>}
     {index !== undefined && review ? <Editor review={review} original={rules[index]} title={title}
       disabled={blocked} cancel={dismiss} save={rule => {
@@ -103,7 +131,12 @@ export function V20Games({ read, run, lost, progress, close }: {
       {!armed && names.length > 0 && <GameCheck key={JSON.stringify(names)} names={names} disabled={blocked}/>}
       <section className="game-rules">
         <div className="spread"><h3>Switching rules</h3>
-          <button className="btn" disabled={blocked || rules.length >= MAX_RULES} onClick={() => inspect(rules.length)}><Plus/>Add rule</button>
+          <div className="row">
+            <button className="btn" disabled={blocked} onClick={() => {
+              warn(''); notify(''); verify(undefined); showTransfer(true);
+            }}><ArrowRightLeft/>Transfer rules</button>
+            <button className="btn" disabled={blocked || rules.length >= MAX_RULES} onClick={() => inspect(rules.length)}><Plus/>Add rule</button>
+          </div>
         </div>
         {!rules.length && <p className="dim">Add a game by executable name. Each rule needs a review of the stored slot against the primary.</p>}
         {rules.map((r, i) => <div className="profile-item" key={r.game}>
