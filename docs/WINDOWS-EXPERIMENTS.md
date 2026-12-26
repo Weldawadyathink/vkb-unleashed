@@ -26,9 +26,11 @@ The plan also carried two warnings that should be read as superseded:
   is unrecoverable without reflashing."* The write path is now understood and
   was exercised: a whole-block write, a one-setting change, and a restore. It
   goes through feature report `0x59`, not output report `0x58`.
-- *"Wine does not implement the HID feature-report path."* Not established, and
-  others report VKBDevCfg reading a configuration under Wine with hidraw access
-  ([`PRIOR-ART.md`](PRIOR-ART.md)).
+- *"Wine does not implement the HID feature-report path."* VKBDevCfg 0.94.52 running
+  under Wine 8.0 read a [virtual USB controller](COMMANDS.md#transfer-selector-in-the-simulator)
+  through HID feature reports. The XT2 experiment also supplied the generation
+  string in a local Wine build. See [file interoperability](FORMATS.md#windows-utility-interoperability)
+  for the results and [other observations on Wine](PRIOR-ART.md) for hardware reports.
 
 `tools/rc4key.ps1` still does what it says — it reads 16 bytes from the running
 process — but what it captures is the transport token, which
