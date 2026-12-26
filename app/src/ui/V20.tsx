@@ -10,6 +10,8 @@ import { setting } from '../core/settings';
 import { checkPair, ngAdvanced, ngAxisFields, ngBinding, ngCurve, ngDifferences, ngLine, ngOutput,
   ngVirtualFields, openPair, type NgPair as Pair } from '../core/v20';
 import { ngSlots, NgRead } from '../core/v20Usb';
+import { ngNamedChanges } from '../core/v20Differences';
+import { ChangedSettings } from './ChangedSettings';
 import { writeNgFile } from '../core/v20File';
 import { buttonRecord, ngButtonFields, ngFunction, ngFunctionNames, ngLabel, ngOptions, ngProtected,
   setNgFunction, type NgFunction, type NgTable } from '../core/v20Buttons';
@@ -368,9 +370,11 @@ function NgFunctionEditor({ ed, table, line, select, open }: {
 
 function Differences({ data, baseline }: { data: Uint8Array; baseline: Uint8Array }) {
   const changes = useMemo(() => ngDifferences(data, baseline), [data, baseline]);
+  const rows = useMemo(() => ngNamedChanges(baseline, data), [baseline, data]);
   const [count, setCount] = useState(50);
   if (!changes.length) return <p>Both records match byte for byte.</p>;
   return <>
+    {!!rows.length && <ChangedSettings rows={rows}/>}
     <p>{changes.length} changed byte{changes.length === 1 ? '' : 's'}. Addresses are relative to each record.</p>
     <div className="ng-changes">
       {changes.slice(0, count).map(i => <div key={i}><span>{i < NG_RECORD ? 'Controller' : 'Profile'}</span>

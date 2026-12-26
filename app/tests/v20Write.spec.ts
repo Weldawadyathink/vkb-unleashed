@@ -54,6 +54,9 @@ for (const width of [1440, 390]) test('V20 live review, raw backup, confirmation
   expect(await state(page)).toMatchObject({ open: false, sent: 0 });
   await approve(page, global);
   await page.locator('summary', { hasText: 'Inspect' }).click();
+  const rows = page.getByRole('dialog').getByRole('table', { name: 'Changed settings' });
+  await expect(rows).toContainText('Anti-deadzone (%)');
+  if (global) await expect(rows).toContainText('Logical buttons');
   await expect(page.locator('dialog .ng-changes')).toContainText('0x1A3');
   expect(await page.locator('dialog').evaluate(el => el.scrollWidth)).toBeLessThanOrEqual(width);
   await page.screenshot({ path: 'test-results/v20-write-' + width + '.png' });

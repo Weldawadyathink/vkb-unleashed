@@ -119,7 +119,7 @@ export function V20Write({ source, draft, original, changed, saved, children }: 
         </div>
         {review.global > 0 && review.profile > 0 && <Notice kind="warn">Two separate writes are needed. If the second fails, shared settings may already have changed.</Notice>}
         {!!(draft[0x17] & 1) && <Notice kind="warn">Check system commands. They can sleep or power off the computer.</Notice>}
-        <details><summary>Inspect the byte changes</summary>{children}</details>
+        <details><summary>Inspect settings and byte changes</summary>{children}</details>
         <p>The app will check the device, save and verify a local backup for {review.global ? 'all occupied slots (' + read.slots.join(', ') + ')' : 'slot ' + read.slot}, then write and read back the result. Choose this controller again if prompted.</p>
         <Toggle label="I have a separate original copy and understand the risk." checked={risk} set={accept}/>
         <label className="stack">Type {phrase} to confirm<input type="text" autoComplete="off" spellCheck={false}
