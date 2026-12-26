@@ -26,14 +26,14 @@ function travel(b: Uint8Array, n: number, live: LiveState | null) {
 
 export function Axes({ ed, live, transport }: { ed: Editor; live: LiveState | null; transport?: Transport }) {
   const [tuning, setTuning] = useState(false);
-  const [tab, show] = useState(0), [output, select] = useState(ed.index ?? 0);
+  const [tab, show] = useState(ed.selection?.tab ?? 0), [output, select] = useState(ed.index ?? 0);
   const b = ed.block;
   const { travel: additional, paused, sources } = useTravel(tab === 0 ? transport : undefined, ed.original, true);
   const level = (i: number) => i < 8 ? travel(ed.original, i, live) :
     paused & (1 << i) ? null : additional[i]?.value ?? null;
   const available = slots.slice(0, axisCount(b));
   const sensorOf = (i: number) => axisInfo(b, i).sensor < available.length ? axisInfo(b, i).sensor : i;
-  const [sensor, read] = useState(sensorOf(output));
+  const [sensor, read] = useState(ed.selection?.record ?? sensorOf(output));
   const warnings = useMemo(() => axisWarnings(b), [b]);
   const isSource = tab === 1 || tab === 2;
   const index = isSource ? sensor : output, axis = axisInfo(b, output);

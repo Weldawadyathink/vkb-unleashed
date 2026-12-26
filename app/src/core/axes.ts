@@ -128,7 +128,7 @@ export function axisWarnings(b: Uint8Array) {
     if (axis.enabled && getBits(b, at + 5, 3, 4) && (b[at + 5] & 7) === i)
       problems.push('Axis ' + (i + 1) + ' uses itself as a forcing axis.');
     if (curveOn(b, i) && curveSlot(b, i) === null)
-      problems.push('Sensor ' + (i + 1) + ' needs a response curve from 1 to 8.');
+      problems.push('Sensor ' + (i + 1) + ' has a response curve enabled without a curve assignment from 1 to 8.');
     if (i >= 8) continue;
     const z = zoneInfo(b, i);
     if (z.end > 128) problems.push('Axis ' + (i + 1) + ' uses virtual buttons beyond 128.');

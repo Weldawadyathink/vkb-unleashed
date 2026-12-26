@@ -10,8 +10,8 @@ import { Notice, range } from './shared';
 
 type Editable = Pick<Editor, 'block' | 'original' | 'edit'>;
 
-export function V20Device({ ed, buttons, contact }: { ed: Editable; buttons: () => void; contact: (i: number) => void }) {
-  const [section, select] = useState(0);
+export function V20Device({ ed, buttons, contact, initial }: { initial?: { index: number; record?: number }; ed: Editable; buttons: () => void; contact: (i: number) => void }) {
+  const [section, select] = useState(initial?.index ?? 0);
   const b = ed.block;
   const keys = range(128).filter(i => outputAt(b, ngOutput(i)) === 'key');
   const [width, height, x, y] = ngMouseSettings.slice(2).map(f => f.read(b));
@@ -37,7 +37,7 @@ export function V20Device({ ed, buttons, contact }: { ed: Editable; buttons: () 
       <SettingGroup title="Trimming & limits" ed={ed} fields={trimFields(b)}/>
       <SettingGroup title="Fixed axes" ed={ed} fields={ngFixSettings}/>
     </div>}
-    {section === 2 && <Hats ed={ed} select={select} buttons={buttons}/>}
+    {section === 2 && <Hats ed={ed} initial={initial?.index === 2 ? initial.record : undefined} select={select} buttons={buttons}/>}
     {section === 3 && <div className="settings-grid">
       <SettingGroup title="Mouse" ed={ed} fields={ngMouseSettings.slice(0, 2)}
         caption="Configure a hat to control the pointer or assign a mouse action to a logical output."/>
@@ -49,6 +49,6 @@ export function V20Device({ ed, buttons, contact }: { ed: Editable; buttons: () 
       </section>
     </div>}
     {section === 4 && <Ports ed={ed}/>}
-    {section === 5 && <Modules ed={{ ...ed, contact }}/>}
+    {section === 5 && <Modules ed={{ ...ed, contact }} initial={initial?.index === 5 ? initial.record : undefined}/>}
   </>;
 }

@@ -22,8 +22,8 @@ import { Logic } from './Logic';
 import { miniSwitchWarnings } from '../core/miniSwitch';
 
 export function Buttons({ ed, live }: { ed: Editor; live: LiveState | null }) {
-  const [logic, showLogic] = useState(false);
-  const [record, selectRecord] = useState(0);
+  const [logic, showLogic] = useState(ed.selection?.tab === 1);
+  const [record, selectRecord] = useState(ed.selection?.record ?? 0);
   const [group, editGroup] = useState(false);
   const [line, select] = useState(ed.index ?? 0);
   const [filter, setFilter] = useState(ed.index === undefined ? 'mapped' : 'all');

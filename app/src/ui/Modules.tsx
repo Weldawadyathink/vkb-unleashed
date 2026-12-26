@@ -14,9 +14,9 @@ import { SwitchAxes } from './SwitchAxes';
 
 type Editable = Pick<Editor, 'block' | 'original' | 'edit'>;
 
-export function Modules({ ed }: { ed: Editor | (Editable & { contact: (i: number) => void }) }) {
+export function Modules({ ed, initial = 0 }: { initial?: number; ed: Editor | (Editable & { contact: (i: number) => void }) }) {
   const ng = 'contact' in ed;
-  const [index, select] = useState(0);
+  const [index, select] = useState(initial);
   const list = range(8).map(i => moduleSummary(ed.block, i)), current = list[index];
   const { connection, resources } = moduleSettings(index, ed.block);
   const at = moduleBase(index, ed.block), size = moduleSize(ed.block), record = ed.block.subarray(at, at + size);

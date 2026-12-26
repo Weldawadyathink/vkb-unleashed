@@ -12,8 +12,8 @@ import { Issues, Modal } from './shared';
 type Editable = Pick<Editor, 'block' | 'original' | 'edit'>;
 const abbreviations = ['—', 'Gen', 'Pot', 'Enc', 'SW8', 'Btn', 'Tgl', 'LED', '7S'];
 
-export function V20Units({ ed, inventory }: { ed: Editable; inventory?: readonly Unit[] }) {
-  const [index, select] = useState(0);
+export function V20Units({ ed, inventory, initial = 0 }: { initial?: number; ed: Editable; inventory?: readonly Unit[] }) {
+  const [index, select] = useState(initial);
   const [review, show] = useState(false);
   const [encoders, planEncoders] = useState(false);
   const data = ed.block;

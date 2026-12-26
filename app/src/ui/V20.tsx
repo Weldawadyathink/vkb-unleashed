@@ -34,6 +34,7 @@ import { ngClipboards, V20Clipboard, type NgClipboards } from './V20Clipboard';
 import { V20Lighting } from './V20Lighting';
 import { V20Generator } from './V20Generator';
 import { V20Curves } from './V20Curves';
+import type { CheckTarget } from '../core/profileCheck';
 import { V20Device } from './V20Device';
 import { V20Encoder } from './V20Encoder';
 import { V20Rebuild } from './V20Rebuild';
@@ -194,6 +195,7 @@ function PairEditor({ pair, source, close, back, reopen }: {
   const macros = section === 9;
   const saveBank = () => { ask(undefined); show(9); bank.show('save'); };
   const [route, chooseRoute] = useState(0);
+  const [focus, focusSetting] = useState<CheckTarget>();
   const [target, startButtons] = useState<{ index: number; tab: number }>();
   const [record, selectRecord] = useState(0);
   const [light, selectLight] = useState(0);
@@ -241,6 +243,21 @@ function PairEditor({ pair, source, close, back, reopen }: {
   const currentStep = sheetPage ? bindings.step : macros ? bank.step : step;
   const editAxis = (index: number) => { selectAxis(index + 1); selectSensor(ngBinding(index).read(block)); show(0); };
   const editButton = (index: number, tab: number) => { startButtons({ index, tab }); show(3); };
+  const inspect = (target: CheckTarget) => {
+    const { section, index } = target;
+    focusSetting(target);
+    switch (section) {
+      case 'axis': return editAxis(index);
+      case 'input': selectSensor(index + 1); return show(0);
+      case 'contact': return editButton(index, 1);
+      case 'layer': return editButton(index, 2);
+      case 'output': return editButton(index, 0);
+      case 'unit': return show(4);
+      case 'device': return show(5);
+      case 'light': selectLight(index); return show(6);
+      case 'logic': selectRecord(index); return show(7);
+    }
+  };
   useEditorKeys({ guard: unsaved, save: sheetPage ? saveSheet : macros ? saveBank : save, step: currentStep,
     busy: !!discard || !!bank.dialog || !!bindings.dialog });
   const exit = (where: 'back' | 'home') => unsaved ? ask(where) : where === 'back' ? back() : close();
@@ -279,9 +296,9 @@ function PairEditor({ pair, source, close, back, reopen }: {
         <Notice>Offline V20 draft. {pair.header ? 'Both .cfg checksums passed when opened.' : 'Raw records have no verified file checksum.'} Export keeps the {format} format. Experimental .cfg export replaces the first four controller bytes with a file checksum. Raw .bin export keeps those bytes as opened. Keep the original and match the NG firmware revision.</Notice>}
       {error && <Notice kind="warn">{error}</Notice>}
       <Sections names={['Axes', 'Curves', 'Routing', 'Buttons', 'Units', 'Device', 'Lighting', 'Boolean', 'Compare', 'Macros', 'Report', 'Bindings']} label="V20 tools" selected={section}
-        select={n => { startButtons(undefined); selectLight(0); show(n); }}/>
+        select={n => { startButtons(undefined); focusSetting(undefined); selectLight(0); show(n); }}/>
       {section === 10 && <ToolBoundary><Suspense fallback={<p>Preparing report…</p>}>
-        <V20Report name={pair.name} block={block} original={original} source={source ? 'device' : pair.demo ? 'demo' : 'file'}
+        <V20Report inspect={inspect} name={pair.name} block={block} original={original} source={source ? 'device' : pair.demo ? 'demo' : 'file'}
           editButton={editButton} editAxis={editAxis} bindings={() => show(11)}
           editRule={index => { selectRecord(index); show(7); }}/>
       </Suspense></ToolBoundary>}
@@ -319,8 +336,8 @@ function PairEditor({ pair, source, close, back, reopen }: {
         <Macros bank={bank} session={{ name: source?.device.productName || pair.name }} actions={{ notify }} connected={!!source}
           assignments={{ block, edit: ed.edit, open: index => { startButtons({ index, tab: 0 }); show(3); } }}/>
       </Suspense></ToolBoundary>}
-      {section === 4 && <V20Units ed={ed} inventory={source?.read.inventory}/>}
-      {section === 5 && <V20Device ed={ed} buttons={() => { startButtons(undefined); show(3); }}
+      {section === 4 && <V20Units ed={ed} initial={focus?.section === 'unit' ? focus.index : undefined} inventory={source?.read.inventory}/>}
+      {section === 5 && <V20Device ed={ed} initial={focus?.section === 'device' ? focus : undefined} buttons={() => { startButtons(undefined); show(3); }}
         contact={index => { startButtons({ index, tab: 1 }); show(3); }}/>}
       {section === 6 && <V20Lighting ed={ed} clips={clips} initial={light} watch={watch} slot={source?.read.slot} editButton={editButton}
         test={source && !watch && !source.read.lightRefusal ? testLamp : undefined}

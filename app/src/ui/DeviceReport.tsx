@@ -1,14 +1,17 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useMemo, useState, type ReactNode } from 'react';
 import { Download, FileDown, Printer } from 'lucide-react';
 import type { Editor } from '../App';
 import { CLASSIC_SIZE } from '../core/block';
 import { deviceReport, filterReport, REPORT_SECTIONS, reportCsv, type DeviceReport as Report, type Scope } from '../core/report';
+import { detentLayout } from '../core/detents';
+import type { CheckProps } from './ProfileCheck';
 import { wiring } from '../core/wiring';
 import { download, sameConfig, slug, type Session } from '../session';
 import { messageOf, Notice, Toggle } from './shared';
 import { MobiFlight } from './MobiFlight';
 import './report.css';
 
+const ProfileCheck = lazy(() => import('./ProfileCheck'));
 const sections = Object.keys(REPORT_SECTIONS) as (keyof typeof REPORT_SECTIONS)[];
 const count = (n: number) => <span className="pill">{n}</span>;
 const mark = (changed: boolean) => changed && <span className="edited-mark" aria-label="Edited">*</span>;
@@ -26,19 +29,33 @@ export function DeviceReport({ ed, session }: { ed: Editor; session: Session }) 
     <AssignmentReport report={report} source={session.source} dirty={dirty} stored={stored} showStored={showStored}
       includeLogic={block.length !== CLASSIC_SIZE} editButton={i => ed.go('buttons', i)} editAxis={i => ed.go('axes', i)}
       bindings={() => ed.go('bindings')} names={() => ed.rename(1)}
+      check={{ selected: block, original: ed.original, layout: session.offlineDetents ?? detentLayout(session.productId, session.name),
+        open({ section, index, record }) {
+          switch (section) {
+            case 'device': return ed.go('device', index, { record });
+            case 'logic': return ed.go('buttons', undefined, { tab: 1, record: index });
+            case 'contact': case 'output': return ed.go('buttons', index);
+            case 'light': return ed.go('leds', index);
+            case 'input': return ed.go('axes', undefined, { tab: 1, record: index });
+            case 'axis': return ed.go('axes', index);
+            case 'zones': return ed.go('axes', index, { tab: 3 });
+          }
+        } }}
       extra={busy => <button className="btn" onClick={() => showMobi(true)} disabled={busy}>MobiFlight definition</button>}/>
     {mobi && <MobiFlight session={session} b={block} controls={controls} draft={draft} close={() => showMobi(false)}/>}
   </>;
 }
 
 type ReportProps = {
+  check: CheckProps;
   report: Report; source: Session['source']; dirty: boolean; stored: boolean; showStored: (stored: boolean) => void;
   includeLogic: boolean; editButton: (index: number, tab: number) => void; editAxis: (index: number) => void;
   editRule?: (index: number) => void; bindings?: () => void; names?: () => void; extra?: (busy: boolean) => ReactNode;
 };
 
 export function AssignmentReport({ report, source, dirty, stored, showStored, includeLogic, editButton, editAxis,
-  editRule, bindings, names, extra }: ReportProps) {
+  editRule, bindings, names, extra, check }: ReportProps) {
+  const [checking, inspect] = useState(false);
   const draft = dirty && !stored;
   const v20 = report.format === 'V20';
   const [requested, filter] = useState<Scope>('used');
@@ -98,9 +115,15 @@ export function AssignmentReport({ report, source, dirty, stored, showStored, in
       </div>
       <div className="spread">
         <p className="dim small">Select a line or axis to edit it. Report exports follow the filters. CSV and JSON include function details.</p>
-        {extra?.(busy)}
+        <div className="row">
+          <button className="btn" disabled={busy} onClick={() => inspect(true)}>Check profile</button>
+          {extra?.(busy)}
+        </div>
       </div>
     </div>
+    {checking && <Suspense fallback={<p role="status">Checking profile…</p>}>
+      <ProfileCheck {...check} close={() => inspect(false)}/>
+    </Suspense>}
     {error && <Notice kind="warn">{error}</Notice>}
     <div className="print-filters">VKB Unleashed · Device report · {scope === 'all' ? 'All records' : scope === 'used' ? 'In use' : 'Edited records'}
       {query.trim() && ' · Filtered by “' + query.trim() + '”'}</div>

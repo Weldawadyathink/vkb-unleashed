@@ -166,6 +166,16 @@ Before starting a firmware update or factory reset, refresh the inventory in the
 
 In **Calibration → Restore defaults**, full reset can erase every profile and macro. On XT2 with a valid inventory, **Selected slots** displays only populated profiles. An empty selection cannot be sent. If your firmware ignores the mask it could reset everything. Check the primary and refresh the inventory after restart. Actual reset behavior still needs hardware validation.
 
+## Check a profile
+
+Open **Device report → Check profile** to look for conflicts and values that the editor cannot offer in its menus or ranges. A stored value can be valid on another firmware version. Leave it alone unless you know what it controls. The check runs locally and never contacts the controller. It does not verify the wiring, establish write compatibility or replace the checks before a write. XT2 detents are skipped when the throttle layout is unknown.
+
+* Select **Show original** before checking to inspect the file or last read. Check the draft and choose **Only new** to narrow the list to findings introduced since then.
+* Search for a setting or line number and use **Inspect** to open its editor. The editor keeps your current draft even if you inspected the original.
+* **Export filtered JSON** includes the format, firmware, draft status and all matching findings, including results beyond the visible page. It leaves out file names and raw profile data. Review the settings in the report before sharing it.
+
+For V20, open [Report → Check profile](V20.md#check-a-profile).
+
 ## Print or share assignments
 
 For game actions, notes and illustrated layouts, use [Binding sheets](BINDINGS.md). Each sheet is saved separately from the controller profile.

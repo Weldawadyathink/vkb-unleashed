@@ -72,6 +72,7 @@ const PAGES = [
 export type Page = (typeof PAGES)[number]['id'];
 type Dialog = 'review' | 'library' | 'save' | 'help' | 'leave' | 'names';
 
+type EditorSelection = { tab?: number; record?: number };
 export interface Editor {
   workspace: string;
   block: Uint8Array;
@@ -80,7 +81,8 @@ export interface Editor {
   controls: Map<number, Control>;
   rename: (line: number) => void;
   orientSEM: (slot: number, reverse: boolean) => void;
-  go: (page: Page, index?: number) => void;
+  go: (page: Page, index?: number, selection?: EditorSelection) => void;
+  selection?: EditorSelection;
   index?: number;
 }
 
@@ -133,6 +135,7 @@ export function Workspace({ id, initial, workspaces, visible, attention, pauseGa
     return PAGES.find(p => p.id === t && available(p.id))?.id ?? 'stick';
   });
   const [index, setIndex] = useState<number>();
+  const [selection, setSelection] = useState<EditorSelection>();
   const [open, show] = useState<Dialog | null>(null);
   const [unlocked, unlock] = useState(session.source !== 'device');
   const [pending, ask] = useState<{ snap: Snapshot; onCommit?: () => void } | null>(null);
@@ -184,14 +187,14 @@ export function Workspace({ id, initial, workspaces, visible, attention, pauseGa
     lastGroup.current = { key: group || '', at: time };
     setHistory(h => push(h, next, merge)); warn(''); notify('');
   };
-  const go = (target: Page, n?: number) => {
+  const go = (target: Page, n?: number, detail?: EditorSelection) => {
     if (active.current || !available(target)) return;
     if (target === 'macros' && n !== undefined) bank.select(n);
-    setPage(target); setIndex(n); showNav(false); lastGroup.current.key = '';
+    setPage(target); setIndex(n); setSelection(detail); showNav(false); lastGroup.current.key = '';
     window.scrollTo({ top: 0 });
   };
   const ed: Editor = {
-    workspace: session.name + ' · #' + id, block, original: session.original, controls, index, go,
+    workspace: session.name + ' · #' + id, block, original: session.original, controls, index, selection, go,
     rename(line) { selectName(line); show('names'); },
     orientSEM(slot, reverse) {
       const verticalSEM = (session.layout?.verticalSEM ?? []).filter(n => n !== slot);

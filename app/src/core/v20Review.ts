@@ -13,7 +13,7 @@ import { ngGripPlan } from './v20Grip';
 import { routingPlan } from './v20Routing';
 import { ngAllocation } from './v20Units';
 
-function conflicts(b: Uint8Array) {
+export function ngProfileConflicts(b: Uint8Array) {
   const issues = new Set(radioWarnings(ngRadios(b)));
   const report = (name: string, list: string[]) => {
     for (const item of list) issues.add(name + ' · ' + item);
@@ -83,8 +83,8 @@ function conflicts(b: Uint8Array) {
  * expose an existing shortcut. Only report newly introduced problems. */
 export function ngReviewIssues(original: Uint8Array, draft: Uint8Array) {
   if (original.length !== NG_PAIR || draft.length !== NG_PAIR) throw new Error('Expected two V20 pairs.');
-  const old = conflicts(original);
-  const issues = [...conflicts(draft)].filter(s => !old.has(s));
+  const old = ngProfileConflicts(original);
+  const issues = [...ngProfileConflicts(draft)].filter(s => !old.has(s));
   if (firmwareWord(original) !== firmwareWord(draft) || typeId(original) !== typeId(draft))
     issues.unshift('Controller type or firmware differs between these records. Check compatibility before transferring settings.');
   if ((draft[0x34] & 3) && (draft[0x34] & 4) && ((original[0x34] ^ draft[0x34]) & 7))

@@ -14,9 +14,8 @@ import { miniSwitchWarnings } from './miniSwitch';
 import { logicWarnings } from './logicGraph';
 import { fieldDifferences } from './fieldDifferences';
 
-/** Only surface conflicts introduced by this draft. Informational warnings for an imported
- * profile already on the device must not obscure the current edit. */
-function conflicts(b: Uint8Array, throttle?: DetentLayout) {
+/** Include existing conflicts when inspecting a complete profile. */
+export function profileConflicts(b: Uint8Array, throttle?: DetentLayout) {
   const issues = [...radioWarnings(physicalRadios(b)), ...multiplierWarnings(b), ...moduleWarnings(b), ...portWarnings(b), ...axisWarnings(b), ...gripWarnings(b), ...logicWarnings(b), ...routeWarnings(b), ...miniSwitchWarnings(b), ...detentReview(b, throttle)];
   for (let i = 0; i < hatCount(b); i++) for (const warning of povWarnings(b, i)) issues.push('Hat ' + (i + 1) + ' · ' + warning);
   let keyboard = false, media = false, system = false, mouse = false, extended = false;
@@ -38,9 +37,10 @@ function conflicts(b: Uint8Array, throttle?: DetentLayout) {
   return issues;
 }
 
+/** The write review only surfaces conflicts introduced by this draft. */
 export function reviewIssues(original: Uint8Array, block: Uint8Array, throttle?: DetentLayout) {
-  const old = new Set(conflicts(original, throttle));
-  const issues = conflicts(block, throttle).filter(s => !old.has(s));
+  const old = new Set(profileConflicts(original, throttle));
+  const issues = profileConflicts(block, throttle).filter(s => !old.has(s));
   if ((block[0x2a] & 3) && (block[0x2a] & 4) && original[0x2a] !== block[0x2a])
     issues.push('Always-on mouse control can move the pointer unexpectedly.');
   if ((block[0xf] ^ original[0xf]) & 0xe0 || original[0x32e] !== block[0x32e] || original[0x32f] !== block[0x32f])
