@@ -132,6 +132,20 @@ try {
   assert.equal(snapshot.right.axes[2].status, 'Both ends');
   assert.equal(snapshot.left.axes[2].status, 'Waiting');
   await win.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click();
+  await click('Return to centre');
+  await click('Measure at rest');
+  await button('Measure return').waitFor();
+  sticks.R.axes[0] = 0.75;
+  sticks.R.report();
+  await click('Measure return');
+  await button('Repeat return').waitFor();
+  const centre = JSON.parse(await win.locator('.pair-check-json').textContent());
+  assert.equal(centre.first.left.reports >= 2 && centre.returned.right.reports >= 2, true);
+  assert.equal(centre.first.left.axes.some(a => a.sensor === 4), false);
+  assert.equal(centre.first.right.axes[0].offset, 0);
+  assert.equal(centre.returned.right.axes[0].offset, 1023);
+  assert.equal(centre.returned.left.axes[0].offset, 0);
+  await win.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click();
   listening.L();
   send('L disconnect 0');
   await left.getByText('Disconnected', { exact: true }).waitFor();
@@ -139,7 +153,7 @@ try {
   await right.locator('.dual-readings').getByRole('button', { name: /^35 ·/ }).waitFor();
   await right.locator('.travel-check').getByText(/1 of 6 reached/).waitFor();
   assert.equal(JSON.stringify(counts), before, 'Monitoring sent feature commands');
-  console.log('Rapid-fire, switch, encoder, travel and disconnect passed');
+  console.log('Rapid-fire, switch, encoder, travel, centre and disconnect passed');
   if (process.argv.includes('--verify-write')) {
     // Exercise a single simulated flash transaction with the right profile.
     // Require the active interface, unique name, descriptor and mock peer to

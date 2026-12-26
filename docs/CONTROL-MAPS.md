@@ -72,6 +72,18 @@ Open **Travel check** under each diagram. On the paired demo, expand **Demo cont
 4. **Check range** means a reading exceeds the expected maximum. Confirm the stored precision, routing and active profile. Limits, alternate modes and assignments can restrict travel. This check never starts calibration. Use [Quick setup](AXES.md#quick-setup) for more outputs or a separate inspection.
 5. Choose **Review both checks** to freeze the displayed results for both hands. **Preview JSON** shows exactly what **Save check JSON** will download. The snapshot includes app version, input source, firmware, diagram choices, axis values and contact activity. It omits device identifiers, free-text labels, assignments and raw packets. Close and reopen the report to refresh it. Nothing is sent automatically.
 
+### Check return to centre
+
+Use **Return to centre** in Dual Gladiators to measure both sticks at once. This check uses joystick output after the current deadzones, trim and curves. It doesn't start calibration or send configuration commands.
+
+1. Open **Choose axes**. The list covers enabled, centred outputs 1–8 in the profiles that were read. The default skips sensor 4, which normally drives the small base wheel, even if the profile sets the centre flag. Check the selected sensors if you changed their routing. Omit a locked twist or a control without spring return.
+2. For Premium grips, switch both mini-sticks to axes if you want to check them. Let go of the controls and choose **Measure at rest**. Hold still for three seconds.
+3. Move the controls and release them. After they settle, choose **Measure return**. You can **Repeat return** from several directions with the same first sample. Choose **Start over** to change the selection.
+4. Compare each axis with its own first reading. **Offset** shows how far the average falls outside the two middle counts. For a 0–4,095 output, either 2,047 or 2,048 counts as centred. **Spread** is the peak-to-peak movement in each sample. **Mean change** is the return average minus the first average. A short burst may affect spread even when the mean barely changes.
+5. **Preview centre JSON** shows the exact data saved by **Save centre JSON**. It contains separate readings for each stick. A disconnect cancels the test. Keep the page visible throughout each sample.
+
+The control's precision affects these counts. A narrow spread alone cannot establish sensor accuracy, particularly if a centre deadzone is active. Inspect the [axis settings](AXES.md) and repeat the test before deciding whether to recalibrate.
+
 ## Match the installed grip and base
 
 Choose **Grip & base** in the control map or under either stick in Dual Gladiators. The initial diagram assumes the [Premium grip](https://flightsimcontrols.com/product/gladiator-evo-space-combat-edition/). Select **Standard** for the A1 four-way hat, C1 button and no rapid-fire trigger. Set the three components individually after swapping parts. A1’s analogue click and the physical hat push use different lines. Check the line that lights up on your own stick.

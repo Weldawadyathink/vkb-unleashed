@@ -183,6 +183,7 @@ Object.assign(window, { usbTest: {
   busState: () => ({ count: stick.busReports, data: stick.lastBus && [...stick.lastBus], shifts: source.busShifts,
     writes: source.writes + stick.writes, open: second.opened }),
   sourceDrift: () => { source.flash[0x60] ^= 1; source.flash = withFixedCrc(source.flash); },
+  rightX: (value: number) => { stick.axes[0] = value; stick.report(); },
   axisBurst: (axis: number) => {
     for (const value of [0, 1, 0.5]) { stick.axes[axis] = value; stick.report(); }
   },

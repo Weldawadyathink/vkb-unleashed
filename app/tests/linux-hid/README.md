@@ -8,7 +8,7 @@ Run on an isolated Linux test machine. Disconnect any VKB hardware and leave it 
 
 1. From `app/`, run `npm ci` and `npm run package`.
 2. Use an ordinary user account with access to `/dev/uhid` and the simulated `hidraw` nodes. Run `npm run test:linux-hid`. On a headless machine use `xvfb-run -a npm run test:linux-hid`. Set `UNLEASHED_EXE` to the absolute path of a different package to test that copy.
-3. Expect both profiles to load, six separate contacts to respond on the left stick and twist travel to appear on the right. After a simulated left disconnect, the right trigger and travel history should still work. The tool checks for unexpected feature commands throughout monitoring.
+3. Expect both profiles to load, six separate contacts to respond on the left stick and twist travel to appear on the right. The centre check measures both sticks at rest, then moves only the right X output and measures again. After a simulated left disconnect, the right trigger and travel history should still work. The tool checks for unexpected feature commands throughout monitoring.
 
 If access requires root, review [joysticks.py](joysticks.py) before opting in with `UNLEASHED_TEST_UHID_SUDO=1`. This runs only the Python helper with `sudo -n`. It creates two temporary virtual HID devices and assigns their new device nodes to the invoking user. It checks the virtual device path, name, unique token and device number. It drops privileges before accepting any input from the test. The kernel removes the devices when the helper exits. Never run Electron, npm or the test runner as root.
 

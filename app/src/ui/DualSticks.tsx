@@ -23,6 +23,7 @@ import { useLive } from './useLive';
 import { pairedSources, type OpenWorkspace } from './WorkspaceList';
 import './dual-sticks.css';
 
+const GladiatorCentre = lazy(() => import('./GladiatorCentre'));
 const CompareContacts = lazy(() => import('./CompareContacts'));
 const PairedBackup = lazy(() => import('./PairedBackup'));
 const DualSheet = lazy(() => import('./DualSheet'));
@@ -38,6 +39,7 @@ export default function DualSticks({ entries, initial, resume, chosen, choose }:
   choose: (source: Source, hand: Hand, id: number) => void;
   entries: OpenWorkspace[]; initial?: Source; resume: Resume;
 }) {
+  const [centre, showCentre] = useState(false);
   const [backup, setBackup] = useState(false);
   const [report, showReport] = useState<PairReading>();
   const left = useRef<Read>(null), right = useRef<Read>(null);
@@ -116,11 +118,16 @@ export default function DualSticks({ entries, initial, resume, chosen, choose }:
           disabled={!canExport || sticks.some(s => s.entry.gone)}><HardDriveDownload/>Back up both sticks</button>}
         {source && source !== 'file' && <button className="btn" disabled={sticks.some(s => s.entry.gone || s.entry.busy)}
           onClick={checks}>Review both checks</button>}
+        {source && source !== 'file' && <button className="btn" disabled={sticks.some(s => s.entry.gone || s.entry.busy)}
+          onClick={() => showCentre(true)}>Return to centre</button>}
         {source && source !== 'file' && <button className="btn" onClick={() => setReset(n => n + 1)}><RotateCcw/>Reset readings</button>}
       </div>
     </header>
     {backup && source && <Suspense fallback={<p role="status">Opening backup…</p>}>
       <PairedBackup close={() => setBackup(false)} entries={{ left: sticks[0].entry, right: sticks[1].entry }}/>
+    </Suspense>}
+    {centre && source && source !== 'file' && <Suspense fallback={<p role="status">Opening centre check…</p>}>
+      <GladiatorCentre key={sticks.map(s => s.entry.id).join('-')} left={sticks[0].entry} right={sticks[1].entry} close={() => showCentre(false)}/>
     </Suspense>}
     {report && <CheckReport report={report} close={() => showReport(undefined)}/>}
     {error && <Notice kind="warn">{error}</Notice>}
