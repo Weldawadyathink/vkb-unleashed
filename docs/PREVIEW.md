@@ -1,6 +1,15 @@
 VKB Unleashed is an independent preview for VKB flight controllers. [Try it in your browser](https://weldawadyathink.github.io/vkb-unleashed/) or download a desktop build below. Both versions support profiles, the control map, assignments, curves, detents, macros, lighting, calibration, diagnostics, T-Link and testing. Desktop adds process-based game profiles and direct PDF export.
 
-### What’s new in 0.22
+### What’s new in 0.23
+
+* [Try Dual Gladiators](https://weldawadyathink.github.io/vkb-unleashed/?demo=dual). Open both Space Combat grips, test each hand, jump from a button or axis to the right editor, and save a ZIP containing both original profiles. Use **Switch controller → Open another** for the second stick, then **Switch controller → Dual Gladiators**.
+* [Match the controls to your hardware](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/CONTROL-MAPS.md#match-the-installed-grip-and-base). Set a Standard, Premium or custom grip and select original NXT or NXT EVO base controls independently. Left grips in a later module slot are now recognized.
+* [Bring DCS World bindings into a sheet](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/BINDINGS.md#import-dcs-world-bindings). Preview joystick differences, choose where ambiguous actions belong and review removed defaults. Importing a file runs no Lua code.
+* [Transfer VKBDevCfg diagram labels](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/BINDINGS.md#transfer-vkb-diagram-labels) by physical contact and Shift layer. These notes stay separate from controller and game settings.
+
+Dual input tests use simulated devices. The grip layout is a visual aid. Verify physical assignments, and keep a separate backup for each stick, including other slots and macros.
+
+### Changes in 0.22
 
 * [Back up several libraries](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/PROFILES.md#back-up-several-libraries) in a single ZIP. Move saved profiles, macro banks, V20 copies and game binding sheets together. Preview each group and restore copies without overwriting local files.
 * [Switch between controllers](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/PROFILES.md#switch-controllers) with separate V20 drafts. On desktop, choose **Keep watching and go home** to monitor a game on one V20 controller while you work with another.
@@ -32,7 +41,7 @@ If you copied, moved, swapped or pasted physical lines before 0.20, [check both 
 
 ### Updating an existing desktop app
 
-In 0.4 through 0.21, choose **App updates → Include preview releases → Check for updates → Download and verify**. You can enable a daily check. [Install the archive manually](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/UPDATES.md) after finishing controller operations. Versions before 0.4 need a manual download. To switch from a Linux archive to the Debian package, download the matching `.deb` below.
+In 0.4 through 0.22, choose **App updates → Include preview releases → Check for updates → Download and verify**. You can enable a daily check. [Install the archive manually](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/UPDATES.md) after finishing controller operations. Versions before 0.4 need a manual download. To switch from a Linux archive to the Debian package, download the matching `.deb` below.
 
 ### Also included
 
