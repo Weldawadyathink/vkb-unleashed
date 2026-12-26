@@ -20,6 +20,7 @@ export const profileSizes = [BLOCK_SIZE, XT_SIZE, CLASSIC_SIZE] as const;
 export type ProfileSize = (typeof profileSizes)[number];
 export const isProfileSize = (size: number): size is ProfileSize =>
   size === BLOCK_SIZE || size === XT_SIZE || size === CLASSIC_SIZE;
+export const hasProfileSelector = (b: Uint8Array) => b.length === BLOCK_SIZE && firmwareWord(b) > 0x219e;
 export const axisCount = (b: Uint8Array) => b.length === CLASSIC_SIZE ? 8 : 16;
 export const hatCount = (b: Uint8Array) => b.length === CLASSIC_SIZE ? 2 : 4;
 export function formatName(size: number) {

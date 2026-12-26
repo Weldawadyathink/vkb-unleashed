@@ -1,7 +1,7 @@
 import { activeRestriction, slotStatus, waitForSlot } from './core/activeSlot';
-import { BLOCK_SIZE, blockCrcOk, descriptorSize, firmwareWord, transferRefusal, withFixedCrc, writeRefusal } from './core/block';
+import { BLOCK_SIZE, blockCrcOk, descriptorSize, hasProfileSelector, transferRefusal, withFixedCrc, writeRefusal } from './core/block';
 import { detentWriteRefusal } from './core/detentGuard';
-import { sendShort } from './core/commands';
+import { selectProfile, sendShort } from './core/commands';
 import { saveBackup } from './core/library';
 import { sleep, STATUS_OK, WRITE_STATUS } from './core/protocol';
 import { afterRestart, exclusive, pendingOperation, preflight, readDevice, sameConfig, usbConflict, type Progress, type Repick, type Session } from './session';
@@ -14,7 +14,7 @@ export interface SlotSnapshot {
 }
 
 function checkNumber(s: Session, slot: number) {
-  if (s.original.length !== BLOCK_SIZE || firmwareWord(s.original) <= 0x219e || !Number.isInteger(slot) || slot < 1 || slot > 7)
+  if (!hasProfileSelector(s.original) || !Number.isInteger(slot) || slot < 1 || slot > 7)
     throw new Error('This profile slot is unavailable.');
   if (s.capability?.generation && descriptorSize(s.capability.generation) !== BLOCK_SIZE)
     throw new Error('This controller does not identify as XT2.');
@@ -32,11 +32,6 @@ export function slotWriteRefusal(s: Session, slot: number, draft: Uint8Array) {
     (!(s.capability.slots! & (1 << slot)) ? detentWriteRefusal(s.productId, s.original, draft) : null);
 }
 
-async function select({ token, stick }: CheckedController, slot: number, wait = 50) {
-  await sendShort(stick.transport, token, 'profile', slot);
-  if (stick.transport.pace) await sleep(wait);
-}
-
 /** No acknowledgement exists. Read what the device selected and prove that returning to 0 succeeded. */
 async function inspect(s: Session, checked: CheckedController, slot: number, allowBlank = false,
   replace?: { previous: Uint8Array; wanted: Uint8Array }): Promise<SlotSnapshot> {
@@ -46,7 +41,7 @@ async function inspect(s: Session, checked: CheckedController, slot: number, all
   s.checked = { at: new Date(), how: 'check', ok: false };
   let transferring = false;
   try {
-    await select(checked, slot);
+    await selectProfile(stick.transport, token, slot);
     const data = await stick.readBlock(token);
     const blank = data.every(x => x === 0) || data.every(x => x === 255);
     if (allowBlank) {
@@ -62,7 +57,7 @@ async function inspect(s: Session, checked: CheckedController, slot: number, all
       if (sameConfig(s.original, data)) throw new Error('Slot selection could not be verified.');
       // Mirror the vendor selector immediately before the write, after inspecting the target.
       checked.assertCurrent();
-      await select(checked, slot, 10);
+      await selectProfile(stick.transport, token, slot, 'write');
       checked.assertCurrent();
       s.checked = { at: new Date(), how: 'write', ok: false };
       transferring = true;
@@ -76,7 +71,7 @@ async function inspect(s: Session, checked: CheckedController, slot: number, all
   } finally {
     // A failed transfer might still be consuming continuation frames. Never send a command into it.
     if (!transferring) {
-      await select(checked, 0);
+      await selectProfile(stick.transport, token, 0);
       const restored = await stick.readBlock(token);
       if (!blockCrcOk(restored) || !sameConfig(s.original, restored))
         throw new Error('Could not verify the primary profile. Restart the device and reconnect.');
@@ -130,8 +125,8 @@ export async function writeSlot(s: Session, slot: number, draft: Uint8Array, app
 
 export function knownSlots(s: Session) {
   const info = s.capability;
-  if (!info || usbConflict(s) || s.original.length !== BLOCK_SIZE || descriptorSize(info.generation) !== BLOCK_SIZE ||
-      firmwareWord(s.original) <= 0x219e || info.slots === undefined || !(info.slots & 1)) return;
+  if (!info || usbConflict(s) || !hasProfileSelector(s.original) || descriptorSize(info.generation) !== BLOCK_SIZE ||
+      info.slots === undefined || !(info.slots & 1)) return;
   return info.slots;
 }
 
@@ -158,7 +153,7 @@ export type SwitchMode = 'temporary' | 'active';
 export function switchRefusal(s: Session, slot: number) {
   const info = s.capability;
   if (!s.transport?.onInput || !s.unit || s.source === 'file') return 'Connect a controller with live joystick reports.';
-  if (s.original.length !== BLOCK_SIZE || firmwareWord(s.original) <= 0x219e)
+  if (!hasProfileSelector(s.original))
     return 'Switching requires XT2 firmware with onboard profile support.';
   if (!info || descriptorSize(info.generation) !== BLOCK_SIZE || !((info.slots ?? 0) & 1)) return 'Read device info to verify the XT2 slot inventory.';
   if (info.multiDevice) return 'Active profile switching is unavailable in MultiDevice mode.';

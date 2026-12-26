@@ -162,6 +162,17 @@ Both options use a short command. Neither uploads a configuration. The app check
 
 These controls follow VKB-Link 0.8.2. Its `ShowTargetProfile` at `0x00406668` reads USB string 15, and `RBClick` at `0x004098BC` blocks switching for devices reporting `MD+`. VKB Unleashed also blocks switching if the mode string is absent or the second multi-device string reports multiple devices. See [the command catalogue](COMMANDS.md) for the wire values. No physical switch has been tested here.
 
+## Check the primary before writing
+
+On XT2 controllers with slot support, the profile currently running and the slot selected for reading or writing are independent. A previous utility or an interrupted session could leave a spare selected even when the stick reports slot 0.
+
+- Close other configuration tools. Finish any pending operation and reconnect the controller before making changes. Keep a copy of your known-good settings outside the app.
+- Use the current web app or desktop 0.24 and later. For a primary write, the app selects slot 0 and reads it back before saving a recovery copy. It selects slot 0 again immediately before sending the settings or a section mask. These steps also apply to desktop game rules that write a profile.
+- If the primary differs, the write stops. Choose **Check now** under **Check stored settings** and review the differences. Export your edits before choosing **Load controller settings**, then check again. If selection was interrupted, restart the controller and check again before writing.
+- If an older preview reported a failed write, compare both the primary and any spare that was open with your backups. A failed check after restart does not guarantee the spare was untouched.
+
+The selector has no separate acknowledgement. Identical contents alone cannot prove which slot a device returned. Keep other configuration tools closed while VKB Unleashed is connected.
+
 ## Write an alternate
 
 1. Choose **Read device info**. The device must identify as XT2 and report a primary slot in its inventory. Select a slot from 1–7 and choose **Review slot write**.

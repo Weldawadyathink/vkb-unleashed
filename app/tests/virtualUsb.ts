@@ -200,6 +200,8 @@ Object.assign(window, { usbTest: {
     const block = stick.flash.slice(); block[0x20c + 2] = value;
     stick.slots.set(2, withFixedCrc(block));
   },
+  staleSelector: () => { stick.slots.set(2, stick.flash.slice()); stick.slot = 2; },
+  spare: () => [...stick.slots.get(2)!],
   active: () => ({ reported: stick.activeSlot, startup: stick.startupSlot, selector: stick.slot, writes: stick.writes }),
   drift: () => { stick.flash[0x60] ^= 1; stick.flash = withFixedCrc(stick.flash); },
   version: reportVersion,

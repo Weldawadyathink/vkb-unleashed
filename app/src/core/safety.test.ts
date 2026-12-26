@@ -181,6 +181,7 @@ describe('transactions', () => {
     session.transport = other;
     await expect(applyToStick(session, changed(session), () => {})).rejects.toThrow(/different physical/);
     expect(other.writes).toBe(0);
+    expect(other.commands).toEqual([]);
   });
 
   it('blocks overlapping operations, changed settings, changed model and empty writes', async () => {
@@ -192,6 +193,76 @@ describe('transactions', () => {
     mock.flash = withFixedCrc(changed(s));
     await expect(applyToStick(s, changed(s), () => {})).rejects.toThrow(/changed/);
     expect(mock.writes).toBe(0);
+  });
+
+  it('targets primary even when an identical spare was left addressed by another session', async () => {
+    const s = await connectDemo(), t = s.transport as MockStick;
+    const spare = s.original.slice();
+    t.slots.set(2, spare.slice());
+    t.slot = 2;
+    const wanted = withFixedCrc(changed(s));
+    await expect(applyToStick(s, wanted, () => {})).resolves.toEqual(wanted);
+    expect(t.flash).toEqual(wanted);
+    expect(t.slots.get(2)).toEqual(spare);
+  });
+
+  it('rejects a different primary hidden by a stale selection before a mask or game check', async () => {
+    const s = await connectDemo(), t = s.transport as MockStick;
+    const wanted = changed(s);
+    t.slots.set(2, s.original.slice());
+    t.slot = 2;
+    t.flash = withFixedCrc(wanted);
+    const confirmGame = vi.fn(async () => true);
+    await expect(applyToStick(s, wanted, () => {}, undefined, { confirmGame })).rejects.toThrow(/primary profile differs/);
+    expect(confirmGame).not.toHaveBeenCalled();
+    expect(t.commands).toEqual([{ name: 'profile', arg: 0 }]);
+    expect(t.writes).toBe(0);
+    expect(s.slotPending).toBe(true);
+    expect(s.checked?.ok).toBe(false);
+    await expect(applyToStick(s, wanted, () => {})).rejects.toThrow(/needs verification/);
+    expect((await checkStick(s)).drift.length).toBeGreaterThan(0);
+    expect(s.slotPending).toBe(true);
+  });
+
+  it.each([1, 2])('requires a fresh check after primary selector %i is interrupted', async failAt => {
+    const s = await connectDemo(), t = s.transport as MockStick;
+    const send = t.send.bind(t);
+    let attempts = 0;
+    t.send = async data => {
+      if (data[1] === 0x5a && data[2] === 0x17 && ++attempts === failAt) throw new Error('USB interrupted');
+      await send(data);
+    };
+    await expect(applyToStick(s, changed(s), () => {})).rejects.toThrow(/interrupted/);
+    expect(t.writes).toBe(0);
+    expect(s.slotPending).toBe(true);
+    expect(s.checked?.ok).toBe(false);
+    await checkStick(s);
+    expect(s.slotPending).toBe(false);
+    expect(s.checked?.ok).toBe(true);
+    expect(attempts).toBe(failAt + 1);
+  });
+
+  it('selects primary again after checking the foreground game', async () => {
+    const s = await connectDemo(), t = s.transport as MockStick;
+    const spare = t.slots.get(2)!.slice();
+    const wanted = withFixedCrc(changed(s));
+    const confirmGame = async () => { t.slot = 2; return true; };
+    await expect(applyToStick(s, wanted, () => {}, undefined, { confirmGame })).resolves.toEqual(wanted);
+    expect(t.flash).toEqual(wanted);
+    expect(t.slots.get(2)).toEqual(spare);
+    expect(t.commands).toEqual([0, 0].map(arg => ({ name: 'profile', arg })));
+  });
+
+  it('keeps ordinary checks free of selectors and skips them on pre-slot firmware', async () => {
+    const s = await connectDemo(), t = s.transport as MockStick;
+    await checkStick(s);
+    expect(t.commands).toEqual([]);
+    t.flash.set([0x9e, 0x21], 8);
+    t.flash = withFixedCrc(t.flash);
+    s.original = t.flash.slice();
+    const wanted = withFixedCrc(changed(s));
+    await expect(applyToStick(s, wanted, () => {})).resolves.toEqual(wanted);
+    expect(t.commands).toEqual([]);
   });
 
   it('rejects bad lengths before issuing a feature write', async () => {

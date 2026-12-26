@@ -34,7 +34,13 @@ string (§4) separate three generations, **V20**, **XT** and **XT2**, held in th
 >   (acknowledged `5A A5 16 05`), after which the stick streams report `0x08` (§5).
 > - The USB string descriptors (§4).
 >
-> Everything else in this document is *static*.
+> Other controller commands are unconfirmed on hardware.
+
+### Transfer selector in the simulator
+
+In a separate interoperability check, VKBDevCfg-C 0.94.52 under Wine read a simulated USB controller. Its 120-byte identity request was followed by short `0x17 00` and a 1,024-byte flash read. The vendor UI reported a successful read. This test used synthetic data and a virtual USB device. It did not exercise physical flash or confirm persistence.
+
+For XT2 firmware above `0x219E`, VKB Unleashed explicitly selects primary slot 0 before verifying the target of a primary write. It repeats the selection just before sending the mask or payload, following the write sequence below. The joystick report confirms a running profile, which is independent of this transfer selector. The selector has no acknowledgement. Keep other configuration tools closed.
 
 ## 1. Short commands *(static)*
 

@@ -34,9 +34,17 @@ for (const width of [1440, 390]) test('write one section and keep pending edits 
   }
   await page.screenshot({ path: 'test-results/sections-' + width + '.png' });
   expect(await dialog.evaluate(d => d.scrollWidth <= d.clientWidth)).toBe(true);
+  if (realPath) await invoke(page, 'staleSelector');
+  const spare = realPath && await invoke(page, 'spare');
   await apply.click();
   await expect(page.getByText(/Selected settings verified/)).toBeVisible({ timeout: 9000 });
-  if (realPath) expect(await invoke(page, 'state')).toMatchObject({ writes: 1, commands: [{ name: 'sections', arg: 5 }] });
+  if (realPath) {
+    expect(await invoke(page, 'state')).toMatchObject({ writes: 1, commands: [
+      { name: 'profile', arg: 0 }, { name: 'profile', arg: 0 }, { name: 'sections', arg: 5 },
+    ] });
+    expect(await invoke(page, 'spare')).toEqual(spare);
+    expect(await invoke(page, 'active')).toMatchObject({ selector: 0, reported: 0 });
+  }
   await review.click();
   await dialog.getByText('Choose sections').click();
   await expect(dialog.getByLabel('Response curves')).toHaveCount(0);

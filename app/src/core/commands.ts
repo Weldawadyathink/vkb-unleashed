@@ -49,6 +49,13 @@ function controllerFrame(token: Uint8Array, prefix: number, low: number, high: n
 export const sendShort = (t: Transport, token: Uint8Array, action: Short, arg = 0) =>
   t.send(shortFrame(token, action, arg));
 
+/** Transfer selector only. It is independent of the profile running on the controller. */
+export async function selectProfile(t: Transport, token: Uint8Array, slot: number, operation: 'read' | 'write' = 'read') {
+  if (!Number.isInteger(slot) || slot < 0 || slot > 7) throw new Error('Invalid profile slot.');
+  await sendShort(t, token, 'profile', slot);
+  if (t.pace) await sleep(operation === 'read' ? 50 : 10);
+}
+
 /** The recorded mask 01 returned 5A A5 FE 00. Require the complement, including on other masks,
  * so a generic status left over from the previous transfer cannot confirm a different selection. */
 export async function requestSections(t: Transport, token: Uint8Array, mask: number) {

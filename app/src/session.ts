@@ -1,9 +1,9 @@
-import { BLOCK_SIZE, CLASSIC_SIZE, XT_SIZE, blockCrcOk, cfgEncrypt, descriptorSize, DiffRun, diffBlocks, firmwareWord, isProfileSize, loadBlockFile, looksLikeBlock, NG_RECORD, withFixedCrc, transferRefusal } from './core/block';
+import { BLOCK_SIZE, CLASSIC_SIZE, XT_SIZE, blockCrcOk, cfgEncrypt, descriptorSize, DiffRun, diffBlocks, firmwareWord, hasProfileSelector, isProfileSize, loadBlockFile, looksLikeBlock, NG_RECORD, withFixedCrc, transferRefusal } from './core/block';
 import { detentWriteRefusal } from './core/detentGuard';
 import { activeRestriction } from './core/activeSlot';
 import { fromHex, hex } from './core/bytes';
 import { saveBackup } from './core/library';
-import { requestSections, sendShort } from './core/commands';
+import { requestSections, selectProfile } from './core/commands';
 import { DEVICE_SECTIONS, firmwareMask } from './core/sections';
 import { MockStick } from './core/mock';
 import { DEMOS, type DemoKey } from './core/demoCatalog';
@@ -86,10 +86,7 @@ async function fetchDevice(t: Transport, expected: string | undefined, { size, t
   const token = await stick.readToken();
   const unit = t instanceof MockStick && !globalThis.crypto?.subtle ? 'demo-' + hex(token, '') : await identify(token);
   if (expected && expected !== unit) throw new Error('This is a different physical controller. Select the original device.');
-  if (restorePrimary && expected) {
-    await sendShort(t, token, 'profile', 0);
-    if (t.pace) await sleep(50);
-  }
+  if (restorePrimary && expected) await selectProfile(t, token, 0);
   const block = await stick.readBlock(token, target);
   return { stick, token, unit, block };
 }
@@ -234,6 +231,27 @@ export async function preflight(session: Session) {
   return { ...read, assertCurrent };
 }
 
+/** An interrupted utility can leave a spare selected, even when the running
+ * slot is 0. Compare a fresh, explicitly addressed read before trusting a
+ * backup or changing settings. Call while holding the USB transaction. */
+export async function verifyPrimary(session: Session, checked: Awaited<ReturnType<typeof preflight>>) {
+  if (!hasProfileSelector(session.original)) return checked.block;
+  const { stick, token, assertCurrent } = checked;
+  assertCurrent();
+  session.slotPending = true;
+  session.checked = { at: new Date(), how: 'check', ok: false };
+  await selectProfile(stick.transport, token, 0);
+  assertCurrent();
+  const primary = await stick.readBlock(token);
+  requireVerified(primary);
+  assertCurrent();
+  if (!sameConfig(primary, session.original))
+    throw new Error('The primary profile differs from the last read. Use Check device and review the controller settings before writing.');
+  session.slotPending = false;
+  session.checked = { at: new Date(), how: 'check', ok: true };
+  return primary;
+}
+
 export async function backUp(session: Session, reason: string) {
   if (session.source !== 'device') return;
   const entry = await saveBackup(session, session.original, reason);
@@ -257,7 +275,13 @@ export async function applyToStick(session: Session, next: Uint8Array, progress:
   }
   return exclusive(session, async () => {
     progress('Checking the controller and current settings…');
-    const { stick, token, unit, assertCurrent } = await preflight(session);
+    const checked = await preflight(session);
+    const { stick, token, unit, assertCurrent } = checked;
+    const select = hasProfileSelector(session.original);
+    if (select) {
+      progress('Checking the primary profile…');
+      await verifyPrimary(session, checked);
+    }
     progress('Saving a recovery copy…');
     if (confirmGame && session.source === 'device') await saveBackup(session, session.original, 'Before game switch');
     else await backUp(session, 'Before write');
@@ -267,6 +291,14 @@ export async function applyToStick(session: Session, next: Uint8Array, progress:
     }
     assertCurrent();
     session.checked = { at: new Date(), how: 'write', ok: false };
+    if (select) {
+      // Saving the backup and checking the game can both take time. Match
+      // the vendor write order, selecting the target again before any mask.
+      session.slotPending = true;
+      await selectProfile(stick.transport, token, 0, 'write');
+      assertCurrent();
+      session.slotPending = false;
+    }
     if (mask !== DEVICE_SECTIONS) {
       progress('Confirming the section mask…');
       session.maskPending = true;

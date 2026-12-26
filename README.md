@@ -6,6 +6,9 @@ An independent web and desktop configurator for VKB flight controllers. Edit a l
 
 [Try two upright Gladiators together](https://weldawadyathink.github.io/vkb-unleashed/?demo=dual) · [Connect a left and right Space Combat grip](docs/CONTROL-MAPS.md#dual-gladiators)
 
+> **Before writing to a controller with onboard profiles**
+> Use an updated copy of the web app or desktop 0.24 or later. With an older build, a previous USB session could leave a spare slot selected. A write intended for the primary could replace the spare, even if both had identical settings. [Check your profiles and backups](docs/PROFILES.md#check-the-primary-before-writing).
+
 ## Get started
 
 Use **Help** or press **F1** to search the [getting started guide](docs/START.md) and instructions for the current editor. The desktop app includes the guides. On the web, save the app for offline use to keep them available without a connection.
