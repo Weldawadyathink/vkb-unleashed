@@ -40,7 +40,11 @@ string (§4) separate three generations, **V20**, **XT** and **XT2**, held in th
 
 In a separate interoperability check, VKBDevCfg-C 0.94.52 under Wine read a simulated USB controller. Its 120-byte identity request was followed by short `0x17 00` and a 1,024-byte flash read. The vendor UI reported a successful read.
 
-For the XT2 check, a local build of Wine 8.0 supplied USB string 12 as `XT2` for the test device. The Windows utility identified an NJoy32 XT2 PRO, requested the 120-byte identity, sent the same `0x17 00` transfer selection and requested 4,096 bytes at address 0 with command `0xC2`. The virtual device returned one header report with 120 bytes of payload and 32 more reports, including a short final payload. VKBDevCfg [saved a complete profile and reloaded edits](FORMATS.md#windows-utility-interoperability). Both checks used a synthetic configuration and a virtual USB device. They did not exercise physical flash or confirm persistence.
+For the XT2 check, a local build of Wine 8.0 supplied USB string 12 as `XT2` for the test device. The Windows utility identified an NJoy32 XT2 PRO, requested the 120-byte identity, sent the same `0x17 00` transfer selection and requested 4,096 bytes at address 0 with command `0xC2`. The virtual device returned one header report with 120 bytes of payload and 32 more reports, including a short final payload.
+
+With the same setup and string 12 set to `XT`, the utility displayed NJoy32 XT PRO, sent the identity request and `0x17 00`, then read 2,048 bytes at address 0 in 17 reports with `0xC2`.
+
+VKBDevCfg [saved complete profiles and reloaded edits](FORMATS.md#windows-utility-interoperability) for all three formats. These tests used synthetic configurations and a virtual USB device. They did not exercise physical flash or confirm persistence.
 
 For XT2 firmware above `0x219E`, VKB Unleashed explicitly selects primary slot 0 before verifying the target of a primary write. It repeats the selection just before sending the mask or payload, following the write sequence below. The joystick report confirms a running profile, which is independent of this transfer selector. The selector has no acknowledgement. Keep other configuration tools closed.
 

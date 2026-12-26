@@ -77,7 +77,7 @@ SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="231d", TAG+="uacc
 
 Use `?demo` to load a simulated Gladiator EVO. The [controller examples](../docs/CONTROL-MAPS.md) cover other families. Add `&forget` to exercise manual re-selection after restart. `&look=left-omni` changes the illustration for layout testing. Demo writes stay in memory.
 
-The [Windows utility interoperability test](../docs/FORMATS.md#windows-utility-interoperability) uses synthetic data and recorded file digests. To test directly with the two XT2 exports from that experiment, set `VKB_VENDOR_FIXTURE_DIR` to the folder containing `vendor-xt2.cfg` and `vendor-xt2-edit.cfg`. Run `npm run test:e2e -- vendor-xt2.spec.ts` after building. No vendor installation or hardware is needed for the default test.
+The [Windows utility interoperability test](../docs/FORMATS.md#windows-utility-interoperability) uses synthetic data and recorded file digests. To test directly with the six GUI exports from that experiment, set `VKB_VENDOR_FIXTURE_DIR` to the folder containing `vendor-classic.cfg`, `vendor-classic-edit.cfg` and the matching pairs for `xt` and `xt2`. Run `npm run test:e2e -- vendor-profiles.spec.ts` after building. No vendor installation or hardware is needed for the default test.
 
 Set `VKB_PROFILE_DIR` to an external directory of unmodified single-block `.cfg` and `.bak` profiles to include native-size round trips in both the unit and browser suites. Set `VKB_FIRMWARE_ZIP` to a local copy of the vendor’s v2.20.C firmware archive to exercise the image parser. These checks do not open hardware. See [format coverage](../docs/FORMATS.md).
 

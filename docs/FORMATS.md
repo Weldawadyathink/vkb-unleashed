@@ -54,9 +54,9 @@ VKBDevCfg-C 0.94.52 running under Wine [read a simulated USB controller](COMMAND
 
 In the reverse test, Unleashed reassigned line 10 to button 61. Loading this file into VKBDevCfg from the utility’s working folder and saving it from the GUI reproduced every byte of the edited file. No profile write was sent over USB.
 
-With USB string 12 set to `XT2`, the same Windows utility read and saved a 4,096-byte profile. Only the same disabled thresholds and the resulting checksum differed from the simulated controller. Opening this export in Unleashed and saving again preserved all 4,096 bytes.
+With USB string 12 set to `XT` and `XT2` in separate trials, the same Windows utility read and saved a 2,048-byte and a 4,096-byte profile. Only the same disabled thresholds and the resulting checksum differed from the simulated controller. Opening the exports in Unleashed and saving again preserved every byte.
 
-For the return trip, Unleashed assigned rapid-fire down to joystick button 62 and the EVO spring switch’s up contact to 63, inverted logical Y, set its centre deadzone to 1.8% and applied the soft-centre curve (35). VKBDevCfg reported a 4,096-byte load at firmware 2.20.C. Its saved file was byte-for-byte identical to the edited Unleashed profile. The same edits in the browser also reproduced that exact file.
+For the return trip, Unleashed assigned rapid-fire down to joystick button 62 and the EVO spring switch’s up contact to 63, inverted logical Y, set its centre deadzone to 1.8% and applied the soft-centre curve (35). VKBDevCfg reported a 2,048-byte XT load and a 4,096-byte XT2 load at firmware 2.20.C. Both saved files were byte-for-byte identical to the edited Unleashed profiles. Repeating the edits in the browser reproduced all three edited files, including Classic.
 
 The regression tests build the synthetic state locally and compare SHA-256 digests with those of the GUI exports. These tests check the specific formats and edits described here. They do not identify a connected controller’s generation, verify its wiring or exercise writes to physical hardware.
 
