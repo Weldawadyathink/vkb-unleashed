@@ -1,0 +1,87 @@
+import { expect, test, type Page } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
+import { invoke, virtualUsb } from './usbFixture';
+
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+const keyFile = '[Common]\r\nKbd1F=1\r\nKbd1_Bind=1\r\nKbd2F=4\r\nKbd2_Bind=8\r\n';
+const full = keyFile + 'ProfileN=5\r\nAutoStart=1\r\nTarget Name=Other controller\r\n[Target]\r\nName=Private\r\n';
+const open = (page: Page, text = full) => page.getByLabel('Choose VKB-Link bindings').setInputFiles({
+  name: 'VKB-Link.ini', mimeType: 'text/plain', buffer: Buffer.from(text),
+});
+
+for (const width of [1440, 390]) test('preview, save and export just the two VKB-Link key routes · ' + width, async ({ page }) => {
+  await page.setViewportSize({ width, height: 895 });
+  await page.goto('/?demo=gnx&tab=zlink');
+  const click = (name: string) => button(page, name).click();
+  await click('Host modifiers');
+  const first = page.getByLabel('Host key 1');
+  await first.selectOption('Alt');
+  await open(page);
+  const dialog = page.getByRole('dialog', { name: 'Review VKB-Link bindings' });
+  await expect(dialog).toContainText('Control → Shift 2');
+  await expect(dialog).toContainText('Tab → Sub 7');
+  await expect(dialog).not.toContainText('Other controller');
+  await page.screenshot({ path: 'test-results/link-ini-' + width + '.png' });
+  await click('Cancel');
+  await expect(first).toHaveValue('Alt');
+  await open(page, 'not a valid file');
+  await expect(page.getByText(/keyboard bindings in \[Common\]/)).toBeVisible();
+  await expect(first).toHaveValue('Alt');
+  await open(page);
+  await click('Use bindings');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(first).toHaveValue('Control');
+  await expect(page.getByLabel('Send modifier 1')).toHaveValue('1');
+  await expect(page.getByLabel('Send modifier 2')).toHaveValue('8');
+  await expect(page.getByLabel('Host key 2')).toHaveValue('Tab');
+  const file = page.waitForEvent('download');
+  await click('Export bindings');
+  const downloaded = await file;
+  expect(downloaded.suggestedFilename()).toBe('VKB-Link-bindings.ini');
+  expect(await readFile(await downloaded.path(), 'utf8')).toBe(keyFile);
+  await click('Save bindings');
+  await page.reload();
+  await click('Host modifiers');
+  await expect(page.getByLabel('Host key 2')).toHaveValue('Tab');
+  await expect(page.getByLabel('Send modifier 2')).toHaveValue('8');
+  await page.getByLabel('Global SubShift').uncheck();
+  await expect(page.getByLabel('Send modifier 2')).toHaveValue('8');
+  await expect(page.getByText(/Disabled in this profile · Tab → Sub 7/)).toBeVisible();
+  await expect(button(page, 'Start modifier link')).toBeDisabled();
+  await page.screenshot({ path: 'test-results/link-blocked-' + width + '.png', fullPage: true });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  await click('Undo');
+  await expect(page.getByLabel('Send modifier 2')).toHaveValue('8');
+  await expect(button(page, 'Start modifier link')).toBeEnabled();
+  await page.goto('/?demo=gladiator&tab=zlink');
+  await click('Host modifiers');
+  await expect(first).toHaveValue('Off');
+});
+
+test('a VKB-Link file cannot arm a connection or keep a previous approval', async ({ page }) => {
+  await virtualUsb(page);
+  await page.goto('/?tab=zlink');
+  await invoke(page, 'busSetup');
+  await invoke(page, 'other');
+  await button(page, 'Connect controller').click();
+  await button(page, 'Host modifiers').click();
+  const approve = page.getByLabel(/I have checked the controller/);
+  const start = button(page, 'Start modifier link');
+  await approve.check();
+  await expect(start).toBeEnabled();
+  const before = await invoke(page, 'features');
+  await open(page);
+  await button(page, 'Use bindings').click();
+  await expect(approve).not.toBeChecked();
+  await expect(start).toBeDisabled();
+  expect(await invoke(page, 'features')).toBe(before);
+  expect(await invoke(page, 'busState')).toMatchObject({ shifts: 0, writes: 0 });
+  await approve.check();
+  await start.click();
+  await expect(page.getByRole('dialog')).toContainText('Host modifiers active');
+  await page.keyboard.down('ControlRight');
+  await expect.poll(async () => (await invoke(page, 'busState')).shifts).toBe(2);
+  await page.keyboard.up('ControlRight');
+  await button(page, 'Stop modifier link').click();
+  await expect.poll(async () => (await invoke(page, 'busState')).shifts).toBe(0);
+});

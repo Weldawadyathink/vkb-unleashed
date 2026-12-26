@@ -1,3 +1,5 @@
+import { LinkBindings, initialBindings } from './LinkBindings';
+import { unavailableBindings } from '../core/linkIni';
 import { Background } from './Background';
 import { useEffect, useReducer, useRef, useState } from 'react';
 import { ArrowRight, Keyboard, Radio, Unlink } from 'lucide-react';
@@ -15,7 +17,7 @@ import { messageOf, Notice, NumberField, Toggle } from './shared';
 interface Props { ed: Editor; session: Session; actions: DeviceActions; changed: boolean }
 
 export function HostModifiers({ ed, session, actions, changed }: Props) {
-  const [bindings, bind] = useState<KeyBinding[]>([{ key: 'Off', index: 0 }, { key: 'Off', index: 1 }]);
+  const [bindings, bind] = useState(() => initialBindings(session));
   const [confirmed, confirm] = useState(false);
   const [keep, retain] = useState(false);
   const [local, listen] = useState(false);
@@ -24,14 +26,21 @@ export function HostModifiers({ ed, session, actions, changed }: Props) {
   const mask = sourceMask(ed.block);
   const problem = modifierIssue(session);
   const enabled = (index: number) => !!(mask & shiftBit(index));
-  const effective = bindings.map(b => b.index >= 0 && enabled(b.index) ? b : { ...b, index: modifiers.findIndex((_, i) => enabled(i)) });
-  const change = (i: number, patch: Partial<KeyBinding>) => bind(effective.map((b, n) => i === n ? { ...b, ...patch } : b));
+  const missing = unavailableBindings(bindings, mask);
+  const change = (i: number, patch: Partial<KeyBinding>) => bind(bindings.map((b, n) => {
+    if (i !== n) return b;
+    // Only suggest a destination when activating a previously unbound key.
+    // A profile change must never reroute a configured key to a different bit.
+    if (b.key === 'Off' && patch.key && !enabled(b.index) && mask)
+      return { key: patch.key, index: modifiers.findIndex((_, index) => enabled(index)) };
+    return { ...b, ...patch };
+  }));
   useEffect(() => { confirm(false); }, [session.original, session.transport, changed, bindings, keep, localPort]);
 
   function start() {
     actions.run((progress, _repick, interact) => runModifiers(session, progress, relay =>
       interact<string | undefined>('Host modifiers active', finish =>
-        <Active session={session} relay={relay} bindings={effective} keep={keep} port={localPort} finish={finish}/>), localPort),
+        <Active session={session} relay={relay} bindings={bindings} keep={keep} port={localPort} finish={finish}/>), localPort),
     () => {
       listen(false);
       actions.notify('Modifier link stopped. All global modifiers released.');
@@ -52,7 +61,7 @@ export function HostModifiers({ ed, session, actions, changed }: Props) {
       </section>
       <section className="panel">
         <h3><Keyboard size={18}/> Keyboard bindings</h3>
-        {effective.map(({ key, index }, i) => <div className="host-binding" key={i}>
+        {bindings.map(({ key, index }, i) => <div className="host-binding" key={i}>
           <select aria-label={'Host key ' + (i + 1)} value={key} disabled={!mask}
             onChange={e => change(i, { key: e.target.value as HostKey })}>
             {hostKeys.map(k => <option key={k}>{k}</option>)}
@@ -60,10 +69,12 @@ export function HostModifiers({ ed, session, actions, changed }: Props) {
           <ArrowRight size={16}/>
           <select aria-label={'Send modifier ' + (i + 1)} value={index} disabled={!mask || key === 'Off'}
             onChange={e => change(i, { index: +e.target.value })}>
-            {!mask && <option value={-1}>Disabled</option>}
+            {!enabled(index) && <option value={index} disabled>{modifiers[index]} · disabled</option>}
             {modifiers.map((m, n) => enabled(n) && <option value={n} key={n}>{m}</option>)}
           </select>
         </div>)}
+        {missing.length > 0 && <Notice kind="warn">Disabled in this profile · {missing.join(', ')}. Change the binding or enable the modifier before starting.</Notice>}
+        <LinkBindings session={session} bindings={bindings} mask={mask} apply={bind} notify={actions.notify}/>
         <p className="dim">Both sides of the keyboard work. Only the selected keys are tracked while this window has focus. Tab still moves focus.</p>
       </section>
     </div>
@@ -82,7 +93,7 @@ export function HostModifiers({ ed, session, actions, changed }: Props) {
       </>}
       {session.source === 'device' && !problem && !changed && <Toggle checked={confirmed} set={confirm} label="I have checked the controller’s shifted assignments."/>}
       <div className="actions">
-        <button className="btn primary" disabled={changed || !!problem || (session.source === 'device' && !confirmed)} onClick={start}>
+        <button className="btn primary" disabled={changed || !!problem || missing.length > 0 || (session.source === 'device' && !confirmed)} onClick={start}>
           <Radio/>Start modifier link</button>
       </div>
     </section>

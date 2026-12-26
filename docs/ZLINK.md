@@ -27,6 +27,15 @@ The browser stops a link when the page is hidden. For background use, keep the d
 
 The computer sends complete modifier states only when they change and at startup and shutdown. The app limits all states to the modifier groups enabled in the verified profile. The app does not need to write a profile to operate this link. Input handling has been exercised against a simulated USB device. Effects on physical firmware still require testing.
 
+### Move keyboard bindings from VKB-Link
+
+1. Select **Open VKB-Link.ini**, then choose the settings file from VKB-Link. Review the two keyboard routes and select **Use bindings**. The link remains stopped and any previous approval clears.
+2. If a destination is disabled, choose an available modifier or enable the corresponding group in the profile. An assigned key keeps its destination when switching groups. The link cannot start with an unavailable destination.
+3. **Save bindings** remembers just these two routes for this controller on this computer. Select Off for both keys and save to remove their behavior. Starting and approving a link are separate actions each time you open the app.
+4. **Export bindings** downloads a new `VKB-Link-bindings.ini` with only four keyboard fields. You can import it into another copy of VKB Unleashed. To move the values back into an existing `VKB-Link.ini`, back up the file and replace the four keyboard settings in its `[Common]` section. Keep your other settings.
+
+VKB-Link 0.8.2 reads `Kbd1F`, `Kbd1_Bind`, `Kbd2F` and `Kbd2_Bind` at `0x0040404D`–`0x004041E1` and writes them in `IniFileWrite` at `0x00407DB4`. Each number is a zero-based menu index. Missing keys default to Off and missing destinations to Shift 1. The importer rejects duplicate settings and out-of-range numbers. It ignores startup behavior, network options, device names, and profile selection. Testing used generated files, including UTF-16 INI files, and a simulated controller.
+
 ## Local simulator input on desktop
 
 Under **Host modifiers**, select **Accept VKB-Link modifiers from a local program** for one session. Start the link, then connect the simulator to `127.0.0.1` on the displayed TCP port. The default is `23177`. You can choose a different port from 1024 to 65535. Only one client can connect. This option turns off when the link ends.
