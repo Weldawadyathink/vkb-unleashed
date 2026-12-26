@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { changesByArea, draft, importSettings, push, redo, undo, type ImportMode } from './draft';
 import { demoBlock } from './mock';
 import { blockCrcOk, withFixedCrc } from './block';
-import { physicalAxisBase } from './schema';
+import { physicalAxisBase, REGIONS } from './schema';
 
 describe('edit history', () => {
   it('separates lighting, curves and global options in shared bytes', () => {
@@ -68,6 +68,19 @@ describe('edit history', () => {
 });
 
 describe('import boundaries', () => {
+  it('covers the whole block exactly once in address order for changed byte navigation', () => {
+    const before = demoBlock(), after = before.map(n => n ^ 255);
+    let next = 0;
+    for (const region of REGIONS) {
+      expect(region.start).toBe(next);
+      expect(region.end).toBeGreaterThanOrEqual(next);
+      next = region.end + 1;
+    }
+    expect(next).toBe(before.length);
+    expect(changesByArea(before, after).flatMap(g => g.offsets))
+      .toEqual(Array.from({ length: after.length - 8 }, (_, i) => i + 8));
+  });
+
   it('only restores undocumented tables and the USB product ID with an explicit full restore', () => {
     const current = demoBlock(), source = current.slice();
     const opaque = [0x732, 0x78f, 0x900, 0x9ff, 0xa00, 0xaff, 0xdb2, 0xfff];
@@ -100,7 +113,12 @@ describe('import boundaries', () => {
     expect(options.subarray(0x31c, 0x327)).toEqual(current.subarray(0x31c, 0x327));
     expect(ext.slice(0x31c, 0x324)).toEqual(Uint8Array.of(fw < 0x219f ? 255 : 224, 255, 0, 0, 0, 128, 255, 3));
     expect(ext.slice(0x328, 0x32b)).toEqual(Uint8Array.of(255, fw < 0x219f ? 255 : 63, fw < 0x219f ? 31 : 0));
-    expect(importSettings(current, source, 'preserve').slice(0x31e, 0x322)).toEqual(Uint8Array.of(0, 0, 0, 128));
+    const preserved = importSettings(current, source, 'preserve');
+    expect(preserved.slice(0x31e, 0x322)).toEqual(Uint8Array.of(0, 0, 0, 128));
+    for (const selected of [ext, options, preserved]) {
+      expect(selected.slice(0x324, 0x327)).toEqual(current.slice(0x324, 0x327));
+      expect(selected.slice(0x32b, 0x330)).toEqual(current.slice(0x32b, 0x330));
+    }
   });
 
   it('leaves extension areas alone when the firmware predates button extensions', () => {

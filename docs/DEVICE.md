@@ -61,4 +61,8 @@ Use **Ports** to inspect connections and **Modules** for unit settings. Keep a c
 
 ## Inspect changes
 
-Use **Summary** and **Device report** to inspect assignments. Open **Review** to see the changed fields. A **Block map** comparison can show which bytes differ, including fields the editor cannot yet interpret. Keep your original file to restore unknown settings.
+Use **Summary** and **Device report** to inspect assignments. Open **Review** to see the changed fields. **Block map** displays the original and draft values in hexadecimal and binary, including fields the editor cannot yet interpret. The map is read-only. Keep your original file to restore unknown settings.
+
+* Use **Next change** and **Previous change** to cycle through changed settings. These buttons skip the first eight bytes, including the automatically calculated checksum.
+* Enter a **Hex address** such as `31C` or `0x31C` and choose **Go** to inspect that location. The folding trigger and brake lever are separate regions. They refer to those specific controls on compatible grips. The SCG Premium rapid-fire trigger is a pair of [button contacts](CONTROL-MAPS.md#check-both-grips).
+* Select a byte to keep it selected after hovering elsewhere. Move with the arrow keys, **Home** and **End**, or use **Ctrl+Home** and **Ctrl+End** for the whole profile. The number of bytes in each row adapts to the window.

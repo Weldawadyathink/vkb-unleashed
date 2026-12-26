@@ -1,41 +1,124 @@
-import { useState } from 'react';
+import { memo, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import type { Editor } from '../App';
-import { REGIONS, regionOf } from '../core/schema';
+import { changesByArea } from '../core/draft';
+import { REGIONS, regionOf, type Region } from '../core/schema';
 
-/** The raw profile bytes, coloured by region, with changed bytes marked. */
-export function BlockMap({ ed }: { ed: Editor }) {
-  const [hover, setHover] = useState<number | null>(null);
-  const region = hover === null ? null : regionOf(hover);
-  const rows = [];
-  for (let row = 0; row < ed.block.length; row += 32) {
-    const cells = [];
-    for (let i = row; i < row + 32; i++) {
-      const r = regionOf(i);
-      cells.push(
-        <span key={i} className={`byte g-${r.group} ${ed.block[i] !== ed.original[i] ? 'chg' : ''} ${region === r ? 'hl' : ''}`}
-          onMouseEnter={() => setHover(i)}>{ed.block[i].toString(16).padStart(2, '0')}</span>,
-      );
-    }
-    rows.push(<div key={row} className="hexrow"><span className="off">{row.toString(16).padStart(3, '0')}</span>{cells}</div>);
+const hex = (n: number, width = 3) => n.toString(16).padStart(width, '0');
+const bits = (n: number) => n.toString(2).padStart(8, '0');
+const bytes = Array.from({ length: 256 }, (_, n) => hex(n, 2));
+const regions = REGIONS.flatMap(r => Array<Region>(r.end - r.start + 1).fill(r));
+
+type RowProps = Pick<Editor, 'block' | 'original'> & {
+  at: number; columns: number; prefix: string; selected?: number; highlight?: Region;
+};
+
+// Keep the cells mounted during pointer movement. Even crossing into a new
+// region only refreshes the rows affected by the highlight.
+const HexRow = memo(function HexRow({ at, block, original, columns, prefix, selected, highlight }: RowProps) {
+  const cells = [];
+  for (let i = at; i < at + columns; i++) {
+    const r = regions[i];
+    cells.push(<span role="gridcell" key={i} id={prefix + i} data-offset={i} aria-selected={selected === i}
+      className={'byte g-' + r.group + (block[i] !== original[i] ? ' chg' : '') + (highlight === r ? ' hl' : '')}
+    >{bytes[block[i]]}</span>);
   }
-  return (
-    <>
-      <p className="intro">
-        Everything on the other tabs is a view of these {ed.block.length} bytes. Colours show what each part is for;
-        hover for detail. Bytes you have changed are outlined.
-      </p>
-      <div className="legend">
-        {['header', 'options', 'axes', 'buttons', 'ext', 'leds', 'detents', 'unknown', 'unused'].filter(g => REGIONS.some(r => r.group === g && r.start < ed.block.length)).map((g) => (
-          <span key={g} className={`g-${g}`}>{{ ext: 'external devices', unknown: 'not decoded' }[g] ?? g}</span>
-        ))}
+  return <div role="row" className="hexrow"><span aria-hidden="true" className="off">{hex(at)}</span>{cells}</div>;
+});
+
+const HexRows = memo(function HexRows({ block, original, columns, prefix, selected, highlight }: Omit<RowProps, 'at'>) {
+  const rows = [];
+  for (let at = 0; at < block.length; at += columns) {
+    rows.push(<HexRow key={at} {...{ block, original, columns, prefix, at }}
+      selected={selected !== undefined && selected >= at && selected < at + columns ? selected : undefined}
+      highlight={highlight && highlight.start < at + columns && highlight.end >= at ? highlight : undefined}/>);
+  }
+  return rows;
+});
+
+function offset(target: EventTarget) {
+  if (target instanceof HTMLElement && target.dataset.offset !== undefined) return Number(target.dataset.offset);
+}
+
+/** Inspect the draft, without providing a way to overwrite an arbitrary byte. */
+export function BlockMap({ ed: { block, original } }: { ed: Editor }) {
+  const id = useId();
+  const grid = useRef<HTMLDivElement>(null);
+  const [columns, setColumns] = useState(32);
+  const [selected, select] = useState(0);
+  const [hover, preview] = useState<number>();
+  const [address, enter] = useState('');
+  const [invalid, reject] = useState(false);
+  const changes = useMemo(() => changesByArea(original, block).flatMap(g => g.offsets), [original, block]);
+  const last = block.length - 1;
+  const current = Math.min(selected, last);
+  const at = Math.min(hover ?? current, last);
+  const region = regionOf(at);
+  const index = changes.indexOf(current);
+  const previous = changes.findIndex(i => i >= current);
+  const previousOffset = changes[previous <= 0 ? changes.length - 1 : previous - 1];
+  useLayoutEffect(() => {
+    const observer = new ResizeObserver(([entry]) => {
+      const width = entry.contentRect.width;
+      setColumns(width >= 680 ? 32 : width >= 360 ? 16 : 8);
+    });
+    observer.observe(grid.current!);
+    return () => observer.disconnect();
+  }, []);
+  function go(next: number) {
+    preview(undefined);
+    select(next);
+    reject(false);
+    enter('');
+    grid.current?.focus({ preventScroll: true });
+    document.getElementById(id + next)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
+  function navigate(e: KeyboardEvent) {
+    if (e.altKey || e.metaKey || e.shiftKey) return;
+    const row = current - current % columns;
+    const moves: Record<string, number> = {
+      ArrowLeft: current - 1, ArrowRight: current + 1, ArrowUp: current - columns, ArrowDown: current + columns,
+      Home: e.ctrlKey ? 0 : row, End: e.ctrlKey ? last : row + columns - 1,
+    };
+    if (!Object.hasOwn(moves, e.key)) return;
+    e.preventDefault();
+    go(Math.min(last, Math.max(0, moves[e.key])));
+  }
+  return <>
+    <p className="intro">Inspect the {block.length.toLocaleString()} bytes in your draft. Select a byte or move with the arrow keys. White outlines mark differences from the original.</p>
+    <div className="row byte-actions">
+      <form className="row" onSubmit={e => {
+        e.preventDefault();
+        const value = address.trim();
+        const next = Number.parseInt(value, 16);
+        if (!/^(?:0x)?[a-f0-9]{1,3}$/i.test(value) || next > last) reject(true);
+        else go(next);
+      }}>
+        <label className="ifield">Hex address <input value={address} placeholder={'0x' + hex(current)}
+          spellCheck={false} aria-invalid={invalid} onChange={e => { enter(e.target.value); reject(false); }}/></label>
+        <button className="btn">Go</button>
+      </form>
+      <div className="row">
+        <button className="btn" disabled={!changes.length} onClick={() => go(previousOffset)}>Previous change</button>
+        <button className="btn" disabled={!changes.length} onClick={() => go(changes.find(i => i > current) ?? changes[0])}>Next change</button>
+        <span className="dim">{index < 0 ? '' : (index + 1) + ' of '}{changes.length} changed {changes.length === 1 ? 'byte' : 'bytes'}</span>
       </div>
-      <div className="where">
-        {hover === null ? 'Hover a byte.' : <>
-          <b>0x{hover.toString(16).padStart(3, '0')}</b> · {region!.name} <span className="dim">(0x{region!.start.toString(16)}–0x{Math.min(ed.block.length - 1, region!.end).toString(16)})</span>
-        </>}
-      </div>
-      <div className="hexdump" onMouseLeave={() => setHover(null)}>{rows}</div>
-      <p className="dim">{REGIONS.filter(r => r.start < ed.block.length).length} regions. The first eight bytes belong to the stick: it keeps its own model ID and computes its own checksum, whatever is sent.</p>
-    </>
-  );
+    </div>
+    {invalid && <p role="alert" className="bad">Enter a hexadecimal address from 0x000 to 0x{hex(last)}.</p>}
+    <div className="legend">
+      {['header', 'options', 'axes', 'buttons', 'ext', 'leds', 'detents', 'unknown', 'unused'].filter(g =>
+        REGIONS.some(r => r.group === g && r.start <= last)).map(g =>
+        <span key={g} className={'g-' + g}>{{ ext: 'grips and modules', unknown: 'not decoded' }[g] ?? g}</span>)}
+    </div>
+    <div className="where" id={id + 'info'}>
+      <div><b>0x{hex(at)}</b> · {region.name} <span className="dim">(0x{hex(region.start)}–0x{hex(Math.min(last, region.end))})</span></div>
+      <div>Original 0x{bytes[original[at]]} ({bits(original[at])}) · Draft 0x{bytes[block[at]]} ({bits(block[at])})</div>
+    </div>
+    <div className="hexdump" role="grid" tabIndex={0} ref={grid} aria-label="Profile bytes" aria-readonly="true"
+      aria-describedby={id + 'info'} aria-activedescendant={id + current} onKeyDown={navigate}
+      onMouseOver={e => preview(offset(e.target))} onMouseLeave={() => preview(undefined)}
+      onClick={e => { const next = offset(e.target); if (next !== undefined) go(next); }}>
+      <HexRows block={block} original={original} columns={columns} prefix={id} selected={current} highlight={region}/>
+    </div>
+    <p className="dim">Change navigation skips the eight-byte header, including the automatically calculated checksum. The header stays visible for inspection.</p>
+  </>;
 }

@@ -3,13 +3,22 @@ import { describe, it, expect } from 'vitest';
 import type { MockStick } from './mock';
 import { applyToStick, connectDemo } from '../session';
 import { withFixedCrc } from './block';
-import { firstGame, matcher, forGame, validateRules, needsReview, type LibraryRule, WRITE_INTERVAL } from './games';
+import { firstGame, matcher, forGame, unsafeAutomatic, validateRules, needsReview, type LibraryRule, WRITE_INTERVAL } from './games';
 import { loadRules, saveProfile, storeRules, updateProfile } from './library';
 
 const rule = (game: string, profile = 'p1'): LibraryRule => ({ game, enabled: true, automatic: false, profile, version: 100 });
 const one = rule('DCS.exe'), two = rule('X-Plane'), exit = rule('');
 
 describe('game switching', () => {
+  it('requires review of grip, timing, undocumented and identity changes across all split regions', async () => {
+    const { original } = await connectDemo();
+    for (let at = 0x31c; at < 0x330; at++) {
+      const next = original.slice();
+      next[at] ^= 1;
+      expect(unsafeAutomatic(original, next)).toBe(true);
+    }
+  });
+
   it('performs a fresh priority check after the backup, with no write on cancellation or process errors', async () => {
     const s = await connectDemo();
     const t = s.transport as MockStick;

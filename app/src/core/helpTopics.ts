@@ -18,7 +18,7 @@ export const workspaceHelp: Record<Page, string> = {
   calibrate: 'AXES#guided-calibration',
   diagnostics: 'CHECKS',
   firmware: 'FIRMWARE',
-  block: 'FORMATS#what-is-checked',
+  block: 'DEVICE#inspect-changes',
   games: 'PROFILES#start-game-detection-on-several-controllers',
 };
 
