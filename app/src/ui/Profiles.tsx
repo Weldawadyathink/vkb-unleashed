@@ -6,6 +6,7 @@ import { foreignSigns } from '../core/identity';
 import type { ControllerBackup } from '../core/backup';
 import { deleteProfile, importRecovery, listProfiles, saveProfile, updateProfile, type Profile } from '../core/library';
 import { download, profileName, slug, type Session } from '../session';
+import { Diff } from './Diff';
 import { messageOf, Modal, Notice, ProfileFile, Toggle } from './shared';
 
 const LibraryTransfer = lazy(() => import('./LibraryTransfer').then(m => ({ default: m.LibraryTransfer })));
@@ -177,7 +178,7 @@ export function Compare({ session, current, incoming, load, cancel }: {
         </div>}
         <p>{mode === 'full' ? 'Includes the saved calibration and module settings.' : 'Keeps sensor calibration, controller address, serial number and interface visibility.'} Review the differences before loading.</p>
         {signs.map(s => <Notice kind="warn" key={s}>{s}</Notice>)}
-        {changes && changes.length > 0 ? changes.map(g => <div key={g.start} className="summary-row"><span>{g.name}</span><b>{g.offsets.length} B</b></div>) :
+        {merged && changes?.length ? <Diff session={session} before={current} after={merged}/> :
           <Notice>No differences in the selected settings.</Notice>}
       </>}
     <div className="actions"><button className="btn" onClick={cancel}>Back</button>

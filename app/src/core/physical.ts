@@ -197,7 +197,7 @@ export function physicalSettings(b: Uint8Array, i: number): Setting[] {
       (d, n) => { setBits(d, at, 0, 2, (n - 1) & 3); setBits(d, data, 7, 1, (n - 1) >> 2); }, { min: 1, max: 8 })];
     case 'dependent':
       fields.push(line('Master line'));
-      if (firmwareWord(b) >= 0x2160) fields.push(setting('Press delay (ms)', ext, 0, 4, { scale: 10 }), setting('Release delay (ms)', ext, 4, 4, { scale: 10 }));
+      if (extended && firmwareWord(b) >= 0x2160) fields.push(setting('Press delay (ms)', ext, 0, 4, { scale: 10 }), setting('Release delay (ms)', ext, 4, 4, { scale: 10 }));
       break;
     case 'replica': return [line('Source line')];
     case 'generator': {

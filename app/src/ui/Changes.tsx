@@ -1,34 +1,16 @@
 import { useMemo, useState } from 'react';
-import { ArrowRight, CheckCheck, Download, RotateCcw, Usb } from 'lucide-react';
+import { CheckCheck, Download, RotateCcw, Usb } from 'lucide-react';
 import type { Editor } from '../App';
 import { BLOCK_SIZE, cfgEncrypt, transferRefusal } from '../core/block';
 import { changesByArea, type Snapshot } from '../core/draft';
 import { foreignSigns } from '../core/identity';
 import { throttleFamily } from '../core/detents';
-import { changedAssignments, reviewIssues } from '../core/review';
+import { reviewIssues } from '../core/review';
 import { changedSections, composeSections, DEVICE_SECTIONS, firmwareMask, FULL_SELECTION, SECTION_NAMES } from '../core/sections';
 import { applyToStick, checkStick, download, pickAgain, profileName, sameConfig, type Session } from '../session';
 import { hexId, Issues, Modal, Notice, Toggle } from './shared';
+import { Diff } from './Diff';
 import type { DeviceActions } from './operations';
-
-export function Diff({ before, after }: { before: Uint8Array; after: Uint8Array }) {
-  const groups = changesByArea(before, after);
-  const assignments = changedAssignments(before, after);
-  return <div className="diff-list">
-    {!!assignments.length && <details open={assignments.length <= 8}>
-      <summary>Button assignments <code>{assignments.length}</code></summary>
-      {assignments.map(row => <div className="assignment-diff" key={row.n}>
-        <code>{row.n}</code><span>{row.from}</span><ArrowRight size={14}/><b>{row.to}</b>
-      </div>)}
-    </details>}
-    {groups.map(g => <details key={g.start}>
-      <summary>{g.name} <code>{g.offsets.length} B</code></summary>
-      <div className="diff-grid">
-        {g.offsets.map(i => <span key={i}><code>0x{hexId(i, 3)}</code> {hexId(before[i], 2)} <ArrowRight size={13}/> <b>{hexId(after[i], 2)}</b></span>)}
-      </div>
-    </details>)}
-  </div>;
-}
 
 export function Changes({ session, ed, snapshot, actions, close, discard, count }: {
   session: Session; ed: Editor; snapshot: Snapshot; actions: DeviceActions; close: () => void; discard: () => void; count: number;
@@ -85,7 +67,7 @@ export function Changes({ session, ed, snapshot, actions, close, discard, count 
         <p className="dim">The app combines selected edits with the stored settings before writing. The optional XT2 mask asks firmware to restrict the same write. Firmware support varies.</p>
       </details>}
       {partial && <Notice>{selectedCount ? 'Only selected changes are shown. Unselected edits will remain in the draft.' : 'Select at least one section to write.'}</Notice>}
-      <Diff before={session.original} after={target}/>
+      <Diff session={session} before={session.original} after={target}/>
       <Issues list={issues}/>
       {refusal && <Notice kind="warn">{refusal}</Notice>}
       {device && <p>Writing replaces all settings and restarts <b>{session.name}</b>. VKB Unleashed saves and verifies a local backup first, then reads the settings back after restart.</p>}
@@ -112,7 +94,7 @@ export function Changes({ session, ed, snapshot, actions, close, discard, count 
       <p className="dim">Compare what’s on the device now with the last read. Edits stay in the workspace.</p>
       {drift ? <>
         <Notice kind="warn">Settings have changed outside this workspace. Loading the controller’s copy discards your edits.</Notice>
-        <Diff before={session.original} after={drift}/>
+        <Diff session={session} before={session.original} after={drift}/>
         <button className="btn" onClick={() => actions.replace(drift, 'Loaded the current controller settings.')}>Load controller settings</button>
       </> : checked && <Notice kind="ok">The controller matches the last read.</Notice>}
       <div className="row">

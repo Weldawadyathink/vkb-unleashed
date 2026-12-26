@@ -13,7 +13,7 @@ import { compareRam, enableStatistics, getUnits, inspectModule, readSlot } from 
 import { download, sameConfig, slug, type Session } from '../session';
 import { slotWriteRefusal, writeSlot, type SlotSnapshot } from '../slots';
 import { canReadStrings, readMetadata } from '../usbMetadata';
-import { Diff } from './Changes';
+import { Diff } from './Diff';
 import { Compare } from './Profiles';
 import { activeRestriction } from '../core/activeSlot';
 import { ActiveProfile } from './ActiveProfile';
@@ -77,7 +77,7 @@ function SlotReview({ session, target, wanted, done }: {
   return <>
     <p>{session.name} · Slot {target.slot} {target.blank ? 'appears empty. Comparing the draft with slot 0.' :
       'will be replaced. Comparing the draft with this slot’s current settings.'}</p>
-    <Diff before={before} after={wanted}/>
+    <Diff session={session} before={before} after={wanted}/>
     <Issues list={issues}/>
     {!target.blank && <button className="btn" onClick={() =>
       download(slug(session.name + '-slot-' + target.slot) + '.cfg', cfgEncrypt(target.data))}><Download/>Export existing slot</button>}
@@ -197,7 +197,7 @@ export function Diagnostics({ session, actions, ed }: Props) {
                 actions.importProfile(name, block);
               }}/>
           </Modal>}
-          {sameConfig(b, compare.data) ? <p className="row"><Check size={16}/>Matches the stored configuration.</p> : <Diff before={b} after={compare.data}/>}
+          {sameConfig(b, compare.data) ? <p className="row"><Check size={16}/>Matches the stored configuration.</p> : <Diff session={session} before={b} after={compare.data}/>}
         </>}
       </section>
       <section className="panel">

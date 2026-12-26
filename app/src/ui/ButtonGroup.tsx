@@ -5,7 +5,7 @@ import { editLines, layerNames, logicalOnly, numberOutputs, operations, relocate
 import type { LiveState } from '../core/input';
 import { lineChanged, owners } from '../core/physical';
 import { LINES, physicalFunction } from '../core/schema';
-import { Diff } from './Changes';
+import { Diff } from './Diff';
 import { Sections } from './Settings';
 import { messageOf, Modal, Notice, NumberField, range } from './shared';
 

@@ -14,7 +14,8 @@ import { demoBlock, MockStick } from './mock';
 import { hasExtension } from './physical';
 import { Stick } from './protocol';
 import { deviceReport } from './report';
-import { reviewIssues } from './review';
+import { changedAssignments, reviewIssues } from './review';
+import { profileDifferences } from './profileDifferences';
 import { composeSections } from './sections';
 import { wiring } from './wiring';
 
@@ -142,6 +143,12 @@ it.skipIf(!directory)('round-trips external profiles and checks published Gladia
     const report = deviceReport(name, b, b, wiring(b));
     expect(reviewIssues(b, b)).toEqual([]);
     expect(composeSections(b, b, 255)).toEqual(b);
+    const standard = demoBlock().slice(0, b.length);
+    expect(profileDifferences(b, b)).toEqual([]);
+    for (const row of [...profileDifferences(b, standard), ...changedAssignments(b, standard)]) {
+      expect(typeof row.from).toBe('string');
+      expect(typeof row.to).toBe('string');
+    }
     const published = name.match(/^GL(?:Pro_W)?_A(\d+)_B(\d+)_HAT(\d+)/);
     if (published) {
       expect(report.axes.filter(a => a.active).length, name).toBe(+published[1]);

@@ -1,0 +1,38 @@
+import { expect, test } from '@playwright/test';
+
+for (const width of [1440, 390]) test('review explains section selection, encoder timing and large ranges at ' + width, async ({ page }) => {
+  await page.setViewportSize({ width, height: 944 });
+  await page.goto('/?demo&tab=buttons');
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  const review = page.locator('header.workspace-bar').getByRole('button', { name: /^Review/ });
+  const dialog = page.getByRole('dialog');
+  const rows = dialog.getByRole('table', { name: 'Changed settings' }).locator('tbody tr');
+  await page.getByLabel('Pulse length (ms)', { exact: true }).fill('90');
+  await review.click();
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText(['Pulse length (ms) 90']);
+  await expect(dialog.locator('.diff-grid')).toHaveCount(0);
+  await dialog.getByText('Button table extension', { exact: false }).click();
+  await expect(dialog.locator('.diff-grid')).toContainText('0x801');
+  if (process.env.VKB_SCREENSHOTS) await page.screenshot({ path: 'test-results/diff-' + width + '.png' });
+  await page.keyboard.press('Escape');
+  await button('Edit range').click();
+  await dialog.getByLabel('Last line', { exact: true }).fill('99');
+  await dialog.getByLabel('First joystick button', { exact: true }).fill('18');
+  await expect(rows).toHaveCount(40);
+  await dialog.getByRole('button', { name: 'Show 40 more settings' }).click();
+  await expect(rows).toHaveCount(80);
+  await dialog.getByLabel('Filter changed settings').fill('line 98');
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText(['Button 115']);
+  await button('Apply to draft').click();
+  await review.click();
+  await expect(rows).toHaveCount(40);
+  expect(await dialog.evaluate(d => d.scrollWidth <= d.clientWidth)).toBe(true);
+  await dialog.getByLabel('Filter changed settings').fill('pulse length');
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText(['Pulse length (ms) 90']);
+  await dialog.getByText('Choose sections').click();
+  await button('Clear selection').click();
+  await expect(rows).toHaveCount(0);
+});

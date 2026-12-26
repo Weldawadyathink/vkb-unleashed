@@ -89,8 +89,19 @@ select.full, input.full { width: 100%; min-width: 0; }
   .module-list button small:last-child { display: none; }
   .settings-grid .panel { padding: 14px; }
 }
-.assignment-diff { display: grid; grid-template-columns: 32px minmax(0,1fr) 16px minmax(0,1fr); gap: 8px; align-items: center; padding: 8px 12px; font-size: 12px; color: var(--fg-dim); overflow-wrap: anywhere; }
-.assignment-diff + .assignment-diff { border-top: 1px solid var(--line); }
+.named-changes { margin-bottom: 16px; }
+.named-changes .spread { margin-bottom: 8px; }
+.named-changes .search { width: min(100%, 320px); }
+.named-changes table { table-layout: fixed; overflow-wrap: anywhere; }
+.named-changes th:first-child { width: 42%; }
+.named-changes td { font-size: 12px; color: var(--fg-dim); padding: 8px 10px; }
+.named-changes td small { display: block; font-size: 11px; color: var(--fg-faint); }
+.named-changes td:first-child { color: var(--fg); }
+.named-changes td:last-child { color: var(--accent); font-weight: 550; }
+.named-changes > .link { margin-top: 10px; }
+@media (max-width: 520px) {
+  .named-changes td, .named-changes th { padding-inline: 5px; }
+}
 
 .led-list { max-height: max(240px, calc(100dvh - var(--header) - 232px)); }
 .led-list button i { width: 9px; height: 9px; box-shadow: 0 0 0 1px var(--line-2); }

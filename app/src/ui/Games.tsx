@@ -7,7 +7,7 @@ import { switchRefusal } from '../slots';
 import { canReadStrings, readMetadata } from '../usbMetadata';
 import { getProfile, listProfiles, loadRules, storeRules, type Profile } from '../core/library';
 import { applyToStick, sameConfig, type Session } from '../session';
-import { Diff } from './Changes';
+import { Diff } from './Diff';
 import { messageOf, Modal, Notice, range, Toggle } from './shared';
 import type { DeviceActions } from './operations';
 
@@ -311,7 +311,7 @@ function RuleEditor({ games, profiles, session, close, original }: {
       {issue && <Notice kind="warn">{issue}</Notice>}
       {(exit || rule.game) && duplicate && <Notice kind="warn">This rule already exists.</Notice>}
       {next && <><h3>Differences from the controller</h3>
-        {sameConfig(session.original, next) ? <p>Already active.</p> : <Diff before={session.original} after={next}/>}</>}
+        {sameConfig(session.original, next) ? <p>Already active.</p> : <Diff session={session} before={session.original} after={next}/>}</>}
     </>}
     <div className="actions"><button className="btn" onClick={close}>Cancel</button>
       <button className="btn primary" disabled={disabled} onClick={async () => {

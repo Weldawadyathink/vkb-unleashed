@@ -10,7 +10,7 @@ import { AxisBars } from './Live';
 import { useLive } from './useLive';
 import { Modal, Notice, NumberField, range, Toggle } from './shared';
 import type { DeviceActions } from './operations';
-import { Diff } from './Changes';
+import { Diff } from './Diff';
 import { knownSlots } from '../recovery';
 import { Inventory, slotNumbers } from './Recovery';
 
@@ -70,7 +70,7 @@ export function Calibration({ session, actions, changed }: { session: Session; a
       changed ? <Notice kind="warn">Write or discard current edits before changing settings on the device.</Notice> :
       !real && <Notice>Simulated calibration changes example gains. No USB device is affected.</Notice>}
     {result && <section className="panel"><h2>Last operation</h2><p>{result.message}</p>
-      <Diff before={result.before} after={result.stored}/></section>}
+      <Diff session={session} before={result.before} after={result.stored}/></section>}
     <section className="panel">
       <div className="spread"><h2>Axis calibration <span className="pill unsure">Experimental</span></h2>
         <button className="btn primary" disabled={disabled || !mask} onClick={() => open('calibrate')}><Crosshair/>Start calibration</button></div>

@@ -6,7 +6,7 @@ import { copyRules, exportRules, matchRules, type Match } from '../core/ruleTran
 import type { SlotReview } from '../gameSlots';
 import { download, sameConfig, type Session } from '../session';
 import { switchRefusal } from '../slots';
-import { Diff } from './Changes';
+import { Diff } from './Diff';
 import type { Games } from './Games';
 import { messageOf, Modal, Notice, Toggle } from './shared';
 
@@ -101,7 +101,7 @@ export function RuleTransfer({ games, session, close }: {
           {checked ? <details open>
             <summary>Slot {n} · Differences from the primary profile</summary>
             {sameConfig(checked.block, session.original) ? <p>Matches the primary profile.</p> :
-              <Diff before={session.original} after={checked.block}/>}
+              <Diff session={session} before={session.original} after={checked.block}/>}
           </details> : <button className="btn" disabled={busy}
             onClick={() => games.review(n, result => review(old => new Map(old).set(n, result)))}>Verify slot {n}</button>}
         </div>;

@@ -1,12 +1,13 @@
 import { axisCount, hatCount } from './block';
 import { axisWarnings } from './axes';
-import { outputName, outputOf } from './outputs';
+import { fieldsForOutput, outputName, outputOf } from './outputs';
 import { povWarnings } from './device';
 import { detentReview, type Throttle } from './detents';
 import { gripWarnings } from './grip';
 import { moduleWarnings, portWarnings } from './modules';
 import { logicalEntry, physicalAxisBase, physicalEntry, physicalFunction } from './schema';
-import { owners } from './physical';
+import { extensionEntry, hasExtension, owners, physicalOf, physicalSettings } from './physical';
+import { fieldDifferences } from './fieldDifferences';
 
 /** Only surface conflicts introduced by this draft. Informational warnings for an imported
  * profile already on the device must not obscure the current edit. */
@@ -54,15 +55,26 @@ export function changedAssignments(original: Uint8Array, block: Uint8Array) {
   const lines: { n: number; from: string; to: string }[] = [];
   for (let i = 0; i < 128; i++) {
     const p = physicalEntry(i), l = logicalEntry(i);
-    const physical = original[p] !== block[p] || original[p + 1] !== block[p + 1] || before[i] !== now[i];
+    const paired = before[i] === i && now[i] === i && i < 127 && (before[i + 1] === i || now[i + 1] === i);
+    const end = p + (paired ? 4 : 2), ext = extensionEntry(i);
+    const physical = before[i] !== now[i] || (now[i] === i && (
+      original.subarray(p, end).some((v, k) => v !== block[p + k]) ||
+      (hasExtension(block) && (original[ext] !== block[ext] || original[ext + 1] !== block[ext + 1]))));
     const logical = original[l] !== block[l] || original[l + 1] !== block[l + 1];
     if (!physical && !logical) continue;
-    const name = (b: Uint8Array, owner: number) => {
+    const sameFunction = before[i] === i && now[i] === i && physicalOf(original, i) === physicalOf(block, i);
+    const fields = physical && sameFunction
+      ? fieldDifferences(original, block, physicalSettings(original, i), physicalSettings(block, i)) : [];
+    const outputs = logical && outputOf(original, i) === outputOf(block, i) && outputName(original, i) === outputName(block, i)
+      ? fieldDifferences(original, block, fieldsForOutput(original, i), fieldsForOutput(block, i)) : [];
+    const name = (b: Uint8Array, owner: number, side: 'from' | 'to') => {
       const fn = physicalFunction(b, i);
-      const job = owner === i ? [fn.kind, fn.detail].filter(Boolean).join(' · ') : 'Pair with line ' + (owner + 1);
-      return [physical && job, logical && outputName(b, i)].filter(Boolean).join(' / ');
+      const details = fields.length ? fields.map(c => c.label + ' ' + c[side]).join(' · ') : fn.detail;
+      const job = owner === i ? [fn.kind, details].filter(Boolean).join(' · ') : 'Pair with line ' + (owner + 1);
+      const output = [outputName(b, i), ...outputs.map(c => c.label + ' ' + c[side])].join(' · ');
+      return [physical && job, logical && output].filter(Boolean).join(' / ');
     };
-    const from = name(original, before[i]), to = name(block, now[i]);
+    const from = name(original, before[i], 'from'), to = name(block, now[i], 'to');
     if (from !== to) lines.push({ n: i + 1, from, to });
   }
   return lines;

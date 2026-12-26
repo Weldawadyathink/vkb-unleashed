@@ -49,6 +49,12 @@ The reader requests [T-Link support](LINK.md) (7), platform (8), configuration s
 
 ## Compare and import
 
+**Review** shows setting names and previous and proposed values. On a profile import, these are your current draft and the result of the selected import mode. Before a write, these are the saved settings and the selected changes. Calibration, alternate slots, RAM and game profile previews use the same comparison.
+
+A dash means the field is unavailable in that mode. For example, when an axis starts sharing a circular deadzone, its independent low deadzone disappears. Gains are shown in order from 10% to 100% travel. LED colors use red, green and blue values from 0 to 7. If the controller family is ambiguous, detent types may appear only in the byte view.
+
+Large comparisons have a filter and a **Show more settings** control. Try a line number, axis name, shortcut or old value. Clear the filter to see all named settings. Expand any section below the table for its changed bytes and addresses. Always review those sections too, particularly when importing a file with fields the editor does not decode.
+
 **Compare RAM** reads live settings and compares them with the last stored settings. **Read slot** temporarily selects an alternate profile, reads it and returns to the primary slot. It checks that the primary contents are unchanged even if reading the alternate failed. Close other tools and start with the primary slot active. If a restore cannot be verified, restart and reconnect before continuing.
 
 VKB Unleashed uses the zero-based slot index sent in the controller command. Slot 0 is primary and 1–7 are alternates. The Windows chooser calls these profiles 1–8. The experimental XT2 chooser requires firmware newer than 2.19.E. Some products do not support multiple profiles. Inventory suppresses reads of empty slots when available. Without inventory, a controller that ignores selection may return the primary settings for any slot.
