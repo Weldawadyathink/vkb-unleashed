@@ -32,10 +32,23 @@ for (const width of [1440, 390]) test('panel positions, orientation, live feedba
   await page.goto('/?demo=stecs');
   await click('Panel diagram');
   await capture('atem', 13);
+  await click('STECS throttle');
+  await capture('throttle', 18);
+  await click('STECS inserts');
+  await expect(diagram.locator('svg.panel-face .hit')).toHaveCount(5);
+  await click('Read grip modules');
+  await capture('inserts', 20);
+  await expect(btn(page, 'BRK up · Line 42')).toContainText('UP');
+  await expect(btn(page, 'MB1 up · Line 47')).toContainText('UP');
   await click('STEM · Slot 3');
   await capture('stem', 24);
   await click('EN1 A · Line 73');
   await expect(page.getByLabel('Line number')).toHaveValue('73');
+  await page.goto('/?demo=space');
+  await click('Panel diagram');
+  await capture('space', 29);
+  await click('Hat 1 left · Line 21');
+  await expect(page.getByLabel('Line number')).toHaveValue('21');
 });
 
 for (const model of ['gnx', 'stecs']) test('edit, export and print a module-specific binding layer on ' + model, async ({ page }) => {

@@ -3,6 +3,7 @@ import { demoProfile } from './demoProfiles';
 import { moduleBase, moduleSlot } from './modules';
 import { hardwarePanels } from './panels';
 import { logicalAxisBase } from './schema';
+import { insertContact, stecsInserts } from './stecs';
 import { wiring } from './wiring';
 
 describe('hardware panel layouts', () => {
@@ -42,6 +43,39 @@ describe('hardware panel layouts', () => {
     expect(atem.type).toBe('ATEM');
     expect(atem.contacts.map(c => c.number)).toEqual(Array.from({ length: 13 }, (_, i) => i + 9));
     expect(stem.contacts[16]).toMatchObject({ number: 73, name: 'EN1 A' });
-    expect(hardwarePanels(b, wiring(b, 0x12d)).map(p => p.type)).toEqual(['STEM']);
+    expect(hardwarePanels(b, wiring(b, 0x12d)).map(p => p.type)).toEqual(['STEM', 'STECS throttle', 'STECS inserts']);
+  });
+  it('routes the six throttle inserts after swaps, label changes and a configuration mismatch', () => {
+    const { stock: b, labels, inserts } = demoProfile('stecs');
+    const fixed = hardwarePanels(b, wiring(b, 0x12e, labels));
+    expect(fixed[2].contacts).toHaveLength(18);
+    expect(fixed[2].contacts.find(c => c.ref === 9)?.number).toBe(25);
+    expect(fixed[3].contacts).toHaveLength(5);
+    const grip = () => {
+      const hints = { inserts: stecsInserts(inserts!) };
+      return hardwarePanels(b, wiring(b, 0x12e, labels, hints, new Map([[42, 'Reheat']])), hints)[3].contacts;
+    };
+    expect(grip()).toHaveLength(20);
+    expect(grip().find(c => c.ref === insertContact(0, 1))).toEqual({ kind: 'Line', name: 'Reheat', ref: 101, number: 42 });
+    expect(grip().find(c => c.ref === insertContact(1, 1))?.number).toBe(47);
+    inserts![3] = 0x11;
+    expect(grip().find(c => c.ref === insertContact(1, 1))?.number).toBe(43);
+    inserts![4] = 0x53;
+    expect(grip().map(c => c.ref)).toEqual([100, 105, 110, 115, 120, 125]);
+    b[moduleBase(3) + 2] = 20;
+    b[moduleBase(3) + 4] = 0x15;
+    expect(grip().every(c => c.number < 33 || c.number > 40)).toBe(true);
+  });
+  it('covers both Space grips with and without the ATEM', () => {
+    const { stock: b } = demoProfile('space');
+    for (const pid of [0x136, 0x137, 0x13a, 0x13b]) {
+      const offset = (pid % 2) * 16;
+      b[moduleBase(1) + 4] = 0x32 + offset / 8;
+      const panel = hardwarePanels(b, wiring(b, pid)).at(-1)!;
+      expect(panel.type).toBe('STECS Space');
+      expect(panel.contacts).toHaveLength(29);
+      expect(panel.contacts.find(c => c.ref === (pid < 0x13a ? 27 : 33))?.number).toBe(27 + offset);
+      expect(panel.contacts.find(c => c.ref === 1)?.number).toBe(1);
+    }
   });
 });

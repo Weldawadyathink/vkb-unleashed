@@ -1,11 +1,12 @@
 import { axisCount } from './block';
 import { axisInfo } from './input';
 import { moduleAxisCount, moduleSlot } from './modules';
+import { insertContact } from './stecs';
 import { extRegisters, type Control, type LayoutHints } from './wiring';
 
-export type PanelType = 'THQ' | 'SEM' | 'FSM-GA' | 'STEM' | 'ATEM';
+export type PanelType = 'THQ' | 'SEM' | 'FSM-GA' | 'STEM' | 'ATEM' | 'STECS throttle' | 'STECS inserts' | 'STECS Space';
 export interface PanelContact {
-  /** Positive module-local contact or negative one-based module axis. */
+  /** Stable schematic position. Negative refs are module axes. */
   ref: number;
   kind: 'Line' | 'Axis';
   number: number;
@@ -33,8 +34,12 @@ export function hardwarePanels(b: Uint8Array, controls: Map<number, Control>, hi
   const panels: HardwarePanel[] = [];
   const modules = Array.from({ length: 8 }, (_, i) => extRegisters(b, i));
   const owners = new Uint8Array(17);
+  const typeAt = new Uint8Array(17);
   for (const m of modules) if (m.type)
-    for (let n = m.first; n < m.first + m.count && n < owners.length; n++) owners[n]++;
+    for (let n = m.first; n < m.first + m.count && n < owners.length; n++) {
+      owners[n]++;
+      typeAt[n] = m.type;
+    }
   for (const [slot, m] of modules.entries()) {
     const layout = layouts[m.type];
     if (!layout) continue;
@@ -63,12 +68,30 @@ export function hardwarePanels(b: Uint8Array, controls: Map<number, Control>, hi
     if (contacts.length) panels.push({ id: 'slot-' + slot, type: layout.type, contacts,
       name: layout.type + ' · Slot ' + (slot + 1), vertical: m.type === 13 && !!hints?.verticalSEM?.includes(slot) });
   }
-  const atem: PanelContact[] = [];
-  for (let number = 9; number <= 21; number++) {
-    const key = controls.get(number);
-    if (key?.owner === 'ATEM' && key.key === 'stecs.' + number && !owners[Math.ceil(number / 8)])
-      atem.push({ kind: 'Line', number, name: key.name, ref: number - 8 });
+  const atem: PanelContact[] = [], fixed: PanelContact[] = [], inserts: PanelContact[] = [];
+  let space = false;
+  for (const [number, control] of controls) {
+    const { stecsRef: ref, name, owner } = control;
+    if (!ref || control.key !== 'stecs.' + number || number < 1 || number > 128) continue;
+    if (owner === 'STECS Space') space = true;
+    const register = Math.ceil(number / 8);
+    const type = typeAt[register];
+    if (owners[register] > 1) continue;
+    if (owner === 'ATEM') {
+      if (!type) atem.push({ kind: 'Line', number, name, ref: ref - 8 });
+      continue;
+    }
+    // Both the space and split throttle can reserve their own button registers.
+    // Never point a throttle jump into an expansion panel's address range.
+    if (type && (type < 19 || type > 22)) continue;
+    (ref >= insertContact(0) ? inserts : fixed).push({ kind: 'Line', number, name, ref });
   }
   if (atem.length) panels.unshift({ id: 'atem', name: 'ATEM', type: 'ATEM', contacts: atem, vertical: false });
+  if (fixed.length) {
+    const type = space ? 'STECS Space' : 'STECS throttle';
+    panels.push({ id: 'stecs', name: type, type, contacts: fixed, vertical: false });
+  }
+  if (inserts.length) panels.push({ id: 'inserts', name: 'STECS inserts', type: 'STECS inserts',
+    contacts: inserts.sort((a, b) => a.ref - b.ref), vertical: false });
   return panels;
 }

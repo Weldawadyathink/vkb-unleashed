@@ -10,7 +10,7 @@ export function stecsLayout(id?: number) {
   } as const;
 }
 
-const inserts = [
+export const inserts = [
   { name: 'BRK', push: 21, directions: [1, 2, 4, 3] },
   { name: 'MB1', push: 22, directions: [4, 3, 2, 1] },
   { name: 'RADIO', push: 23, directions: [4, 3, 2, 1] },
@@ -18,6 +18,10 @@ const inserts = [
   { name: 'OP EXEC', push: 25, directions: [1, 2, 4, 3] },
   { name: 'OTS', push: 20, directions: [1, 2, 3, 4] },
 ] as const;
+
+// Schematic positions stay fixed while a swap can move the USB lines of every
+// following insert. Part 0 is the push, then up, down, left and right.
+export const insertContact = (slot: number, part = 0) => 100 + slot * 5 + part;
 
 /** Module data starts after the 12-byte feature response header. TForm36 requests slot two.
  * The low and high nibbles give detected and configured types. A mini-stick uses
@@ -60,16 +64,18 @@ export function stecsControls(id?: number, info?: StecsInserts) {
   const out = new Map<number, Control>();
   const layout = stecsLayout(id);
   if (!layout) return out;
+  const positions: Record<number, number> = {};
   const fill = (owner: string, labels: Record<number, string>, offset = 0) => {
     for (const [n, name] of Object.entries(labels)) {
       const line = offset + Number(n);
-      out.set(line, { key: 'stecs.' + line, name, owner });
+      out.set(line, { key: 'stecs.' + line, name, owner, stecsRef: positions[+n] ?? +n });
     }
   };
   fill('STECS base', base);
   if (layout.atem) fill('ATEM', atem);
   const offset = layout.atem ? 16 : 0;
   if (layout.handle !== 'standard') {
+    if (layout.handle === 'space-left') for (let n = 25; n <= 27; n++) positions[n] = n + 6;
     fill('STECS Space', layout.handle === 'space' ? space : { ...space, 25: 'H3 down', 26: 'H3 up', 27: 'H3 push' }, offset);
     return out;
   }
@@ -79,13 +85,20 @@ export function stecsControls(id?: number, info?: StecsInserts) {
   for (let i = 0; i < inserts.length; i++) {
     const { push, name, directions } = inserts[i];
     const record = info?.modules[i];
-    if (i < 5 || record) grip[push] = name + ' push';
+    if (i < 5 || record) {
+      grip[push] = name + ' push';
+      positions[push] = insertContact(i);
+    }
     if (!record?.ok) known = false;
     // Later direction offsets depend on every preceding insert.
     if (!known || !record || record.detected === 7 || record.detected === 1) continue;
     const count = record.detected - 1;
     const mapping = count === 2 && i >= 1 && i <= 3 ? [2, 1] : directions;
-    for (let n = 0; n < count; n++) grip[first + mapping[n] - 1] = name + ' ' + ['up', 'down', 'left', 'right'][n];
+    for (let n = 0; n < count; n++) {
+      const line = first + mapping[n] - 1;
+      grip[line] = name + ' ' + ['up', 'down', 'left', 'right'][n];
+      positions[line] = insertContact(i, n + 1);
+    }
     first += count;
   }
   fill('STECS grip', grip, offset);

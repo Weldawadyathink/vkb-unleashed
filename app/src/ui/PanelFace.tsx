@@ -1,4 +1,5 @@
 import { memo, useId, type ReactNode } from 'react';
+import { insertContact, inserts } from '../core/stecs';
 import type { HardwarePanel, PanelContact } from '../core/panels';
 
 export const panelWidth = 760;
@@ -69,8 +70,66 @@ export const PanelFace = memo(function PanelFace({ panel, pick, focus, active, h
       {series(3, n => pad(first + n, ['+', '0', '−'][n], 0, 85 + 57 * n, 97, 49, 'light'))}
     </g>;
   }
+  // Positions in this helper are ordered like the physical switch, even when
+  // its actual line numbers are reversed or separated in the profile.
+  function hat(x: number, y: number, name: string, [push, up, down, left, right]: number[]) {
+    return <g transform={`translate(${x},${y})`}>
+      {mark(0, -81, name)}
+      <ellipse rx="99" ry="75" fill="#131c25" stroke="#647683" strokeWidth="2"/>
+      {pad(up, 'UP', 0, -53, 66, 43)}{pad(down, 'DN', 0, 53, 66, 43)}
+      {pad(left, 'L', -69, 0, 57, 48)}{pad(right, 'R', 69, 0, 57, 48)}
+      {pad(push, 'PUSH', 0, 0, 64, 48, 'push')}
+    </g>;
+  }
+  function throttleBase() {
+    return <>
+      <path d="M45 321H715" stroke="#83919a" strokeWidth="2"/>
+      {pad(1, 'SYS', 91, 381, 74, 74, 'round')}
+      {mark(376, 345, 'SELECTOR', 14)}
+      {series(5, i => pad(i + 3, String(i + 1), 198 + i * 89, 384, 74, 54, 'light'))}
+      {pad(2, 'START', 659, 381, 101, 69, 'red')}
+    </>;
+  }
   function contents() {
     switch (panel.type) {
+      case 'STECS throttle': return <>
+        {series(2, i => <g transform={`translate(${i ? 644 : 116},0)`}>
+          {mark(0, 50, i ? 'RIGHT GRIP' : 'LEFT GRIP')}
+          <rect x="-81" y="67" width="162" height="167" rx="27" fill="#171e25" stroke="#798b96" strokeWidth="2"/>
+          {pad(i ? 17 : 9, 'TRIGGER', 0, 111, 136, 60)}
+          {pad(i ? 18 : 10, 'TRG', 0, 188, 136, 60)}
+        </g>)}
+        {series(2, i => <g transform={`translate(${i ? 464 : 296},130)`}>
+          {mark(0, -80, 'ENCODER ' + (i + 1))}
+          <rect x="-64" y="-63" width="128" height="144" rx="20" fill="#141e25" stroke="#7c8a93" strokeWidth="2"/>
+          {series(15, n => <path d={`M-56 ${n * 9 - 54} h112`} stroke="#5c6d78" strokeWidth="4"/>)}
+          {pad(13 + i * 2, 'A', 0, -26, 83, 53)}
+          {pad(14 + i * 2, 'B', 0, 41, 83, 53)}
+        </g>)}
+        {pad(12, 'RST', 242, 270, 96, 58)}
+        {pad(11, 'WEAPON', 380, 270, 106, 58, 'red')}
+        {pad(19, 'ENT', 518, 270, 96, 58)}
+        {throttleBase()}
+      </>;
+      case 'STECS inserts': return <>
+        {series(6, i => hat(144 + 236 * (i % 3), 122 + 211 * Math.floor(i / 3), inserts[i].name,
+          Array.from({ length: 5 }, (_, j) => insertContact(i, j))))}
+      </>;
+      case 'STECS Space': {
+        const h3 = byRef.has(31) || byRef.has(32) || byRef.has(33);
+        return <>
+          {hat(139, 128, 'POINTER', [15, 17, 18, 19, 20])}
+          {hat(366, 128, 'HAT 1', [16, 24, 23, 21, 22])}
+          {mark(541, 46, 'SPEED LIM')}{mark(669, 46, h3 ? 'H3' : 'H1')}
+          {series(3, i => pad([13, 12, 14][i], ['A', 'PUSH', 'B'][i], 541, 84 + i * 58, 93, 48))}
+          {series(3, i => pad([26, 27, 25][i] + (h3 ? 6 : 0), ['UP', 'PUSH', 'DN'][i], 669, 84 + i * 58, 93, 48))}
+          {mark(139, 237, 'H2')}
+          {series(3, i => pad([28, 30, 29][i], ['L', 'PUSH', 'R'][i], 70 + 69 * i, 275, 60, 48))}
+          {pad(9, 'B1', 316, 268, 69, 69, 'round')}{pad(11, 'B2', 415, 268, 69, 69, 'round')}
+          {pad(10, 'TRIGGER', 605, 270, 218, 60, 'red')}
+          {throttleBase()}
+        </>;
+      }
       case 'THQ': return <>
         {series(3, i => <g transform={`translate(${155 + i * 225},0)`}>
           <rect x="-20" y="40" width="40" height="180" rx="19" fill="#10171e" stroke="#5b6974" strokeWidth="2"/>
