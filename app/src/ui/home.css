@@ -29,6 +29,10 @@
 .bp-tag circle:first-of-type { fill: #16403f; stroke: currentColor; }
 .bp-tag text { fill: currentColor; font: 600 13px var(--mono); letter-spacing: .08em; }
 .bp-tag text.bp-label { font: 11px var(--mono); letter-spacing: .08em; fill: #a9becf; }
+@media (max-width: 1050px) {
+  .bp-tag text { font-size: 21px; letter-spacing: .04em; }
+  .bp-tag text.bp-label { font-size: 17px; letter-spacing: .015em; transform: translateY(5px); }
+}
 .stickart * { vector-effect: non-scaling-stroke; }
 .stickart .body { fill: #0f242e; }
 .stickart .scan { opacity: .07; }

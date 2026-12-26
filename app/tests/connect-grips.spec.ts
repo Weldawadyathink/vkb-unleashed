@@ -8,6 +8,8 @@ for (const leftFirst of [false, true]) test('connect each USB grip directly from
   const width = leftFirst ? 320 : 1440;
   await page.setViewportSize({ width, height: 950 });
   await page.goto('/');
+  const drawing = page.locator('.blueprint');
+  for (const label of ['DIAL', 'SW1', 'RAP', 'TRG']) await expect(drawing.getByText(label, { exact: true })).toHaveCount(1);
   const act = (name: string) => button(page, name).click();
   await act('Connect two Gladiators');
   const modal = page.getByRole('dialog', { name: 'Connect two Gladiators' });

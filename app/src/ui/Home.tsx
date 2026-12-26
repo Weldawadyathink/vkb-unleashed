@@ -21,8 +21,10 @@ function Blueprint() {
   const scale = 408 / h, x = 300 - w * scale / 2, y = 23;
   const tags = [
     { key: 'a1', label: 'A1', text: 'MINI-STICK', end: 480, top: 79, left: false },
-    { key: 'trigger', label: '01', text: 'TRIGGER', end: 116, top: 183, left: true },
-    { key: 'en', label: 'EN2', text: 'ENCODER', end: 478, top: 331, left: false },
+    { key: 'rapid', label: 'RAP', text: 'RAPID FIRE', end: 116, top: 91, left: true },
+    { key: 'trigger', label: 'TRG', text: 'TWO STAGES', end: 116, top: 183, left: true },
+    { key: 'en', label: 'DIAL', text: 'ENCODER', end: 478, top: 331, left: false },
+    { key: 'sw1', label: 'SW1', text: 'MOMENTARY', end: 478, top: 397, left: false },
   ];
 
   return <svg viewBox="0 0 600 462" className="blueprint" aria-hidden="true">
