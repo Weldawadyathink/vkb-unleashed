@@ -2,7 +2,7 @@ import { Download, ExternalLink } from 'lucide-react';
 import { Modal, REPO } from './shared';
 
 // Pin to a published preview. The package version changes before all files are available.
-const release = '0.22.0';
+const release = '0.24.0';
 const directory = REPO + '/releases/download/v' + release + '/';
 const builds = [
   { id: 'macos', ext: 'zip', name: 'macOS', arch: [['arm64', 'Apple Silicon'], ['x64', 'Intel Mac']] },
@@ -14,7 +14,6 @@ const builds = [
 export function Downloads({ close }: { close: () => void }) {
   return <Modal title="Get the desktop app" onClose={close} wide>
     <p><b>VKB Unleashed {release}</b> <span className="pill">Preview</span></p>
-    <p className="note warn"><b>Multi-slot controllers</b> · Avoid manual and automatic profile writes with this preview. Use the updated web app or wait for desktop 0.24. A previous USB session could leave a spare slot selected.</p>
     <p>Choose your operating system and processor. Desktop adds game detection, background linking, direct PDF export and optional daily app update checks.</p>
     <div className="downloads">{builds.map(os => <section key={os.name}>
       <h3>{os.name}</h3>

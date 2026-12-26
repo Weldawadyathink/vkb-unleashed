@@ -2,7 +2,7 @@
 
 An independent web and desktop configurator for VKB flight controllers. Edit a local profile, see what the buttons and axes send, and review each change before writing to a controller.
 
-[Open the web app](https://weldawadyathink.github.io/vkb-unleashed/) · [Download for Apple Silicon](https://github.com/Weldawadyathink/vkb-unleashed/releases/download/v0.22.0/VKB-Unleashed-0.22.0-macos-arm64.zip) · [Choose a desktop download](https://weldawadyathink.github.io/vkb-unleashed/?downloads) · [All releases](https://github.com/Weldawadyathink/vkb-unleashed/releases) · [Research and pilot’s guide](https://weldawadyathink.github.io/vkb-unleashed/guide/)
+[Open the web app](https://weldawadyathink.github.io/vkb-unleashed/) · [Download for Apple Silicon](https://github.com/Weldawadyathink/vkb-unleashed/releases/download/v0.24.0/VKB-Unleashed-0.24.0-macos-arm64.zip) · [Choose a desktop download](https://weldawadyathink.github.io/vkb-unleashed/?downloads) · [All releases](https://github.com/Weldawadyathink/vkb-unleashed/releases) · [Research and pilot’s guide](https://weldawadyathink.github.io/vkb-unleashed/guide/)
 
 [Try two upright Gladiators together](https://weldawadyathink.github.io/vkb-unleashed/?demo=dual) · [Connect a left and right Space Combat grip](docs/CONTROL-MAPS.md#dual-gladiators) · [Back up both sticks](docs/PROFILES.md#back-up-both-gladiators)
 
