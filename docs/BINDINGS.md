@@ -1,6 +1,6 @@
 # Game binding sheets
 
-Open **Binding sheets** in a workspace or choose **Record game actions** in the device report. [Try a Gladiator EVO sheet](https://weldawadyathink.github.io/vkb-unleashed/?demo&tab=bindings) with no hardware.
+Open **Binding sheets** in a workspace, **Bindings** in the V20 editor or **Record game actions** in a device report. [Try a Gladiator EVO sheet](https://weldawadyathink.github.io/vkb-unleashed/?demo&tab=bindings) with no hardware.
 
 A sheet records what you assign to each control in a game. It never edits the game or writes a controller setting. You can keep a sheet for every aircraft, vehicle or role using the same controller profile.
 
@@ -9,8 +9,10 @@ A sheet records what you assign to each control in a game. It never edits the ga
 1. Give the sheet a title. Add any reminders to **Notes**.
 2. Find a control by name, number, output or game action. The table follows the current editor draft, including any [local control names](CONTROL-MAPS.md#give-controls-local-names). Select a control name to visit the corresponding profile setting.
 3. Type an action in the space beneath or beside the controller output. Press Enter to move down that column. **Shift layers** adds two more action columns. The axis table uses logical output numbers.
-4. With a connected controller, enable **Select by pressing a control** and pick a layer. A button press clears filters and selects its action. This needs physical line reports. The button you press still runs the installed controller settings.
+4. With a connected controller, enable **Select by pressing a control** and pick a layer. In V20, first choose **Watch buttons**. Automatic selection pauses when the running profile differs from the slot in the editor. A button press clears filters and selects its action. This needs physical line reports. The button you press still runs the installed controller settings.
 5. Use **Save sheet** or Ctrl/⌘ S to keep a local copy. **Sheets** opens the library. Update a sheet or save a copy with another name. Undo and redo on this page apply only to the sheet.
+
+V20 sheets support 32 logical axes and 128 contacts on three layers. The table uses unit numbers and contacts in the current draft. Select a line to open its physical contact. Complex functions such as Tempo can produce different outputs depending on how you press a button. The sheet gives the function name for these routes. The [V20 report](V20.md#print-or-export-assignments) has details for each layer. Diagrams apply to supported Classic, XT and XT2 layouts.
 
 Sheets remain in their workspace while you switch tools or controllers. Closing a workspace discards unsaved changes after confirmation. Browser and desktop libraries are separate. **Export JSON** saves the complete sheet, including notes, selected control names, previous output labels and game actions. The export leaves out the hardware ID and profile data. Check these names and notes before sharing.
 
@@ -18,7 +20,9 @@ Sheets remain in their workspace while you switch tools or controllers. Closing 
 
 Open **Sheets → Import JSON** on the other computer or choose a saved sheet. The preview shows the number of actions that need review. Imported files open as new drafts. Save a copy before leaving.
 
-Sheets follow physical line numbers and logical axis slots. If an action refers to a different label or output, choose **Review bindings**. Compare the old and current settings before accepting the current output or removing the action. Editing the action alone keeps the warning. A sheet can keep axis slots 9–16 even while open on an eight-axis profile.
+Sheets follow physical line numbers and logical axis slots. If an action refers to a different label or output, choose **Review bindings**. Compare the old and current settings before accepting the current output or removing the action. Editing the action alone keeps the warning. Actions on missing axes remain visible for review. For example, a note on V20 axis 32 survives a round trip through an eight-axis profile. You can remove such an action or keep it for another controller. Switching between V20 and earlier formats flags previous labels for review.
+
+A sheet with any action on axes 17–32 uses JSON version 2. Open it in VKB Unleashed 0.14 or later. All other sheets still export as version 1.
 
 The comparison uses the displayed labels and routes. Firmware timing, macros, Boolean rules, game mapping, module wiring and the fitted hardware can change the result without changing those labels. Test the actual outputs in the [controller tester](TESTER.md).
 

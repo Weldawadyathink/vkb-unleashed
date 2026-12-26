@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Download, FileDown, ImageDown, Printer } from 'lucide-react';
 import type { Editor } from '../App';
 import { bindingCsv, bindingRows, editBinding, filterRows, LAYERS, needsReview, NOTE_LIMIT, TITLE_LIMIT,
@@ -20,6 +20,25 @@ import './report.css';
 import './bindings.css';
 
 export function BindingSheets({ draft, session, ed }: { draft: BindingDraft; session: Session; ed: Editor }) {
+  const rows = useMemo(() => bindingRows(deviceReport(session.name, ed.block, ed.original, ed.controls)),
+    [ed.block, ed.original, ed.controls, session.name]);
+  const supportsDiagram = useMemo(() => chartFits(ed.controls), [ed.controls]);
+  const model = stickModel(ed.block, session.productId);
+  const panels = useMemo(() => hardwarePanels(ed.block, ed.controls, session.layout), [ed.block, ed.controls, session.layout]);
+  const jump = (row: BindingRow) => ed.go(row.kind === 'Axis' ? 'axes' : 'buttons', row.number - 1);
+  return <BindingPage rows={rows} draft={draft} name={session.name} dirty={!sameConfig(ed.original, ed.block)} jump={jump}
+    visuals={{ session, model, supportsDiagram, panels, controls: ed.controls }}/>;
+}
+
+type Visuals = { session: Session; model: ReturnType<typeof stickModel>; supportsDiagram: boolean;
+  panels: ReturnType<typeof hardwarePanels>; controls: Editor['controls'] };
+
+export function BindingPage({ draft, name, dirty, jump, rows, visuals, watch }: {
+  draft: BindingDraft; name: string; dirty: boolean; jump: (row: BindingRow) => void; rows: BindingRow[]; visuals?: Visuals;
+  watch?: (press: (line: number) => void) => ReactNode;
+}) {
+  const { session, supportsDiagram, panels = [] } = visuals ?? {};
+  const canFollow = !!(session?.transport || watch);
   const { sheet } = draft;
   const [filter, show] = useState<SheetFilter>('active');
   const [query, search] = useState('');
@@ -35,15 +54,10 @@ export function BindingSheets({ draft, session, ed }: { draft: BindingDraft; ses
   const current = useRef(draft);
   current.current = draft;
 
-  const rows = useMemo(() => bindingRows(deviceReport(session.name, ed.block, ed.original, ed.controls)),
-    [ed.block, ed.original, ed.controls, session.name]);
   const review = useMemo(() => rows.flatMap(r => r.routes).filter(r => needsReview(sheet, r)).length, [rows, sheet.actions]);
   const mapped = useMemo(() => rows.some(r => r.active && r.routes.some(x => x.output !== r.routes[0].output)), [rows]);
   const shifted = Object.keys(sheet.actions).some(key => /\.[12]$/.test(key));
   const shifts = withShifts ?? (shifted || mapped);
-  const supportsDiagram = useMemo(() => chartFits(ed.controls), [ed.controls]);
-  const model = stickModel(ed.block, session.productId);
-  const panels = useMemo(() => hardwarePanels(ed.block, ed.controls, session.layout), [ed.block, ed.controls, session.layout]);
   const panel = panels.find(p => p.id === picture);
   const stick = supportsDiagram && picture === 'stick';
   const illustrated = stick || !!panel;
@@ -64,6 +78,8 @@ export function BindingSheets({ draft, session, ed }: { draft: BindingDraft; ses
     search(''); show('all'); diagram('');
     focus(key);
   };
+  const press = (line: number) => choose('b' + line + '.' + (shifts ? layer : 0));
+  useEffect(() => { if (!canFollow) listen(false); }, [canFollow]);
   const edit = useCallback((route: Route, action: string, accept = false) => {
     const d = current.current;
     d.edit(editBinding(d.sheet, route, action, accept), accept ? '' : route.key);
@@ -74,8 +90,7 @@ export function BindingSheets({ draft, session, ed }: { draft: BindingDraft; ses
     const i = group.findIndex(row => row.routes[route.layer].key === route.key);
     if (i >= 0) focus(group[i + 1]?.routes[route.layer].key);
   }, []);
-  const jump = (row: BindingRow) => ed.go(row.kind === 'Axis' ? 'axes' : 'buttons', row.number - 1);
-  const filename = slug(sheet.title || session.name) + '-bindings';
+  const filename = slug(sheet.title || name) + '-bindings';
   const illustratedName = filename + (panel ? '-' + slug(panel.name) : '') + '-' + slug(LAYERS[layer]);
   const pdf = window.unleashed?.reportPdf;
   const generate = async (kind: 'png' | 'pdf' | 'json' | 'csv') => {
@@ -99,13 +114,12 @@ export function BindingSheets({ draft, session, ed }: { draft: BindingDraft; ses
   };
   const reset = () => { show('active'); search(''); select(0); expand(undefined); diagram(''); warn(''); note(''); };
   const shiftsToggle = (v: boolean) => { expand(v); if (!v) select(0); };
-  const dirty = !sameConfig(ed.original, ed.block);
   const actions = Object.keys(sheet.actions).length;
   return <article ref={article} className={'device-report binding-sheet' + (illustrated ? ' illustrated' : '')}>
     <div className="sheet-ui">
       <div className="spread document-head">
         <div>
-          <h2>{session.name}</h2>
+          <h2>{visuals ? name : 'Game bindings'}</h2>
           <p className="dim">{dirty ? 'Editor draft' : 'Current profile'} · {actions} game {actions === 1 ? 'action' : 'actions'} · {draft.dirty ? 'Unsaved sheet' : draft.saved ? 'Saved locally' : 'New sheet'}</p>
         </div>
         <div className="row report-actions">
@@ -153,18 +167,18 @@ export function BindingSheets({ draft, session, ed }: { draft: BindingDraft; ses
             <option value="review">Needs review</option><option value="all">All controls</option>
           </select>
           <Toggle checked={shifts} set={shiftsToggle} label="Shift layers"/>
-          {!!session.transport && <Toggle checked={follow} set={listen} label="Select by pressing a control"/>}
+          {canFollow && <Toggle checked={follow} set={listen} label="Select by pressing a control"/>}
         </>}
       </div>
-      {!illustrated && follow && !!session.transport && <div className="row follow-binding">
+      {!illustrated && follow && canFollow && <div className="row follow-binding">
         <label className="row">Select on
           <select value={shifts ? layer : 0} disabled={!shifts} onChange={e => select(Number(e.target.value))}>
             {LAYERS.map((name, i) => <option key={name} value={i}>{name}</option>)}
           </select>
         </label>
         <span className="dim small">Press a physical button to jump to its line and clear the filters.</span>
-        {!draft.dialog && !busy && <Follow session={session} select={line => choose('b' + line + '.' + (shifts ? layer : 0))}/>}
-        <DemoPad session={session}/>
+        {!draft.dialog && !busy && (session ? <Follow session={session} select={press}/> : watch?.(press))}
+        {session && <DemoPad session={session}/>}
       </div>}
       <p className="dim small">{panel
         ? 'Select a panel control or row to edit its game action. Printing and PNG use this panel and layer. Use the table for full notes and additional controls.'
@@ -174,18 +188,18 @@ export function BindingSheets({ draft, session, ed }: { draft: BindingDraft; ses
     </div>
     {illustrated ? <div className="diagram-paper">
       {panel ? <PanelSheet panel={panel} drawing={drawing} rows={rows} sheet={sheet} layer={layer} choose={choose}/> :
-      <BindingDiagram drawing={drawing} rows={rows} sheet={sheet} hand={model.hand ?? 'right'} mount={model.mount ?? 'standard'}
-        controls={ed.controls} layer={layer} choose={choose}/>}
+      <BindingDiagram drawing={drawing} rows={rows} sheet={sheet} hand={visuals!.model.hand ?? 'right'} mount={visuals!.model.mount ?? 'standard'}
+        controls={visuals!.controls} layer={layer} choose={choose}/>}
     </div> : <>
       <div className="print-filters"><h2>{sheet.title || 'Binding sheet'}</h2>
-        {session.name} · {dirty ? 'Editor draft' : 'Current profile'} · {result.length} {result.length === 1 ? 'control' : 'controls'} · {shifts ? 'All layers' : 'Normal layer'}
+        {name} · {dirty ? 'Editor draft' : 'Current profile'} · {result.length} {result.length === 1 ? 'control' : 'controls'} · {shifts ? 'All layers' : 'Normal layer'}
         {query.trim() && ' · Filtered by “' + query.trim() + '”'}
         {sheet.notes && <p className="sheet-notes">{sheet.notes}</p>}</div>
       {!result.length && <div className="panel empty"><h3>No matching controls</h3>
         <button className="link" onClick={reset}>Reset filters</button></div>}
       <BindingTable rows={result} sheet={sheet} shifts={shifts} edit={edit} advance={advance} jump={jump}/>
     </>}
-    {draft.dialog === 'save' && <SaveSheet draft={draft} device={session.name} done={note}/>}
+    {draft.dialog === 'save' && <SaveSheet draft={draft} device={name} done={note}/>}
     {draft.dialog === 'library' && <SheetLibrary draft={draft} rows={rows} opened={reset}/>}
   </article>;
 }

@@ -5,6 +5,7 @@ import { firmwareText, firmwareWord, typeId } from '../core/block';
 import { draft, push } from '../core/draft';
 import type { Capability } from '../core/metadata';
 import { keyboardShortcut, lineMacro, outputAt, outputFieldsAt, outputLabels, setOutputAt, type Output } from '../core/outputs';
+import { useBindingDraft } from './useBindingDraft';
 import { useMacroDraft } from './useMacroDraft';
 import { ToolBoundary } from './ToolBoundary';
 import { KeyboardCapture } from './KeyboardCapture';
@@ -35,6 +36,7 @@ import { Sections, Settings } from './Settings';
 import { Differences, RestoreV20, type Comparison } from './V20Compare';
 import { hexId, messageOf, Modal, Notice, NumberField, range, Toggle } from './shared';
 
+const V20Bindings = lazy(() => import('./V20Bindings').then(m => ({ default: m.V20Bindings })));
 const V20Report = lazy(() => import('./V20Report').then(m => ({ default: m.V20Report })));
 const Macros = lazy(() => import('./Macros').then(m => ({ default: m.Macros })));
 type Editable = Pick<Editor, 'block' | 'original' | 'edit'>;
@@ -170,6 +172,9 @@ function PairEditor({ pair, source, close, back, reopen }: {
   const [section, show] = useState(0);
   const [watch, setWatch] = useState<WebHidTransport>();
   const bank = useMacroDraft();
+  const bindings = useBindingDraft();
+  const sheetPage = section === 11;
+  const saveSheet = () => { ask(undefined); show(11); bindings.show('save'); };
   const [message, notify] = useState('');
   const macros = section === 9;
   const saveBank = () => { ask(undefined); show(9); bank.show('save'); };
@@ -216,20 +221,27 @@ function PairEditor({ pair, source, close, back, reopen }: {
     } catch (e) { ask(undefined); warn(messageOf(e)); }
   };
   const save = () => saveFile(format);
-  useEditorKeys({ guard: dirty || bank.dirty, save: macros ? saveBank : save, step: macros ? bank.step : step,
-    busy: !!discard || !!bank.dialog });
-  const exit = (where: 'back' | 'home') => dirty || bank.dirty ? ask(where) : where === 'back' ? back() : close();
+  const unsaved = dirty || bank.dirty || bindings.dirty;
+  const currentStep = sheetPage ? bindings.step : macros ? bank.step : step;
+  const editAxis = (index: number) => { selectAxis(index + 1); selectSensor(ngBinding(index).read(block)); show(0); };
+  const editButton = (index: number, tab: number) => { startButtons({ index, tab }); show(3); };
+  useEditorKeys({ guard: unsaved, save: sheetPage ? saveSheet : macros ? saveBank : save, step: currentStep,
+    busy: !!discard || !!bank.dialog || !!bindings.dialog });
+  const exit = (where: 'back' | 'home') => unsaved ? ask(where) : where === 'back' ? back() : close();
   return <>
     <header className="workspace-bar">
       <button className="icon-btn" aria-label="Back to home" onClick={() => exit('home')}><ArrowLeft/></button>
       <h1>V20 profiles</h1>
-      <HistoryButtons history={macros ? bank.history : history} step={macros ? bank.step : step}/>
-      {macros ? <button className="btn primary" onClick={saveBank}>Save bank</button> :
+      <HistoryButtons history={sheetPage ? bindings.history : macros ? bank.history : history} step={currentStep}/>
+      {sheetPage ? <>
+        <button className="btn primary" onClick={saveSheet}>Save sheet</button>
+        <button className="btn optional" onClick={() => bindings.show('library')}>Sheets</button>
+      </> : macros ? <button className="btn primary" onClick={saveBank}>Save bank</button> :
         <button className="btn primary" onClick={save}><Download/>Export<span className="optional"> {format}</span></button>}
     </header>
     <main className="work-page v20-page">
       <div className="spread"><div><h2>{pair.name}</h2>
-        <small>6,144 bytes · Type 0x{hexId(typeId(block), 2)}{firmwareWord(block) > 0 && firmwareWord(block) !== 0xffff && ' · Firmware ' + firmwareText(block)} · {changes.length} changed{dirty ? ' · Unsaved profile' : ''}{bank.dirty ? ' · Unsaved macros' : ''}</small></div>
+        <small>6,144 bytes · Type 0x{hexId(typeId(block), 2)}{firmwareWord(block) > 0 && firmwareWord(block) !== 0xffff && ' · Firmware ' + firmwareText(block)} · {changes.length} changed{dirty ? ' · Unsaved profile' : ''}{bank.dirty ? ' · Unsaved macros' : ''}{bindings.dirty ? ' · Unsaved sheet' : ''}</small></div>
         <div className="row">
           <SaveV20 source={source?.read} pair={{ ...pair, data: block }} saved={() => { mark(block); warn(''); }}/>
           <button className="btn" onClick={() => saveFile(other)}><Download/>Save as {other}</button>
@@ -242,18 +254,20 @@ function PairEditor({ pair, source, close, back, reopen }: {
         Offline example with invented values. Keep it off real hardware. Try the two-button chord in{' '}
         <button className="link" onClick={() => { selectRecord(0); show(7); }}>Boolean record 1</button>, then follow its LED rule.
         {' '}Axis 3 also drives four <button className="link" onClick={() => { chooseRoute(8); show(2); }}>button zones</button>.
-      </Notice> : source ? <V20Write source={source} watchHere={section === 3 || section === 7} watch={watch} setWatch={setWatch}
-        bank={bank} macros={macros} dirty={dirty || bank.dirty} reopen={reopen} draft={block} original={original} changed={!!changes.length}
+      </Notice> : source ? <V20Write source={source} watchHere={section === 3 || section === 7 || sheetPage} watch={watch} setWatch={setWatch}
+        bank={bank} macros={macros} dirty={unsaved} reopen={reopen} draft={block} original={original} changed={!!changes.length}
         saved={() => mark(block)}><Differences data={block} baseline={original} warnings={false}/></V20Write> :
         <Notice>Offline V20 draft. {pair.header ? 'Both .cfg checksums passed when opened.' : 'Raw records have no verified file checksum.'} Export keeps the {format} format. Experimental .cfg export replaces the first four controller bytes with a file checksum. Raw .bin export keeps those bytes as opened. Keep the original and match the NG firmware revision.</Notice>}
       {error && <Notice kind="warn">{error}</Notice>}
-      <Sections names={['Axes', 'Curves', 'Routing', 'Buttons', 'Units', 'Device', 'Lighting', 'Boolean', 'Compare', 'Macros', 'Report']} label="V20 tools" selected={section}
+      <Sections names={['Axes', 'Curves', 'Routing', 'Buttons', 'Units', 'Device', 'Lighting', 'Boolean', 'Compare', 'Macros', 'Report', 'Bindings']} label="V20 tools" selected={section}
         select={n => { startButtons(undefined); selectLight(0); show(n); }}/>
       {section === 10 && <ToolBoundary><Suspense fallback={<p>Preparing report…</p>}>
         <V20Report name={pair.name} block={block} original={original} source={source ? 'device' : pair.demo ? 'demo' : 'file'}
-          editButton={(index, tab) => { startButtons({ index, tab }); show(3); }}
-          editAxis={index => { selectAxis(index + 1); selectSensor(ngBinding(index).read(block)); show(0); }}
+          editButton={editButton} editAxis={editAxis} bindings={() => show(11)}
           editRule={index => { selectRecord(index); show(7); }}/>
+      </Suspense></ToolBoundary>}
+      {sheetPage && <ToolBoundary><Suspense fallback={<p>Preparing binding sheet…</p>}>
+        <V20Bindings watch={watch} slot={source?.read.slot} draft={bindings} name={pair.name} block={block} original={original} editAxis={editAxis} editButton={editButton}/>
       </Suspense></ToolBoundary>}
       {section === 0 && <div className="cols">
         <section className="panel">
@@ -305,11 +319,13 @@ function PairEditor({ pair, source, close, back, reopen }: {
       </section>}
     </main>
     {discard && <Modal title="Unsaved V20 changes" onClose={() => ask(undefined)}>
-      <p>{dirty && 'Export your draft to keep these edits. '}{bank.dirty && 'Save the macro bank separately to keep your sequences.'}</p>
+      <p>{dirty && 'Export your draft to keep these edits. '}{bank.dirty && 'Save the macro bank separately to keep your sequences. '}
+        {bindings.dirty && 'Save the binding sheet to keep your game actions.'}</p>
       <div className="actions"><button className="btn" onClick={() => ask(undefined)}>Keep editing</button>
         <button className="btn risky" onClick={discard === 'home' ? close : back}>Discard and close</button>
         {dirty && <button className="btn primary" onClick={save}>Export {format}</button>}
-        {bank.dirty && <button className="btn primary" onClick={saveBank}>Save macros</button>}</div>
+        {bank.dirty && <button className="btn primary" onClick={saveBank}>Save macros</button>}
+        {bindings.dirty && <button className="btn primary" onClick={saveSheet}>Save sheet</button>}</div>
     </Modal>}
   </>;
 }

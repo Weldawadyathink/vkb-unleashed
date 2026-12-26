@@ -7,13 +7,16 @@ import { demoBlock } from './mock';
 import { deviceReport } from './report';
 import { logicalEntry } from './schema';
 import { removeSheet, saveSheet, sheets } from './sheetLibrary';
+import { ngDemo } from './v20Demo';
+import { ngDeviceReport } from './v20Report';
+import { ngUnitCount, ngUnitFields } from './v20Units';
 import { wiring } from './wiring';
 
 const b = demoBlock();
 const report = deviceReport('Demo', b, b, wiring(b, 0x200));
 const rows = bindingRows(report);
 const base = { ...emptySheet(), title: 'Mission Ω', notes: 'Night\nCheck fuel' };
-const trigger = rows[25];
+const trigger = rows.find(row => row.kind === 'Line' && row.number === 10)!;
 const first = editBinding(base, trigger.routes[0], 'Fire');
 const file = (s: Sheet) => new TextEncoder().encode(JSON.stringify({ format: 'vkb-unleashed-bindings', version: 1, ...s }));
 
@@ -28,8 +31,9 @@ describe('game bindings', () => {
     const changed = b.slice();
     changed[logicalEntry(9)] = 0x80 | 65;
     const next = bindingRows(deviceReport('Editor', changed, b, wiring(b, 0x200)));
-    expect(filterRows(next, sheet, 'review', '')).toEqual([next[25]]);
-    const key = next[25].routes[0];
+    const after = next.find(row => row.kind === 'Line' && row.number === 10)!;
+    expect(filterRows(next, sheet, 'review', '')).toEqual([after]);
+    const key = after.routes[0];
     const typed = editBinding(sheet, key, 'New');
     expect(needsReview(typed, key)).toBe(true);
     const updated = editBinding(typed, key, 'New', true);
@@ -47,6 +51,44 @@ describe('game bindings', () => {
     expect(() => editBinding(sheet, smaller[15].routes[0], 'Pitch', true)).toThrow(/axis/);
     expect(editBinding(sheet, smaller[15].routes[0], '')).toEqual(first);
   });
+  it('carries V20 notes across generations and uses version 2 only when needed', async () => {
+    const { name, data } = ngDemo();
+    const all = bindingRows(ngDeviceReport(name, data, data));
+    const axis = all[31].routes[0];
+    const shifted = all.find(row => row.kind === 'Line' && row.number === 4)!.routes[1];
+    expect(shifted.output).toContain('Line 26');
+    const common = editBinding(base, shifted, 'Boost');
+    const sheet = editBinding(common, axis, 'Pitch');
+    const version = (s: Sheet) => JSON.parse(new TextDecoder().decode(bindingFile(s))).version;
+    expect(version(common)).toBe(1);
+    expect(version(sheet)).toBe(2);
+    expect(version(editBinding(sheet, axis, ''))).toBe(1);
+    expect(() => readBindingFile(file(sheet))).toThrow(/axis/);
+    for (const key of ['a0', 'a33', 'a17\n', 'a32.0', 'a017']) {
+      const invalid = { ...sheet, actions: { ...sheet.actions, [key]: sheet.actions.a32 } };
+      expect(() => bindingFile(invalid)).toThrow(/axis/);
+    }
+    const saved = await saveSheet(sheet, 'V20');
+    expect(saved.sheet).toEqual(sheet);
+    expect(filterRows(rows, saved.sheet, 'review', 'pitch')).toEqual([rows[31]]);
+    expect(filterRows(rows, saved.sheet, 'review', '')).toHaveLength(2);
+    expect(filterRows(all, saved.sheet, 'review', '')).toEqual([]);
+    await removeSheet(saved);
+  });
+  it('can save notes even for overlapping V20 units', () => {
+    const { name, data } = ngDemo();
+    for (let i = 0; i < ngUnitCount; i++) {
+      const f = ngUnitFields(i);
+      f.type.write(data, 1);
+      f.axis.write(data, 1); f.axes.write(data, 7);
+      f.button.write(data, 1); f.buttons.write(data, 15);
+    }
+    const all = bindingRows(ngDeviceReport(name, data, data));
+    const contact = all.find(row => row.kind === 'Line' && row.number === 15)!.routes[0];
+    expect(contact.control).toContain('U24.15');
+    const sheet = editBinding(editBinding(base, all[0].routes[0], 'Throttle'), contact, 'Rockets');
+    expect(readBindingFile(bindingFile(sheet))).toEqual(sheet);
+  });
   it('uses the normal note on a diagram only when the shifted output is the same', () => {
     const normal = trigger.routes[0];
     expect(layerAction(first, { ...trigger, routes: [normal, { ...normal, key: 'b10.1' }] }, 1).action).toBe('Fire');
@@ -58,7 +100,7 @@ describe('game bindings', () => {
     ]))) };
     const encoded = bindingFile({ ...sheet, unit: 'secret', id: 32 } as Sheet);
     expect(encoded.byteLength).toBeLessThanOrEqual(SHEET_LIMIT);
-    expect(Object.keys(sheet.actions)).toHaveLength(400);
+    expect(Object.keys(sheet.actions)).toHaveLength(416);
     expect(readBindingFile(encoded)).toEqual(sheet);
     expect(new TextDecoder().decode(encoded)).not.toContain('secret');
     const csv = bindingCsv(editBinding(first, trigger.routes[0], ' =formula,"quoted"'), [rows[0], trigger], true);

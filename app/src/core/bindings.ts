@@ -39,17 +39,25 @@ export const emptySheet = (): Sheet => ({ title: '', notes: '', actions: {} });
 
 export function bindingRows(report: DeviceReport): BindingRow[] {
   const result: BindingRow[] = [];
-  // Keep missing XT axes visible for review after opening a sheet on Classic.
-  for (let i = 0; i < 16; i++) {
+  // Missing axes stay available for review after moving to a smaller profile.
+  const ng = report.format === 'V20';
+  const controlFor = (label: string) => {
+    if (!ng) return label;
+    // All 24 unit ranges can overlap. Keep the whole list within the
+    // portable 256-character label limit, even in that case.
+    const name = label.length < 240 ? label : label.replace(/Unit (\d+) · (?:Button|Axis) (\d+)/g, 'U$1.$2').replaceAll(' / ', '/');
+    return 'V20 · ' + name;
+  };
+  for (let i = 0; i < 32; i++) {
     const a = report.axes[i];
     const output = a ? [a.usage, a.mode].filter(Boolean).join(' · ') : 'Unavailable';
     const control = 'Axis ' + (i + 1);
-    result.push({ kind: 'Axis', number: i + 1, control, source: a ? 'Sensor ' + a.sensor : '', active: !!a?.active,
-      routes: [{ key: 'a' + (i + 1), layer: 0, control: a ? control + ' · ' + a.sensor : control, output, missing: !a }] });
+    result.push({ kind: 'Axis', number: i + 1, control, source: a ? ng ? a.sensor : 'Sensor ' + a.sensor : '', active: !!a?.active,
+      routes: [{ key: 'a' + (i + 1), layer: 0, control: controlFor(a ? control + ' · ' + a.sensor : control), output, missing: !a }] });
   }
   for (const b of report.buttons) {
     const control = b.control || 'Line ' + b.number;
-    const label = [control, b.source].filter(Boolean).join(' · ');
+    const label = controlFor([control, b.source].filter(Boolean).join(' · '));
     result.push({ kind: 'Line', number: b.number, control, source: b.source, active: b.active,
       routes: [b.normal, b.shift1 || b.normal, b.shift2 || b.normal].map((output, layer) => ({
         key: 'b' + b.number + '.' + layer, layer, control: label, output, missing: false,
@@ -105,14 +113,17 @@ function checkedText(value: unknown, field: string, limit: number, multiline = f
   return value.trim();
 }
 
-function checkedSheet(data: Partial<Sheet> | null | undefined) {
+const extendedAxis = /^a(?:1[7-9]|2\d|3[0-2])$/;
+
+function checkedSheet(data: Partial<Sheet> | null | undefined, extended: boolean) {
   const title = checkedText(data?.title, 'sheet title', TITLE_LIMIT);
   const notes = checkedText(data?.notes, 'notes', NOTE_LIMIT, true);
   const list = data?.actions;
   if (!list || typeof list !== 'object' || Array.isArray(list)) throw new Error('Missing game bindings.');
   const actions: Record<string, Binding> = {};
   for (const [key, value] of Object.entries(list)) {
-    if (!/^(?:a(?:[1-9]|1[0-6])|b(?:[1-9]|[1-9]\d|1[01]\d|12[0-8])\.[012])$/.test(key) || key.length > 6 || key.trim() !== key)
+    const classic = /^(?:a(?:[1-9]|1[0-6])|b(?:[1-9]|[1-9]\d|1[01]\d|12[0-8])\.[012])$/.test(key);
+    if (key.length > 6 || key.trim() !== key || !(classic || extended && extendedAxis.test(key)))
       throw new Error('Invalid button, layer or axis in the binding sheet.');
     actions[key] = {
       control: checkedText(value?.control, 'control', 256),
@@ -124,7 +135,9 @@ function checkedSheet(data: Partial<Sheet> | null | undefined) {
 }
 
 export function bindingFile(sheet: Sheet) {
-  return new TextEncoder().encode(JSON.stringify({ format: 'vkb-unleashed-bindings', version: 1, ...checkedSheet(sheet) }, null, 2));
+  const data = checkedSheet(sheet, true);
+  const version = Object.keys(data.actions).some(key => extendedAxis.test(key)) ? 2 : 1;
+  return new TextEncoder().encode(JSON.stringify({ format: 'vkb-unleashed-bindings', version, ...data }, null, 2));
 }
 
 export function readBindingFile(bytes: Uint8Array) {
@@ -132,8 +145,8 @@ export function readBindingFile(bytes: Uint8Array) {
   let value;
   try { value = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)); }
   catch { throw new Error('Invalid JSON. Choose an exported binding sheet.'); }
-  if (value?.format !== 'vkb-unleashed-bindings' || value.version !== 1) throw new Error('Unrecognized binding sheet or version.');
-  return checkedSheet(value);
+  if (value?.format !== 'vkb-unleashed-bindings' || ![1, 2].includes(value.version)) throw new Error('Unrecognized binding sheet or version.');
+  return checkedSheet(value, value.version === 2);
 }
 
 export function bindingCsv(sheet: Sheet, rows: BindingRow[], shifts: boolean) {

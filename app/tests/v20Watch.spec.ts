@@ -19,6 +19,7 @@ async function open(page: Page, section = 'Buttons', slot = 0) {
   await expect(button(page, 'Watch buttons')).toBeEnabled();
   const before = await invoke(page, 'features');
   await button(page, 'Watch buttons').click();
+  if (section === 'Bindings') await page.getByLabel('Select by pressing a control').check();
   await expect(page.getByText('Live slot 0', { exact: true })).toBeVisible();
   await expect(button(page, 'Review write')).toHaveCount(0);
   return before;
@@ -106,4 +107,29 @@ test('V20 shows Boolean activity and never keeps a disconnected handle', async (
   await expect(page.getByText(/USB disconnected|Controller disconnected/)).toBeVisible();
   expect(await invoke(page, 'features')).toBe(before);
   expect(await state(page)).toMatchObject({ open: false, sent: 0, transfers: [] });
+});
+
+test('V20 game actions follow contact presses only in the selected slot', async ({ page }) => {
+  const before = await open(page, 'Bindings');
+  await page.getByLabel('Shift layers').check();
+  await page.getByLabel('Select on').selectOption({ label: 'Shift 2' });
+  await page.getByLabel('Search bindings').fill('nonsense');
+  await invoke(page, 'tap', 126);
+  const target = page.getByLabel('Line 126 Shift 2 action');
+  await expect(target).toBeFocused();
+  await target.fill('Gear');
+  await invoke(page, 'v20Active', 2);
+  await expect(page.getByText(/Selection paused/)).toBeVisible();
+  await page.getByLabel('Search bindings').fill('Gear');
+  await invoke(page, 'tap', 8);
+  await expect(target).toHaveValue('Gear');
+  await invoke(page, 'v20Active', 0);
+  await expect(page.getByText('Live slot 0')).toBeVisible();
+  await expect(page.getByLabel('Search bindings')).toHaveValue('Gear');
+  await invoke(page, 'tap', 127);
+  await expect(page.getByLabel('Line 127 Shift 2 action')).toBeFocused();
+  await button(page, 'Stop watching').click();
+  await expect(page.getByLabel('Select by pressing a control')).toHaveCount(0);
+  expect(await invoke(page, 'features')).toBe(before);
+  expect(await state(page)).toMatchObject({ open: false, commands: [], writes: 0, transfers: [], sent: 0 });
 });
