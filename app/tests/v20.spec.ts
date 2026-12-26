@@ -228,7 +228,13 @@ for (const width of [1440, 390]) test('V20 .cfg file conversion and checksum fai
   };
   const home = page.getByLabel('Choose profile file');
   await home.setInputFiles(sample());
-  await expect(page.getByText(/A .cfg saved by VKBDevCfg 0.94.52/)).toBeVisible();
+  await expect(page.getByText(/Unleashed and VKBDevCfg 0.94.52 each rejected/)).toBeVisible();
+  await page.getByLabel('Anti-deadzone (%)').fill('21.3');
+  await download('Save as .cfg', 'cfg');
+  await button(page, 'Open another pair').click();
+  await expect(page.getByRole('dialog')).toContainText('Unsaved V20 changes');
+  await button(page, 'Keep editing').click();
+  await button(page, 'Undo').click();
   const buffer = await download('Save as .cfg', 'cfg');
   expect(buffer.length).toBe(6208);
   const original = readNgFile(buffer).data;
@@ -247,7 +253,12 @@ for (const width of [1440, 390]) test('V20 .cfg file conversion and checksum fai
   await home.setInputFiles(cfg);
   await page.getByLabel('Logical axis', { exact: true }).fill('32');
   await page.getByLabel('Anti-deadzone (%)').fill('15.3');
+  await download('Save as .bin', 'bin');
+  await button(page, 'Back to home').click();
+  await expect(page.getByRole('dialog')).toContainText('Unsaved V20 changes');
+  await button(page, 'Keep editing').click();
   const edited = await download(/^Export/, 'cfg');
+  await expect(page.getByText(/Unsaved profile/)).toHaveCount(0);
   const updated = readNgFile(edited).data;
   const expected = Buffer.from(original);
   expected[3072 + 416 + 31 * 4 + 3] = 153;

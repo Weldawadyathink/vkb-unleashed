@@ -70,8 +70,8 @@ function PairFile({ label, load, error, disabled }: {
 }
 
 function V20Compatibility() {
-  return <p className="dim"><b>V20 file compatibility</b> · A .cfg saved by VKBDevCfg 0.94.52 failed the profile check here.
-    Keep an original .bin from the controller for recovery. A .cfg conversion replaces the first four bytes.</p>;
+  return <p className="dim"><b>V20 file compatibility</b> · In a simulated test, Unleashed and VKBDevCfg 0.94.52 each rejected the other’s V20 .cfg.
+    Keep the original .bin from the controller. Converting to .cfg replaces the first four bytes.</p>;
 }
 
 export function V20({ open, resumeOwner, close }: {
@@ -241,7 +241,10 @@ export function V20Editor({ id, pair, source, close, back, reopen, report, visib
       const bytes = extension === '.cfg' ? writeNgFile(block, pair.header) : block;
       const base = slug(profileBaseName(pair.name, true));
       download(base + '-v20' + extension, bytes);
-      mark(block); ask(undefined); warn('');
+      // A conversion drops the header or replaces bytes from the raw read.
+      // Only the original format can represent everything in this draft.
+      if (extension === format) mark(block);
+      ask(undefined); warn('');
     } catch (e) { ask(undefined); warn(messageOf(e)); }
   };
   const save = () => saveFile(format);
@@ -304,7 +307,7 @@ export function V20Editor({ id, pair, source, close, back, reopen, report, visib
           axisPage ? 'axes' : section === 3 || section === 6 || section === 7 || sheetPage ? 'buttons' : undefined}
         bank={bank} macros={macros} dirty={unsaved} reopen={reopen} draft={block} original={original} changed={!!changes.length}
         saved={() => mark(block)}><Differences data={block} baseline={original} warnings={false}/></V20Write> :
-        <Notice>Offline V20 draft. {pair.header ? 'Both .cfg checksums passed when opened.' : 'Raw records have no verified file checksum.'} Export keeps the {format} format. Raw .bin export preserves the first four bytes as opened. Match the NG firmware revision.</Notice>}
+        <Notice>Offline V20 draft. {pair.header ? 'Both .cfg checksums passed when opened.' : 'Raw records have no verified file checksum.'} Export keeps the {format} format. Save as creates a converted copy and leaves edits marked unsaved. Match the NG firmware revision.</Notice>}
       {visible && <>
       {error && <Notice kind="warn">{error}</Notice>}
       <Sections names={['Axes', 'Curves', 'Routing', 'Buttons', 'Units', 'Device', 'Lighting', 'Boolean', 'Compare', 'Macros', 'Report', 'Bindings']} label="V20 tools" selected={section}
