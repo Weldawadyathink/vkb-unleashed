@@ -1,5 +1,5 @@
 import { CLASSIC_SIZE, firmwareWord, hasButtonExtension, isProfileSize } from './block';
-import { checkPairs, type Layer } from './buttonGroup';
+import { checkPairs, relocatePlainShifts, type Layer } from './buttonGroup';
 import { encoderMultipliers } from './encoder';
 import { multiplierUses } from './encoderTable';
 import { eventAt, ledCount } from './lighting';
@@ -77,6 +77,9 @@ export function pasteRecords(b: Uint8Array, copy: RecordCopy, target: number) {
   for (const { offset, bytes } of copy.parts) out.set(bytes, offset(target));
   if (copy.pulse) for (let n = 0; n <= last - first; n++) applyLogicExtension(out, target + n, copy.pulse, n * 4);
   // Check again with the new records to catch encoder alignment and register boundaries.
-  if (physical) checkPairs(out, target, end);
+  if (physical) {
+    checkPairs(out, target, end);
+    relocatePlainShifts(out, first, target, end - target + 1);
+  }
   return out;
 }

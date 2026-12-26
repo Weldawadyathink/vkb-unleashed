@@ -135,7 +135,23 @@ export function resetLine(b: Uint8Array, original: Uint8Array, i: number) {
   b.set(original.subarray(output, output + 2), output);
 }
 
-export function physicalSettings(b: Uint8Array, i: number): Setting[] {
+/** A plain button can store either its own zero-based line or 7F for
+ * "same as normal". Preserve the existing encoding on a no-op. When a
+ * temporary route is removed, recover the original self reference if known. */
+export function setPlainShift(b: Uint8Array, i: number, layer: number, target: number, original?: Uint8Array) {
+  const base = physicalEntry(boundedIndex(i, 128)), at = base + boundedIndex(layer, 2);
+  boundedIndex(target, 128);
+  if (!(b[base] & 128)) throw new Error('Only plain buttons have shift targets.');
+  let value = target - 1;
+  if (!target || value === i) {
+    const previous = b[at] & 127;
+    if (previous === i || previous === 127) return;
+    value = original && (original[base] & 128) && physicalOwner(original, i) === i && (original[at] & 127) === i ? i : 127;
+  }
+  b[at] = (b[at] & 128) | value;
+}
+
+export function physicalSettings(b: Uint8Array, i: number, original = b): Setting[] {
   const at = physicalEntry(i), data = at + 1, ext = extensionEntry(i);
   const sub = b[at] & 7, extended = hasExtension(b);
   const fields: Setting[] = [];
@@ -146,7 +162,7 @@ export function physicalSettings(b: Uint8Array, i: number): Setting[] {
     case 'button': return [0, 1].map(n => computed('SHIFT' + (n + 1) + ' output line', d => {
       const v = d[at + n] & 127;
       return v === 127 || v === i ? 0 : v + 1;
-    }, (d, v) => { d[at + n] = (d[at + n] & 128) | (v && v !== i + 1 ? v - 1 : 127); },
+    }, (d, v) => setPlainShift(d, i, n, v, original),
     { key: 'shift/' + i + '/' + n, max: 127, hint: '0 keeps the normal assignment', ...verified }));
     case 'shift': return [
       choice('Shift layer', at, 0, 2, { 1: 'SHIFT1', 2: 'SHIFT2', 3: 'Both' }, verified),

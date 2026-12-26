@@ -42,6 +42,20 @@ export function checkPairs(b: Uint8Array, first: number, last: number, moveBy = 
   }
 }
 
+/** After a physical range is copied, a plain button's own-line Shift
+ * references move with it. Explicit references, sentinel 7F and second
+ * halves of two-line functions must keep their original bytes. */
+export function relocatePlainShifts(out: Uint8Array, first: number, target: number, count: number) {
+  if (first === target) return;
+  const owner = owners(out);
+  for (let n = 0; n < count; n++) {
+    const from = first + n, to = target + n, base = physicalEntry(to);
+    if (from === 127 || owner[to] !== to || !(out[base] & 128)) continue;
+    for (let at = base; at <= base + 1; at++)
+      if ((out[at] & 127) === from) out[at] = (out[at] & 128) | to;
+  }
+}
+
 export function numberOutputs(b: Uint8Array, lines: readonly number[], firstButton: number) {
   if (!isProfileSize(b.length)) throw new Error('Unknown profile size.');
   if (!Number.isInteger(firstButton) || firstButton < 1 || firstButton > LINES) throw new Error('Choose button 1–128.');
@@ -108,6 +122,10 @@ export function editLines(b: Uint8Array, original: Uint8Array, edit: GroupEdit) 
       copy(b, i, target + i - first);
       if (op === 'swap') copy(b, target + i - first, i);
     }
+  }
+  if (physical && relocates(op)) {
+    relocatePlainShifts(out, first, target, count);
+    if (op === 'swap') relocatePlainShifts(out, target, first, count);
   }
   return out;
 }

@@ -133,7 +133,7 @@ function PhysicalPanel({ ed, n, select, owner, on }: { ed: Editor; n: number; se
   };
   const classic = b.length === CLASSIC_SIZE;
   const unsupported = unavailableFunction(b, kind);
-  const fields = owner === n ? physicalSettings(b, n) : [];
+  const fields = owner === n ? physicalSettings(b, n, ed.original) : [];
   const record = hex(b.subarray(at, at + (fn.wide && owner === n ? 4 : 2)));
   return <section className="panel">
     <h3>Physical function <span className={'pill ' + (on ? 'ok' : '')}>{on ? 'Pressed' : 'Input'}</span></h3>

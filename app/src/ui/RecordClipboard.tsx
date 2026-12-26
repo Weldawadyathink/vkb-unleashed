@@ -30,7 +30,8 @@ export function RecordClipboard({ area, ed, index, select }: {
     const next = pasteRecords(b, copy, target);
     if (next.every((v, i) => v === b[i])) throw new Error('The destination already matches the copy.');
     return { next, details: <>
-      <Notice>References to lines, buttons, LEDs and macros keep their original numbers. Check the target wiring and any dependent functions.
+      <Notice>Explicit links keep their original numbers. Check the target wiring and any dependent functions.
+        {copy.area === 'buttons' && copy.layer !== 'logical' && ' Ordinary buttons with no Shift override follow the new line.'}
         {copy.area === 'buttons' && copy.layer !== 'physical' && ' Auto follows the new line number.'}</Notice>
       {multiplierDifferences(b, copy).map(issue => <Notice kind="warn" key={issue}>{issue}</Notice>)}
       <Diff before={b} after={next}/>

@@ -11,7 +11,7 @@ import { copyCurve, curveSlot, curveState, setCurveShape, setGain } from './curv
 import { importSettings } from './draft';
 import { ledCount } from './lighting';
 import { demoBlock, MockStick } from './mock';
-import { hasExtension } from './physical';
+import { hasExtension, owners, physicalOf, physicalSettings } from './physical';
 import { Stick } from './protocol';
 import { deviceReport } from './report';
 import { changedAssignments, reviewIssues } from './review';
@@ -179,6 +179,12 @@ it.skipIf(!directory)('round-trips external profiles and checks published Gladia
     const file = new Uint8Array(readFileSync(join(directory!, name)));
     const b = loadBlockFile(file);
     expect(Buffer.from(cfgEncrypt(b)).equals(file), name).toBe(true);
+    const self = b.slice();
+    owners(b).forEach((owner, i) => {
+      if (owner === i && physicalOf(b, i) === 'button')
+        for (const f of physicalSettings(b, i)) f.write(self, f.read(b));
+    });
+    expect(self, 'Reapply both Shift values in ' + name).toEqual(b);
     const report = deviceReport(name, b, b, wiring(b));
     expect(reviewIssues(b, b)).toEqual([]);
     expect(composeSections(b, b, 255)).toEqual(b);

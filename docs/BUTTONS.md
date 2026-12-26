@@ -115,7 +115,7 @@ Choose **Edit range**. Enter the first and last line, including both endpoints. 
 * **Copy**, **Move** and **Swap** work on physical functions, logical outputs or both. Enter the first line of the destination. Copy and move use a snapshot so overlapping ranges are supported. Move disables the vacated lines. Swap requires disjoint ranges.
 * **Disable** sets the chosen functions or outputs to No function. **Restore original** replaces the selected layer from the baseline. Neither command affects the other layer unless you choose both.
 
-Physical operations keep both halves of an encoder or inline Boolean record together. A new encoder must start on an odd-numbered line. Existing references in shifts, encoders, logic and LED events keep their numbers. Recheck them after moving a range.
+Physical operations keep both halves of an encoder or inline Boolean record together. A new encoder must start on an odd-numbered line. If a plain button stores its own line for a Shift layer, that default follows the new line. Explicit destinations in shifts, encoders, logic and LED events keep their numbers. Recheck them after moving a range.
 
 ## Copy between workspaces
 
@@ -126,7 +126,9 @@ Use **Clipboard** in Buttons, Boolean logic or Lighting. Each tool keeps a singl
 3. Open the destination in the [controller switcher](PROFILES.md#switch-controllers) and return to the same tool. Choose **Paste or copy**. Select a destination and review the differences. The profile format and firmware must match. A pair cannot be split or placed at an invalid boundary.
 4. Choose **Paste into draft**. The whole paste is one undo step. The copy remains available until you replace or clear it. Writing the draft to a controller is a separate operation.
 
-Review any references to line numbers, LED events and macros. They keep their original numbers, while automatic outputs follow the new line. Wiring and auxiliary settings can differ even between devices on the same firmware. Use **Arrange** to move Boolean records with reference updates within the current profile.
+Review explicit references to line numbers, LED events and macros. They keep their original numbers. Automatic outputs and default Shift assignments follow the new line.
+
+**Check physical button ranges copied before desktop 0.20.** Some profiles store a normal Shift destination as the contact’s own line. Older copies, moves, swaps and pastes could leave Shift 1 or Shift 2 pointing back to the old position. Open **Buttons**, select each destination and check both Shift fields. Use 0 for the normal assignment. Retain any explicit links you set intentionally. Wiring and auxiliary settings can differ even between devices on the same firmware. Use **Arrange** to move Boolean records with reference updates within the current profile.
 
 VKBDevCfg 0.93.89 keeps temporary records in its own forms. The copy and paste actions at `0x0046A7FC` and `0x0046A838` use a local six-byte buffer, and `0x00438390` copies six bytes of LED event data. They do not expose a Windows clipboard format.
 

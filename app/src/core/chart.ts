@@ -3,7 +3,7 @@
 import { logicalEntry, logicalFunction, physicalEntry, physicalFunction, setLogical } from './schema';
 import type { Control } from './wiring';
 import { encoderModifier, encoderRoute } from './encoder';
-import { extensionEntry, physicalOwner, referencedLines } from './physical';
+import { extensionEntry, physicalOwner, referencedLines, setPlainShift } from './physical';
 import { outputName } from './outputs';
 import { boundedIndex } from './settings';
 import { isPovOnlyAvailable, miniSwitchLines, USTICK } from './miniSwitch';
@@ -290,15 +290,12 @@ export function setLayered(block: Uint8Array, line: number, layer: 1 | 2, spare:
   if (spare !== null) boundedIndex(spare - 1, 127);
   const at = physicalEntry(line - 1) + (layer === 1 ? 0 : 1);
   const was = block[at] & 0x7f;
+  setPlainShift(block, line - 1, layer - 1, spare ?? 0, original);
   if (spare === null) {
-    block[at] = (block[at] & 0x80) | 0x7f;
-    if (layer === 1) block[at] |= 0x80;                                                  // byte 0 must stay a "button" byte
     const lg = logicalEntry(was);
     if (was >= 40 && was !== 0x7f && was + 1 !== line && !wired?.(was + 1) &&
       (!original || original[lg] === 255 && original[lg + 1] === 255) && !referencedLines(block).has(was + 1))
       block.set([0xff, 0xff], lg);
-  } else {
-    block[at] = (layer === 1 ? 0x80 : block[at] & 0x80) | (spare - 1);
   }
 }
 

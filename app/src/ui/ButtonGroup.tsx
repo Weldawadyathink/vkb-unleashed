@@ -102,7 +102,7 @@ export function ButtonGroup({ ed, live, line, close, select }: {
           value={target + 1} min={1} max={128} set={n => dest(n - 1)}/>}
       </div>
       {move && <p className="dim">Replaces lines {target + 1}–{target + last - first + 1}. {op === 'move' && 'The vacated lines are disabled. '}
-        References in encoders, shifts, logic and LED events keep their current numbers. Auto follows the new line number.</p>}
+        Auto and ordinary buttons with no Shift override follow the new line. Explicit links, including Shift targets, keep their numbers.</p>}
       {op === 'restore' && <p className="dim">Restore only the selected layer from the last device read or opened profile.</p>}
     </>}
     {numbering && <NumberField label="First joystick button" min={1} max={128} value={button} set={number}/>}
