@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { axisWarnings, combineModes, outputSettings, partner, sensorSettings, setPartner, slots, zoneBase, zoneInfo, zoneSettings } from './axes';
-import { copyCurve, curveChoice, curveMode, curveSlot, curveState, curveSwitches, curveUsers, gainCsv, linkedCurve, parseGains, setCurvePoint, setCurveShape, setGain, setGains } from './curve';
+import { copyCurve, curveChoice, curveMode, curveSlot, curveState, curveSwitches, curveUsers, fallingIntervals, gainCsv, linkedCurve, parseGains, setCurvePoint, setCurveShape, setGain, setGains, storeGains } from './curve';
 import { demoBlock } from './mock';
 import { reviewIssues } from './review';
 import { extensionEntry, physicalEntry, curveBase, curveNumberAt, getBits, logicalAxisBase, physicalAxisBase } from './schema';
@@ -144,6 +144,34 @@ describe('response curves', () => {
     }
   });
 
+  it('pastes ten stored gains without changing calibration, assignments, enable flags or curve mode', () => {
+    for (const length of [1024, 2048, 4096]) {
+      const b = demoBlock().slice(0, length);
+      if (length !== 1024) curveChoice(0).write(b, 5);
+      curveMode(4).write(b, 1);
+      const points = [0, 9, 52, 47, 99, 93, 240, 255, 99, 128];
+      const expected = b.slice();
+      const at = curveBase(length === 1024 ? 0 : 4);
+      expected.set(points, at);
+      storeGains(b, 0, points);
+      expect(b).toEqual(expected);
+      expect(() => storeGains(b, 0, points.map(x => x + 1))).toThrow();
+      expect(b).toEqual(expected);
+    }
+  });
+  it('finds output reversals between stored sample points and ignores fully clipped intervals', () => {
+    const points = Array(10).fill(128);
+    expect(fallingIntervals(points)).toEqual([]);
+    points[4] = 105; // 40% × 128 < 50% × 105, but the response peaks just before 50%.
+    expect(fallingIntervals(points)).toEqual([40]);
+    points.fill(255);
+    points[9] = 128; // Still saturated at 100%.
+    expect(fallingIntervals(points)).toEqual([]);
+    points[9] = 126;
+    expect(fallingIntervals(points)).toEqual([90]);
+    points.fill(0);
+    expect(fallingIntervals(points)).toEqual([]);
+  });
   it('samples linked responses and round trips a checked gain CSV', () => {
     expect(linkedCurve(50)).toEqual(Array(10).fill(128));
     expect(linkedCurve(15, 80)[9]).toBe(128);

@@ -154,3 +154,14 @@
   .gladiator-parts .ifield { flex-direction: column; align-items: stretch; gap: 4px; }
   .gladiator-parts .ifield select { max-width: 100%; }
 }
+
+.curve-comparison { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; align-items: center; }
+.curve-comparison .curve svg { touch-action: auto; background: var(--bg); }
+.curve-comparison table { border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.curve-comparison th, .curve-comparison td { border-bottom: 1px solid var(--line); padding: 4px 8px; text-align: right; }
+.curve-comparison td strong { color: var(--accent); }
+@media (max-width: 640px) {
+  .curve-comparison { grid-template-columns: minmax(0, 1fr); }
+  .axis-edit .curve-comparison .curve svg { max-height: 140px; margin-top: 0; }
+  .curve-comparison th, .curve-comparison td { padding: 3px 2px; }
+}

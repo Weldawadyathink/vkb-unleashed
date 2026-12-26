@@ -49,7 +49,7 @@ import { hexId, Issues, messageOf, Modal, Notice, NumberField, range, Toggle } f
 const V20Bindings = lazy(() => import('./V20Bindings').then(m => ({ default: m.V20Bindings })));
 const V20Report = lazy(() => import('./V20Report').then(m => ({ default: m.V20Report })));
 const Macros = lazy(() => import('./Macros').then(m => ({ default: m.Macros })));
-type Editable = Pick<Editor, 'block' | 'original' | 'edit'>;
+type Editable = Pick<Editor, 'block' | 'original' | 'edit' | 'workspace'>;
 
 function PairFile({ label, load, error, disabled }: {
   label: string; load: (pair: Pair) => void; error: (message: string) => void; disabled?: boolean;
@@ -216,7 +216,7 @@ export function V20Editor({ id, pair, source, close, back, reopen, report, visib
     group.current.key = ''; update(apply);
   };
   const ed: Editable = {
-    block, original,
+    workspace: pair.name + ' · #' + id, block, original,
     edit(mutate, _confidence, key, onCommit) {
       try {
         const next = block.slice();

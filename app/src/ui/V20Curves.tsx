@@ -4,12 +4,12 @@ import type { Editor } from '../App';
 import { curvePoints, outputGain } from '../core/curve';
 import { ngCurve } from '../core/v20';
 import type { NgTable } from '../core/v20Buttons';
-import { copyNgCurve, inUse, ngCurveState, ngCurveUses, setNgGain, setNgGains } from '../core/v20Curves';
+import { copyNgCurve, describeNgCurve, inUse, ngCurveState, ngCurveUses, setNgGain, setNgGains } from '../core/v20Curves';
 import { CurvePlot, GainTools } from './CurveParts';
 import { Notice, NumberField } from './shared';
 
 export function V20Curves({ ed, index, choose, axis, line }: {
-  ed: Pick<Editor, 'block' | 'original' | 'edit'>; index: number; choose: (n: number) => void;
+  ed: Pick<Editor, 'block' | 'original' | 'edit' | 'workspace'>; index: number; choose: (n: number) => void;
   axis: (n: number) => void; line: (table: NgTable, n: number) => void;
 }) {
   const [copy, target] = useState(-1);
@@ -54,6 +54,7 @@ export function V20Curves({ ed, index, choose, axis, line }: {
       {canCopy && <p className="dim">Replaces all ten points in curve {copy + 1}.{!!uses[copy].assigned.length && ' Review disabled assignments before enabling this curve.'}</p>}
     </section>
     <GainTools key={index} index={index} points={now.points} block={ed.block} original={ed.original.subarray(at, at + 10)}
+      source={ed.workspace} routing={describeNgCurve(uses[index])} paste={save}
       label={x => x + '% travel'} save={save}
       gain={(i, k) => ed.edit(b => setNgGain(b, index, i, k), 'static', 'ng-curve/' + index + '/' + i)}
       restore={() => save(was.points)}/>

@@ -3,7 +3,7 @@ import { Copy } from 'lucide-react';
 import type { Editor } from '../App';
 import {
   copyCurve, curveChoice, curveMode, curveState, curveSwitches, curveUsers, type CurveSwitch,
-  setCurveOn, setCurvePoint, setCurveShape, setGain, setGains,
+  setCurveOn, setCurvePoint, setCurveShape, setGain, setGains, storeGains,
 } from '../core/curve';
 import { CLASSIC_SIZE } from '../core/block';
 import { CURVE_COUNT, CURVE_POINTS, curveBase } from '../core/schema';
@@ -70,10 +70,17 @@ export const CurveEditor = memo(function CurveEditor({ ed, n, full = false }: { 
 });
 
 export const CurveTools = memo(function CurveTools({ ed, n }: { ed: Editor; n: number }) {
-  const { index, points } = curveState(ed.block, n);
+  const { index, points, on } = curveState(ed.block, n);
+  const switches = useMemo(() => curveSwitches(ed.block), [ed.block]);
   if (index === null) return null;
   const source = curveBase(index);
+  const enabled = curveUsers(ed.block, index).map(i => i + 1);
+  const lines = [...new Set(switches[index].map(s => s.line))];
+  const notes = ['Sensor ' + (n + 1) + (on ? ' · On' : ' · Off')];
+  if (enabled.some(i => i !== n + 1)) notes.push('Enabled sensors ' + enabled.join(', '));
+  if (lines.length) notes.push('Button lines ' + lines.slice(0, 8).join(', ') + (lines.length > 8 ? '…' : ''));
   return <GainTools key={n + '/' + index} index={index} points={points} block={ed.block}
+    source={ed.workspace} routing={notes.join(' · ')} paste={points => ed.edit(b => storeGains(b, n, points))}
     label={x => 'Gain at ' + x + '%'} original={ed.original.subarray(source, source + CURVE_POINTS)}
     save={(p, group) => ed.edit(b => setGains(b, n, p), 'verified', group)}
     gain={(i, k) => ed.edit(b => setGain(b, n, i, k), 'verified', 'curve/' + n + '/' + i)}

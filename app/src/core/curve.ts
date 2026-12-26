@@ -39,6 +39,18 @@ export function curveOutput(points: number[], x: number): number {
   return clamp((x * gain) / 128, 0, 1);
 }
 
+/** Find intervals where more travel can produce less output. On each
+ * segment the gain is linear, so output is a quadratic. A negative slope
+ * at its right end matters only below the 100% output clamp. */
+export function fallingIntervals(points: number[]) {
+  const falling: number[] = [];
+  for (let i = 1; i < CURVE_POINTS; i++) {
+    const end = i + 1, gain = points[i], delta = gain - points[i - 1];
+    if (gain + end * delta < 0 && end * gain < CURVE_POINTS * 128) falling.push(i * 10);
+  }
+  return falling;
+}
+
 // Cache names independently of sensor state. Live input may redraw the graph every frame.
 const shapes = new Map<string, number>();
 for (let s = -100; s <= 100; s++) shapes.set(curvePoints(s).join(), s);
@@ -120,11 +132,15 @@ export function validateGains(points: number[]) {
   }
 }
 
-export function setGains(b: Uint8Array, n: number, points: number[]) {
+/** Store only the gains. Pasting from another stick keeps the destination's Eq flag. */
+export function storeGains(b: Uint8Array, n: number, points: number[]) {
   validateGains(points);
-  const at = selected(b, n);
+  b.set(points, selected(b, n));
+}
+
+export function setGains(b: Uint8Array, n: number, points: number[]) {
+  storeGains(b, n, points);
   setCurveOn(b, n, true);
-  b.set(points, at);
 }
 
 /** Copy stored gains and the curve flag before switching the sensor to the new slot. */

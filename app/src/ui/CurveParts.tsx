@@ -1,13 +1,20 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Download, RotateCcw, Upload } from 'lucide-react';
-import { CURVE_PRESETS, curveOutput, curvePoints, gainCsv, linkedCurve, parseGains } from '../core/curve';
+import { useSyncExternalStore, useEffect, useRef, useState, type ReactNode } from 'react';
+import { ClipboardCopy, ClipboardPaste, Download, RotateCcw, Upload } from 'lucide-react';
+import { CURVE_PRESETS, curveOutput, curvePoints, fallingIntervals, gainCsv, linkedCurve, parseGains } from '../core/curve';
 import { CURVE_POINTS } from '../core/schema';
 import { download } from '../session';
-import { messageOf, Notice, Numeric, range } from './shared';
+import { messageOf, Modal, Notice, Numeric, range } from './shared';
 
 const flat = curvePoints(0);
 const path = (pts: number[]) => 'M0,100 ' + range(50).map((i) =>
   'L' + (i + 1) * 2 + ',' + (100 - curveOutput(pts, (i + 1) / 50) * 100)).join(' ');
+
+function Reversals({ points }: { points: number[] }) {
+  const intervals = fallingIntervals(points);
+  if (!intervals.length) return null;
+  return <Notice kind="warn">Estimated output falls as travel increases within {intervals.map(n => n + '–' + (n + 10) + '%').join(', ')}.
+    Check that this is intentional.</Notice>;
+}
 
 type Display = { points: number[]; shape: number | null; on: boolean };
 export function CurvePlot({ now, was, index, shape, drag, caption }: {
@@ -61,11 +68,13 @@ export function CurvePlot({ now, was, index, shape, drag, caption }: {
         </ellipse>;
       })}
     </svg>
+    <Reversals points={now.points}/>
     <p className="dim small">{caption ?? <>Curve {index + 1} · {now.on ? 'Active' : 'Stored, currently off'}. Travel runs left to right. Drag a point up for more output. Editing turns the curve on.</>}</p>
   </div>;
 }
 
-export function GainTools({ index, points, block, original, label, save, gain, restore }: {
+export function GainTools({ index, points, block, original, label, save, gain, restore, source, routing, paste }: {
+  source: string; routing: string; paste: (points: number[]) => void;
   index: number; points: number[]; block: Uint8Array; original: Uint8Array; label: (travel: number) => string;
   save: (points: number[], group?: string) => void; gain: (i: number, value: number) => void; restore: () => void;
 }) {
@@ -118,6 +127,72 @@ export function GainTools({ index, points, block, original, label, save, gain, r
         } catch (err) { if (version.current === request) fail(messageOf(err)); }
       }}/></label>
     </div>
+    <CurveClipboard name={source + ' · Curve ' + (index + 1)} routing={routing} points={points} paste={values => {
+      version.current++; fail(''); paste(values);
+    }}/>
     {error && <Notice kind="warn">{error}</Notice>}
   </section>;
+}
+
+// A gain snapshot can cross profile generations. No controller identity,
+// calibration, assignments, enable flags or 99% mode are copied with it.
+type CurveCopy = { name: string; points: number[] };
+let copied: CurveCopy | undefined;
+const listeners = new Set<() => void>();
+const subscribe = (callback: () => void) => {
+  listeners.add(callback);
+  return () => { listeners.delete(callback); };
+};
+const latest = () => copied;
+function update(copy?: CurveCopy) {
+  copied = copy;
+  for (const callback of listeners) callback();
+}
+
+function CurveClipboard({ name, points, routing, paste }: {
+  name: string; points: number[]; routing: string; paste: (values: number[]) => void;
+}) {
+  const clip = useSyncExternalStore(subscribe, latest);
+  const [review, show] = useState(false);
+  const changed = clip && points.filter((v, i) => v !== clip.points[i]).length;
+  return <>
+    <div className="row">
+      <button className="btn" onClick={() => {
+        update({ name, points: points.slice() });
+      }}><ClipboardCopy/>Copy response gains</button>
+      {clip && <button className="btn" onClick={() => show(true)}><ClipboardPaste/>Compare and paste</button>}
+    </div>
+    {clip && <p role="status" className="dim">Copied in this window · {clip.name} <button className="link"
+      onClick={() => update()}>Clear copy</button></p>}
+    {review && clip && <Modal title="Compare response gains" wide onClose={() => show(false)}>
+      <p><b>From</b> · {clip.name}</p>
+      <p><b>To</b> · {name}</p>
+      <Notice>{routing}. Any control using this destination slot shares the new gains.</Notice>
+      <div className="curve-comparison">
+        <div className="curve">
+          <svg viewBox="-4 -4 108 108" preserveAspectRatio="none" role="img" aria-label="Stored response before and after paste">
+            <rect className="frame" width="100" height="100"/>
+            <path className="grid" d="M0,50 H100 M50,0 V100"/>
+            <path className="was" strokeDasharray="6 4" d={path(points)}/>
+            <path className="now" d={path(clip.points)}/>
+          </svg>
+          <p className="dim">Estimated output by travel. Dashed shows the current gains. Solid shows the copy.</p>
+        </div>
+        <table aria-label="Response gains by travel">
+          <thead><tr><th>Travel</th><th>Current</th><th>Copied</th></tr></thead>
+          <tbody>{points.map((v, i) => <tr key={i}><th scope="row">{(i + 1) * 10}%</th><td>{v}</td>
+            <td>{v === clip.points[i] ? v : <strong>{clip.points[i]}</strong>}</td></tr>)}</tbody>
+        </table>
+      </div>
+      <Reversals points={clip.points}/>
+      <p>{changed ? changed + ' of 10 gains will change. The curve’s enable state, mode, assignments and calibration stay as they are.' :
+        'The stored gains already match.'}</p>
+      <div className="actions">
+        <button className="btn" onClick={() => show(false)}>Cancel</button>
+        <button className="btn primary" disabled={!changed} onClick={() => {
+          show(false); paste(clip.points.slice());
+        }}>Paste gains into draft</button>
+      </div>
+    </Modal>}
+  </>;
 }

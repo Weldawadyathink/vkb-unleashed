@@ -65,6 +65,16 @@ Match each reported module to a stored slot by type and address. On SEM, THQ and
 * **Axis to buttons** assigns groups of virtual button lines to ranges of travel. Keep each group within the 128-line table and check it against the other groups.
 * **Trigger & brake** configures supported MCG functions. Test the resulting lines in the input monitor.
 
+### Copy a curve between sticks
+
+1. In **Axes → Response curves**, select the source sensor. On V20 select a curve in **Response curves**.
+2. Choose **Copy response gains**. It keeps a snapshot of the ten stored gains in this window. You can change the source after copying.
+3. Switch to the other workspace and choose its sensor or curve. Choose **Compare and paste**. Check both workspace numbers and all sensors and buttons that share the destination slot. The dashed line shows the destination and the solid line shows the copy.
+4. **Paste gains into draft** changes only those ten points. Undo restores them as one step. Sensor assignments, calibration, deadzones, 99% mode and enable flags stay unchanged. If the curve was off, use **Apply response curve** on the intended sensor to turn it on.
+5. **Clear copy** removes the snapshot. It also disappears on reload or close. Use CSV to transfer a curve between computers.
+
+The plot estimates output using linear interpolation between stored gains and a full-scale limit. A falling section means moving farther can briefly reduce output, even between two increasing sample values. Check the indicated travel range on your controller. An intentional reversal is allowed.
+
 ### Button-controlled curves
 
 A curve can take effect only while a button is pressed. In **Axes → Response curves**, check the lines listed under the curve. Select one to inspect the button assignment. **Switch curves** (CrV) follows the slot assigned to each selected sensor. **Select numbered curves** (CrV2) names the curve directly for up to three sensors on newer XT2 profiles.
