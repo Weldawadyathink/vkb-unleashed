@@ -323,7 +323,7 @@ reader at `0x0045556C`).
 |---|---|
 | AUX Axes | e0 bit 6 = source + 8, bit 7 = target + 8 (16-axis range), bit 5 = `cb_AUX_Sync`. With the firmware flag at `0x00F081D8` and b1 bit 6: e1 = ((source 2 − 1) << 4) OR (target 2 − 1) |
 | Generator, Fix Axes, Curves, Rel Axes, Parametric, Trimmer | (e0 << 8) OR b1 forms a 16-bit field handed to the function at `0x00453B0C` (axis / curve masks, 8 → 16 axes) |
-| Curves v2 (`0x68`) | e0 = ((curve 2 − 1) << 4) OR (axis 2 − 1); e1 = ((curve 3 − 1) << 4) OR (axis 3 − 1) |
+| Curves v2 (`0x68`) | e0 and e1 each store ((curve − 1) << 4) OR axis. A zero axis disables that pair. Unlike b1, the additional axis numbers are stored directly. See `TForm10::CRV2_Curve1Change` in 0.94.52 (`0x00467ABC`). |
 | Parametric v2 (`0x6A`) | e0 = parameter, 0–255 (track edit) |
 | Cyclic Switch | e0 bit 7 = "Detent Set" mode |
 | uStick Switch | XT2 firmware 2.20.0 and later, e0 bit 0 = `uSSWNoAxes`. From 2.21.0, bits 1–2 hold the Tempo and Tempo B position count minus one. |

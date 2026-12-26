@@ -130,6 +130,18 @@ export function physicalAxisUnused(block: Uint8Array, n: number): boolean {
 export const LINES = 128;
 export const extensionEntry = (line: number) => 0x800 + 2 * slot(line, LINES);
 export const physicalEntry = (line: number) => 0x10c + 2 * line;
+
+/** Physical encoders and inline logic reserve a second contact for data. */
+export function physicalOwners(b: Uint8Array) {
+  const out = new Int16Array(128);
+  for (let i = 0; i < 128; i++) {
+    out[i] = i;
+    const code = b[physicalEntry(i)] >> 3;
+    if ((code === 4 || code === 12) && i < 127) { out[i + 1] = i; i++; }
+  }
+  return out;
+}
+
 export const logicalEntry = (line: number) => 0x20c + 2 * line;
 
 export const auxiliary = ['Swap', 'Remap', 'Switch', 'Invert', 'Switch zero', 'Split reverse', 'Switch off', 'Attenuator'];

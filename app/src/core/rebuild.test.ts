@@ -115,6 +115,22 @@ describe('rebuild named settings after a firmware change', () => {
     expect(check().skipped).toHaveLength(3);
   });
 
+  it('compares the targets of button-controlled curves before carrying gains across firmware', () => {
+    const b = demoBlock();
+    setCurveOn(b, 0, true);
+    b.set([0x68, 1], physicalEntry(50));
+    const src = previous(b);
+    src[curveBase(0)] = 68;
+    const check = () => rebuildAll(withFixedCrc(b), src);
+    expect(check().changes[0].label).toContain('Button lines 51');
+    src[physicalEntry(50) + 1] ^= 128;
+    expect(check().changes).toHaveLength(0);
+    expect(check().skipped.join()).toContain('Button switches');
+    src[physicalEntry(50) + 1] ^= 128;
+    src[physicalAxisBase(1)] ^= 8;
+    expect(check().changes).toHaveLength(0);
+  });
+
   it('never interprets encoder continuations or changed physical functions as ordinary Shift keys', () => {
     const b = demoBlock(), src = previous(b);
     b.set([0xff, 0x7f], physicalEntry(1));

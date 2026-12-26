@@ -2,7 +2,7 @@ import { memo, useMemo, useState } from 'react';
 import { Copy } from 'lucide-react';
 import type { Editor } from '../App';
 import {
-  copyCurve, curveChoice, curveMode, curveState, curveUsers,
+  copyCurve, curveChoice, curveMode, curveState, curveSwitches, curveUsers, type CurveSwitch,
   setCurveOn, setCurvePoint, setCurveShape, setGain, setGains,
 } from '../core/curve';
 import { CLASSIC_SIZE } from '../core/block';
@@ -11,11 +11,28 @@ import { CurvePlot, GainTools } from './CurveParts';
 import { SettingRow } from './Settings';
 import { Notice, range, Toggle } from './shared';
 
+function SwitchNotice({ rows, jump, index }: { rows: CurveSwitch[]; jump: Editor['go']; index: number }) {
+  const lines = new Map<number, { kind: string; sensors: Set<number> }>();
+  for (const { line, numbered, sensor } of rows) {
+    if (!lines.has(line)) lines.set(line, { kind: numbered ? 'CrV2' : 'CrV', sensors: new Set() });
+    lines.get(line)!.sensors.add(sensor);
+  }
+  const links = <div className="row">{[...lines].map(([line, { kind, sensors }]) =>
+    <button type="button" className="link" key={line} onClick={() => jump('buttons', line - 1)}>
+      Line {line} · {kind} · {sensors.size === 1 ? 'Sensor' : 'Sensors'} {[...sensors].join(', ')}
+    </button>)}</div>;
+  return <Notice kind="warn">
+    Button switches can use curve {index + 1} even with the response curve off.
+    {lines.size > 4 ? <details><summary>Show {lines.size} button lines</summary>{links}</details> : links}
+  </Notice>;
+}
+
 export const CurveEditor = memo(function CurveEditor({ ed, n, full = false }: { ed: Editor; n: number; full?: boolean }) {
   const now = useMemo(() => curveState(ed.block, n), [ed.block, n]);
   const was = useMemo(() => curveState(ed.original, n), [ed.original, n]);
   const index = now.index;
   const others = index === null ? [] : curveUsers(ed.block, index).filter(i => i !== n);
+  const switches = useMemo(() => curveSwitches(ed.block), [ed.block]);
   const [copy, choose] = useState(-1);
   const mode = <div className="setting-fields">
     {full && ed.block.length !== CLASSIC_SIZE && <SettingRow ed={ed} def={curveChoice(n)}/>}
@@ -25,11 +42,12 @@ export const CurveEditor = memo(function CurveEditor({ ed, n, full = false }: { 
   if (index === null) return <div>{mode}<Notice>Assign one of the eight stored curves in Axes to edit this sensor.</Notice></div>;
 
   const shape = (v: number) => ed.edit(b => setCurveShape(b, n, v), 'verified', 'shape/' + n);
-  const disabledCopy = copy === index || copy < 0 || !!curveUsers(ed.block, copy).length;
+  const disabledCopy = copy === index || copy < 0 || !!switches[copy].length || !!curveUsers(ed.block, copy).length;
   return <>
     {mode}
     {!!others.length && <Notice kind="warn">Curve {index + 1} is active on sensor{others.length > 1 ? 's' : ''} {others.map(v => v + 1).join(', ')} too.
       Changes to its gains apply to all of them.</Notice>}
+    {!!switches[index].length && <SwitchNotice rows={switches[index]} jump={ed.go} index={index}/>}
     <CurvePlot now={now} was={was} index={index} shape={shape}
       drag={(i, output, group) => ed.edit(b => setCurvePoint(b, n, i, output), 'verified', group)}/>
     {full && <SettingRow ed={ed} def={curveMode(index)}/>}
@@ -39,7 +57,8 @@ export const CurveEditor = memo(function CurveEditor({ ed, n, full = false }: { 
           <option value={-1}>Copy to…</option>
           {range(CURVE_COUNT).map(i => {
             const active = !!curveUsers(ed.block, i).length;
-            return <option key={i} disabled={i === index || active} value={i}>Curve {i + 1}{active ? ' · active' : ''}</option>;
+            const switched = !!switches[i].length;
+            return <option key={i} disabled={i === index || active || switched} value={i}>Curve {i + 1}{switched ? ' · button switch' : active ? ' · active' : ''}</option>;
           })}
         </select>
         <button className="btn" disabled={disabledCopy} onClick={() =>

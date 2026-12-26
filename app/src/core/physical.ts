@@ -9,7 +9,7 @@ import { inlineFields } from './inlineLogic';
 import { miniFields } from './miniSwitch';
 import { LOGIC_COUNT, logicBase, logicOutputCount, logicSignals, logicType, modalSwitches, unavailableLogic } from './logic';
 import { boundedIndex, choice, computed, flag, packed, setting, verified, type Setting } from './settings';
-import { extensionEntry, getBits, ledCount, LED_EVENT_SIZE, LED_EVENTS_AT, logicalEntry, physicalEntry, physicalFunction, setBits } from './schema';
+import { extensionEntry, getBits, ledCount, LED_EVENT_SIZE, LED_EVENTS_AT, logicalEntry, physicalEntry, physicalFunction, physicalOwners as owners, setBits } from './schema';
 
 // Each 2-byte physical entry has its own 2-byte extension. Encoders and the original
 // inline Boolean format use a second physical entry, never the second logical output.
@@ -23,7 +23,7 @@ export const functions = {
   param: 'Disable deadzone', param2: 'Manual filter', none: 'No function',
 };
 export type Physical = keyof typeof functions;
-export { extensionEntry, hasExtension };
+export { extensionEntry, hasExtension, owners };
 export function physicalOf(b: Uint8Array, i: number): Physical | 'unknown' | 'rotary' {
   const at = physicalEntry(boundedIndex(i, 128)), code = b[at], data = b[at + 1];
   if (code >= 128) return 'button';
@@ -56,16 +56,6 @@ export function physicalOf(b: Uint8Array, i: number): Physical | 'unknown' | 'ro
 }
 
 export const physicalRadios = (b: Uint8Array) => radioContacts(b, physicalEntry, i => physicalOwner(b, i) === i);
-
-export function owners(b: Uint8Array) {
-  const out = new Int16Array(128);
-  for (let i = 0; i < 128; i++) {
-    out[i] = i;
-    const code = b[physicalEntry(i)] >> 3;
-    if ((code === 4 || code === 12) && i < 127) { out[i + 1] = i; i++; }
-  }
-  return out;
-}
 
 /** For a single lookup, walk back only while a preceding pair could own this contact.
  * A continuation byte may itself look like a pair header. */

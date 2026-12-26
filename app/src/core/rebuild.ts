@@ -1,6 +1,6 @@
 import { outputSettings, partner } from './axes';
 import { axisCount, blockCrcOk, firmwareWord, hatCount, modelRefusal, NG_PAIR, transferRefusal, typeId, withFixedCrc } from './block';
-import { curveMode, curveUsers, setGains } from './curve';
+import { curveMode, curveSwitches, curveUsers, setGains } from './curve';
 import { hasHatMouseSource, povBase, povFormat, povOutput, povType, pulseSettings } from './device';
 import { fieldText, type FieldDifference } from './fieldDifferences';
 import { axisInfo } from './input';
@@ -173,17 +173,26 @@ export function planRebuild(current: Uint8Array, source: Uint8Array) {
     for (const f of main) if (f.label === 'Inverted') setting('axes', label, f);
     for (const f of deadzones) if (f.label !== 'Circular deadzone') setting('axes', label, f);
   }
+  const currentSwitches = curveSwitches(base), oldSwitches = curveSwitches(source);
   for (let n = 0; n < CURVE_COUNT; n++) {
     const at = curveBase(n), gains = (b: Uint8Array) => Array.from(b.subarray(at, at + CURVE_POINTS));
     const from = gains(base), to = gains(source);
     if (from.join() === to.join()) continue;
     const users = curveUsers(base, n), label = 'Curve ' + (n + 1);
+    const switches = currentSwitches[n];
+    if (JSON.stringify(switches) !== JSON.stringify(oldSwitches[n]) ||
+      switches.some(s => s.sensor > axisCount(base) || !sameSensor(base, source, s.sensor - 1))) {
+      skipped.push(label + ' · Button switches or the sensors they control differ.');
+      continue;
+    }
     if (!users.length || users.join() !== curveUsers(source, n).join() ||
       users.some(i => !sameSensor(base, source, i)) || curveMode(n).read(base) !== curveMode(n).read(source)) {
       skipped.push(label + ' · Requires the same active sensors and curve mode.');
       continue;
     }
-    offer('curves', label + ' · Sensors ' + users.map(i => i + 1).join(', '), from.join(' '), to.join(' '),
+    const triggers = [...new Set(switches.map(s => s.line))];
+    const detail = triggers.length ? ' · Button lines ' + triggers.join(', ') : '';
+    offer('curves', label + ' · Sensors ' + users.map(i => i + 1).join(', ') + detail, from.join(' '), to.join(' '),
       b => setGains(b, users[0], to));
   }
 

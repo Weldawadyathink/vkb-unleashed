@@ -29,6 +29,8 @@ On the web, choose **[Offline use](docs/OFFLINE.md) → Save for offline use** t
 
 Desktop 0.4 and later include [app updates](docs/UPDATES.md). Check on demand or enable a daily check. Choose when to download and verify a package. Installation is manual. On Debian or Ubuntu, [install the `.deb`](docs/LINUX.md) for your processor. Earlier versions need a manual download.
 
+**Copied response curves on desktop 0.23 or earlier?** Check [button-controlled curves](docs/AXES.md#button-controlled-curves) against your backup. **Copy and assign** could overwrite a slot used only by a button.
+
 **Using game rules with onboard profiles?** On desktop 0.21 or earlier, [stop detection before changing profiles](docs/PROFILES.md#start-game-detection-on-several-controllers). Those releases check each assigned slot when detection starts. Verify the rules again after a change.
 
 **Edited a Classic 1.8x hat with desktop 0.20 or earlier?** Compare its type, axes and first button with an untouched backup. [Earlier hat records](docs/DEVICE.md#earlier-hat-formats) use different bit positions. Open **Device report → [Check profile](docs/PROFILES.md#check-a-profile)** to review the original or draft.

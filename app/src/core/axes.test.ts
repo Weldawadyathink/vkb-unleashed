@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { axisWarnings, combineModes, outputSettings, partner, sensorSettings, setPartner, slots, zoneBase, zoneInfo, zoneSettings } from './axes';
-import { copyCurve, curveChoice, curveMode, curveSlot, curveState, curveUsers, gainCsv, linkedCurve, parseGains, setCurvePoint, setCurveShape, setGain, setGains } from './curve';
+import { copyCurve, curveChoice, curveMode, curveSlot, curveState, curveSwitches, curveUsers, gainCsv, linkedCurve, parseGains, setCurvePoint, setCurveShape, setGain, setGains } from './curve';
 import { demoBlock } from './mock';
 import { reviewIssues } from './review';
-import { curveBase, curveNumberAt, getBits, logicalAxisBase, physicalAxisBase } from './schema';
+import { extensionEntry, physicalEntry, curveBase, curveNumberAt, getBits, logicalAxisBase, physicalAxisBase } from './schema';
 import { checkValues, field } from './testFields';
 
 describe('logical and physical axes', () => {
@@ -107,6 +107,43 @@ describe('response curves', () => {
     setGain(b, 0, 1, 65);
     expect(b[curveBase(5) + 1]).toBe(179);
   });
+  it('guards every slot reachable through a button without mistaking a paired row for a switch', () => {
+    const b = demoBlock();
+    b.fill(0xff, physicalEntry(0), physicalEntry(128));
+    b.set([0x2b, 2], physicalEntry(0));
+    b[extensionEntry(0)] = 128;
+    curveChoice(1).write(b, 3); curveChoice(15).write(b, 7);
+    b.set([0x68, 0xb0], physicalEntry(5));
+    b.set([0x43, 0x60], extensionEntry(5));
+    b.set([0x63, 3, 0x68, 0x71, 0x20, 0, 0x2a, 128], physicalEntry(6));
+    const uses = curveSwitches(b);
+    expect(uses[2]).toEqual([{ line: 1, sensor: 2, numbered: false, alternate: true }]);
+    expect(uses[6]).toEqual([{ line: 1, sensor: 16, numbered: false, alternate: true }]);
+    expect(uses[3]).toEqual([{ line: 6, sensor: 1, numbered: true, alternate: true }]);
+    expect(uses[4]).toEqual([{ line: 6, sensor: 3, numbered: true, alternate: true }]);
+    expect(uses.flat()).toHaveLength(4);
+    const before = b.slice();
+    expect(curveUsers(b, 2)).toEqual([]);
+    for (const slot of [2, 3, 4, 6]) expect(() => copyCurve(b, 0, slot)).toThrow(/button line/);
+    expect(() => copyCurve(b, 0, 0)).toThrow(/different/);
+    expect(b).toEqual(before);
+    copyCurve(b, 0, 7);
+    expect(curveSlot(b, 0)).toBe(7);
+  });
+
+  it('reads CrV2 extra sensors only on supported profiles, with slot 8 and zero disabled', () => {
+    const b = demoBlock();
+    b.set([0x68, 0x00], physicalEntry(127));
+    b.set([0x60, 0xff], extensionEntry(127));
+    expect(curveSwitches(b)[7]).toEqual([{ line: 128, sensor: 15, numbered: true, alternate: false }]);
+    expect(curveSwitches(b)[6]).toEqual([]);
+    for (const length of [1024, 2048, 4096]) {
+      const old = b.slice(0, length);
+      old.set([0, 0x21], 8);
+      expect(curveSwitches(old).flat()).toEqual([{ line: 128, sensor: 1, numbered: true, alternate: false }]);
+    }
+  });
+
   it('samples linked responses and round trips a checked gain CSV', () => {
     expect(linkedCurve(50)).toEqual(Array(10).fill(128));
     expect(linkedCurve(15, 80)[9]).toBe(128);

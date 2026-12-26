@@ -1,4 +1,7 @@
 import { expect, test } from '@playwright/test';
+import { cfgEncrypt } from '../src/core/block';
+import { extensionEntry, physicalEntry } from '../src/core/schema';
+import { demoBlock } from '../src/core/mock';
 
 for (const width of [1440, 390]) test('edit output, linked sensor, curves and axis zones at ' + width, async ({ page }) => {
   await page.setViewportSize({ width, height: 940 });
@@ -97,4 +100,28 @@ for (const width of [1280, 390]) test('MCG positions, warnings and preserved bla
   await expect(field('Enable brake lever')).toBeChecked();
   await page.getByRole('button', { name: /85 · Armed/ }).click();
   await expect(field('Line number')).toHaveValue('85');
+});
+
+test('button-controlled curves stay out of the copy targets and link to the correct physical line', async ({ page }) => {
+  const b = demoBlock();
+  b.set([0x68, 0x40], physicalEntry(40));
+  b.set([0x63, 0x54], extensionEntry(40)); // sensor 3 uses curve 7, sensor 4 uses curve 6
+  b.set([0x2a, 1], physicalEntry(41));
+  await page.goto('/?tab=axes');
+  await page.getByLabel('Choose profile file').setInputFiles({
+    name: 'switches.cfg', mimeType: 'application/octet-stream', buffer: Buffer.from(cfgEncrypt(b)),
+  });
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  await button('Response curves').click();
+  await expect(button('Line 42 · CrV · Sensor 1')).toBeVisible();
+  const targets = page.getByLabel('Copy destination');
+  for (const n of [5, 6, 7]) {
+    const item = targets.locator('option[value="' + (n - 1) + '"]');
+    await expect(item).toBeDisabled();
+    await expect(item).toContainText('button switch');
+  }
+  await expect(targets.locator('option[value="7"]')).toBeEnabled();
+  await page.getByLabel('Assigned curve').selectOption('7');
+  await button('Line 41 · CrV2 · Sensor 3').click();
+  await expect(page.getByRole('button', { name: /^Line 41 / })).toHaveAttribute('aria-pressed', 'true');
 });

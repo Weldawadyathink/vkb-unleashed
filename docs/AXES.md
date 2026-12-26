@@ -65,6 +65,14 @@ Match each reported module to a stored slot by type and address. On SEM, THQ and
 * **Axis to buttons** assigns groups of virtual button lines to ranges of travel. Keep each group within the 128-line table and check it against the other groups.
 * **Trigger & brake** configures supported MCG functions. Test the resulting lines in the input monitor.
 
+### Button-controlled curves
+
+A curve can take effect only while a button is pressed. In **Axes → Response curves**, check the lines listed under the curve. Select one to inspect the button assignment. **Switch curves** (CrV) follows the slot assigned to each selected sensor. **Select numbered curves** (CrV2) names the curve directly for up to three sensors on newer XT2 profiles.
+
+**Copy and assign** only offers slots without an active sensor or a known button switch. Changing gains in place still affects every sensor and button using that slot. When rebuilding a profile, check that button assignments and sensor routing still match.
+
+On desktop 0.23 and earlier, **Copy and assign** could replace gains used only by a button switch. If a button started changing the response unexpectedly, compare the curve points with your backup.
+
 ## Forced limits on relative axes
 
 In **Device → Timing & trim**, select the forced limit mode for relative axes that use this function.

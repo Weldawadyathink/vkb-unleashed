@@ -3,8 +3,8 @@
 // The stick stores a curve as ten bytes, one per 10 % of travel. Each is a gain: output = input x byte / 128, so 0x80
 // means "unchanged". Between points the firmware interpolates the gain (seen on hardware). A curve applies to a
 // physical axis when its Eq bit is set; the axis uses the curve with its own number unless told otherwise.
-import { axisCount, CLASSIC_SIZE } from './block';
-import { CURVE_COUNT, CURVE_POINTS, PHYSICAL_AXIS, curveBase, curveNumberAt, physicalAxisBase, readField, setBits, writeField } from './schema';
+import { axisCount, CLASSIC_SIZE, hasButtonExtension } from './block';
+import { CURVE_COUNT, CURVE_POINTS, PHYSICAL_AXIS, curveBase, curveNumberAt, extensionEntry, physicalAxisBase, physicalEntry, physicalOwners, readField, setBits, writeField } from './schema';
 import { boundedIndex, choice, flag, verified } from './settings';
 
 const EQ = PHYSICAL_AXIS.find((f) => f.key === 'eq')!;
@@ -77,6 +77,36 @@ export function curveUsers(b: Uint8Array, index: number) {
   return Array.from({ length: axisCount(b) }, (_, i) => i).filter(i => curveOn(b, i) && curveSlot(b, i) === index);
 }
 
+export type CurveSwitch = { line: number; sensor: number; numbered: boolean; alternate: boolean };
+
+/** A switch can enable a stored curve even if no sensor currently has Eq on.
+ * CrV follows the sensor's assigned slot. CrV2 names a slot per sensor.
+ * Only its first sensor is zero-based. Additional sensor zero means off. */
+export function curveSwitches(b: Uint8Array) {
+  const result = indices.map((): CurveSwitch[] => []);
+  const owner = physicalOwners(b);
+  const extra = hasButtonExtension(b);
+  for (let i = 0; i < owner.length; i++) {
+    if (owner[i] !== i) continue;
+    const line = i + 1, at = physicalEntry(i), code = b[at], data = b[at + 1];
+    if (code === 0x2a || code === 0x2b) {
+      const mask = data | (extra ? b[extensionEntry(i)] << 8 : 0);
+      for (let n = 0; n < axisCount(b); n++) {
+        if (!(mask & (1 << n))) continue;
+        const curve = curveSlot(b, n);
+        if (curve !== null) result[curve].push({ line, sensor: n + 1, numbered: false, alternate: code === 0x2b });
+      }
+    } else if (code === 0x68) {
+      for (let j = 0; j < (extra ? 3 : 1); j++) {
+        const value = j ? b[extensionEntry(i) + j - 1] : data;
+        const sensor = (value & 15) + (j ? 0 : 1);
+        if (sensor) result[(value >> 4) & 7].push({ line, sensor, numbered: true, alternate: !!(data & 128) });
+      }
+    }
+  }
+  return result;
+}
+
 export function curveState(b: Uint8Array, sensor: number) {
   const index = curveSlot(b, sensor), on = curveOn(b, sensor);
   const points = index === null ? [] : [...b.subarray(curveBase(index), curveBase(index) + CURVE_POINTS)];
@@ -102,8 +132,11 @@ export function copyCurve(b: Uint8Array, n: number, target: number) {
   if (b.length === CLASSIC_SIZE) throw new Error('This profile has a fixed curve for each sensor.');
   const source = curveSlot(b, n);
   if (source === null) throw new Error('Choose a source curve.');
+  if (source === target) throw new Error('Choose a different curve.');
   const users = curveUsers(b, target);
   if (users.length) throw new Error('Curve already active on sensor ' + users.map(i => i + 1).join(', ') + '.');
+  const trigger = curveSwitches(b)[target][0];
+  if (trigger) throw new Error('Curve controlled by button line ' + trigger.line + '.');
   b.copyWithin(curveBase(target), curveBase(source), curveBase(source) + CURVE_POINTS);
   setBits(b, 0xd, target, 1, (b[0xd] >> source) & 1);
   curveChoice(n).write(b, target === n ? 0 : target + 1);
