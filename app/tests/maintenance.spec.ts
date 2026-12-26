@@ -164,3 +164,43 @@ test('sensor sampling, fast peaks, stream interruption and reset over WebHID', a
     commands: [{ name: 'sensorLevels', arg: 0 }, { name: 'statistics', arg: 5 }], writes: 0,
   });
 });
+
+test('factory reset protects a pending macro bank while ordinary calibration stays available', async ({ page }) => {
+  await page.goto('/?demo&tab=macros');
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  await page.getByLabel('Step action').selectOption('button');
+  await page.getByLabel('Joystick button').fill('24');
+  await button('Calibration').click();
+  await expect(button('Restore defaults')).toBeDisabled();
+  await expect(button('Start calibration')).toBeEnabled();
+  await button('Save macro bank').click();
+  await page.getByLabel('Bank name').fill('First bank');
+  await button('Save to library').click();
+  await button('Calibration').click();
+  await expect(button('Restore defaults')).toBeEnabled();
+  await button('Macros').click();
+  await expect(page.locator('.macro-preview')).toContainText('Button 24');
+});
+
+test('game detection can be stopped directly before recalibration or factory reset', async ({ page }) => {
+  await page.addInitScript(() => Object.assign(window, {
+    unleashed: { platform: 'linux', watch: () => () => document.documentElement.dataset.stopped = 'yes' },
+  }));
+  await page.goto('/?demo&tab=games');
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  await button('Save profile').click();
+  await page.getByLabel('Profile name').fill('Airliner');
+  await button('Save to library').click();
+  await button('Add rule').click();
+  await page.getByLabel('Executable name', { exact: true }).fill('FlightSim.exe');
+  await page.getByRole('dialog').locator('select').selectOption({ index: 1 });
+  await button('Save rule').click();
+  await button('Start watching').click();
+  await button('Calibration').click();
+  await expect(button('Start calibration')).toBeDisabled();
+  await expect(button('Restore defaults')).toBeDisabled();
+  await button('Stop watching').click();
+  await expect(page.locator('html')).toHaveAttribute('data-stopped', 'yes');
+  await expect(button('Start calibration')).toBeEnabled();
+  await expect(button('Restore defaults')).toBeEnabled();
+});

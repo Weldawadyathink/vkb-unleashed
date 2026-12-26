@@ -304,6 +304,9 @@ export function Workspace({ id, initial, visible, attention, pauseGames, updates
             {page === 'games' ? <GameProfiles games={games} session={session}/> :
               page === 'firmware' ? <Firmware session={session} changed={!!count || bank.dirty || games.armed}
                 actions={actions} after={bank.clearBaseline} calibrate={() => go('calibrate')}/> :
+              page === 'calibrate' ? <Calibration session={session} actions={actions} changed={!!count}
+                stopWatching={games.armed ? games.stop : undefined}
+                saveMacros={bank.dirty ? () => { go('macros'); bank.show('save'); } : undefined}/> :
               sheetPage ? <BindingSheets draft={bindings} session={session} ed={ed}/> :
               macroPage ? <Macros bank={bank} ed={ed} session={session} actions={actions}/> :
               <PageView page={page} ed={ed} session={session} actions={actions} changed={!!count}/>}
@@ -363,7 +366,6 @@ function PageView({ page, ed, session, actions, changed }: {
     case 'report': return <DeviceReport ed={ed} session={session}/>;
     case 'zlink': return <ZLink ed={ed} session={session} actions={actions} changed={changed}/>;
     case 'link': return <TLink ed={ed} session={session} actions={actions}/>;
-    case 'calibrate': return <Calibration session={session} actions={actions} changed={changed}/>;
     case 'diagnostics': return <Diagnostics session={session} actions={actions} ed={ed}/>;
     case 'block': return <BlockMap ed={ed}/>;
   }

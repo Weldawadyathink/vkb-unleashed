@@ -40,7 +40,9 @@ function ScanResult({ found, stored }: { found: FoundModule[]; stored: Uint8Arra
 
 const sensorList = (mask: number) => range(16).filter(i => mask & 1 << i).map(i => i + 1).join(', ');
 type Job = Maintenance | 'calibrate';
-export function Calibration({ session, actions, changed }: { session: Session; actions: DeviceActions; changed: boolean }) {
+export function Calibration({ session, actions, changed, stopWatching, saveMacros }: {
+  session: Session; actions: DeviceActions; changed: boolean; stopWatching?: () => void; saveMacros?: () => void;
+}) {
   const [job, ask] = useState<Job>();
   const [mask, setMask] = useState(() => allSensors(session.original));
   const [device, setDevice] = useState(1);
@@ -54,9 +56,10 @@ export function Calibration({ session, actions, changed }: { session: Session; a
   const chooseReset = (bits?: number) => { setTyped(''); check(false); target(bits); };
   const open = (task: Job) => { chooseReset(); ask(task); };
   const real = session.source === 'device';
-  const disabled = changed || !session.transport || session.calibrationPending;
+  const disabled = (task: Job) => changed || !session.transport || session.calibrationPending || !!stopWatching ||
+    (task === 'defaults' && !!saveMacros);
   const submit = () => {
-    if (!job || disabled) return;
+    if (!job || disabled(job)) return;
     ask(undefined); setResult(undefined);
     const complete = (stored: Uint8Array, message: string, found?: FoundModule[]) => {
       setResult({ before: block, stored, message, found });
@@ -84,13 +87,15 @@ export function Calibration({ session, actions, changed }: { session: Session; a
   return <>
     {session.source === 'file' ? <Notice>Connect a controller to calibrate, restart or restore factory settings.</Notice> :
       session.calibrationPending ? <Notice kind="warn">Calibration was interrupted. Power cycle the controller and reopen the workspace before sending commands.</Notice> :
+      stopWatching ? <Notice kind="warn">Stop game detection before maintenance. A game rule could replace a new calibration.
+        {' '}<button className="link" onClick={stopWatching}>Stop watching</button></Notice> :
       changed ? <Notice kind="warn">Write or discard current edits before changing settings on the device.</Notice> :
       !real && <Notice>Simulated calibration changes example gains. No USB device is affected.</Notice>}
     {result && <section className="panel"><h2>Last operation</h2><p>{result.message}</p>
       {result.found ? <ScanResult found={result.found} stored={result.stored}/> : <Diff session={session} before={result.before} after={result.stored}/>}</section>}
     <section className="panel">
       <div className="spread"><h2>Axis calibration <span className="pill unsure">Experimental</span></h2>
-        <button className="btn primary" disabled={disabled || !mask} onClick={() => open('calibrate')}><Crosshair/>Start calibration</button></div>
+        <button className="btn primary" disabled={disabled('calibrate') || !mask} onClick={() => open('calibrate')}><Crosshair/>Start calibration</button></div>
       <p className="dim">The firmware measures sensor travel and writes the results. Leave all axes selected for a full calibration, or select the physical axes to recalibrate.</p>
       <div className="row">
         <button className="link" onClick={() => setMask(allSensors(block))}>Select all</button>
@@ -118,8 +123,12 @@ export function Calibration({ session, actions, changed }: { session: Session; a
         if (id === 'scan' && !nxtModuleScan(session.name, session.capability?.platform)) return null;
         const Icon = { restart: Unplug, scan: Search, discover: Settings2, defaults: RotateCcw }[id];
         return <div key={id} className="maintenance-row">
-          <div><b>{titles[id]}</b><p className="dim">{descriptions[id]}</p></div>
-          <button className={'btn ' + (id === 'defaults' ? 'risky' : '')} disabled={disabled} onClick={() => open(id)}><Icon/>{{ restart: 'Restart', scan: 'Scan modules', discover: 'Detect modules', defaults: 'Restore defaults' }[id]}</button>
+          <div><b>{titles[id]}</b><p className="dim">{descriptions[id]}</p>
+            {id === 'defaults' && saveMacros && session.transport && <Notice kind="warn">
+              Save or undo unsaved macro edits before a reset. <button className="link" onClick={saveMacros}>Save macro bank</button>
+            </Notice>}
+          </div>
+          <button className={'btn ' + (id === 'defaults' ? 'risky' : '')} disabled={disabled(id)} onClick={() => open(id)}><Icon/>{{ restart: 'Restart', scan: 'Scan modules', discover: 'Detect modules', defaults: 'Restore defaults' }[id]}</button>
         </div>;
       })}
     </section>
@@ -154,7 +163,7 @@ export function Calibration({ session, actions, changed }: { session: Session; a
         {job === 'defaults' && <label className="stack">Type RESET to confirm<input autoComplete="off" value={typed} onChange={e => setTyped(e.target.value)}/></label>}
       </>}
       <div className="actions"><button className="btn" onClick={() => ask(undefined)}>Cancel</button>
-        <button className={'btn ' + (job === 'defaults' ? 'risky' : 'primary')} disabled={reset === 0 || reset === 255 || real && (!checked || (job === 'defaults' && typed !== 'RESET'))}
+        <button className={'btn ' + (job === 'defaults' ? 'risky' : 'primary')} disabled={disabled(job) || reset === 0 || reset === 255 || real && (!checked || (job === 'defaults' && typed !== 'RESET'))}
           onClick={submit}>{titles[job]}</button></div>
     </Modal>}
   </>;
