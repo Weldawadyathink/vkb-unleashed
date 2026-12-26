@@ -1,11 +1,19 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { BookMarked, Download, Save, Trash2 } from 'lucide-react';
-import { formatFirmware } from '../core/block';
+import { formatFirmware, typeId } from '../core/block';
 import type { NgRead } from '../core/v20Usb';
 import type { NgPair } from '../core/v20';
-import { listNg, ngExtension, openNg, removeNg, saveNg, type NgEntry } from '../core/v20Library';
+import { readNgArchive, type NgArchive } from '../core/v20Archive';
+import { backupNg, listNg, ngExtension, openNg, removeNg, saveNg, type NgEntry } from '../core/v20Library';
 import { download, slug } from '../session';
 import { messageOf, Modal, Notice } from './shared';
+
+function identical(item: NgEntry, data: Uint8Array) {
+  try {
+    const saved = openNg(item).data;
+    return saved.length === data.length && data.every((value, i) => value === saved[i]);
+  } catch { return false; }
+}
 
 function exportNg(item: NgEntry) {
   openNg(item);
@@ -61,6 +69,9 @@ export function V20Library({ load, compare, disabled }: {
 
 function Copies({ close, load, compare }: { close: () => void; load: (pair: NgPair, entry: NgEntry) => void; compare?: boolean }) {
   const [items, list] = useState<NgEntry[]>();
+  const picker = useRef<HTMLInputElement>(null);
+  const [archive, review] = useState<NgArchive>();
+  const [result, note] = useState('');
   const [search, change] = useState('');
   const [error, warn] = useState('');
   const [busy, wait] = useState(false);
@@ -74,11 +85,52 @@ function Copies({ close, load, compare }: { close: () => void; load: (pair: NgPa
     warn('');
     try { fn(); } catch (e) { warn(messageOf(e)); }
   };
+  const incoming = archive?.copies.filter(({ slot, data }) => !items?.some(item => item.slot === slot &&
+    item.version === archive.version && !item.mark && identical(item, data))) ?? [];
+  async function importCopies() {
+    if (!archive || busy || !incoming.length) return;
+    wait(true); warn('');
+    try {
+      const date = new Date(archive.created).toISOString().slice(0, 16).replace('T', ' ');
+      await backupNg('Imported V20 · ' + date + ' UTC', archive.version, incoming);
+      list(await listNg());
+      note('Imported offline slots ' + incoming.map(c => c.slot).join(', ') + '.');
+      review(undefined); change(''); more(40);
+    } catch (e) { warn(messageOf(e)); }
+    finally { wait(false); }
+  }
+  if (archive) return <Modal title="Review V20 backup" wide onClose={() => { review(undefined); warn(''); }} locked={busy}>
+    <p>{new Date(archive.created).toLocaleString()} · USB firmware {formatFirmware(archive.version)} · Controller type 0x{typeId(archive.copies[0].data).toString(16)}</p>
+    <p>These raw copies stay offline and can be compared with a device draft. Importing adds new copies to this library and keeps existing entries.</p>
+    <div className="table-scroll"><table className="lines">
+      <thead><tr><th>Slot</th><th>File</th><th>Import</th></tr></thead>
+      <tbody>{archive.copies.map(c => <tr key={c.slot}><td>{c.slot}</td><td>slot-{c.slot}.bin</td>
+        <td>{incoming.includes(c) ? 'New copy' : 'Already imported'}</td></tr>)}</tbody>
+    </table></div>
+    {error && <Notice kind="warn">{error}</Notice>}
+    <div className="actions">
+      <button className="btn" disabled={busy} onClick={() => { review(undefined); warn(''); }}>Cancel</button>
+      <button className="btn primary" disabled={busy || !incoming.length} onClick={importCopies}>Import offline copies ({incoming.length})</button>
+    </div>
+  </Modal>;
   const matches = items?.filter(item => (item.name + (item.demo ? ' demo' : item.slot === undefined ? ' profile' : ' backup'))
     .toLowerCase().includes(search.trim().toLowerCase()));
   return <Modal title="V20 library" wide onClose={close} locked={busy}>
     <p>These copies are local to this {window.unleashed ? 'app' : 'browser'}. Export important copies to disk before clearing local data.
       {compare ? ' Comparing keeps your draft intact.' : ' All copies open offline.'}</p>
+    <div className="row">
+      <button className="btn" disabled={busy || !items} onClick={() => picker.current?.click()}>Open V20 backup ZIP</button>
+      <input hidden ref={picker} type="file" accept=".zip" aria-label="Choose V20 backup ZIP" onChange={async e => {
+        const file = e.currentTarget.files?.[0];
+        e.currentTarget.value = '';
+        if (!file || busy || !items) return;
+        wait(true); warn(''); note('');
+        try { review(await readNgArchive(file)); }
+        catch (e) { warn(messageOf(e)); }
+        finally { wait(false); }
+      }}/>
+      {result && <small role="status">{result}</small>}
+    </div>
     <input className="search" type="search" aria-label="Find V20 copies" placeholder="Search by name, profile or backup"
       value={search} onChange={e => { change(e.target.value); more(40); }}/>
     {error && <Notice kind="warn">{error}</Notice>}

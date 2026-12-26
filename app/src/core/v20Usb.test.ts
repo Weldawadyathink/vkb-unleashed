@@ -175,3 +175,67 @@ describe('V20 Get UNITS', () => {
     expect(t.inventoryReads).toBe(1);
   });
 });
+
+describe('independent V20 all-slot backups', () => {
+  it('checks every profile twice and permits a later edit without carrying backup mutations into it', async () => {
+    const { t, read, write } = await setup();
+    const initial = read.original;
+    const started = read.backupAll(t, info, ignore);
+    await expect(read.backupAll(t, info, ignore)).rejects.toThrow(/another write or backup/);
+    await expect(write()).rejects.toThrow(/another write/);
+    const all = await started;
+    expect(all.map(p => p.slot)).toEqual([0, 2, 7]);
+    expect(t.reads).toEqual([0, 9216, 0, 9216, 0, 3072, 0, 24576, 0, 3072, 0, 9216, 0, 24576]);
+    expect(t.slot).toBe(0);
+    expect(t.sentFrames).toBe(0);
+    expect(read.attempted).toBe(false);
+    all[1].data.fill(255);
+    expect(read.original).toEqual(initial);
+    await write();
+    await expect(read.backupAll(t, info, ignore)).rejects.toThrow(/another write or backup/);
+  });
+
+  it('stops before writing shared settings if a different slot drifts during the backup', async () => {
+    const { t, read, draft, write } = await setup();
+    draft[29] = 100;
+    await expect(write(async copies => {
+      copies.find(c => c.slot === 7)!.data[3105]++;
+      t.records.get(24576)![33]++;
+    })).rejects.toThrow(/slot 7 changed/);
+    expect(read.attempted).toBe(false);
+    expect(t.slot).toBe(0);
+    expect(t.sentFrames).toBe(0);
+  });
+
+  it('refuses stale slots, changed USB details, swapped controllers and bad transport checksums', async () => {
+    const { t, read } = await setup();
+    await expect(read.backupAll(t, { ...info, slots: 1 }, ignore)).rejects.toThrow(/USB details/);
+    t.unit[3]++;
+    await expect(read.backupAll(t, info, ignore)).rejects.toThrow(/different controller/);
+    t.unit[3]--;
+    t.corrupt = true;
+    await expect(read.backupAll(t, info, ignore)).rejects.toThrow(/CRC-16/);
+    t.corrupt = false;
+    await expect(read.backupAll(t, info, message => {
+      if (message === 'Verifying slot 0 · Reading profile 0…') t.records.get(3072)![24]++;
+    })).rejects.toThrow(/slot 0 changed/);
+    t.records.get(9216)![33]++;
+    await expect(read.backupAll(t, info, ignore)).rejects.toThrow(/profile changed/);
+    expect(t.sentFrames).toBe(0);
+    expect(t.slot).toBe(0);
+  });
+
+  it('can back up a mismatched stored revision, but declines to write before sending anything', async () => {
+    const t = new V20Peer();
+    t.records.get(0)![6]--;
+    const read = await NgRead.read(t, info, 2, ignore);
+    expect(read.writeRefusal).toMatch(/stored revision/);
+    expect(await read.backupAll(t, info, ignore)).toHaveLength(3);
+    const draft = read.original;
+    draft[29] = 100;
+    const before = t.selected.slice();
+    await expect(read.write(t, info, draft, ok, ignore)).rejects.toThrow(/stored revision/);
+    expect(t.selected).toEqual(before);
+    expect(t.sentFrames).toBe(0);
+  });
+});

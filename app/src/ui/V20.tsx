@@ -217,8 +217,6 @@ function PairEditor({ pair, source, close, back }: { pair: Pair; source?: V20Con
       </div>
       {source?.read.inventory && section !== 4 && <p className="dim">Unit inventory · {source.read.inventory.length} reported.
         {' '}<button className="link" onClick={() => show(4)}>Compare units</button></p>}
-      {source && firmwareWord(block) !== source.version &&
-        <Notice kind="warn">The stored revision differs from the USB firmware. Check for a pending upgrade or reset before editing or writing.</Notice>}
       {pair.demo ? <Notice>
         Offline example with invented values. Keep it off real hardware. Try the two-button chord in{' '}
         <button className="link" onClick={() => { selectRecord(0); show(7); }}>Boolean record 1</button>, then follow its LED rule.

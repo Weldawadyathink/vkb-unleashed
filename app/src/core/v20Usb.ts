@@ -1,4 +1,4 @@
-import { descriptorSize, NG_RECORD } from './block';
+import { descriptorSize, firmwareWord, NG_RECORD } from './block';
 import { concat, hex } from './bytes';
 import { parseUnits, type Unit } from './commands';
 import type { Capability } from './metadata';
@@ -21,7 +21,7 @@ function selector(slot: number) {
 }
 
 type Progress = (message: string) => void;
-type SavedPair = { slot: number; data: Uint8Array };
+export type SavedPair = { slot: number; data: Uint8Array };
 export type NgBackup = (copies: SavedPair[]) => Promise<void>;
 const same = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.every((v, i) => b[i] === v);
 const address = (slot: number) => NG_RECORD * (1 + slot);
@@ -101,6 +101,10 @@ export class NgRead {
   readonly refusal: string;
   #busy = false;
   #sent = false;
+  get writeRefusal() {
+    return this.refusal || (firmwareWord(this.#baseline) !== this.#info.version
+      ? 'The stored revision differs from USB firmware. Check for a pending upgrade or reset before writing.' : '');
+  }
   get attempted() { return this.#sent; }
   get original() { return this.#baseline.slice(); }
   get slots() { return ngSlots(this.#info); }
@@ -138,44 +142,78 @@ export class NgRead {
     }
   }
 
-  async write(t: Transport, current: Capability, draft: Uint8Array, backup: NgBackup, progress: Progress) {
+  #checkDevice(current: Capability) {
     if (this.refusal) throw new Error(this.refusal);
-    if (this.#busy || this.#sent) throw new Error('Read the controller again before another write.');
+    if (this.#busy || this.#sent) throw new Error('Read the controller again before another write or backup.');
     if (!sameDevice(this.#info, current) || !ngSlots(current).includes(this.slot))
       throw new Error('USB details or stored profiles have changed. Read the controller again.');
+  }
+
+  async #confirmUnit(stick: Stick) {
+    if (!same(this.#unit, await identify(stick))) throw new Error('This is a different controller. Read it again.');
+  }
+
+  #unchanged(data: Uint8Array) {
+    if (!same(this.#baseline, data)) throw new Error('The controller settings or profile changed. Read both records again.');
+  }
+
+  async #capture(stick: Stick, all: boolean, progress: Progress) {
+    progress('Confirming the original controller…');
+    await this.#confirmUnit(stick);
+    const copies: SavedPair[] = [];
+    const others = all ? this.slots.filter(slot => slot !== this.slot) : [];
+    for (const slot of [this.slot, ...others]) {
+      const data = await readSlot(stick, slot, progress);
+      if (slot === this.slot) this.#unchanged(data);
+      else if (!same(data.subarray(0, NG_RECORD), this.#baseline.subarray(0, NG_RECORD)))
+        throw new Error('Slots returned different controller settings. Read the controller again.');
+      copies.push({ slot, data });
+    }
+    return copies.sort((a, b) => a.slot - b.slot);
+  }
+
+  async #recheck(stick: Stick, copies: SavedPair[], progress: Progress, includeSelected: boolean) {
+    await this.#confirmUnit(stick);
+    for (const { slot, data } of copies) {
+      if (!includeSelected && slot === this.slot) continue;
+      const actual = await readSlot(stick, slot, text => progress('Verifying slot ' + slot + ' · ' + text));
+      if (!same(data, actual)) throw new Error('The records for slot ' + slot + ' changed. Read the controller again.');
+    }
+  }
+
+  /** Take a stable snapshot without changing the draft, writing to storage
+   * on the controller, or consuming the device read needed for editing. */
+  async backupAll(t: Transport, current: Capability, progress: Progress) {
+    this.#checkDevice(current);
+    this.#busy = true;
+    try {
+      const stick = new Stick(t);
+      const copies = await this.#capture(stick, true, progress);
+      await this.#recheck(stick, copies, progress, true);
+      return copies;
+    } finally { this.#busy = false; }
+  }
+
+  async write(t: Transport, current: Capability, draft: Uint8Array, backup: NgBackup, progress: Progress) {
+    this.#checkDevice(current);
+    if (this.writeRefusal) throw new Error(this.writeRefusal);
     const target = draft.slice();
     const plan = ngWritePlan(this.#baseline, target);
     const stick = new Stick(t);
-    const identifyAgain = async () => {
-      if (!same(this.#unit, await identify(stick))) throw new Error('This is a different controller. Read it again.');
-    };
-    const unchanged = (data: Uint8Array) => {
-      if (!same(this.#baseline, data)) throw new Error('The controller settings or profile changed. Read both records again.');
-    };
     this.#busy = true;
     try {
-      progress('Confirming the original controller…');
-      await identifyAgain();
-      const copies: SavedPair[] = [];
-      const others = plan.global ? this.slots.filter(slot => slot !== this.slot) : [];
-      for (const slot of [this.slot, ...others]) {
-        const data = await readSlot(stick, slot, progress);
-        if (slot === this.slot) unchanged(data);
-        else if (!same(data.subarray(0, NG_RECORD), this.#baseline.subarray(0, NG_RECORD)))
-          throw new Error('Slots returned different controller settings. Cancelled the write.');
-        copies.push({ slot, data });
-      }
+      const copies = await this.#capture(stick, !!plan.global, progress);
       progress('Saving original V20 records…');
-      await backup(copies.sort((a, b) => a.slot - b.slot));
+      await backup(copies.map(({ slot, data }) => ({ slot, data: data.slice() })));
 
       // Local storage may take time. Revalidate after its transaction completes,
       // then keep this selector until the readback has finished.
       progress('Checking again before writing…');
-      await identifyAgain();
+      await this.#recheck(stick, copies, progress, false);
       let sending = false;
       try {
         await select(t, this.slot);
-        unchanged(await records(stick, this.slot, progress));
+        this.#unchanged(await records(stick, this.slot, progress));
         const transfer = async (global: boolean) => {
           const at = global ? 0 : NG_RECORD;
           const frames = longWriteFrames(CMD_WRITE_FLASH, global ? 0 : address(this.slot), target.subarray(at, at + NG_RECORD));
