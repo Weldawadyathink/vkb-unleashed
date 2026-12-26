@@ -12,6 +12,7 @@ import { MockStick } from '../core/mock';
 import { outputName } from '../core/outputs';
 import type { Session } from '../session';
 import { Issues, messageOf, Modal, Notice, range, SelectField, Toggle } from './shared';
+import { DetentClipboard } from './DetentClipboard';
 import { DetentTrack } from './DetentTrack';
 import { SettingGroup, SettingRow } from './Settings';
 
@@ -199,6 +200,7 @@ export function Detents({ ed, session }: { ed: Editor; session: Session }) {
           <Check/>{set === activeSet(b) ? 'Active set' : 'Make set ' + (set + 1) + ' active'}</button>
         <button className="btn" disabled={!!error} onClick={() => { destination((set + 1) % sets); show('copy'); }}><Copy/>Copy set</button>
         <button className="btn ghost" disabled={!!error || !rows.length} onClick={() => show('clear')}><Trash2/>Clear set</button>
+        {!error && <DetentClipboard ed={ed} family={family} current={set} total={sets} select={chooseSet}/>}
       </div>
       {family === 'stecs' && !expanded && <p className="dim">The standard view shows five sets of three. Set 1 is normally left free. Extra slots use the advanced STECS layout.</p>}
       {variable && <p className="dim">The extended table shares space for 64 detents across sets. Switching tables preserves the other table.</p>}

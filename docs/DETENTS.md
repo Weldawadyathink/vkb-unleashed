@@ -26,6 +26,18 @@ A detent set describes the stops on one throttle frame. You can keep different s
 
 For an event, choose the region that should trigger it and set the first button line. The normal pair uses that line and the following line. The two-sided event uses four consecutive lines. Line zero disables button output. Follow a numbered line to inspect its assignment in **Buttons**. A detent can overlap another region or reuse another line, so check warnings before relying on it.
 
+## Reuse stops across profiles
+
+Use the detent **Clipboard** if you have measured a frame and want to reuse the measurements in another game profile.
+
+1. Select a set in the source workspace and open **Clipboard**. Choose a range and **Copy selection**.
+2. Switch workspaces or [open another profile](PROFILES.md#switch-controllers) in the same window. Go to **Detents**, select the first destination set and open **Clipboard** again.
+3. Choose **Positions and widths only** to keep the destination button events, curve correction, names and other settings. The two profiles must use the same layout, table and stop shapes in the same order. Disabled positions stay untouched. This option works across firmware versions if the measurements are in range.
+4. Leave that option off to replace whole records, including any hidden slots, event lines and set names. This needs the same firmware. Inspect the preview and confirm the referenced buttons in the destination.
+5. Choose **Paste into draft**. The whole range can be undone together. The active set and controller calibration stay unchanged. Review before writing or exporting.
+
+The internal clipboard is temporary and never touches your system clipboard. Clear it in the dialog or reload the window. It stores only the selected records and source details. **Show extra slots** if you need to paste into STECS sets 6 through 10. A full extended table can accept replacements as long as the complete range fits.
+
 ## Manage a TECS database
 
 The offline database editor is experimental. It implements the file format inferred from VKBDevCfg 0.94.52. It has been tested with constructed files. Compatibility with user-created databases and operation on a physical TECS still need verification.

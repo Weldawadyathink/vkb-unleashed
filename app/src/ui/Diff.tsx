@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
-import { detentLayout } from '../core/detents';
+import { detentLayout, type Throttle } from '../core/detents';
 import { changesByArea } from '../core/draft';
 import { profileDifferences } from '../core/profileDifferences';
 import { changedAssignments } from '../core/review';
@@ -9,7 +9,7 @@ import { ChangedSettings } from './ChangedSettings';
 import { hexId } from './shared';
 
 type Bytes = ReturnType<typeof changesByArea>[number];
-type Props = { before: Uint8Array; after: Uint8Array; session?: Pick<Session, 'productId' | 'name' | 'offlineDetents'> };
+type Props = { layout?: Throttle; before: Uint8Array; after: Uint8Array; session?: Pick<Session, 'productId' | 'name' | 'offlineDetents'> };
 
 // Large imports can change thousands of bytes. Mount address cells only while open.
 function ByteGroup({ before, after, group }: Props & { group: Bytes }) {
@@ -22,8 +22,8 @@ function ByteGroup({ before, after, group }: Props & { group: Bytes }) {
   </details>;
 }
 
-export function Diff({ before, after, session }: Props) {
-  const family = session?.offlineDetents ?? detentLayout(session?.productId, session?.name);
+export function Diff({ before, after, session, layout }: Props) {
+  const family = layout ?? session?.offlineDetents ?? detentLayout(session?.productId, session?.name);
   const groups = useMemo(() => changesByArea(before, after), [before, after]);
   const rows = useMemo(() => [
     ...changedAssignments(before, after).map(({ n, from, to }) => ({ area: 'Line ' + n, label: 'Button assignment', from, to })),
