@@ -17,6 +17,10 @@ concurrency:
 
 jobs:
   verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     defaults:
@@ -32,11 +36,13 @@ jobs:
           cache: npm
           cache-dependency-path: app/package-lock.json
       - run: npm ci
-      - run: npm test
+      - if: matrix.shard == 1
+        run: npm test
       - run: npm run site
       - run: npx playwright install --with-deps chromium
-      - run: npm run test:e2e
-      - if: github.event_name != 'pull_request' && github.event.repository.has_pages
+      - run: npm run test:e2e -- --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+      # Publish one tested build only after every shard has passed.
+      - if: matrix.shard == 1 && github.event_name != 'pull_request' && github.event.repository.has_pages
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: app/dist
