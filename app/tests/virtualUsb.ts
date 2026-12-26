@@ -115,6 +115,7 @@ Object.defineProperty(navigator, 'hid', { configurable: true, value: Object.assi
 }) });
 Object.assign(window, { usbTest: {
   features: () => features,
+  featureBytes: (n: number) => { normal.collections[0].featureReports = [report(0x59, n)]; },
   unmarked: (box: boolean) => { normal.productId = 0x1234; normal.productName = box ? 'Gunfighter MK.III' : 'Custom panel'; },
   throttle: (pid: number) => { normal.productId = pid; normal.productName = 'STECS'; },
   v20: (single?: boolean) => {

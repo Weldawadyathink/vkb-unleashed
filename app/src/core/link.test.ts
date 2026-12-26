@@ -33,7 +33,7 @@ describe('T-Link virtual buttons', () => {
   it('checks availability and uses output report 0x58 on the correct WebHID interface', async () => {
     vi.stubGlobal('navigator', { hid: new EventTarget() });
     const sendReport = vi.fn(async () => {}), sendFeatureReport = vi.fn();
-    const d = { collections: [{ children: [{ outputReports: [{ reportId: 88 }] }] }], sendReport, sendFeatureReport } as unknown as HIDDevice;
+    const d = { collections: [{ children: [{ outputReports: [{ reportId: 88, items: [{ reportSize: 8, reportCount: 63 }] }] }] }], sendReport, sendFeatureReport } as unknown as HIDDevice;
     const t = new WebHidTransport(d), b = demoBlock();
     expect(linkUnsupported(b, t)).toBe('');
     const frame = linkFrame(linkDefaults(b), 1);
@@ -43,7 +43,12 @@ describe('T-Link virtual buttons', () => {
     await expect(t.sendLink(new Uint8Array(63))).rejects.toThrow();
     const old = b.slice(); old.set([0, 0x21], 8);
     expect(linkUnsupported(old, t)).toContain('2.10.1');
-    expect(linkUnsupported(b, new WebHidTransport({ collections: [] } as unknown as HIDDevice))).toContain('0x58');
+    for (const items of [undefined, [], [{ reportSize: 8, reportCount: 64 }], [{ reportSize: 1, reportCount: 503 }]]) {
+      const other = new WebHidTransport({ collections: [{ outputReports: [{ reportId: 88, items }] }] } as unknown as HIDDevice);
+      expect(linkUnsupported(b, other)).toContain('0x58');
+      await expect(other.sendLink(frame)).rejects.toThrow(/unavailable/);
+      await other.close();
+    }
     await t.close();
   });
 

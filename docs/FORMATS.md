@@ -2,6 +2,12 @@
 
 **Open a profile** detects the file size and verifies the checksum before opening the editor. To connect hardware, use **USB format** on the start screen. The default is XT2. Your choice applies to the next connection, including a previously granted device.
 
+### Check the USB interface
+
+The configuration editor requires one VKB interface with a 128-byte feature report numbered `0x59`. A supported [bootloader](FIRMWARE.md) uses the same report ID with 272 data bytes. Controller links also require a 63-byte output report numbered `0x58`. The app checks the direction and full data length before using these interfaces. It excludes the report ID byte and counts padding. As described in the [WebHID standard](https://hid.spec.whatwg.org/#hidcollectioninfo-dictionary), a top-level report already includes the fields of nested collections.
+
+If the browser cannot confirm the required layout, inspect the interface in [Controller tester](TESTER.md) and select another interface if available. You can still open saved files without connecting a controller.
+
 ### Detect the USB generation
 
 Choose **USB format → Detect from USB**, then **Connect controller**. Use one controller of that model at a time. On the web, select the same controller a second time to allow WebUSB information access. The desktop app can read the USB information directly. Linux may need the optional [USB device rule](../app/README.md#linux-device-permissions).

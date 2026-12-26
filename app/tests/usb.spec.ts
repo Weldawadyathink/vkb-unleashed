@@ -93,3 +93,18 @@ test('T-Link releases held virtual buttons and clears approval on a target slot 
   await expect(button('Start link')).toBeDisabled();
   expect((await invoke(page, 'state')).link).toEqual(Array(16).fill(0));
 });
+
+test('a bootloader-sized report on a normal PID never reaches the configuration protocol', async ({ page }) => {
+  await virtualUsb(page);
+  await page.goto('/');
+  const connect = page.getByRole('button', { name: 'Connect controller', exact: true });
+  await invoke(page, 'featureBytes', 272);
+  await connect.click();
+  await expect(page.getByText(/128-byte configuration report/)).toBeVisible();
+  expect(await invoke(page, 'features')).toBe(0);
+  expect((await invoke(page, 'state')).open).toBe(false);
+  await invoke(page, 'featureBytes', 128);
+  await connect.click();
+  await expect(page.locator('.connection')).toHaveText('Connected');
+  expect(await invoke(page, 'features')).toBeGreaterThan(0);
+});

@@ -7,19 +7,36 @@ export const VKB_VENDOR_ID = 0x231d;
 export const webHidAvailable = () => typeof navigator !== 'undefined' && !!navigator.hid;
 export const BOOT_PIDS = [0x0912, 0x0913, 0x0915, 0x0916];
 
-export function hasReport(collections: HIDCollectionInfo[], reportId: number): boolean {
-  return collections.some(c => c.featureReports?.some(r => r.reportId === reportId) || hasReport(c.children ?? [], reportId));
-}
-
-function hasLink(collections: HIDCollectionInfo[]): boolean {
-  return collections.some(c => c.outputReports?.some(report => report.reportId === LINK_ID && (!report.items?.length ||
-    report.items.reduce((n, item) => n + (item.reportCount ?? 0) * (item.reportSize ?? 0), 0) === LINK_BYTES * 8)) || hasLink(c.children ?? []));
+/** Top-level WebHID reports already include the fields of their children.
+ * Descend only when the parent omits this ID. A matching fragment inside
+ * a longer report cannot establish the size of a transfer. */
+export function hasSizedReport(collections: HIDCollectionInfo[], kind: 'featureReports' | 'outputReports', id: number, bytes: number) {
+  let found = false;
+  function visit(list: HIDCollectionInfo[]): boolean {
+    for (const c of list) {
+      let parent = false;
+      for (const report of c[kind] ?? []) {
+        if (report.reportId !== id) continue;
+        if (found || !report.items?.length) return false;
+        parent = found = true;
+        let bits = 0;
+        for (const { reportCount: count, reportSize: size } of report.items) {
+          if (!count || !size || !Number.isInteger(count) || !Number.isInteger(size) || count < 1 || size < 1) return false;
+          bits += count * size;
+        }
+        if (bits !== bytes * 8) return false;
+      }
+      if (!parent && c.children && !visit(c.children)) return false;
+    }
+    return true;
+  }
+  return visit(collections) && found;
 }
 
 /** A single VKB device can expose several interfaces, including keyboards. */
 export function isController(device: HIDDevice): boolean {
   return device.vendorId === VKB_VENDOR_ID && !BOOT_PIDS.includes(device.productId) &&
-    device.productId !== 0 && hasReport(device.collections, REPORT_ID);
+    device.productId !== 0 && hasSizedReport(device.collections, 'featureReports', REPORT_ID, FRAME);
 }
 
 /** Whether this browser can reach a stick: `not-chromium` (Firefox, Safari, anything on an iPhone), or Chromium without WebHID. */
@@ -59,7 +76,7 @@ export class WebHidTransport implements Transport {
   private readonly onGone = (e: HIDConnectionEvent) => { if (e.device === this.device) this.gone = true; };
 
   constructor(readonly device: HIDDevice) {
-    this.linkCapable = hasLink(device.collections ?? []);
+    this.linkCapable = hasSizedReport(device.collections ?? [], 'outputReports', LINK_ID, LINK_BYTES);
     navigator.hid.addEventListener('disconnect', this.onGone);
   }
 
@@ -87,6 +104,7 @@ export class WebHidTransport implements Transport {
 
   async send(data: Uint8Array): Promise<void> {
     this.live();
+    if (data.length !== FRAME) throw new Error('Unexpected VKB configuration frame size.');
     await bounded(this.device.sendFeatureReport(REPORT_ID, data as BufferSource));
   }
 
@@ -133,8 +151,10 @@ export async function openHidDevice(device: HIDDevice, timeout = ANSWER_MS): Pro
   }
 }
 
+const missingReport = 'Choose a VKB controller with a 128-byte configuration report (0x59). For a bootloader, open Firmware recovery.';
+
 async function open(device: HIDDevice): Promise<WebHidTransport> {
-  if (!isController(device)) throw new Error('This interface does not provide the VKB configuration report (0x59).');
+  if (!isController(device)) throw new Error(missingReport);
   await openHidDevice(device);
   return new WebHidTransport(device);
 }
@@ -150,7 +170,10 @@ export async function pickController() {
   if (!webHidAvailable()) throw new Error('WebHID is unavailable. Use the desktop app or a secure desktop Chromium page.');
   const devices = await navigator.hid.requestDevice({ filters: [{ vendorId: VKB_VENDOR_ID }] });
   if (!devices.length) return null;
-  return devices.find(isController) ?? devices[0];
+  const matches = devices.filter(isController);
+  if (!matches.length) throw new Error(missingReport);
+  if (matches.length > 1) throw new Error('Several VKB configuration interfaces match. Select one controller at a time.');
+  return matches[0];
 }
 
 export async function requestStick(current?: Transport): Promise<WebHidTransport | null> {

@@ -5,7 +5,7 @@ import { BLOCK_SIZE, blockCrcOk, cfgEncrypt, loadBlockFile, readProfile, withFix
 import { deleteProfile, getProfile, KEEP_BACKUPS, listProfiles, saveBackup, saveProfile, updateProfile } from './library';
 import { demoBlock, MockStick } from './mock';
 import { FRAME, REPORT_ID, Stick } from './protocol';
-import { isController, openHidDevice, requestStick, WebHidTransport } from './webhid';
+import { hasSizedReport, isController, openHidDevice, requestStick, WebHidTransport } from './webhid';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -37,7 +37,7 @@ describe('untrusted imports', () => {
 
 describe('HID variants', () => {
   const device = (productId = 0x200, reportId = REPORT_ID) => ({
-    vendorId: 0x231d, productId, collections: [{ children: [{ featureReports: [{ reportId }] }] }],
+    vendorId: 0x231d, productId, collections: [{ children: [{ featureReports: [{ reportId, items: [{ reportCount: FRAME, reportSize: 8 }] }] }] }],
   } as HIDDevice);
 
   it('only accepts the configuration interface, including nested HID collections', () => {
@@ -46,6 +46,40 @@ describe('HID variants', () => {
     expect(isController(device(0x200, 9))).toBe(false);
     expect(isController(device(0))).toBe(false);
     expect(isController({ ...device(), vendorId: 0x8888 } as HIDDevice)).toBe(false);
+  });
+
+  it('measures flattened reports in bits without rounding up or accepting a matching child fragment', () => {
+    const descriptor = (bits: number) => ({ featureReports: [{ reportId: REPORT_ID,
+      items: [{ reportSize: 8, reportCount: 127 }, { reportSize: bits, reportCount: 1 }] }] });
+    const check = (...items: HIDCollectionInfo[]) => hasSizedReport(items, 'featureReports', REPORT_ID, FRAME);
+    expect(check({ ...descriptor(8), children: [descriptor(7)] })).toBe(true);
+    expect(check({ ...descriptor(9), children: [descriptor(8)] })).toBe(false);
+    expect(check(descriptor(7))).toBe(false);
+    expect(check(descriptor(8), descriptor(8))).toBe(false);
+    expect(check({ children: [descriptor(8)] })).toBe(true);
+    expect(check({ featureReports: [{ reportId: REPORT_ID }] })).toBe(false);
+    expect(check({ featureReports: [{ reportId: REPORT_ID, items: [] }] })).toBe(false);
+    expect(check({ featureReports: [{ reportId: REPORT_ID,
+      items: [{ reportSize: 8, reportCount: FRAME }, { reportSize: 0, reportCount: 1 }] }] })).toBe(false);
+  });
+
+  it('rejects wrong lengths and ambiguous picks before opening an interface or sending a command', async () => {
+    const open = vi.fn(), sendFeatureReport = vi.fn();
+    const bad = Object.assign(device(), { open, sendFeatureReport, collections: [
+      { featureReports: [{ reportId: REPORT_ID, items: [{ reportSize: 8, reportCount: 272 }] }] },
+    ] });
+    const valid = Object.assign(device(), { open, sendFeatureReport });
+    const hid = Object.assign(new EventTarget(), { requestDevice: vi.fn().mockResolvedValueOnce([bad])
+      .mockResolvedValueOnce([valid, device(0x201)]).mockResolvedValueOnce([bad, valid]) });
+    vi.stubGlobal('navigator', { hid });
+    await expect(requestStick()).rejects.toThrow(/128-byte/);
+    await expect(requestStick()).rejects.toThrow(/Several/);
+    expect(open).not.toHaveBeenCalled();
+    const t = await requestStick();
+    expect(t?.device).toBe(valid);
+    await expect(t!.send(new Uint8Array(FRAME - 1))).rejects.toThrow(/size/);
+    expect(sendFeatureReport).not.toHaveBeenCalled();
+    await t!.close();
   });
 
   it('handles report IDs and DataView offsets and releases the disconnect listener', async () => {

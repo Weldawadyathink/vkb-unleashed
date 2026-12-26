@@ -258,6 +258,12 @@ describe('bootloader safety and faults', () => {
     expect(isLoader(device(0x912, 272))).toBe(false);
     expect(isLoader(device(0x916, 128))).toBe(false);
     expect(isLoader(device(0x915, 272))).toBe(true);
+    const malformed = device(0x915, 128);
+    malformed.collections[0].children = device(0x915, 272).collections;
+    expect(isLoader(malformed)).toBe(false);
+    malformed.collections[0].featureReports![0].items = [{ reportSize: 1, reportCount: 272 * 8 - 1 }];
+    expect(isLoader(malformed)).toBe(false);
+    expect(isController(device(0x0200, 272))).toBe(false);
     expect(isController(device(0x915, 272))).toBe(false);
     const peer = new VirtualLoader(token);
     const transport = Object.assign(device(0x916, 272), {

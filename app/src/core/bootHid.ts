@@ -1,14 +1,13 @@
 import { Bootloader, type LoaderIO } from './bootloader';
-import { reportSummary } from './commands';
 import { RECORD_SIZE } from './firmware';
 import { REPORT_ID } from './protocol';
-import { bounded, openHidDevice, VKB_VENDOR_ID, webHidAvailable } from './webhid';
+import { bounded, hasSizedReport, openHidDevice, VKB_VENDOR_ID, webHidAvailable } from './webhid';
 
 const LOADER_IDS = [0x0915, 0x0916];
 const BOOT_MS = 6000;
 export function isLoader(device: HIDDevice) {
   return device.vendorId === VKB_VENDOR_ID && LOADER_IDS.includes(device.productId) &&
-    reportSummary(device.collections).some(r => r.kind === 'feature' && r.id === REPORT_ID && r.bytes === RECORD_SIZE);
+    hasSizedReport(device.collections, 'featureReports', REPORT_ID, RECORD_SIZE);
 }
 
 class LoaderTransport implements LoaderIO {
