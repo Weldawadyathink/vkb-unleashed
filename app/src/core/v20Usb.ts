@@ -1,6 +1,7 @@
 import { descriptorSize, firmwareWord, NG_RECORD } from './block';
 import { concat, hex } from './bytes';
-import { parseUnits, type Unit } from './commands';
+import { waitForSlot } from './activeSlot';
+import { parseUnits, sendShort, type Unit } from './commands';
 import type { Capability } from './metadata';
 import { CMD_READ_CPUID, CMD_READ_FLASH, CMD_WRITE_FLASH, FRAME, longWriteFrames, receiveFrame, sleep,
   STATUS_OK, Stick, WRITE_STATUS, type Transport } from './protocol';
@@ -26,6 +27,7 @@ type Progress = (message: string) => void;
 type CalibrationDevice = { productId: number; name: string };
 export type CalibrationChoice = 'finish' | 'cancel' | 'interrupted';
 export type SavedPair = { slot: number; data: Uint8Array };
+export type NgActivation = { slot: number; mode: 'temporary' | 'active'; from: number };
 export type NgBackup = (copies: SavedPair[]) => Promise<void>;
 const same = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.every((v, i) => b[i] === v);
 const address = (slot: number) => NG_RECORD * (1 + slot);
@@ -104,15 +106,28 @@ export class NgRead {
   #busy = false;
   #sent = false;
   #restartSent = false;
+  #running?: number;
+  #uncertain = false;
   #expected?: SavedPair[];
   #calibration?: 'pending' | 'finished';
   get calibration() { return this.#calibration; }
   get canRestart() { return !this.writeRefusal && !this.#calibration && !this.#restartSent && (!this.#sent || !!this.#expected); }
   get canCompare() { return !!this.#expected; }
-  get writeRefusal() {
+  get #revisionIssue() {
     return this.refusal || (firmwareWord(this.#baseline) !== this.#info.version
       ? 'The stored revision differs from USB firmware. Check for a pending upgrade or reset before writing.' : '');
   }
+  get running() { return this.#uncertain ? undefined : this.#running; }
+  get switchRefusal() {
+    return this.#revisionIssue || (this.#info.multiDevice !== false ? 'Single-device mode was not confirmed.' :
+      !this.slots.includes(0) || this.slots.length < 2 ? 'Switching needs a primary profile and at least one alternate.' :
+      this.#sent ? 'Read the controller again before switching.' : '');
+  }
+  get writeRefusal() {
+    return this.#revisionIssue || (this.#uncertain ? 'Running profile unconfirmed. Check the active slot before continuing.' :
+      this.#running ? 'Slot ' + this.#running + ' is active. Return to slot 0 before changing controller settings.' : '');
+  }
+  profileName(slot: number) { return this.#info.profiles[slot] || (slot ? 'Stored' : 'Primary'); }
   get attempted() { return this.#sent; }
   get original() { return this.#baseline.slice(); }
   get slots() { return ngSlots(this.#info); }
@@ -187,6 +202,54 @@ export class NgRead {
       const actual = await readSlot(stick, slot, text => progress('Verifying slot ' + slot + ' · ' + text));
       if (!same(data, actual)) throw new Error('The records for slot ' + slot + ' changed. Read the controller again.');
     }
+  }
+
+  async #reported(t: Transport, expected?: number) {
+    this.#uncertain = true;
+    const slot = await waitForSlot(t, expected);
+    if (!this.slots.includes(slot)) throw new Error('The running slot is missing from the USB inventory. Read the controller again.');
+    this.#running = slot;
+    this.#uncertain = false;
+    return slot;
+  }
+
+  async #requirePrimary(t: Transport, progress: Progress) {
+    if (this.#info.slots === 1) return;
+    progress('Checking the running slot. Move a control if needed…');
+    if (await this.#reported(t)) throw new Error(this.writeRefusal);
+  }
+
+  /** VKB-Link uses the normal identity-checked short command for activation.
+   * A bare V20 0x17 selector only chooses which stored record to transfer.
+   * Keep confirmation separate from the draft's slot and from write state. */
+  async runningProfile(t: Transport, current: Capability, progress: Progress, request?: NgActivation) {
+    this.#checkDevice(current);
+    if (request && this.switchRefusal) throw new Error(this.switchRefusal);
+    const action = request && { ...request };
+    if (action) {
+      if (!this.slots.includes(action.slot)) throw new Error('Choose an occupied profile.');
+      if (action.mode !== 'temporary' && action.mode !== 'active') throw new Error('Unknown switching mode.');
+      if (this.running === undefined || this.running !== action.from) throw new Error('Check the active slot before switching.');
+    }
+    this.#busy = true;
+    try {
+      const stick = new Stick(t);
+      progress('Confirming the original controller…');
+      await this.#confirmUnit(stick);
+      progress('Checking the running slot. Move a control if needed…');
+      const before = await this.#reported(t);
+      if (!action) return before;
+      const { slot, mode, from } = action;
+      if (before !== from) throw new Error('The active profile changed. Review the selection again.');
+      if (slot === before && mode === 'temporary') return before;
+      const token = await stick.readToken();
+      if (t.pace) await sleep(1000);
+      if (await this.#reported(t) !== before) throw new Error('The active profile changed. No switch was sent.');
+      progress('Waiting for live confirmation of slot ' + slot + '…');
+      this.#uncertain = true;
+      await sendShort(t, token, 'profile', (mode === 'temporary' ? 0x50 : 0xa0) | slot);
+      return await this.#reported(t, slot);
+    } finally { this.#busy = false; }
   }
 
   /** Take a stable snapshot without changing the draft, writing to storage
@@ -266,6 +329,7 @@ export class NgRead {
       const expected = this.#expected ?? [{ slot: this.slot, data: this.#baseline }];
       progress('Checking the controller before restart…');
       await this.#recheck(new Stick(t), expected, progress, true);
+      await this.#requirePrimary(t, progress);
       progress('Restarting the controller…');
       this.#expected = expected;
       this.#sent = this.#restartSent = true;
@@ -320,6 +384,7 @@ export class NgRead {
         await select(t, this.slot);
         this.#unchanged(await records(stick, this.slot, progress));
         const transfer = async (global: boolean) => {
+          await this.#requirePrimary(t, progress);
           const at = global ? 0 : NG_RECORD;
           const frames = longWriteFrames(CMD_WRITE_FLASH, global ? 0 : address(this.slot), target.subarray(at, at + NG_RECORD));
           progress(global ? 'Writing shared controller settings…' : 'Writing profile ' + this.slot + '…');

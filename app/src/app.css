@@ -75,6 +75,7 @@ summary { cursor: pointer; font-weight: 550; }
 }
 .btn .lucide, .icon-btn .lucide { width: 17px; height: 17px; }
 .btn:hover:not(:disabled), .icon-btn:hover:not(:disabled) { color: white; background: #223242; border-color: #526578; }
+.btn[aria-pressed="true"] { color: var(--accent); background: #16302f; border-color: #478b83; }
 .btn.primary { color: #062821; background: var(--accent); border-color: var(--accent); font-weight: 650; }
 .btn.primary:hover:not(:disabled) { color: #062821; background: var(--accent-hot); border-color: var(--accent-hot); }
 .btn.subtle { color: var(--fg); background-color: transparent; }

@@ -117,19 +117,21 @@ Object.assign(window, { usbTest: {
   v20: (single?: boolean) => {
     pairMask = single ? 1 : 5;
     pair = new V20Peer();
+    pair.onActivation = slot => { stick.activeSlot = slot; stick.report(); };
     pair.onRestart = () => {
       disconnect(normal);
       setTimeout(() => connect(normal), 340);
     };
   },
   v20Status: () => ({ open: normal.opened, connected: connected.includes(normal), writes: stick.writes, reads: pair?.reads, selectors: pair?.selected, unitReads: pair?.inventoryReads,
-    commands: stick.commands, restarts: pair?.restarts, calibration: pair?.calibration, sent: pair?.sentFrames, transfers: pair?.writes }),
+    activations: pair?.activations, commands: stick.commands, restarts: pair?.restarts, calibration: pair?.calibration, sent: pair?.sentFrames, transfers: pair?.writes }),
   v20Inventory: (invalid: boolean) => {
     pair!.inventory.set([0xfe, 0xff, 0xff], 0); // prefix only
     pair!.inventory.set([2, 0x43, 0], 8);
     pair!.inventory.set([3, 3, 2], 77);
     pair!.corruptInventory = invalid;
   },
+  v20Active: (slot: number) => { pair!.running = stick.activeSlot = slot; stick.report(); },
   v20Swap: () => { pair!.unit[0]++; },
   v20Drift: () => { pair!.records.get(0)![0x15]++; },
   v20Reject: () => { pair!.status.push(0x0088a55a, 0x33dead33); },

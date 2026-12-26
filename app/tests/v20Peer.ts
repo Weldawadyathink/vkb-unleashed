@@ -18,6 +18,17 @@ export function ngExample() {
 export class V20Peer implements Transport {
   pace = 0;
   slot = 0;
+  running = 0;
+  readonly activations: number[] = [];
+  onActivation?: (slot: number) => void;
+
+  onInput(listener: (id: number, data: Uint8Array) => void) {
+    const data = new Uint8Array(63);
+    data[45] = this.running;
+    data[46] = 0xa5;
+    listener(1, data);
+    return () => {};
+  }
   productId = 0x200;
   name = 'Gladiator EVO';
   connected = true;
@@ -99,6 +110,12 @@ export class V20Peer implements Transport {
       if (data[2] === 0x19 && !data.subarray(3).some(Boolean)) {
         if (this.slot !== 0 || this.requestedInventory) throw new Error('Bad unit inventory selector');
         this.requestedInventory = true;
+        return;
+      }
+      if (data[2] === 23 && [0x50, 0xa0].includes(data[3] & 0xf8) && this.slot === 0 && data.subarray(4).some(Boolean)) {
+        this.activations.push(data[3]);
+        this.running = data[3] & 7;
+        this.onActivation?.(this.running);
         return;
       }
       if (data[2] !== 23 || data[3] > 7 || data.subarray(4).some(Boolean)) throw new Error('Unexpected V20 command.');
