@@ -9,6 +9,10 @@ export interface WorkspaceStatus {
     mount: 'standard' | 'omni' | null;
     setGladiator: (parts: import('../core/gladiator').GladiatorParts) => boolean;
     sheet: () => import('../core/bindings').Sheet;
+    diagram: () => {
+      block: Uint8Array; controls: Map<number, import('../core/wiring').Control>;
+      dirty: boolean; apply: (next: import('../core/bindings').Sheet) => void;
+    };
     jump: (target: 'stick' | 'bindings' | 'buttons' | 'axes' | 'diagnostics' | 'calibrate', index?: number) => void;
   };
   dirty?: boolean;

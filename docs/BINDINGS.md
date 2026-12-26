@@ -58,10 +58,21 @@ Files stay local. Unleashed accepts literal UTF-8 `.diff.lua` data tables up to 
 
 The reference implementation is the diagram load command in VKBDevCfg-C 0.94.52 at `0x004AF7BC`, with the DCS reader at `0x004531B4`. We also checked the data layout using [Gladiator EVO profiles](https://github.com/gmaghera/dcs-flight-controls) and [Gunfighter profiles](https://github.com/ashchan/dcs-bindings).
 
+## Both Gladiator binding sheets
+
+Open [Dual Gladiators](CONTROL-MAPS.md#dual-gladiators) and choose **Both binding sheets** for a single-page reference. Set **Grip & base** separately on each hand first. The picture uses the current drafts in both editors, including unapplied profile changes. The live input view uses the last read configurations.
+
+1. Choose a layer for each hand. If the shifted output is identical to Normal, its Normal action appears until you give the layer its own note. Axes use one action across all layers.
+2. Choose a row by mouse, touch or keyboard. Enter a game action and choose **Apply note**. Clearing the action removes that layer’s note. These notes stay in the individual sheets. They do not bind controls in a game or write to a controller.
+3. Use **Open left sheet** or **Open right sheet** for that hand’s full table, undo history, saved copies and review of changed outputs. Save each sheet separately to keep your edits after closing its workspace.
+4. **Save PNG** exports a 3104 × 2132 picture. Choose **Print / PDF** in a browser or **Save PDF** on desktop for one landscape A4 page. On a narrow screen, scroll across the picture to reach the other hand.
+
+The reference shows the grip and base controls, up to six axes and the first four nonempty note lines per hand. An exclamation mark flags an assignment to check. An ellipsis marks shortened text. Use the full tables for other inputs and complete notes.
+
 ## Print and share
 
 - **Print / PDF** in the browser or **Save PDF** on desktop uses the current view. Use **With actions** for a compact table or **In use** for a blank worksheet with space to write. The table includes the full notes. **CSV** follows the visible rows and layers.
 - On a supported Gladiator SCG layout, choose **Stick diagram** for the standard or Omni Throttle illustration. Select the layer to print. Choose a row to return to its game action. **Save PNG** saves the illustrated layer at double resolution.
 - Choose **Panel diagram** for a [supported module](CONTROL-MAPS.md#panel-diagrams). Select the panel and layer. Choose a control or row to edit its action. **Save PNG** exports a 2560 × 1700 reference. Print one panel per landscape A4 page. The panel’s # numbers refer to contact lines and AX numbers refer to logical axes.
 - The first number is the physical line, A identifies an axis and B identifies a joystick button. A shifted output matching the normal one uses the normal action on the diagram unless you supplied a different note. An exclamation mark indicates a route to review.
-- The stick diagram uses the grip and base layout with six standard axes. Long lines and notes are shortened to fit. Check the table for expansion modules, additional axes and full text. A profile file may lack a USB product ID to identify an Omni adapter.
+- The stick diagram uses the chosen grip and base layout with up to six standard axes. Long lines and notes are shortened to fit. Check the table for expansion modules, additional axes and full text. A profile file may lack a USB product ID to identify an Omni adapter.

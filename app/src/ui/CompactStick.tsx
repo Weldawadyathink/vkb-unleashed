@@ -5,7 +5,7 @@ import { artSize, spot, StickArt, type Hand, type Mount } from './StickArt';
 const labels: Record<string, string> = { trigger: 'TRG', rapid: 'RAP', f: 'F1–3', en: 'DIAL' };
 const width = 400, height = 368;
 
-function layout(hand: Hand, mount: Mount, groups: GroupDef[]) {
+export function compactLayout(hand: Hand, mount: Mount, groups: GroupDef[]) {
   const size = artSize(hand, mount);
   const scale = Math.min(258 / size.w, 336 / size.h);
   const x = (width - size.w * scale) / 2;
@@ -25,11 +25,14 @@ function layout(hand: Hand, mount: Mount, groups: GroupDef[]) {
   return { markers, x, y, scale };
 }
 
+export const markerName = (id: string, second: boolean) =>
+  second && id === 'sw1' ? '3–4' : second && id === 'en' ? '1–2' : labels[id] ?? id.toUpperCase();
+
 export function CompactStick({ hand, mount, active, select, lit, groups, second }: {
   groups: GroupDef[]; second: boolean;
   hand: Hand; mount: Mount; active: string; select: (id: string) => void; lit: (key: string) => boolean;
 }) {
-  const { markers, x, y, scale } = useMemo(() => layout(hand, mount, groups), [hand, mount, groups]);
+  const { markers, x, y, scale } = useMemo(() => compactLayout(hand, mount, groups), [hand, mount, groups]);
   const state = markers.map(item => ({ ...item, pressed: item.group.rows.some(row => lit(row.key)) }));
   return <div className="compact-stick" role="group" aria-label="Stick diagram">
     <svg viewBox={`0 0 ${width} ${height}`} aria-hidden="true">
@@ -42,7 +45,7 @@ export function CompactStick({ hand, mount, active, select, lit, groups, second 
     {state.map(({ group, left, at, pressed }) => <button key={group.id} className={pressed ? 'lit' : ''}
       aria-label={group.title} title={group.title} aria-pressed={active === group.id}
       style={{ [left ? 'left' : 'right']: 0, top: 100 * at / height + '%' }} onClick={() => select(group.id)}>
-      {second && group.id === 'sw1' ? '3–4' : second && group.id === 'en' ? '1–2' : labels[group.id] ?? group.id.toUpperCase()}
+      {markerName(group.id, second)}
     </button>)}
   </div>;
 }

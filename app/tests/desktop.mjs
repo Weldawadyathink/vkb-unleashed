@@ -259,6 +259,20 @@ try {
   await button('Use this layout').click();
   await leftGrip.getByRole('button', { name: 'A1 · four-way hat' }).waitFor({ timeout: 6000 });
   await rightGrip.getByRole('button', { name: 'A1 · mini-stick' }).waitFor({ timeout: 6000 });
+  await button('Both binding sheets').click();
+  const combined = win.getByRole('group', { name: 'Dual Gladiator assignments' });
+  await combined.getByText('A1 · four-way hat').waitFor({ timeout: 8000 });
+  await combined.getByText('A1 · mini-stick').waitFor({ timeout: 8000 });
+  await button('Save PDF').waitFor();
+  const both = await win.evaluate(async () => {
+    const bytes = await window.unleashed.reportPdf();
+    const text = new TextDecoder('latin1').decode(bytes);
+    return { length: bytes.length, header: text.slice(0, 5), pages: text.match(/\/Type\s*\/Page\b/g)?.length };
+  });
+  assert.equal(both.header, '%PDF-');
+  assert.ok(both.length > 20000);
+  assert.equal(both.pages, 1);
+  await button('Dual Gladiators').click();
   await button('Edit left stick').click();
   await button('Close workspace').click();
   await win.getByRole('region', { name: 'Open workspaces' }).getByRole('button', { name: /Gladiator EVO R/ }).click();

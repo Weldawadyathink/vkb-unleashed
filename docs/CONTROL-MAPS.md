@@ -31,6 +31,7 @@ Use [Binding sheets](BINDINGS.md#print-and-share) for a printable panel with gam
 3. Move the sticks and press a button on each hand. Look for the current axis values, measured minimum and maximum, USB buttons and last physical press. **Reset readings** clears the measurements for both hands. Physical contacts require an extended joystick report. An active alternate slot pauses its side until you return to slot 0.
 4. Select a diagram marker to inspect its assignments. An axis, contact or last press opens the matching editor. Use **Switch controller** to return to the pair. The display uses the last read or opened profile on each side. Each editor keeps its own draft, history and calibration.
 5. **Save originals (ZIP)** downloads the two original profiles as left and right `.cfg` files. It leaves out other slots, macros, game notes and draft edits. Use a [controller backup](PROFILES.md) on each stick to include other slots and the macro bank.
+6. **Both binding sheets** opens a [combined game reference](BINDINGS.md#both-gladiator-binding-sheets). Edit actions and export one landscape page with separate layers for the left and right hands.
 
 An offline profile does not identify the mount. Check the physical controls before relying on labels. Each hand needs its own calibration.
 

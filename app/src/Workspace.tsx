@@ -248,12 +248,14 @@ export function Workspace({ id, initial, workspaces, visible, attention, pauseGa
   });
   // Keep input and handedness tied to the last read, even while a different
   // configuration is staged in the editor. Hidden workspaces retain their sheets.
-  const pairTools = useRef({ go, sheet: bindings.sheet });
-  pairTools.current = { go, sheet: bindings.sheet };
+  const pairTools = useRef({ go, bindings, block, controls });
+  pairTools.current = { go, bindings, block, controls };
   const gladiator = useMemo<WorkspaceStatus['gladiator']>(() => {
     const { hand, mount } = stickModel(session.original, session.productId);
     if (!hand || !chartFits(wiring(session.original, session.productId))) return;
-    return { hand, mount, setGladiator, sheet: () => pairTools.current.sheet,
+    return { hand, mount, setGladiator, sheet: () => pairTools.current.bindings.sheet,
+      diagram: () => ({ block: pairTools.current.block, controls: pairTools.current.controls,
+        dirty: pairTools.current.bindings.dirty, apply: next => pairTools.current.bindings.edit(next) }),
       jump: (target, n) => pairTools.current.go(target, n) };
   }, [session.original, session.productId, setGladiator]);
   const profileChanged = count > 0;

@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react';
+import { lazy, Suspense, useMemo, useState } from 'react';
 import { zipSync } from 'fflate';
-import { ArrowLeft, ChevronRight, Download, RotateCcw } from 'lucide-react';
+import { ArrowLeft, ChevronRight, Download, NotebookText, RotateCcw } from 'lucide-react';
 import { blockCrcOk, cfgEncrypt } from '../core/block';
 import { activeRestriction } from '../core/activeSlot';
 import { bindingRows, layerAction, LAYERS, type BindingRow } from '../core/bindings';
@@ -18,6 +18,8 @@ import { useLive } from './useLive';
 import { pairedSources, type OpenWorkspace } from './WorkspaceList';
 import './dual-sticks.css';
 
+const DualSheet = lazy(() => import('./DualSheet'));
+
 const sources = { demo: 'Simulated input', file: 'Offline files', device: 'USB controllers' };
 const hands = { left: 'Left', right: 'Right' };
 type Hand = keyof typeof hands;
@@ -26,6 +28,7 @@ type Resume = (id?: number) => void;
 export default function DualSticks({ entries, initial, resume }: {
   entries: OpenWorkspace[]; initial?: Source; resume: Resume;
 }) {
+  const [preview, display] = useState<OpenWorkspace[]>();
   const [preferred, setPreferred] = useState(initial);
   const [chosen, choose] = useState<Partial<Record<Hand, number>>>({});
   const [reset, setReset] = useState(0);
@@ -52,6 +55,10 @@ export default function DualSticks({ entries, initial, resume }: {
       download(prefix + 'dual-gladiators-' + date + '.zip', zipSync(files, { level: 0 }), 'application/zip');
     } catch (e) { warn(messageOf(e)); }
   }
+  if (preview) return <Suspense fallback={<p role="status">Preparing both binding sheets…</p>}>
+    <DualSheet entries={preview} close={() => { display(undefined); window.scrollTo(0, 0); }}
+      open={entry => { entry.gladiator!.jump('bindings'); resume(entry.id); }}/>
+  </Suspense>;
   return <main className="dual-sticks">
     <div className="spread">
       <Brand/>
@@ -66,6 +73,9 @@ export default function DualSticks({ entries, initial, resume }: {
         {available.length > 1 && <select aria-label="Controller source" value={source} onChange={e => setPreferred(e.target.value as Source)}>
           {available.map(s => <option key={s} value={s}>{sources[s]}</option>)}
         </select>}
+        {source && <button className="btn" disabled={sticks.some(s => s.entry.busy)}
+          onClick={() => { display(sticks.map(s => s.entry)); window.scrollTo(0, 0); }}>
+          <NotebookText/>Both binding sheets</button>}
         {source && <button className="btn" onClick={save} disabled={!canExport}
           title="Two original .cfg files, without draft edits, other slots or macros"><Download/>Save originals (ZIP)</button>}
         {source && source !== 'file' && <button className="btn" onClick={() => setReset(n => n + 1)}><RotateCcw/>Reset readings</button>}

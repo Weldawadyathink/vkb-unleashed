@@ -6,7 +6,7 @@ import { StickArt, type Hand, type Mount } from './StickArt';
 import { COL, VIEW, edge, stickLayout, x0 } from './stickLayout';
 
 // The stand-alone SVG carries its own print colours for the PNG export.
-const colours = [
+export const diagramColours = [
   '.binding-picture .stickart .body{fill:#f2f6f7}',
   '.binding-picture .stickart .scan{opacity:.04}',
   '.binding-picture .stickart .outline{fill:none;stroke:#274653;stroke-width:1.4;stroke-linejoin:round}',
@@ -67,7 +67,7 @@ export const BindingDiagram = memo(function BindingDiagram({ hand, mount, block,
   const h = Math.max(VIEW.h, placed.axesY + COL.title + labels.length * COL.row + 6);
   return <svg className="binding-picture" ref={drawing} viewBox={'0 0 ' + VIEW.w + ' ' + (h + 92)}
     role="img" aria-label="Game actions on the stick" xmlns="http://www.w3.org/2000/svg">
-    <style>{colours}</style>
+    <style>{diagramColours}</style>
     <rect width={VIEW.w} height={h + 92} fill="white"/>
     <text x="16" y="37" fontSize="25" fontWeight="bold" fill="#172e3b">{short(sheet.title || 'Binding sheet', 875, 25)}</text>
     <text x={VIEW.w - 16} y="36" textAnchor="end" fontSize="17" fill="#234d5f">
