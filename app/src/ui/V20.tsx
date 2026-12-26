@@ -19,7 +19,7 @@ import { checkPair, ngAdvanced, ngAxisFields, ngBinding, ngCombine, ngDifference
 import { ngDemo } from '../core/v20Demo';
 import { ngSlots, NgRead } from '../core/v20Usb';
 import { writeNgFile } from '../core/v20File';
-import { buttonRecord, ngButtonFields, ngFunction, ngFunctionNames, ngLabel, ngOptions, ngProtected, ngRadios,
+import { buttonRecord, ngButtonFields, ngButtonWarnings, ngFunction, ngFunctionNames, ngLabel, ngOptions, ngProtected, ngRadios,
   setNgFunction, type NgFunction, type NgTable } from '../core/v20Buttons';
 import { requestStick, webHidAvailable, type WebHidTransport } from '../core/webhid';
 import { download, slug, usbLock } from '../session';
@@ -40,7 +40,7 @@ import { V20Units } from './V20Units';
 import { HistoryButtons, useEditorKeys, type Step } from './EditorTools';
 import { Sections, Settings } from './Settings';
 import { Differences, RestoreV20, type Comparison } from './V20Compare';
-import { hexId, messageOf, Modal, Notice, NumberField, range, Toggle } from './shared';
+import { hexId, Issues, messageOf, Modal, Notice, NumberField, range, Toggle } from './shared';
 
 const V20Bindings = lazy(() => import('./V20Bindings').then(m => ({ default: m.V20Bindings })));
 const V20Report = lazy(() => import('./V20Report').then(m => ({ default: m.V20Report })));
@@ -471,8 +471,7 @@ function NgFunctionEditor({ ed, table, line, select, open }: {
       })}
     </div>}
     {kind === 'curves' && <p className="dim">Axis 0 is off. Crv1 follows each virtual axis’s assigned curve. Crv2 uses the curve numbers stored here.</p>}
-    {kind === 'cyclic' && (ed.block[at + 2] & 127) + (ed.block[at + 1] & 7) > 128 &&
-      <Notice kind="warn">This range would extend past button 128.</Notice>}
+    <Issues list={ngButtonWarnings(ed.block, table, line)}/>
     {kind === 'dz' && <p className="dim">Both modes share the same three axis targets. Use 0 to leave a target off.</p>}
     {table === 'contact' && <V20Encoder key={line} ed={ed} line={line} open={open} output={select}/>}
     {table === 'contact' && <V20Generator key={'gen/' + line} ed={ed} line={line}/>}

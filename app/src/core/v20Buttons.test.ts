@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ngExample } from '../../tests/v20Peer';
 import { ngContact, ngDifferences, ngLayer } from './v20';
-import { buttonRecord, ngButtonFields, ngFunction, ngOptions, setNgFunction, type NgTable } from './v20Buttons';
+import { buttonRecord, ngButtonFields, ngButtonWarnings, ngFunction, ngOptions, setNgFunction, type NgTable } from './v20Buttons';
 
 describe('V20 button tables', () => {
   for (const table of ['contact', 'layer'] as const) it('keeps every known single-record edit inside the selected ' + table, () => {
@@ -125,6 +125,86 @@ describe('V20 button tables', () => {
     set('Generator value', 63);
     expect(b[at + 1]).toBe(126);
     expect(() => set('Generator value', 64)).toThrow();
+  });
+
+  it('limits ButtonS and Toggle to round-trippable targets, keeping spare bits and existing 128', () => {
+    const b = ngExample(), at = ngContact(127);
+    for (const [type, fieldName] of [[0xf0, 'Virtual button'], [0x5a, 'Toggle button']] as const) {
+      for (let raw = 0; raw < 256; raw++) {
+        b.set([type, raw, 0xfb], at);
+        const target = field(b, 'contact', 127, fieldName);
+        expect(target.read(b)).toBe((raw & 127) + 1);
+        const warnings = ngButtonWarnings(b, 'contact', 127);
+        expect(!!warnings.length).toBe((raw & 127) === 127);
+        expect(() => target.write(b, 128)).toThrow();
+        expect(b[at + 1]).toBe(raw);
+        target.write(b, 127);
+        expect(b[at + 1]).toBe((raw & 0x80) + 126);
+        expect(ngButtonWarnings(b, 'contact', 127)).toEqual([]);
+      }
+    }
+  });
+
+  it('keeps hidden or spare SubShift bits and only shows choices for the selected mode', () => {
+    const b = ngExample(), at = ngContact(9);
+    const get = (label: string) => field(b, 'contact', 9, label);
+    for (const code of [0xf0, 0xf2]) {
+      b.set([code, 0x9a, 0xfa], at);
+      expect(get('SubShift number').read(b)).toBe(2);
+      get('SubShift number').write(b, 7);
+      get('Virtual button').write(b, 4);
+      expect([...b.slice(at, at + 3)]).toEqual([code, 0x83, 0xff]);
+    }
+    get('Virtual button').write(b, 128);
+    expect(b[at + 1]).toBe(0xff);
+    for (const [label, bit] of [['Track as button', 128], ['SubShift mode', 8]] as const) {
+      b.set([0x4c, 0x70, 0xde], at);
+      expect(get('Without Shift').read(b)).toBe(0);
+      get(label).write(b, 1);
+      expect(get('With Shift 1')).toBeUndefined();
+      expect(get('SubShift number').read(b)).toBe(1);
+      expect(b[at + 1]).toBe(0x71 | bit);
+      get('SubShift number').write(b, 6);
+      get(label).write(b, 0);
+      expect(b[at + 1]).toBe(0x76);
+      expect(b[at + 2]).toBe(0xde);
+      expect(get('With Shift 1').read(b)).toBe(6);
+      expect(get('With Shift 2').read(b)).toBe(3);
+    }
+  });
+
+  it('requires tracking for Shift 0 and keeps all unrelated mode bits', () => {
+    const b = ngExample(), at = ngContact(4);
+    const get = (label: string) => field(b, 'contact', 4, label);
+    b.set([0x49, 0x7f, 0xdd], at);
+    get('Shift number').write(b, 0);
+    expect([...b.slice(at, at + 3)]).toEqual([0x48, 0xff, 0xdd]);
+    expect(get('Track as button')).toBeUndefined();
+    get('Shift mode').write(b, 1);
+    get('Shift number').write(b, 2);
+    expect(get('Track as button').read(b)).toBe(1);
+    get('Track as button').write(b, 0);
+    expect([...b.slice(at, at + 3)]).toEqual([0x4a, 0x7d, 0xdd]);
+  });
+
+  it('keeps active cyclic ranges within 1 through 127, with static output independent of the first button', () => {
+    const b = ngExample();
+    for (const table of ['contact', 'layer'] as const) {
+      const at = buttonRecord(table, 127);
+      const get = (label: string) => field(b, table, 127, label);
+      for (let n = 2; n <= 8; n++) {
+        b.set([0x18, 0xc8 + n - 1, 128], at);
+        get('First virtual button').write(b, 128 - n);
+        expect(get('Positions').max).toBe(n);
+        expect(() => get('Positions').write(b, n + 1)).toThrow();
+        expect(() => get('First virtual button').write(b, 129 - n)).toThrow();
+        expect(ngButtonWarnings(b, table, 127)).toEqual([]);
+        expect(b[at + 2]).toBe(256 - n);
+        get('First virtual button').write(b, 0);
+        expect(get('Positions').max).toBe(8);
+        expect(b[at + 2]).toBe(128);
+      }
+    }
   });
 
   it('protects encoder pairs, shared generator data, the reserved tail and unsupported destinations', () => {

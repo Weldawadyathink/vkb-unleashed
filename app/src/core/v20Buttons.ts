@@ -99,8 +99,8 @@ export function setNgFunction(b: Uint8Array, table: NgTable, index: number, key:
   const defaults: Record<NgFunction, number[]> = {
     button: [table === 'contact' ? 0xfb : 0xf8, index, index],
     alt: [0x5c, 0xff, 0xff], radio: [0x5c, 0, 0xff], shift: [0x49, 3, 0xff], sub: [0x4c, 1, 9],
-    subButton: [0xf0, index, 1], dependent: [0xf4, index ? 0 : 1, 0xff],
-    cycleButton: [0xf1, index, 0], buttonX: [0xf2, index, 1], toggle: [0x5a, index, 0xff],
+    subButton: [0xf0, Math.min(index, 126), 1], dependent: [0xf4, index ? 0 : 1, 0xff],
+    cycleButton: [0xf1, index, 0], buttonX: [0xf2, index, 1], toggle: [0x5a, Math.min(index, 126), 0xff],
     cyclic: [0x18, 1, Math.min(126, index + 1)], complement: [0x1b, index ? 0 : 1, 0],
     profile: [0x1a, 0, 0], curves: [0x68, 0, 0], dz: [0x1f, 0, 0],
     aux: [0, 0, 0], fix: [0x10, 0, 0], trim: [0x30, 0, 0], mini: [0x1e, 0, 0], hat: [0x3c, 0, 0],
@@ -124,6 +124,33 @@ export function ngShiftRoute(index: number, bit: 0 | 1) {
   return { enabled, destination: target('Shift ' + (bit + 1) + ' destination', line) };
 }
 
+// VKBDevCfg reads ButtonS and Toggle as (stored + 1) & 127. For Toggle
+// the same addition also precedes the Slave test. A stored 127 or 255
+// changes meaning when reopened. Preserve existing bytes until edited.
+const shortTarget = (label: string, at: number) => setting(label, at, 0, 7, {
+  offset: 1, max: 127, hint: 'Use 1–127. VKBDevCfg reads target 128 as zero.',
+});
+
+export function ngButtonWarnings(b: Uint8Array, table: NgTable, index: number): string[] {
+  const kind = ngFunction(b, table, index);
+  if (kind !== 'cyclic' && kind !== 'toggle' && kind !== 'subButton' && kind !== 'shift' && kind !== 'sub') return [];
+  const at = buttonRecord(table, index), x = b[at + 1], y = b[at + 2];
+  const warnings: string[] = [];
+  if (kind === 'cyclic') {
+    if ((y & 127) + (x & 7) + 1 > 128)
+      warnings.push('The output range includes button 128 or higher. VKBDevCfg limits cyclic output to button 127.');
+    if (b[at] & 1)
+      warnings.push('VKBDevCfg can save Reverse but may skip it when reopening. Check the direction before using the switch.');
+  }
+  if ((kind === 'toggle' || kind === 'subButton') && (x & 127) === 127)
+    warnings.push(ngFunctionNames[kind] + ' targets 128. VKBDevCfg reads this as zero' + (kind === 'toggle' ? ' and reverses the Slave flag.' : '.'));
+  if (kind === 'shift' && !(b[at] & 7) && !(x & 128))
+    warnings.push('Shift 0 normally tracks a button. Enable tracking or choose a different shift.');
+  if (kind === 'sub' && (x & 0x88) && !(x & 7))
+    warnings.push('Choose a SubShift number from 1 to 7 for alternate or tracked operation.');
+  return warnings;
+}
+
 export function ngButtonFields(b: Uint8Array, table: NgTable, index: number): Setting[] {
   const kind = ngFunction(b, table, index);
   if (!ngOptions(table).includes(kind as NgFunction)) return [];
@@ -137,23 +164,35 @@ export function ngButtonFields(b: Uint8Array, table: NgTable, index: number): Se
         const { enabled, destination } = ngShiftRoute(index, bit);
         return enabled.read(b) ? [enabled, destination] : [enabled];
       });
-    case 'shift': return [
-      choice('Shift number', at, 0, 3, { 1: 'Shift 1', 2: 'Shift 2', 0: 'Shift 0' }),
-      choice('Shift mode', x, 0, 2, { 3: 'Momentary', 0: 'Alternate', 1: 'Cyclic' }), flag('Track as button', x, 7),
-    ];
+    case 'shift': {
+      const number = computed('Shift number', d => d[at] & 7, (d, n) => {
+        d[at] = d[at] & 0xf8 | n;
+        if (!n) d[x] |= 128;
+      }, { choices: { 1: 'Shift 1', 2: 'Shift 2', 0: 'Shift 0' }, hint: 'Shift 0 always tracks a button.' });
+      const mode = choice('Shift mode', x, 0, 2, { 3: 'Momentary', 0: 'Alternate', 1: 'Cyclic' });
+      return !number.read(b) && (b[x] & 128) ? [number, mode] : [number, mode, flag('Track as button', x, 7)];
+    }
     case 'sub': {
       const options = ['As button', '1', '2', '3', '4', '5', '6', '7'];
-      return [choice('SubShift mode', x, 3, 1, ['Momentary', 'Alternate']), flag('Track as button', x, 7),
-        choice('Without Shift', x, 0, 3, options), choice('With Shift 1', y, 0, 3, options), choice('With Shift 2', y, 3, 3, options)];
+      const mode = (label: string, bit: 3 | 7) => computed(label, d => d[x] >> bit & 1, (d, n) => {
+        d[x] = d[x] & ~(1 << bit) | n << bit;
+        if (n && !(d[x] & 7)) d[x] |= 1;
+      }, { ...(bit === 3 ? { choices: ['Momentary', 'Alternate'] } : { toggle: true }),
+        hint: !(b[x] & 7) ? 'Enabling this uses SubShift 1 in place of As button.' : undefined });
+      const shared = [mode('SubShift mode', 3), mode('Track as button', 7)];
+      if (b[x] & 0x88) return [...shared, setting('SubShift number', x, 0, 3, { min: 1,
+        hint: 'Other shift routes are stored for momentary use without button tracking.' })];
+      return [...shared, choice('Without Shift', x, 0, 3, options),
+        choice('With Shift 1', y, 0, 3, options), choice('With Shift 2', y, 3, 3, options)];
     }
-    case 'subButton': return [target('Virtual button', x), setting('SubShift number', y, 0, 7, { min: 1, max: 7 }),
+    case 'subButton': return [shortTarget('Virtual button', x), setting('SubShift number', y, 0, 3, { min: 1 }),
       choice('SubShift type', y, 7, 1, ['Single', 'Multi'])];
-    case 'buttonX': return [target('Virtual button', x), setting('SubShift number', y, 0, 6, { min: 1, max: 7 }),
+    case 'buttonX': return [setting('Virtual button', x, 0, 7, { offset: 1 }), setting('SubShift number', y, 0, 3, { min: 1 }),
       flag('Use Shift 1', y, 6), flag('Use Shift 2', y, 7)];
     case 'dependent': return [target('Master button', x)];
     case 'radio': return radioFields(x);
     case 'alt': return latchFields(x);
-    case 'toggle': return [setting('Toggle button', x, 0, 7, { offset: 1 }), flag('Slave', x, 7)];
+    case 'toggle': return [shortTarget('Toggle button', x), flag('Slave', x, 7)];
     case 'cycleButton': return [target('First virtual button', x), target('Cyclic switch', y, 7)];
     case 'complement': return [target('Complementary button', x), target('Switch number', y, 8)];
     case 'cyclic': return [
@@ -161,8 +200,11 @@ export function ngButtonFields(b: Uint8Array, table: NgTable, index: number): Se
         d[at] = (d[at] & 0xf8) | +(n === 2);
         d[x] = (d[x] & 0x7f) | (+(n === 1) << 7);
       }, { choices: ['Up', 'Down', 'Reverse'] }),
-      setting('Positions', x, 0, 3, { offset: 1, min: 2 }), setting('Switch ID', x, 3, 4, { max: 9 }),
-      setting('First virtual button', y, 0, 7, { hint: '0 disables virtual button output.' }), flag('Static output', y, 7),
+      setting('Positions', x, 0, 3, { offset: 1, min: 2, max: Math.max(2, Math.min(8, 128 - (b[y] & 127))),
+        hint: 'Move the first button lower to make room for more positions.' }),
+      setting('Switch ID', x, 3, 4, { max: 9 }),
+      setting('First virtual button', y, 0, 7, { max: 127 - (b[x] & 7),
+        hint: '0 disables output. The last button can be at most 127.' }), flag('Static output', y, 7),
     ];
     case 'profile': return [setting('Profile number', x, 0, 4, { offset: 1, max: 9 }), alternate(y)];
     case 'curves': {

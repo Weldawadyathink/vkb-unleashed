@@ -3,7 +3,7 @@ import { ngExample } from '../../tests/v20Peer';
 import { logicFields, setLogicType } from './logic';
 import { setOutputAt } from './outputs';
 import { field } from './testFields';
-import { ngAdvanced, ngOutput, ngVirtual } from './v20';
+import { ngAdvanced, ngContact, ngLayer, ngOutput, ngVirtual } from './v20';
 import { setNgFunction } from './v20Buttons';
 import { ngDemo } from './v20Demo';
 import { createGenerator } from './v20Generator';
@@ -11,6 +11,20 @@ import { ngReviewIssues } from './v20Review';
 import { ngUnitFields } from './v20Units';
 
 describe('V20 review', () => {
+  it('flags newly introduced or pasted assignments that VKBDevCfg cannot reopen reliably', () => {
+    const before = ngExample();
+    before[3072 + 12] = 1;
+    const b = before.slice();
+    b.set([0x5a, 0xff, 0xff], ngContact(126));
+    b.set([0xf0, 0x7f, 2], ngContact(127));
+    b.set([0x19, 7, 121], ngLayer(2));
+    expect(ngReviewIssues(before, b)).toEqual([
+      expect.stringMatching(/Virtual 3.*cyclic/), expect.stringMatching(/Virtual 3.*Reverse/),
+      expect.stringMatching(/Physical 127.*reverses the Slave flag/), expect.stringMatching(/Physical 128.*ButtonS.*zero/),
+    ]);
+    expect(ngReviewIssues(b, b.slice())).toEqual([]);
+  });
+
   it('reports unknown and inactive combine assignments and incorrect FA3 percentages', () => {
     const before = ngExample(), b = before.slice();
     b[ngVirtual(0) + 7] = 8;

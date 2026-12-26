@@ -7,7 +7,7 @@ import { extendedKeys, lineMacro, maxMacro, outputAt } from './outputs';
 import { ngAdvanced, ngCombine, ngCurve, ngLayer, ngOutput, ngVirtual } from './v20';
 import { describeNgCurve, ngCurveUses } from './v20Curves';
 import { radioWarnings } from './buttonGroups';
-import { ngFunction, ngRadios } from './v20Buttons';
+import { ngButtonWarnings, ngFunction, ngRadios } from './v20Buttons';
 import { encoderPair, encoderWarnings } from './v20Encoder';
 import { ngGripPlan } from './v20Grip';
 import { routingPlan } from './v20Routing';
@@ -60,6 +60,8 @@ function conflicts(b: Uint8Array) {
       issues.add('Input ' + (i + 1) + ' · Choose a different axis from 1 to 32 for the circular deadzone.');
   }
   for (let i = 0; i < 128; i++) {
+    report('Physical ' + (i + 1), ngButtonWarnings(b, 'contact', i));
+    report('Virtual ' + (i + 1), ngButtonWarnings(b, 'layer', i));
     if (!(i & 1) && encoderPair(b, i) === 'encoder') report('Encoder ' + (i + 1), encoderWarnings(b, i));
     const kind = outputAt(b, ngOutput(i));
     const line = 'Logical button ' + (i + 1) + ' · ';
