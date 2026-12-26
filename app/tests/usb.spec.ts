@@ -190,3 +190,47 @@ test('a stalled USB read closes the handle, blocks writes and keeps the draft th
   await expect(page.locator('.connection')).toHaveText('Connected');
   expect(await invoke(page, 'state')).toMatchObject({ writes: 0, open: true });
 });
+
+test('check slot 0 on demand and compare the actual primary even if the previous selection still matches', async ({ page }) => {
+  const button = await connect(page, 'axes');
+  const field = page.getByLabel('Anti-deadzone (%)', { exact: true });
+  await field.fill('4.5');
+  await page.locator('header.workspace-bar').getByRole('button', { name: /^Review/ }).click();
+  const dialog = page.getByRole('dialog', { name: 'Review changes' });
+  const check = (label: string) => dialog.getByRole('button', { name: label, exact: true }).click();
+  await invoke(page, 'staleSelector');
+  await invoke(page, 'drift');
+  await check('Check now');
+  await expect(dialog).toContainText('This comparison covers the selected slot');
+  expect(await invoke(page, 'state')).toMatchObject({ writes: 0, commands: [] });
+  await check('Check primary slot');
+  await expect(dialog).toContainText('The previous selection returned different settings');
+  await expect(dialog).toContainText('Slot 0 differs from the last read');
+  await expect(button('Write to controller')).toBeDisabled();
+  await expect(button('Load controller settings')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Close dialog' }).click();
+  await expect(field).toHaveValue('4.5');
+  await page.locator('header.workspace-bar').getByRole('button', { name: /^Review/ }).click();
+  await check('Check primary slot');
+  await expect(dialog).not.toContainText('previous selection returned different');
+  await expect(button('Load controller settings')).toBeVisible();
+  await invoke(page, 'withoutChecksum');
+  await check('Check primary slot');
+  const failure = page.getByRole('dialog', { name: /complete operation/ });
+  await expect(failure).toContainText('checksum');
+  await failure.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(dialog).toContainText('The check did not finish');
+  await expect(button('Load controller settings')).toHaveCount(0);
+  await expect(button('Write to controller')).toBeDisabled();
+  expect(await invoke(page, 'state')).toMatchObject({ writes: 0, commands: [
+    { name: 'profile', arg: 0 }, { name: 'profile', arg: 0 },
+  ] });
+});
+
+test('manually select and check slot 0 with no draft edits', async ({ page }) => {
+  const button = await connect(page, 'axes');
+  await button('Check device').click();
+  await button('Check primary slot').click();
+  await expect(page.getByText('The primary profile matches the last read.')).toBeVisible();
+  expect(await invoke(page, 'state')).toMatchObject({ writes: 0, commands: [{ name: 'profile', arg: 0 }] });
+});

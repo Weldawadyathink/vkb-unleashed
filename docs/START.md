@@ -11,6 +11,8 @@ Use **Try the demo** to practice with a simulated stick or the arrow beside it t
 
 For a left and right Space Combat grip, choose **Connect two Gladiators** on Home. Select the sticks one at a time, then **Open in Dual Gladiators** to [check both hands](CONTROL-MAPS.md#dual-gladiators). You can also use **Switch controller → Connect opposite grip** from an open Gladiator.
 
+On XT2 devices that support multiple profiles, choose **Check device → [Check primary slot](PROFILES.md#check-the-primary-before-writing)** before editing if another program might have left a spare selected.
+
 To monitor inputs without reading a configuration, use the [controller tester](TESTER.md) on Home. The tester can also replay a recording.
 
 If a device is missing, use [USB interfaces](TESTER.md#inspect-usb-interfaces) on Home to see which reports the operating system exposes. If a USB transfer times out, the app ends that session. Keep your draft open or export a copy. A pending transfer can block the same interface until the operating system finishes it or the controller disconnects. After a profile change, use **Review → Reconnect** to confirm the original unit and compare settings before trying another write. If an update was interrupted, follow [firmware recovery](FIRMWARE.md) before taking further action.

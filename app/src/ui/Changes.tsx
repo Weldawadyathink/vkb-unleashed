@@ -2,14 +2,14 @@ import { detentWriteRefusal } from '../core/detentGuard';
 import { useMemo, useState } from 'react';
 import { CheckCheck, Download, RotateCcw, Usb } from 'lucide-react';
 import type { Editor } from '../App';
-import { BLOCK_SIZE, cfgEncrypt, descriptorSize, transferRefusal } from '../core/block';
+import { BLOCK_SIZE, cfgEncrypt, descriptorSize, hasProfileSelector, transferRefusal } from '../core/block';
 import { changesByArea, type Snapshot } from '../core/draft';
 import { foreignSigns } from '../core/identity';
 import { detentLayout } from '../core/detents';
 import { reviewIssues } from '../core/review';
 import { WebHidTransport } from '../core/webhid';
 import { changedSections, composeSections, DEVICE_SECTIONS, firmwareMask, FULL_SELECTION, SECTION_NAMES } from '../core/sections';
-import { applyToStick, checkStick, download, pendingOperation, pickAgain, profileName, sameConfig, type Session } from '../session';
+import { applyToStick, checkPrimary, checkStick, download, pendingOperation, pickAgain, profileName, sameConfig, type Session } from '../session';
 import { hexId, Issues, Modal, Notice, Toggle } from './shared';
 import { Diff } from './Diff';
 import type { DeviceActions } from './operations';
@@ -19,7 +19,7 @@ export function Changes({ session, ed, snapshot, actions, close, discard, count 
 }) {
   const [confirmed, confirm] = useState(false);
   const [drift, setDrift] = useState<Uint8Array | null>(null);
-  const [checked, setChecked] = useState(false);
+  const [checked, setChecked] = useState<'current' | 'primary' | 'different' | 'failed'>();
   const [selection, select] = useState(FULL_SELECTION);
   const [useMask, setMask] = useState(false);
   const before = session.original;
@@ -41,19 +41,22 @@ export function Changes({ session, ed, snapshot, actions, close, discard, count 
   const issues = selectedCount ? reviewIssues(before, target, session.offlineDetents ?? detentLayout(session.productId, session.name)) : [];
   const requiresAck = device && (before.length !== BLOCK_SIZE || partial || masked || signs.length > 0 || issues.length > 0 || snapshot.experimental || snapshot.imported);
   const disconnected = session.transport instanceof WebHidTransport && !session.transport.connected;
-  const canWrite = !!selectedCount && !file && !disconnected && !refusal && !drift && (!requiresAck || confirmed);
+  const canWrite = !!selectedCount && !file && !disconnected && !refusal && !drift && checked !== 'failed' && (!requiresAck || confirmed);
   const choose = (bits: number) => {
     select(bits); confirm(false); setMask(false);
   };
-  const check = (repick: boolean) => actions.run(async () => {
-    setChecked(false);
-    const candidate = repick ? await pickAgain(session) : undefined;
+  const primary = !file && hasProfileSelector(before);
+  const check = (mode: 'current' | 'reconnect' | 'primary') => actions.run(async () => {
+    setChecked(undefined); setDrift(null);
+    if (mode === 'primary') return checkPrimary(session);
+    const candidate = mode === 'reconnect' ? await pickAgain(session) : undefined;
     if (candidate === null) throw new Error('No controller selected.');
-    return checkStick(session, candidate);
-  }, ({ stored }) => {
+    const result = await checkStick(session, candidate);
+    return { stored: result.stored, differentSelection: false };
+  }, ({ stored, differentSelection }) => {
     setDrift(sameConfig(stored, session.original) ? null : stored);
-    setChecked(true);
-  });
+    setChecked(differentSelection ? 'different' : mode === 'primary' ? 'primary' : 'current');
+  }, () => setChecked('failed'));
 
   return <Modal title={count ? 'Review changes' : 'Controller settings'} onClose={close} wide>
     {session.source === 'demo' && <Notice>Demo mode. All writes go to the simulated controller.</Notice>}
@@ -97,14 +100,21 @@ export function Changes({ session, ed, snapshot, actions, close, discard, count 
     {!file && !session.calibrationPending && <>
       <h3>Check stored settings</h3>
       <p className="dim">Compare what’s on the device now with the last read. Edits stay in the workspace.</p>
+      {primary && !disconnected && !pendingOperation(session) && <p className="dim"><b>Check now</b> reads the current selection, which may be a spare. <b>Check primary slot</b> selects slot 0 for transfer and reads it. The running profile and stored settings stay unchanged.</p>}
+      {checked === 'different' && <Notice kind="warn">The previous selection returned different settings from slot 0. Review the primary before continuing.</Notice>}
+      {checked === 'failed' && !disconnected && <Notice kind="warn">The check did not finish. Check the device again before writing.</Notice>}
       {disconnected ? <Notice kind="warn">The USB session ended. Reconnect the same controller to check its stored settings. Your edits are still here.</Notice> : drift ? <>
-        <Notice kind="warn">Settings have changed outside this workspace. Loading the controller’s copy discards your edits.</Notice>
+        <Notice kind="warn">{checked === 'current' ? 'Settings have changed outside this workspace.' :
+          'Slot 0 differs from the last read.'} Loading the controller’s copy discards your edits.</Notice>
         <Diff session={session} before={session.original} after={drift}/>
         <button className="btn" onClick={() => actions.replace(drift, 'Loaded the current controller settings.')}>Load controller settings</button>
-      </> : checked && <Notice kind="ok">The controller matches the last read.</Notice>}
+      </> : checked && checked !== 'failed' && <Notice kind="ok">{checked === 'current' ?
+        'The controller matches the last read.' + (primary ? ' This comparison covers the selected slot.' : '') : 'The primary profile matches the last read.'}</Notice>}
       <div className="row">
-        <button className="btn" disabled={disconnected} onClick={() => check(false)}>Check now</button>
-        {device && <button className="btn" onClick={() => check(true)}><Usb/>Reconnect</button>}
+        <button className="btn" disabled={disconnected} onClick={() => check('current')}>Check now</button>
+        {primary && !pendingOperation(session) && <button className="btn" disabled={disconnected}
+          onClick={() => check('primary')}>Check primary slot</button>}
+        {device && <button className="btn" onClick={() => check('reconnect')}><Usb/>Reconnect</button>}
       </div>
     </>}
   </Modal>;

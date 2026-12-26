@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { applyToStick, checkStick, connectDemo, exclusive, initialRead, noteUnchecked, readDevice, type Session } from '../session';
+import { applyToStick, checkPrimary, checkStick, connectDemo, exclusive, initialRead, noteUnchecked, readDevice, type Session } from '../session';
 import { BLOCK_SIZE, blockCrcOk, cfgEncrypt, loadBlockFile, readProfile, withFixedCrc, writeRefusal } from './block';
 import { deleteProfile, getProfile, KEEP_BACKUPS, listProfiles, saveBackup, saveProfile, updateProfile } from './library';
 import { demoBlock, MockStick } from './mock';
@@ -193,6 +193,67 @@ describe('transactions', () => {
     mock.flash = withFixedCrc(changed(s));
     await expect(applyToStick(s, changed(s), () => {})).rejects.toThrow(/changed/);
     expect(mock.writes).toBe(0);
+  });
+
+  it('compares a primary with the last read without overwriting the addressed spare or changing the active profile', async () => {
+    const s = await connectDemo(), t = s.transport as MockStick;
+    const original = s.original.slice(), primary = withFixedCrc(changed(s));
+    t.slots.set(2, original);
+    t.slot = 2;
+    t.flash = primary;
+    expect((await checkStick(s)).drift).toEqual([]);
+    expect(t.commands).toEqual([]);
+    const compared = await checkPrimary(s);
+    expect(compared.differentSelection).toBe(true);
+    expect(compared.stored).toEqual(primary);
+    expect(s.original).toEqual(original);
+    expect(t.flash).toEqual(primary);
+    expect(t.slots.get(2)).toEqual(original);
+    expect(t.commands).toEqual([{ name: 'profile', arg: 0 }]);
+    expect(t.activeSlot).toBe(0);
+    expect(t.writes).toBe(0);
+    expect(s.checked?.ok).toBe(false);
+    expect(s.slotPending).toBe(false);
+    expect((await checkPrimary(s)).differentSelection).toBe(false);
+  });
+
+  it('checks identity, generation and incompatible selections before sending a manual selector', async () => {
+    for (const failure of ['unit', 'old', 'version', 'checksum', 'unsupported'] as const) {
+      const s = await connectDemo(), t = s.transport as MockStick;
+      if (failure === 'unit') t.token[4] ^= 1;
+      if (failure === 'old') { s.original.set([0x9e, 0x21], 8); s.original = withFixedCrc(s.original); }
+      if (failure === 'version') { t.flash[8] ^= 1; t.flash = withFixedCrc(t.flash); }
+      if (failure === 'checksum') t.flash[4] ^= 1;
+      if (failure === 'unsupported') s.usbVersionMismatch = true;
+      await expect(checkPrimary(s)).rejects.toThrow();
+      expect(t.commands).toEqual([]);
+      expect(t.writes).toBe(0);
+    }
+  });
+
+  it('leaves a failed or incompatible primary read pending until a fresh check', async () => {
+    for (const failure of ['wrong type', 'checksum', 'interrupt'] as const) {
+      const s = await connectDemo(), t = s.transport as MockStick;
+      t.slots.set(2, s.original.slice());
+      t.slot = 2;
+      if (failure === 'wrong type') { t.flash[2] ^= 1; t.flash = withFixedCrc(t.flash); }
+      if (failure === 'checksum') t.flash[4] ^= 1;
+      const send = t.send.bind(t);
+      if (failure === 'interrupt') t.send = async data => {
+        if (data[1] === 0x5a && data[2] === 0x17) throw new Error('USB interrupted');
+        await send(data);
+      };
+      await expect(checkPrimary(s)).rejects.toThrow();
+      expect(s.checked?.ok).toBe(false);
+      expect(s.slotPending).toBe(true);
+      await expect(applyToStick(s, changed(s), () => {})).rejects.toThrow(/verification/);
+      expect(t.writes).toBe(0);
+      t.send = send;
+      t.flash = s.original.slice();
+      await checkStick(s);
+      expect(s.slotPending).toBe(false);
+      expect(s.checked?.ok).toBe(true);
+    }
   });
 
   it('targets primary even when an identical spare was left addressed by another session', async () => {

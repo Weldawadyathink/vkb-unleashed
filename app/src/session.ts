@@ -1,4 +1,4 @@
-import { BLOCK_SIZE, CLASSIC_SIZE, XT_SIZE, blockCrcOk, cfgEncrypt, descriptorSize, DiffRun, diffBlocks, firmwareWord, hasProfileSelector, isProfileSize, loadBlockFile, looksLikeBlock, NG_RECORD, withFixedCrc, transferRefusal } from './core/block';
+import { BLOCK_SIZE, CLASSIC_SIZE, XT_SIZE, blockCrcOk, cfgEncrypt, descriptorSize, DiffRun, diffBlocks, firmwareWord, hasProfileSelector, isProfileSize, loadBlockFile, looksLikeBlock, NG_RECORD, withFixedCrc, transferRefusal, writeRefusal } from './core/block';
 import { detentWriteRefusal } from './core/detentGuard';
 import { activeRestriction } from './core/activeSlot';
 import { fromHex, hex } from './core/bytes';
@@ -217,8 +217,8 @@ export function pendingOperation(session: Session) {
   return usbConflict(session);
 }
 
-/** Never recover from a failed preflight by writing to another interface with the same product name. */
-export async function preflight(session: Session) {
+/** Check the unit and transport before addressing a slot or changing settings. */
+async function currentRead(session: Session) {
   if (!session.transport || session.source === 'file') throw new Error('No controller connected.');
   if (session.source === 'device' && !session.unit) throw new Error('Reconnect to identify this controller.');
   const pending = pendingOperation(session);
@@ -236,18 +236,24 @@ export async function preflight(session: Session) {
   const size = original.length;
   const read = await readDevice(transport, unit, { size });
   assertCurrent();
-  if (!sameConfig(read.block, original)) {
+  return { ...read, assertCurrent };
+}
+
+/** Never recover from a failed preflight by writing to another interface with the same product name. */
+export async function preflight(session: Session) {
+  const read = await currentRead(session);
+  read.assertCurrent();
+  if (!sameConfig(read.block, session.original)) {
     session.checked = { at: new Date(), how: 'check', ok: false };
     throw new Error('The configuration changed since it was read. Check the controller and review the new settings before writing.');
   }
-  return { ...read, assertCurrent };
+  return read;
 }
 
 /** An interrupted utility can leave a spare selected, even when the running
  * slot is 0. Compare a fresh, explicitly addressed read before trusting a
  * backup or changing settings. Call while holding the USB transaction. */
-export async function verifyPrimary(session: Session, checked: Awaited<ReturnType<typeof preflight>>) {
-  if (!hasProfileSelector(session.original)) return checked.block;
+async function primaryRead(session: Session, checked: Awaited<ReturnType<typeof currentRead>>) {
   const { stick, token, assertCurrent } = checked;
   assertCurrent();
   session.slotPending = true;
@@ -257,11 +263,39 @@ export async function verifyPrimary(session: Session, checked: Awaited<ReturnTyp
   const primary = await stick.readBlock(token);
   requireVerified(primary);
   assertCurrent();
+  return primary;
+}
+
+export async function verifyPrimary(session: Session, checked: Awaited<ReturnType<typeof preflight>>) {
+  checked.assertCurrent();
+  if (!hasProfileSelector(session.original)) return checked.block;
+  const primary = await primaryRead(session, checked);
+  checked.assertCurrent();
   if (!sameConfig(primary, session.original))
     throw new Error('The primary profile differs from the last read. Use Check device and review the controller settings before writing.');
   session.slotPending = false;
   session.checked = { at: new Date(), how: 'check', ok: true };
   return primary;
+}
+
+/** Explicit comparison only. Unlike a write preflight, this can show a
+ * difference without trusting the previously selected slot as the primary. */
+export async function checkPrimary(session: Session) {
+  return exclusive(session, async () => {
+    if (!session.unit || !hasProfileSelector(session.original))
+      throw new Error('Check primary slot requires an identified XT2 controller with slot support.');
+    const selected = await currentRead(session);
+    selected.assertCurrent();
+    const mismatch = writeRefusal(session.original, selected.block);
+    if (mismatch) throw new Error(mismatch);
+    const stored = await primaryRead(session, selected);
+    selected.assertCurrent();
+    const changed = writeRefusal(session.original, stored);
+    if (changed) throw new Error(changed);
+    session.slotPending = false;
+    session.checked = { at: new Date(), how: 'check', ok: sameConfig(session.original, stored) };
+    return { stored, differentSelection: !sameConfig(selected.block, stored) };
+  });
 }
 
 export async function backUp(session: Session, reason: string) {
