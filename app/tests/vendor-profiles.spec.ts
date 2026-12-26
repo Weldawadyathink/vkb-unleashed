@@ -3,7 +3,9 @@ import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { cfgEncrypt } from '../src/core/block';
-import { demoBlock } from '../src/core/mock';
+import { demoBlock, type MockStick } from '../src/core/mock';
+import { readMacros, writeMacros } from '../src/macroTransfer';
+import { connectDemo } from '../src/session';
 import { vendorClassic, vendorExtended } from './vendorProfiles';
 
 const sha = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
@@ -106,4 +108,21 @@ test('exchange a complete XT2 macro bank with VKBDevCfg 0.94.52', async ({ page 
   const bytes = await readFile(await (await download).path());
   expect(sha(bytes)).toBe('b5c3267c34522b0ac4afd5fec1af86fc8a2d440dfe95fa35418c8e11d481fb06');
   if (fixtureDir) expect(bytes).toEqual(await readFile(join(fixtureDir, 'vendor-xt2-edit.mcr')));
+
+  // Send the actual browser export to the same synthetic identity. The
+  // digest covers the nine feature report bodies from VKBDevCfg's Device
+  // Set, including the unused bytes at the end of the last report.
+  const session = await connectDemo();
+  const stick = session.transport as MockStick;
+  stick.macros.set(buffer);
+  const before = await readMacros(session);
+  const sent: Uint8Array[] = [];
+  const send = stick.send.bind(stick);
+  stick.send = frame => { sent.push(frame.slice()); return send(frame); };
+  const result = await writeMacros(session, before, new Uint8Array(bytes), () => {});
+  expect(Buffer.from(result)).toEqual(bytes);
+  const start = sent.findIndex(f => f[0] === 0xa5 && f[1] === 0x87);
+  expect(start).toBeGreaterThan(0);
+  expect(sent.slice(start + 9).map(f => f[1])).toEqual([0xc6]);
+  expect(sha(Buffer.concat(sent.slice(start, start + 9)))).toBe('5009978cd5f5d1ebcba43e80a6afbaa5fb95a44984be266fd356bc1cf935b70f');
 });

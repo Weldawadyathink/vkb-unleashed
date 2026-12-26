@@ -74,13 +74,21 @@ produced exactly the 1,024 bytes supplied by the simulator.
 Unleashed opened that file, changed button assignments, a delay, a macro
 call, a continuation, timing settings and the last step of row 118, then
 exported a new `.mcr`. The Windows utility reopened it and saved **all 1,024
-bytes unchanged**. The [browser test](../app/tests/vendor-profiles.spec.ts)
-uses synthetic data and the digests of both files. See the [developer
-instructions](../app/README.md#exercise-a-change) to compare local exports directly.
+bytes unchanged**.
 
-This checks USB reading on a simulated controller and offline file exchange.
-It does not establish that a particular physical controller accepts writes
-or executes each timing sequence as expected.
+**Device → Set** in the Windows utility sent nine HID feature reports with
+ID `59` in hex to the simulated controller. The transfer began with
+`A5 87 00 04 00 00`. The 1,152 bytes across those nine report bodies
+matched the Unleashed write for the same test device and file, including
+padding. For this comparison [usbmon](https://docs.kernel.org/6.1/usb/usbmon.html)
+observed the virtual bus in an isolated Linux guest running the utility under Wine.
+
+The [browser test](../app/tests/vendor-profiles.spec.ts) uses synthetic data
+and the digests of both files and the complete write. It sends the browser
+export to an in-memory controller and verifies the readback. See the
+[developer instructions](../app/README.md#exercise-a-change) to compare
+local exports directly. The experiment does not establish that a physical
+controller stores the changes or executes each timing sequence as expected.
 
 ## Format
 
