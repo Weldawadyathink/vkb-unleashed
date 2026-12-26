@@ -43,6 +43,12 @@ A transfer can contain up to 4,096 entries and 24 MiB. Split larger collections 
 3. Filter by name, format or firmware. **Select matching** and **Deselect matching** apply to all matching pages. The total includes selections outside the filter. Choose **Import selected copies** to save, or **Library** to discard the preview. Choosing another source also replaces the preview.
 4. Look under **Profiles**, **Backups** or **Macro files**. A `.bak` keeps its backup status. Raw profiles are stored as equivalent `.cfg` files. The app uses the filename and modification time, leaves the originals alone and never saves directory paths. A repeated import skips matching copies. Different settings under the same name get a number.
 
+### Open a ZIP of VKB profiles
+
+Use **Select VKB files** to choose one or more ZIPs of profiles, including older VKB downloads. The preview can combine these with individual files. Folder selection leaves archives alone. For a VKB Unleashed backup, use **Open library ZIP**, **Open recovery ZIP** or the V20 backup tool so the app can verify the index.
+
+A profile ZIP can contain ordinary stored or deflated files and subfolders. The app checks archive entries before checking the enclosed profile or macro format. Nothing is extracted to disk. Readme files and nested archives are ignored. Keep the original archive to refer to any setup instructions. Split, encrypted and ZIP64 archives are unsupported. Select up to 128 ZIPs totalling 24 MiB and 8,192 entries including folders and unrelated files. If a ZIP fails its integrity check, the app leaves it out and continues with the other files.
+
 Each selection can contain up to 4,096 matching files. Checking, importing and exporting work locally without a controller. Imported files have no controller identity or permission to start automatic writes. The macro bank marker alone cannot establish the file’s origin. Review its actions and timing before use.
 
 ## Start game detection on several controllers

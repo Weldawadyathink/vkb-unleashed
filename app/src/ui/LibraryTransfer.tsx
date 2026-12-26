@@ -55,7 +55,7 @@ export function LibraryTransfer({ profiles, lock, busy, back }: {
   }, [profiles]);
   function chooseFiles(source: HTMLInputElement) {
     if (!source.files?.length || busy || worker.current) return;
-    try { run({ mode: 'files', ...selectLibraryFiles(source.files) }); }
+    try { run({ mode: 'files', ...selectLibraryFiles(source.files, source === loose.current) }); }
     catch (e) { preview(undefined); select(new Set()); warn(messageOf(e)); }
     finally { source.value = ''; }
   }
@@ -130,7 +130,7 @@ export function LibraryTransfer({ profiles, lock, busy, back }: {
           <button className="btn" disabled={busy} onClick={() => folder.current?.click()}><FolderOpen/>Select folder</button>
         </>}
       </div>
-      {!bundle && <small>Classic, XT and XT2 profiles (.cfg, .bin), backups (.bak) and macro banks (.mcr). Folder selection includes subfolders. Files stay on this device.</small>}
+      {!bundle && <small>Classic, XT and XT2 profiles (.cfg, .bin), backups (.bak) and macro banks (.mcr). Use Select VKB files for profile ZIPs. Folder selection includes subfolders and skips ZIPs. Files stay on this device.</small>}
       {bundle && ('created' in bundle ?
         <small>Exported {new Date(bundle.created).toLocaleString()} · {bundle.items.length} items</small>
         : <FileSummary review={bundle}/>)}

@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { cfgEncrypt, withFixedCrc } from '../src/core/block';
 import { emptyBank } from '../src/core/macros';
 import { demoBlock } from '../src/core/mock';
-import { unzipSync } from 'fflate';
+import { unzipSync, zipSync } from 'fflate';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 async function save(page: Page, name: string, description: string) {
@@ -188,4 +188,29 @@ test('a cancelled scan cannot replace a later review or write the library', asyn
   await expect(button(page, 'Profiles (1)')).toBeVisible();
   await expect(button(page, 'Export Actual')).toBeVisible();
   await expect(button(page, 'Export Discarded')).toHaveCount(0);
+});
+
+test('explicit profile ZIPs, loose profiles and protected recovery formats stay separate', async ({ page }) => {
+  await page.goto('/');
+  await transfer(page);
+  await button(page, 'Import').click();
+  const profile = cfgEncrypt(demoBlock());
+  const files = (name: string, archive: Record<string, Uint8Array>) =>
+    ({ name, mimeType: 'application/zip', buffer: Buffer.from(zipSync(archive)) });
+  await page.getByLabel('Choose VKB files').setInputFiles([
+    files('Flight.zip', { 'Speed/Throttle.cfg': profile, 'Flight.MCR': emptyBank(), 'readme.txt': new Uint8Array(80) }),
+    files('Recover.zip', { 'manifest.json': Uint8Array.of(1), 'slot-0.cfg': profile }),
+    files('Protected.zip', { 'library.json': Uint8Array.of(1), 'profiles/0001.cfg': profile }),
+    { name: 'Stick.cfg', mimeType: 'application/octet-stream', buffer: Buffer.from(profile) },
+  ]);
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('3 ready · 2 unreadable or unsupported · 1 ignored');
+  await dialog.locator('.transfer-issues summary').click();
+  await expect(dialog).toContainText('Use Open library ZIP');
+  await expect(dialog).toContainText('recovery archive tool');
+  await button(page, 'Import selected copies').click();
+  await expect(dialog).toContainText('Added 3');
+  await expect(button(page, 'Profiles (2)')).toBeVisible();
+  await expect(button(page, 'Export Stick')).toBeVisible();
+  await expect(button(page, 'Export Throttle')).toBeVisible();
 });

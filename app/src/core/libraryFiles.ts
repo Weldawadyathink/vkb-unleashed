@@ -1,19 +1,19 @@
 import { cfgEncrypt, firmwareText, isPairFile, isProfileSize, loadBlockFile, profileBaseName } from './block';
 import { BANK_SIZE, validateBank } from './macros';
+import { expandProfileZips, isLibraryFile, isZip } from './profileZip';
 import type { LibraryItem } from './libraryTransfer';
 
 export const FILE_LIMIT = 4096;
-export const LIBRARY_ACCEPT = '.cfg,.bak,.bin,.mcr';
-const matches = /\.(cfg|bak|bin|mcr)$/i;
+export const LIBRARY_ACCEPT = '.cfg,.bak,.bin,.mcr,.zip';
 export type FileReview = { items: LibraryItem[]; rejected: { name: string; reason: string }[]; ignored: number };
 
 // Keep unrelated files out of the worker. Even for folder selection we never
 // use a relative path as the device identity, profile label or exported note.
-export function selectLibraryFiles(selection: ArrayLike<File>) {
+export function selectLibraryFiles(selection: ArrayLike<File>, includeZips = false) {
   const files: File[] = [];
   for (let i = 0; i < selection.length; i++) {
     const file = selection[i];
-    if (!matches.test(file.name)) continue;
+    if (!isLibraryFile(file.name) && !(includeZips && isZip(file.name))) continue;
     if (files.length === FILE_LIMIT) throw new Error('Choose up to 4,096 VKB files at a time. Try a smaller selection.');
     files.push(file);
   }
@@ -28,7 +28,7 @@ async function readOne(source: File, fallbackDate: number): Promise<LibraryItem>
   const filename = label(source.name);
   const bank = /\.mcr(?:\.bak)?$/i.test(filename);
   const backup = /\.bak$/i.test(filename);
-  if (!matches.test(filename)) throw new Error('Unsupported file type.');
+  if (!isLibraryFile(filename)) throw new Error('Unsupported file type.');
   if (!bank && isPairFile(source)) throw new Error('Open this two-record file in the V20 editor.');
   if (bank ? source.size !== BANK_SIZE : !isProfileSize(source.size))
     throw new Error(bank ? 'Expected a 1,024-byte macro bank.' : 'Expected a 1,024, 2,048 or 4,096-byte profile.');
@@ -50,7 +50,12 @@ async function readOne(source: File, fallbackDate: number): Promise<LibraryItem>
  * order for stable numbering of conflicting names from different folders. */
 export async function reviewLibraryFiles(files: File[], ignored = 0): Promise<FileReview> {
   if (files.length > FILE_LIMIT) throw new Error('Choose up to 4,096 files.');
-  const result: FileReview = { items: [], rejected: [], ignored };
+  const expanded = await expandProfileZips(files, FILE_LIMIT);
+  files = expanded.files;
+  const result: FileReview = {
+    items: [], ignored: ignored + expanded.ignored,
+    rejected: expanded.rejected.map(({ name, reason }) => ({ name: label(name).slice(0, 255), reason })),
+  };
   const now = Date.now();
   for (let i = 0; i < files.length; i += 16) {
     const batch = files.slice(i, i + 16);
