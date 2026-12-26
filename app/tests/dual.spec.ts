@@ -155,3 +155,86 @@ test('files are paired by grip even with misleading names, a disabled first modu
   await expect(card(page, 'Right')).toContainText('Left.cfg');
   await expect(page.locator('.dual-readings')).toHaveCount(0);
 });
+
+for (const width of [1440, 390]) test('open a backup ZIP directly as two offline sticks and keep the selected pair at ' + width, async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.setViewportSize({ width, height: 940 });
+  await page.goto('/?demo=dual');
+  const pending = page.waitForEvent('download');
+  await button(page, 'Save originals (ZIP)').click();
+  const archive = await pending;
+  const bytes = await readFile(await archive.path());
+  const profiles = unzipSync(bytes);
+  await button(page, 'Workspaces').click();
+  await page.getByLabel('Choose profile file').setInputFiles({
+    name: archive.suggestedFilename(), mimeType: 'application/zip', buffer: bytes,
+  });
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('2 ready');
+  await expect(dialog).toContainText('Left · demo-gladiator-left');
+  expect(await dialog.evaluate(d => d.scrollWidth - d.clientWidth)).toBeLessThanOrEqual(1);
+  const open = button(page, 'Open in Dual Gladiators');
+  await expect(open).toBeEnabled();
+  await button(page, 'Deselect matching').click();
+  await expect(open).toHaveCount(0);
+  await button(page, 'Select matching').click();
+  await open.click();
+  await expect(page.getByLabel('Controller source')).toHaveValue('file');
+  await expect(card(page, 'Left')).toContainText('demo-gladiator-left');
+  await expect(card(page, 'Right')).toContainText('demo-gladiator-right');
+  const saved = await originals(page);
+  expect(saved['gladiator-left.cfg']).toEqual(profiles['demo-gladiator-left.cfg']);
+  expect(saved['gladiator-right.cfg']).toEqual(profiles['demo-gladiator-right.cfg']);
+  await button(page, 'Workspaces').click();
+  await page.getByRole('button', { name: /Profile library/ }).click();
+  await expect(dialog).toContainText('No profiles yet');
+  await button(page, 'Close dialog').click();
+  const item = (name: string, data: Uint8Array) => ({ name, mimeType: 'application/octet-stream', buffer: Buffer.from(data) });
+  await page.getByLabel('Choose profile file').setInputFiles([
+    item('NotLeft.cfg', profiles['demo-gladiator-right.cfg']),
+    item('NotRight.cfg', profiles['demo-gladiator-left.cfg']),
+  ]);
+  await open.click();
+  await expect(page.getByLabel('Left workspace')).toHaveValue('5');
+  await expect(page.getByLabel('Right workspace')).toHaveValue('6');
+  await expect(card(page, 'Left')).toContainText('NotRight');
+  await expect(card(page, 'Right')).toContainText('NotLeft');
+  await page.getByLabel('Left workspace').selectOption('3');
+  await button(page, 'Edit right stick').click();
+  await switcher(page);
+  await button(page, 'Dual Gladiators').click();
+  await expect(page.getByLabel('Left workspace')).toHaveValue('3');
+  await expect(page.getByLabel('Right workspace')).toHaveValue('6');
+  await expect(page.locator('.dual-readings')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('the paired shortcut requires exactly two valid opposite profiles and stays out of controller imports', async ({ page }) => {
+  await page.goto('/');
+  const right = demoBlock(), left = demoBlock();
+  left[0x332] = 0x49;
+  const item = (name: string, block: Uint8Array) => ({ name, mimeType: 'application/octet-stream', buffer: Buffer.from(cfgEncrypt(block)) });
+  const first = item('First.cfg', right), second = item('Second.cfg', right), third = item('Third.cfg', left);
+  const open = button(page, 'Open in Dual Gladiators');
+  await page.getByLabel('Choose profile file').setInputFiles([first, second]);
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('2 ready');
+  await expect(open).toHaveCount(0);
+  await page.getByLabel('Choose VKB files').setInputFiles([first, second, third]);
+  await expect(dialog).toContainText('3 ready');
+  await expect(open).toHaveCount(0);
+  await dialog.getByRole('checkbox', { name: /Second/ }).uncheck();
+  await expect(open).toBeEnabled();
+  await button(page, 'Import selected copies').click();
+  await expect(dialog).toContainText('Added 2');
+  await button(page, 'Transfer library').click();
+  await expect(open).toBeEnabled();
+  await open.click();
+  await expect(card(page, 'Right')).toContainText('First');
+  await button(page, 'Edit left stick').click();
+  await button(page, 'Profile library').click();
+  await button(page, 'Transfer library').click();
+  await expect(dialog).toContainText('2 of 2 selected');
+  await expect(open).toHaveCount(0);
+});

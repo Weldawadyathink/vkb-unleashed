@@ -25,19 +25,20 @@ const hands = { left: 'Left', right: 'Right' };
 type Hand = keyof typeof hands;
 type Resume = (id?: number) => void;
 
-export default function DualSticks({ entries, initial, resume }: {
+export default function DualSticks({ entries, initial, resume, chosen, choose }: {
+  chosen: Partial<Record<Source, Partial<Record<Hand, number>>>>;
+  choose: (source: Source, hand: Hand, id: number) => void;
   entries: OpenWorkspace[]; initial?: Source; resume: Resume;
 }) {
   const [preview, display] = useState<OpenWorkspace[]>();
   const [preferred, setPreferred] = useState(initial);
-  const [chosen, choose] = useState<Partial<Record<Hand, number>>>({});
   const [reset, setReset] = useState(0);
   const available = pairedSources(entries);
   const source = preferred && available.includes(preferred) ? preferred : available[0];
   const [error, warn] = useState('');
   const sticks = (['left', 'right'] as const).map(hand => {
     const options = entries.filter(e => e.session.source === source && e.gladiator?.hand === hand);
-    const entry = options.find(e => e.id === chosen[hand]) ?? options[0];
+    const entry = options.find(e => e.id === chosen[source]?.[hand]) ?? options[0];
     return { hand, options, entry };
   });
   const canExport = source && sticks.every(({ entry }) => entry && !entry.busy && !entry.session.unverifiedRead);
@@ -88,7 +89,7 @@ export default function DualSticks({ entries, initial, resume }: {
             <div className="spread">
               <h2>{hands[hand]}</h2>
               {options.length > 1 ? <select aria-label={hands[hand] + ' workspace'} value={entry.id}
-                onChange={e => choose({ ...chosen, [hand]: Number(e.target.value) })}>
+                onChange={e => choose(source, hand, Number(e.target.value))}>
                 {options.map(o => <option key={o.id} value={o.id}>#{o.id} · {o.session.name}</option>)}
               </select> : <b>#{entry.id} · {entry.session.name}</b>}
             </div>

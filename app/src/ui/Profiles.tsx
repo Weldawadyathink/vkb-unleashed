@@ -3,6 +3,7 @@ import { BookMarked, Check, Download, Folder, Pencil, Save, Trash2 } from 'lucid
 import { BLOCK_SIZE, blockCrcOk, cfgEncrypt, firmwareText, firmwareWord, formatName, loadBlockFile, modelRefusal, profileBaseName, writeRefusal } from '../core/block';
 import { changesByArea, importSettings, PROFILE_PARTS, type ImportMode, type Part } from '../core/draft';
 import { foreignSigns } from '../core/identity';
+import type { OpenBoth } from '../core/gladiatorPair';
 import type { LibraryDrop } from '../core/dropped';
 import type { ControllerBackup } from '../core/backup';
 import { deleteProfile, importRecovery, listProfiles, saveProfile, updateProfile, type Profile } from '../core/library';
@@ -52,8 +53,8 @@ export function SaveProfile({ session, block, onClose, onSaved }: {
   </Modal>;
 }
 
-export function Library({ session, block, onClose, load, initial }: {
-  initial?: LibraryDrop; session?: Session; block?: Uint8Array; onClose: () => void; load: LoadProfile;
+export function Library({ session, block, onClose, load, initial, openBoth }: {
+  initial?: LibraryDrop; openBoth?: OpenBoth; session?: Session; block?: Uint8Array; onClose: () => void; load: LoadProfile;
 }) {
   const [entries, setEntries] = useState<Profile[]>([]);
   const chooseZip = useRef<HTMLInputElement>(null);
@@ -99,7 +100,7 @@ export function Library({ session, block, onClose, load, initial }: {
     {error && <Notice kind="warn">{error}</Notice>}
     {notice && <Notice kind="ok">{notice}</Notice>}
     {transfer ? <Suspense fallback={<p>Opening library transfer…</p>}>
-      <LibraryTransfer initial={input} profiles={entries} lock={setBusy} busy={busy} back={(result, backups) => {
+      <LibraryTransfer initial={input} openBoth={openBoth} profiles={entries} lock={setBusy} busy={busy} back={(result, backups) => {
         consume(undefined); move(false);
         if (result) {
           setBusy(true); notify(result); setSearch(''); showBackups(!!backups);

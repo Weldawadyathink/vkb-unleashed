@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { firmwareText, formatName, isPairFile, readProfile } from './core/block';
 import { pickController, WebHidTransport } from './core/webhid';
 import { demoKey, type DemoKey } from './core/demoCatalog';
+import type { Hand, OfflinePair } from './core/gladiatorPair';
 import type { LibraryDrop } from './core/dropped';
 import type { DetentFile } from './core/detentBank';
 import type { MacroSource } from './ui/useMacroDraft';
@@ -49,6 +50,10 @@ export function App() {
   }, []);
   const [modal, show] = useState<'dual' | 'collection' | 'library' | 'v20Library' | 'help' | 'recovery' | 'firmware' | 'tester' | 'macros' | 'dtb' | 'v20' | 'games' | null>(null);
   const [dualFrom, setDualFrom] = useState<Session['source']>();
+  const [chosen, choose] = useState<Partial<Record<Session['source'], Partial<Record<Hand, number>>>>>({});
+  function chooseStick(source: Session['source'], hand: Hand, id: number) {
+    choose(prev => ({ ...prev, [source]: { ...prev[source], [hand]: id } }));
+  }
   const [incoming, setIncoming] = useState<LibraryDrop>();
   const [archive, setArchive] = useState<File>();
   const [firmware, setFirmware] = useState<File[]>();
@@ -202,8 +207,26 @@ export function App() {
     resume(); setDualFrom(source); show('dual');
   }
   function showPair() {
-    const source = workspaces.find(e => e.id === current && e.gladiator)?.session.source;
-    dual(source && pairedSources(workspaces).includes(source) ? source : undefined);
+    const entry = workspaces.find(e => e.id === current && e.gladiator);
+    if (entry?.gladiator && pairedSources(workspaces).includes(entry.session.source)) {
+      chooseStick(entry.session.source, entry.gladiator.hand, entry.id);
+      dual(entry.session.source);
+    } else dual();
+  }
+  async function openBoth(pair: OfflinePair) {
+    if (starting.current) throw new Error('Wait for the previous workspace to open.');
+    starting.current = true;
+    try {
+      const { Workspace } = await import('./Workspace');
+      const add = (hand: Hand): Opened => ({
+        id: ++serial.current, Workspace,
+        session: { source: 'file', name: pair[hand].name, original: pair[hand].block },
+      });
+      const left = add('left'), right = add('right');
+      setEntries(list => [...list, left, right]);
+      choose(prev => ({ ...prev, file: { left: left.id, right: right.id } }));
+      dual('file');
+    } finally { starting.current = false; }
   }
   async function dualDemo() {
     if (starting.current) return;
@@ -320,7 +343,7 @@ export function App() {
       <MacroHome initial={macro} close={close}/>
     </Suspense></ToolBoundary>}
     {modal === 'dual' && <ToolBoundary close={close}><Suspense fallback={<p role="status">Opening both Gladiators…</p>}>
-      <DualSticks entries={entries} initial={dualFrom} resume={resume}/>
+      <DualSticks entries={entries} initial={dualFrom} chosen={chosen} choose={chooseStick} resume={resume}/>
     </Suspense></ToolBoundary>}
     {modal === 'tester' && <ToolBoundary close={close}><Suspense fallback={<p role="status">Opening controller tester…</p>}>
       <TesterHome close={close} initial={recording}/>
@@ -337,7 +360,7 @@ export function App() {
       <Collection initial={archive} close={close}/>
     </Suspense></ToolBoundary>}
     {modal === 'library' && <ToolBoundary close={close}><Suspense fallback={<p role="status">Opening library…</p>}>
-      <Library initial={incoming} onClose={close} load={file}/>
+      <Library initial={incoming} onClose={close} load={file} openBoth={openBoth}/>
     </Suspense></ToolBoundary>}
     {modal === 'v20Library' && <ToolBoundary close={close}><Suspense fallback={<p role="status">Opening V20 library…</p>}>
       <V20Copies initial={incoming} close={close} load={value => openPair(value)}/>

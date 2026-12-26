@@ -57,6 +57,12 @@ To move local files between a browser, the desktop app and another computer, cho
 
 A transfer can contain up to 4,096 entries and 24 MiB. Split larger collections into smaller selections. Opening the library ZIP checks all members before offering any for import. A failed save leaves the previous library intact.
 
+## Open both Gladiator profiles
+
+On the start screen, select both profile files together or drop a **Save originals (ZIP)** backup. In the file preview choose **Open in Dual Gladiators**. The same shortcut works in **Profile library → Transfer library** when exactly two compatible profiles are selected. Deselect unrelated files first.
+
+The app looks for opposite configured Space Combat grips, even if the filenames disagree. This opens two new offline workspaces. It keeps the original files, library, existing workspaces and connected controllers unchanged. Use **Save profile** in an editor to keep a copy. The [paired view](CONTROL-MAPS.md#dual-gladiators) remembers your workspace choices while the app stays open.
+
 ## Bring in VKB files from a folder
 
 1. Open **Profile library → Transfer library → Import**. Choose **Select VKB files** or, in browsers that support it, **Select folder**. Folder selection includes subfolders. Select a specific VKB folder so the app has access only to the files you intend to share with it.

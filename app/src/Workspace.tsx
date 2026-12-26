@@ -11,7 +11,7 @@ import { useLive } from './ui/useLive';
 import { loadNames } from './core/controlNames';
 import { chartFits } from './core/chart';
 import { loadParts, rememberParts, type GladiatorParts } from './core/gladiator';
-import { stickModel } from './core/identity';
+import { pairedGrip } from './core/gladiatorPair';
 import type { Confidence } from './core/schema';
 import type { OpenWorkspace, WorkspaceStatus } from './ui/WorkspaceList';
 import { Brand } from './ui/Home';
@@ -251,9 +251,9 @@ export function Workspace({ id, initial, workspaces, visible, attention, pauseGa
   const pairTools = useRef({ go, bindings, block, controls });
   pairTools.current = { go, bindings, block, controls };
   const gladiator = useMemo<WorkspaceStatus['gladiator']>(() => {
-    const { hand, mount } = stickModel(session.original, session.productId);
-    if (!hand || !chartFits(wiring(session.original, session.productId))) return;
-    return { hand, mount, setGladiator, sheet: () => pairTools.current.bindings.sheet,
+    const grip = pairedGrip(session.original, session.productId);
+    if (!grip) return;
+    return { ...grip, setGladiator, sheet: () => pairTools.current.bindings.sheet,
       diagram: () => ({ block: pairTools.current.block, controls: pairTools.current.controls,
         dirty: pairTools.current.bindings.dirty, apply: next => pairTools.current.bindings.edit(next) }),
       jump: (target, n) => pairTools.current.go(target, n) };

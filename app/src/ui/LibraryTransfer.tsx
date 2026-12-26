@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Download, FileUp, FolderOpen } from 'lucide-react';
 import { formatFirmware, formatName, PROFILE_ACCEPT } from '../core/block';
 import { FILE_LIMIT, LIBRARY_ACCEPT, selectLibraryFiles } from '../core/libraryFiles';
+import { identifyPair, type OpenBoth } from '../core/gladiatorPair';
 import type { IncomingTransfer } from '../core/dropped';
 import type { FileCheck, TransferJob, TransferPreview, TransferReply } from '../core/transferWorker';
 import type { NgPortable } from '../core/v20Transfer';
@@ -12,7 +13,7 @@ import { messageOf, Notice, Toggle } from './shared';
 import { Sections } from './Settings';
 
 type Copy = LibraryItem | NgPortable;
-type Options = { initial?: IncomingTransfer; lock: (busy: boolean) => void; busy: boolean; back: (result?: string, backups?: boolean) => void };
+type Options = { initial?: IncomingTransfer; openBoth?: OpenBoth; lock: (busy: boolean) => void; busy: boolean; back: (result?: string, backups?: boolean) => void };
 const PER_PAGE = 40;
 const backup = (item: Copy) => 'type' in item ? item.backup : item.slot !== undefined;
 
@@ -43,7 +44,7 @@ export function LibraryTransfer({ profiles, ...options }: Options & { profiles: 
 
 type Panel = Options & ({ v20: true; items: NgPortable[] } | { v20?: false; items: LibraryItem[] });
 
-export function TransferPanel({ items, v20, busy, lock, back, initial }: Panel) {
+export function TransferPanel({ items, v20, busy, lock, back, initial, openBoth }: Panel) {
   const [bundle, preview] = useState<TransferPreview<Copy>>();
   const [mode, setMode] = useState(initial ? 1 : 0);
   const [selected, select] = useState<Set<Copy>>(() => new Set(items.filter(item => !backup(item))));
@@ -139,6 +140,17 @@ export function TransferPanel({ items, v20, busy, lock, back, initial }: Panel) 
   };
   const selectedCount = entries.reduce((n, item) => n + Number(selected.has(item)), 0);
   const over = selectedCount > FILE_LIMIT;
+  const pair = useMemo(() => {
+    if (v20 || !openBoth || selectedCount !== 2) return;
+    const chosen = entries.filter((item): item is LibraryItem => selected.has(item) && 'type' in item && item.type === 'profile');
+    return identifyPair(chosen);
+  }, [v20, !!openBoth, selectedCount, entries, selected]);
+  async function openPair() {
+    if (busy || !pair || !openBoth) return;
+    lock(true); warn(''); status('Opening both Gladiators…');
+    try { await openBoth(pair); }
+    catch (e) { warn(messageOf(e)); lock(false); status(''); }
+  }
   return <>
     <div className="spread">
       <button className="btn" disabled={busy} onClick={() => back()}><ArrowLeft/>Library</button>
@@ -196,7 +208,9 @@ export function TransferPanel({ items, v20, busy, lock, back, initial }: Panel) 
         <button className="btn" disabled={page + 1 >= pages || busy} onClick={() => move(page + 1)}>Next</button>
       </div>}
       {over && <Notice kind="warn">Select at most 4,096 items at a time.</Notice>}
+      {pair && <p className="dim">Left · {pair.left.name} &nbsp; / &nbsp; Right · {pair.right.name}. Open both as new offline workspaces without saving copies or changing either controller.</p>}
       <div className="actions">
+        {pair && <button className="btn" disabled={busy} onClick={openPair}>Open in Dual Gladiators</button>}
         <button className="btn primary" disabled={busy || !selectedCount || over} onClick={() =>
           run({ mode: importing ? 'import' : 'write', items: entries.filter(item => selected.has(item)) })}>
           {importing ? <><FileUp/>Import selected copies</> : <><Download/>{v20 ? 'Export V20 library ZIP' : 'Export library ZIP'}</>}
