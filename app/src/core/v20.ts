@@ -43,7 +43,10 @@ export const ngBinding = (index: number) => setting('Bound axis', ngAxis(index),
 export function ngAxisFields(index: number) {
   const at = ngAxis(index);
   return [
-    flag('Enable axis', at, 5), flag('Centred', at + 1, 0), flag('Invert output', at + 1, 7),
+    flag('Enable axis', at, 5), flag('Centred', at + 1, 0),
+    // The NG handlers for controls CC and D1 target different bytes.
+    flag('Invert output', at, 7, { hint: 'Invert this logical axis' }),
+    flag('Reverse source data', at + 1, 7, { hint: 'Reverse source data for this output' }),
     ngBinding(index),
     setting('Resolution (bits)', at + 2, 0, 4, { min: 8, max: 15 }),
     setting('HID usage index', at + 1, 1, 6, { max: 31 }),

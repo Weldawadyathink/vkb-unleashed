@@ -67,3 +67,15 @@ it('flags empty or duplicate results before applying a mixed restore', () => {
   copy[3072 + 3000] = 1;
   expect(ngRestorePlan(b, copy, ['Response curves']).issue).toMatch(/empty/);
 });
+
+it('allows logical inversion and source reversal while preserving the adjacent visibility bit', () => {
+  const b = ngExample(), copy = b.slice();
+  const at = ngAxis(31);
+  copy[at] ^= 0xc0;
+  copy[at + 1] ^= 0x80;
+  expect(() => ngWritePlan(b, copy)).toThrow(/protected/);
+  const { next } = ngRestorePlan(b, copy, ['Axis settings']);
+  expect(next[at] ^ b[at]).toBe(0x80);
+  expect(next[at + 1] ^ b[at + 1]).toBe(0x80);
+  expect(ngWritePlan(b, next)).toEqual({ global: 0, profile: 2 });
+});

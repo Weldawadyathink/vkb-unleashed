@@ -66,9 +66,12 @@ describe('two-record V20 profiles', () => {
     input.find(d => d.label === 'Response curve')!.write(data, 1);
     input.find(d => d.label === 'Curve number')!.write(data, 3);
     expect(data[ngAxis(31) + 3]).toBe(125);
+    expect(data[ngAxis(31)]).toBe(191);
+    expect(data[ngAxis(31) + 1]).toBe(1);
+    axis.find(d => d.label === 'Reverse source data')!.write(data, 1);
     expect(data[ngAxis(31) + 1]).toBe(129);
     expect(data[ngVirtual(31) + 1]).toBe(10);
-    expect(ngDifferences(data, before)).toEqual([ngVirtual(31) + 1, ngAxis(31) + 1, ngAxis(31) + 3]);
+    expect(ngDifferences(data, before)).toEqual([ngVirtual(31) + 1, ngAxis(31), ngAxis(31) + 1, ngAxis(31) + 3]);
     expect(data.subarray(0, 3072)).toEqual(before.subarray(0, 3072));
   });
   it('never interprets a large low deadzone as an invalid or self-referential axis', () => {

@@ -17,6 +17,9 @@ for (const width of [1440, 390]) test('edit and compare two-record profiles at '
   await button(page, 'Show bound axis').click();
   await expect(field('Virtual axis')).toHaveValue('32');
   await field('Anti-deadzone (%)').fill('12.5');
+  await field('Invert output').check();
+  await expect(field('Reverse source data')).not.toBeChecked();
+  await field('Reverse source data').check();
   await field('Response curve').check();
   const fits = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   await fits();
@@ -32,7 +35,7 @@ for (const width of [1440, 390]) test('edit and compare two-record profiles at '
   await field('Joystick button').fill('48');
   await fits();
   await button(page, 'Compare').click();
-  await expect(page.getByText(/5 changed bytes/)).toBeVisible();
+  await expect(page.getByText(/7 changed bytes/)).toBeVisible();
   await field('Compare file').setInputFiles(sample());
   await expect(page.getByRole('heading', { name: 'Compare with sample.bin' })).toBeVisible();
   await button(page, 'Undo').click();
@@ -44,6 +47,8 @@ for (const width of [1440, 390]) test('edit and compare two-record profiles at '
   const file = await wait;
   const expected = sample().buffer;
   expected[3072 + 12] = 1;
+  expected[3072 + 416 + 31 * 4] |= 128;
+  expected[3072 + 417 + 31 * 4] |= 128;
   expected[3072 + 416 + 31 * 4 + 3] = 125;
   expected[3072 + 32 + 31 * 12 + 1] = 8;
   expected[3072 + 544 + 9] = 118;
