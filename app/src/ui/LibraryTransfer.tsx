@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Download, FileUp } from 'lucide-react';
+import { ArrowLeft, Download, FileUp, FolderOpen } from 'lucide-react';
+import { formatName } from '../core/block';
+import { FILE_LIMIT, LIBRARY_ACCEPT, selectLibraryFiles, type FileReview } from '../core/libraryFiles';
+import type { TransferJob } from '../libraryTransfer.worker';
 import { listBanks, type Profile } from '../core/library';
 import { portableItems, type LibraryBundle, type LibraryItem } from '../core/libraryTransfer';
 import { download } from '../session';
@@ -7,16 +10,17 @@ import { messageOf, Notice, Toggle } from './shared';
 import { Sections } from './Settings';
 
 type Result = { added: number; skipped: number; renamed: number };
-type Reply = { archive: Uint8Array } | { bundle: LibraryBundle } | { result: Result } | { error: string };
+type Reply = { archive: Uint8Array } | { bundle: LibraryBundle | FileReview } | { result: Result } | { error: string };
 const PER_PAGE = 40;
-const described = (item: LibraryItem) => (item.type === 'profile' ? 'Profile' : 'Macro bank') + (item.backup ? ' backup' : '');
+const described = (item: LibraryItem) => (item.type === 'profile' ? formatName(item.file.length) + ' profile' : 'Macro bank') +
+  (item.backup ? ' backup' : '');
 
 export function LibraryTransfer({ profiles, lock, busy, back }: {
-  profiles: Profile[]; lock: (busy: boolean) => void; busy: boolean; back: (result?: string) => void;
+  profiles: Profile[]; lock: (busy: boolean) => void; busy: boolean; back: (result?: string, backups?: boolean) => void;
 }) {
   const [ready, setReady] = useState(false);
   const [items, list] = useState<LibraryItem[]>([]);
-  const [bundle, preview] = useState<LibraryBundle>();
+  const [bundle, preview] = useState<LibraryBundle | FileReview>();
   const [mode, setMode] = useState(0);
   const [selected, select] = useState<Set<LibraryItem>>(new Set());
   const [search, filter] = useState('');
@@ -24,7 +28,10 @@ export function LibraryTransfer({ profiles, lock, busy, back }: {
   const [error, warn] = useState('');
   const [message, status] = useState('');
   const input = useRef<HTMLInputElement>(null);
+  const loose = useRef<HTMLInputElement>(null);
+  const folder = useRef<HTMLInputElement>(null);
   const worker = useRef<Worker>();
+  const [scanning, setScanning] = useState(false);
   const importing = mode === 1;
   const entries = importing ? bundle?.items ?? [] : items;
   const visible = useMemo(() => {
@@ -46,17 +53,28 @@ export function LibraryTransfer({ profiles, lock, busy, back }: {
     }).catch(e => { if (live) warn(messageOf(e)); }).finally(() => { if (live) setReady(true); });
     return () => { live = false; worker.current?.terminate(); };
   }, [profiles]);
-  function run(job: { mode: 'read'; file: File } | { mode: 'write' | 'import'; items: LibraryItem[] }) {
+  function chooseFiles(source: HTMLInputElement) {
+    if (!source.files?.length || busy || worker.current) return;
+    try { run({ mode: 'files', ...selectLibraryFiles(source.files) }); }
+    catch (e) { preview(undefined); select(new Set()); warn(messageOf(e)); }
+    finally { source.value = ''; }
+  }
+  function finish() {
+    worker.current?.terminate(); worker.current = undefined;
+    lock(false); setScanning(false); status('');
+  }
+  function run(job: TransferJob) {
     if (busy || worker.current) return;
     warn(''); lock(true);
-    if (job.mode === 'read') { preview(undefined); select(new Set()); }
-    status(job.mode === 'read' ? 'Checking all files…' : job.mode === 'write' ?
+    const reading = job.mode === 'read' || job.mode === 'files';
+    if (reading) { preview(undefined); select(new Set()); setScanning(true); }
+    status(reading ? 'Checking all files…' : job.mode === 'write' ?
       'Creating and verifying the library ZIP…' : 'Saving selected copies…');
-    const finish = () => { lock(false); status(''); worker.current?.terminate(); worker.current = undefined; };
     try {
       const w = new Worker(new URL('../libraryTransfer.worker.ts', import.meta.url), { type: 'module' });
       worker.current = w;
       w.onmessage = ({ data }: MessageEvent<Reply>) => {
+        if (worker.current !== w) return;
         finish();
         if ('error' in data) warn(data.error);
         else if ('bundle' in data) {
@@ -68,10 +86,12 @@ export function LibraryTransfer({ profiles, lock, busy, back }: {
         } else {
           const { added, renamed, skipped } = data.result;
           back('Added ' + added + ' · Renamed ' + renamed + ' · Skipped ' + skipped +
-            ' identical items. Macro banks appear under Macro files.');
+            ' identical items. Macro banks appear under Macro files. Profile backups appear under Backups.',
+            job.mode === 'import' && job.items.some(i => i.type === 'profile') &&
+              job.items.every(i => i.type === 'macro' || i.backup));
         }
       };
-      w.onerror = () => { finish(); warn('Could not complete the library transfer. Check available storage and try again.'); };
+      w.onerror = () => { if (worker.current !== w) return; finish(); warn('Could not complete the library transfer. Check available storage and try again.'); };
       w.postMessage(job);
     } catch { finish(); warn('Could not start the library transfer.'); }
   }
@@ -84,7 +104,7 @@ export function LibraryTransfer({ profiles, lock, busy, back }: {
     select(updated);
   };
   const selectedCount = entries.reduce((n, item) => n + Number(selected.has(item)), 0);
-  const over = selectedCount > 4096;
+  const over = selectedCount > FILE_LIMIT;
   if (!ready) return <p role="status">Reading profiles and macro banks…</p>;
   return <>
     <div className="spread">
@@ -94,19 +114,30 @@ export function LibraryTransfer({ profiles, lock, busy, back }: {
       }}/>
     </div>
     {importing ? <>
-      <p>Import new local copies from a library ZIP. Identical items are skipped and conflicting names get a number. No existing settings or hardware will change.</p>
+      {!bundle && <p>Review files before saving local copies. The app skips identical entries and numbers conflicting names.</p>}
       <div className="row">
         <input type="file" hidden ref={input} aria-label="Choose library ZIP" accept=".zip" onChange={e => {
           const file = e.currentTarget.files?.[0]; e.currentTarget.value = '';
           if (file) run({ mode: 'read', file });
         }}/>
         <button className="btn" disabled={busy} onClick={() => input.current?.click()}><FileUp/>Open library ZIP</button>
-        {bundle && <small>Exported {new Date(bundle.created).toLocaleString()} · {bundle.items.length} items</small>}
+        <input type="file" hidden multiple ref={loose} aria-label="Choose VKB files" accept={LIBRARY_ACCEPT}
+          onChange={event => chooseFiles(event.currentTarget)}/>
+        <button className="btn" disabled={busy} onClick={() => loose.current?.click()}><FileUp/>Select VKB files</button>
+        {'webkitdirectory' in HTMLInputElement.prototype && <>
+          <input type="file" hidden multiple ref={folder} aria-label="Choose VKB folder" {...{ webkitdirectory: '' }}
+            onChange={event => chooseFiles(event.currentTarget)}/>
+          <button className="btn" disabled={busy} onClick={() => folder.current?.click()}><FolderOpen/>Select folder</button>
+        </>}
       </div>
-      {bundle && <Notice kind="warn">Review keyboard, mouse and macro actions before use. Imported copies are unverified. Automatic writes require saving a verified profile from the actual controller.</Notice>}
+      {!bundle && <small>Classic, XT and XT2 profiles (.cfg, .bin), backups (.bak) and macro banks (.mcr). Folder selection includes subfolders. Files stay on this device.</small>}
+      {bundle && ('created' in bundle ?
+        <small>Exported {new Date(bundle.created).toLocaleString()} · {bundle.items.length} items</small>
+        : <FileSummary review={bundle}/>)}
+      {!!bundle?.items.length && <Notice kind="warn">Check keyboard, mouse and macro actions before use. Imported copies are unverified and can’t trigger automatic writes.</Notice>}
     </> : <p>The ZIP includes the profiles, macro banks and notes you select. Keep it private. Automatic backups are unselected initially. Game rules and device verification stay on this computer.</p>}
     {error && <Notice kind="warn">{error}</Notice>}
-    {message && <Notice kind={busy ? 'info' : 'ok'}>{message}</Notice>}
+    {message && <Notice kind={busy ? 'info' : 'ok'}>{message} {scanning && <button className="link" onClick={finish}>Cancel check</button>}</Notice>}
     {!importing && !items.length && !error && <p className="dim">Save a profile or macro bank to export it here.</p>}
     {!!entries.length && <>
       <input type="search" aria-label="Filter transfer items" placeholder="Search by name, device, notes or type"
@@ -138,5 +169,19 @@ export function LibraryTransfer({ profiles, lock, busy, back }: {
         </button>
       </div>
     </>}
+  </>;
+}
+
+function FileSummary({ review: { items, rejected, ignored } }: { review: FileReview }) {
+  const [count, show] = useState(PER_PAGE);
+  return <>
+    <small>{items.length} ready · {rejected.length} unreadable or unsupported · {ignored} ignored</small>
+    {rejected.length > 0 && <details className="transfer-issues">
+      <summary>Files that couldn’t be opened ({rejected.length})</summary>
+      <div className="transfer-list">
+        {rejected.slice(0, count).map(({ name, reason }, i) => <p key={i}><b>{name}</b> · {reason}</p>)}
+        {count < rejected.length && <button className="link" onClick={() => show(count + PER_PAGE)}>Show more issues</button>}
+      </div>
+    </details>}
   </>;
 }

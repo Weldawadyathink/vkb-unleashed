@@ -354,6 +354,10 @@ dialog:has(.tune-rows) { scroll-padding-block: 72px; }
 .transfer-list .toggle span { min-width: 0; overflow-wrap: anywhere; }
 .transfer-list .toggle small { display: block; margin-top: 3px; }
 .transfer-list > p { padding: 16px; }
+.transfer-issues { overflow-wrap: anywhere; }
+.transfer-issues summary { cursor: pointer; color: var(--fg); font-weight: 600; }
+.transfer-issues .transfer-list { max-height: 180px; margin-top: 8px; }
+.transfer-issues .transfer-list p { margin: 0; padding: 7px 0; font-size: 13px; }
 .ng-mode { margin: 0 0 16px; gap: 12px; }
 .ng-mode .setting-fields { flex: 1 1 210px; max-width: 246px; }
 .v20-page .panel > .search { width: 100%; margin-top: 12px; }

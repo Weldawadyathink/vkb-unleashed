@@ -1,5 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
-import { readFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { cfgEncrypt, withFixedCrc } from '../src/core/block';
+import { emptyBank } from '../src/core/macros';
+import { demoBlock } from '../src/core/mock';
 import { unzipSync } from 'fflate';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
@@ -79,4 +83,109 @@ test('move profiles and macro banks between isolated libraries and keep trusted 
     await dest('Macro files').click();
     await expect(destination.getByRole('dialog')).toContainText('Gear');
   } finally { await destination.close(); }
+});
+
+for (const width of [390, 1380]) test('review a folder, reject damaged entries and import only checked VKB files at ' + width, async ({ page }, info) => {
+  const root = info.outputPath('my-old-install');
+  const sub = join(root, 'NXT');
+  await mkdir(sub, { recursive: true });
+  const full = cfgEncrypt(demoBlock()), raw = withFixedCrc(demoBlock().slice(0, 2048));
+  await Promise.all([
+    writeFile(join(root, 'Cruise.cfg'), full), writeFile(join(sub, 'Cruise.BIN'), raw),
+    writeFile(join(root, 'Spare.cfg.bak'), full), writeFile(join(sub, 'Gear.MCR'), emptyBank()),
+    writeFile(join(root, 'Ignored.ini'), full), writeFile(join(root, 'Pair.bin'), Buffer.alloc(6144)),
+    writeFile(join(sub, 'bad.cfg'), Buffer.alloc(4096)),
+  ]);
+  await page.setViewportSize({ width, height: 930 });
+  await page.goto('/');
+  const tap = (name: string) => button(page, name).click();
+  const dialog = page.getByRole('dialog');
+  await transfer(page);
+  await tap('Import');
+  const folder = page.getByLabel('Choose VKB folder');
+  await folder.setInputFiles(root);
+  await expect(dialog).toContainText('4 ready · 2 unreadable or unsupported · 1 ignored');
+  await dialog.locator('.transfer-issues summary').click();
+  await expect(dialog).toContainText('bad.cfg');
+  await expect(dialog).toContainText('V20 editor');
+  await expect(dialog).not.toContainText('Ignored.ini');
+  await expect(dialog).not.toContainText('my-old-install');
+  expect(await dialog.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+  if (process.env.VKB_SCREENSHOTS) await dialog.screenshot({ path: 'test-results/library-folder-' + width + '.png' });
+  await tap('Library');
+  await expect(dialog).toContainText('Profiles (0)');
+  await expect(dialog).toContainText('Backups (0)');
+  await tap('Transfer library');
+  await tap('Import');
+  await folder.setInputFiles(root);
+  await expect(dialog).toContainText('4 of 4 selected');
+  await page.getByLabel('Filter transfer items').fill('Spare');
+  await tap('Deselect matching');
+  await expect(dialog).toContainText('3 of 4 selected · 1 matching');
+  await tap('Import selected copies');
+  await expect(dialog).toContainText('Added 3 · Renamed 1 · Skipped 0');
+  await expect(dialog).toContainText('Cruise (2)');
+  await expect(dialog).toContainText('Backups (0)');
+  await tap('Transfer library');
+  await tap('Import');
+  await folder.setInputFiles(root);
+  await tap('Import selected copies');
+  await expect(dialog).toContainText('Added 1 · Renamed 0 · Skipped 3');
+  await tap('Backups (1)');
+  const download = page.waitForEvent('download');
+  await tap('Export Spare');
+  expect((await readFile(await (await download).path())).equals(full)).toBe(true);
+  await tap('Close dialog');
+  await page.getByRole('button', { name: /Macro editor/ }).click();
+  await tap('Macro files');
+  await expect(dialog).toContainText('Gear');
+});
+
+test('review individual files, replace the selection and open the imported backups tab', async ({ page }) => {
+  await page.goto('/');
+  await transfer(page);
+  await button(page, 'Import').click();
+  const choose = page.getByLabel('Choose VKB files');
+  const source = (name: string, buffer: Uint8Array) => ({ name, mimeType: 'application/octet-stream', buffer: Buffer.from(buffer) });
+  await choose.setInputFiles([source('temporary.cfg', cfgEncrypt(demoBlock())), source('bad.mcr', new Uint8Array(10))]);
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('1 ready · 1 unreadable or unsupported');
+  await choose.setInputFiles([source('invalid.cfg', new Uint8Array(4096))]);
+  await expect(dialog).toContainText('0 ready · 1 unreadable or unsupported');
+  await expect(button(page, 'Import selected copies')).toHaveCount(0);
+  await choose.setInputFiles([source('Original.BAK', cfgEncrypt(demoBlock())), source('Spare.mcr.bak', emptyBank())]);
+  await expect(dialog).toContainText('2 ready · 0 unreadable or unsupported');
+  await button(page, 'Import selected copies').click();
+  await expect(dialog).toContainText('Added 2');
+  await expect(button(page, 'Backups (1)')).toHaveClass('on');
+  await expect(button(page, 'Export Original')).toBeVisible();
+  await expect(button(page, 'Profiles (0)')).toBeVisible();
+});
+
+test('a cancelled scan cannot replace a later review or write the library', async ({ page }) => {
+  await page.addInitScript(() => {
+    const WorkerClass = window.Worker;
+    let held = false;
+    window.Worker = class extends WorkerClass {
+      postMessage(data: any) {
+        if (data.mode !== 'files' || held) return super.postMessage(data);
+        held = true;
+        setTimeout(() => super.postMessage(data), 300);
+      }
+    };
+  });
+  await page.goto('/');
+  await transfer(page);
+  await button(page, 'Import').click();
+  const choose = (name: string) => page.getByLabel('Choose VKB files').setInputFiles({
+    name, mimeType: 'application/octet-stream', buffer: Buffer.from(cfgEncrypt(demoBlock())),
+  });
+  await choose('Discarded.cfg');
+  await button(page, 'Cancel check').click();
+  await choose('Actual.cfg');
+  await expect(page.locator('.transfer-list')).toContainText('Actual');
+  await button(page, 'Import selected copies').click();
+  await expect(button(page, 'Profiles (1)')).toBeVisible();
+  await expect(button(page, 'Export Actual')).toBeVisible();
+  await expect(button(page, 'Export Discarded')).toHaveCount(0);
 });

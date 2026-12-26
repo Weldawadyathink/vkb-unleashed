@@ -36,6 +36,15 @@ To move local files between a browser, the desktop app and another computer, cho
 
 A transfer can contain up to 4,096 entries and 24 MiB. Split larger collections into smaller selections. Opening the library ZIP checks all members before offering any for import. A failed save leaves the previous library intact.
 
+## Bring in VKB files from a folder
+
+1. Open **Profile library → Transfer library → Import**. Choose **Select VKB files** or, in browsers that support it, **Select folder**. Folder selection includes subfolders. Select a specific VKB folder so the app has access only to the files you intend to share with it.
+2. Review the results. The app checks Classic, XT and XT2 profiles (`.cfg` or raw `.bin`), backups (`.bak`) and macro banks (`.mcr`). It ignores unrelated extensions. Expand **Files that couldn’t be opened** for details. Open two-record files separately in [V20](V20.md). Use the [detent editor](DETENTS.md) for `.dtb` files.
+3. Filter by name, format or firmware. **Select matching** and **Deselect matching** apply to all matching pages. The total includes selections outside the filter. Choose **Import selected copies** to save, or **Library** to discard the preview. Choosing another source also replaces the preview.
+4. Look under **Profiles**, **Backups** or **Macro files**. A `.bak` keeps its backup status. Raw profiles are stored as equivalent `.cfg` files. The app uses the filename and modification time, leaves the originals alone and never saves directory paths. A repeated import skips matching copies. Different settings under the same name get a number.
+
+Each selection can contain up to 4,096 matching files. Checking, importing and exporting work locally without a controller. Imported files have no controller identity or permission to start automatic writes. The macro bank marker alone cannot establish the file’s origin. Review its actions and timing before use.
+
 ## Start game detection on several controllers
 
 Desktop builds from 0.9 have a shared game setup screen. Open each controller once and configure **Game profiles** on each. Test the game name while the game is running. This check does not activate a slot or write to a controller.

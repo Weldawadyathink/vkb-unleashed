@@ -91,10 +91,10 @@ export function Library({ session, block, onClose, load }: {
     {error && <Notice kind="warn">{error}</Notice>}
     {notice && <Notice kind="ok">{notice}</Notice>}
     {transfer ? <Suspense fallback={<p>Opening library transfer…</p>}>
-      <LibraryTransfer profiles={entries} lock={setBusy} busy={busy} back={result => {
+      <LibraryTransfer profiles={entries} lock={setBusy} busy={busy} back={(result, backups) => {
         move(false);
         if (result) {
-          setBusy(true); notify(result); setSearch(''); showBackups(false);
+          setBusy(true); notify(result); setSearch(''); showBackups(!!backups);
           window.dispatchEvent(new Event('profiles-changed')); void refresh();
         }
       }}/>
