@@ -1,12 +1,21 @@
 VKB Unleashed is an independent preview for VKB flight controllers. [Try it in your browser](https://weldawadyathink.github.io/vkb-unleashed/) or download a desktop build below. Both versions support profiles, the control map, assignments, curves, detents, macros, lighting, calibration, diagnostics, T-Link and testing. Desktop adds process-based game profiles and direct PDF export.
 
+### What’s new in 0.25
+
+* [Connect two Gladiators](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/CONTROL-MAPS.md#dual-gladiators) from Home in either order. [Try both upright EVOs](https://weldawadyathink.github.io/vkb-unleashed/?demo=dual) and check the extra rapid-fire triggers, spring-loaded switches and rotary encoders.
+* [Compare button assignments by contact](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/CONTROL-MAPS.md#compare-controls) across Shift layers. [Compare axes](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/CONTROL-MAPS.md#compare-the-axes) and copy selected directions, deadzones, independent curves or ordinary button numbers into the other draft. Review and undo changes together. Each stick keeps its own calibration.
+* [Back up both sticks](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/PROFILES.md#back-up-both-gladiators) with reported slots and optional macro banks. Save both drafts or both original files separately. Importing from the opposite hand now starts with all sections unchecked.
+* On compatible XT2 controllers, use **Check device → [Check primary slot](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/PROFILES.md#check-the-primary-before-writing)** to compare slot 0 with your last read. A failed check clears the previous comparison.
+* [Navigate changed bytes](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/DEVICE.md#inspect-changes) by address or keyboard in the read-only **Block map**. Compare the original and draft values in binary and hexadecimal. Trigger and brake thresholds have their own labels.
+* [File tests with VKBDevCfg 0.94.52](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/FORMATS.md#windows-utility-interoperability) reproduced edited Classic, XT and XT2 files byte for byte using a simulated USB controller.
+
 ### Before using onboard profiles
 
 **Use 0.24 or later for multi-slot XT2 controllers.** In earlier builds an interrupted USB session could leave a spare selected. A write intended for the primary could replace that spare, even when the profiles initially matched. If an earlier write failed verification, [compare both profiles with your backups](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/PROFILES.md#check-the-primary-before-writing). Close other configuration utilities before connecting.
 
 This preview selects and checks the primary before a write and again after restarting. It covers manual writes, section masks, desktop game changes and reconnecting after an interrupted write. Recovery archives, calibration, module discovery, factory resets and normal-mode firmware preparation also check the primary. These checks passed on simulated devices. Physical behavior still needs confirmation.
 
-### What’s new in 0.24
+### Changes in 0.24
 
 * [Check both Space Combat grips](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/CONTROL-MAPS.md#check-both-grips). Track press and release separately for every physical contact. A tap counts even if the display has already returned to rest.
 * [Open both Gladiators from files or a backup ZIP](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/PROFILES.md#open-both-gladiator-profiles). Review assignments and [print both hands together](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/BINDINGS.md#both-gladiator-binding-sheets) with separate actions for each Shift layer.
@@ -56,7 +65,7 @@ If you copied, moved, swapped or pasted physical lines before 0.20, [check both 
 
 ### Updating an existing desktop app
 
-In 0.4 through 0.22, choose **App updates → Include preview releases → Check for updates → Download and verify**. You can enable a daily check. [Install the archive manually](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/UPDATES.md) after finishing controller operations. Versions before 0.4 need a manual download. To switch from a Linux archive to the Debian package, download the matching `.deb` below.
+In 0.4 through 0.24, choose **App updates → Include preview releases → Check for updates → Download and verify**. You can enable a daily check. [Install the archive manually](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/UPDATES.md) after finishing controller operations. Versions before 0.4 need a manual download. To switch from a Linux archive to the Debian package, download the matching `.deb` below.
 
 ### Also included
 
