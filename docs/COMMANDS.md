@@ -46,6 +46,8 @@ With the same setup and string 12 set to `XT`, the utility displayed NJoy32 XT P
 
 VKBDevCfg [saved complete profiles and reloaded edits](FORMATS.md#windows-utility-interoperability) for all three formats. These tests used synthetic configurations and a virtual USB device. They did not exercise physical flash or confirm persistence.
 
+The same test with string 12 set to `V20` displayed NJoy32 NG PRO. After the identity and `0x17 00`, VKBDevCfg requested two 3,072-byte reads with `0xC2` at addresses `0x0000` and `0x0C00`. The virtual controller returned 25 reports per record. This confirms the primary read sequence for the tested version. [V20 file compatibility](V20.md#v20-file-compatibility) is a separate issue.
+
 For XT2 firmware above `0x219E`, VKB Unleashed explicitly selects primary slot 0 before verifying the target of a primary write. It repeats the selection just before sending the mask or payload, following the write sequence below. The joystick report confirms a running profile, which is independent of this transfer selector. The selector has no acknowledgement. Keep other configuration tools closed.
 
 ## 1. Short commands *(static)*

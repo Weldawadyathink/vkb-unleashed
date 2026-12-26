@@ -27,7 +27,7 @@ export function readNgFile(file: Uint8Array) {
   const data = concat(word, cfgPayload(body.subarray(4), word));
   const crc = checksum(data);
   if (view(header).getUint32(4, true) !== crc || view(data).getUint32(0, true) !== crc)
-    throw new Error('The V20 profile checksum does not match.');
+    throw new Error('The V20 profile checksum does not match. The file may be damaged or use another V20 format. Keep the original and try a raw .bin backup from the same controller.');
   if (!header.subarray(18, 22).every((v, i) => data[i + 4] === v) ||
       view(header).getUint16(22, true) !== data[8] || view(header).getUint16(24, true) !== data[9] || header[26] !== data[10])
     throw new Error('The V20 header and controller record disagree.');

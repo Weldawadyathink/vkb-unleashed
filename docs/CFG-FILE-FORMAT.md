@@ -130,7 +130,9 @@ records at 0x007289A6–0x007289D3. The first four header bytes check the
 following 60. The next four duplicate the checksum stored at the start of
 the controller record, covering the remaining 6,140 payload bytes.
 The editor refuses a damaged header instead of guessing a different profile
-format. Tests use constructed records. No physical V20 file is distributed.
+format. A V20 save from VKBDevCfg-C 0.94.52 passed the header check but
+failed the payload check. See [V20 file compatibility](V20.md#v20-file-compatibility).
+No physical V20 file is distributed.
 
 ## What this unlocks
 

@@ -228,6 +228,7 @@ for (const width of [1440, 390]) test('V20 .cfg file conversion and checksum fai
   };
   const home = page.getByLabel('Choose profile file');
   await home.setInputFiles(sample());
+  await expect(page.getByText(/A .cfg saved by VKBDevCfg 0.94.52/)).toBeVisible();
   const buffer = await download('Save as .cfg', 'cfg');
   expect(buffer.length).toBe(6208);
   const original = readNgFile(buffer).data;
@@ -238,7 +239,7 @@ for (const width of [1440, 390]) test('V20 .cfg file conversion and checksum fai
   const open = page.getByLabel('Open V20 file');
   await expect(open).toHaveAttribute('accept', /\.bak/);
   await open.setInputFiles({ ...cfg, buffer: broken });
-  await expect(page.getByText(/profile checksum does not match/)).toBeVisible();
+  await expect(page.getByText(/profile checksum does not match/)).toContainText('raw .bin backup');
   await open.setInputFiles(cfg);
   await expect(page.getByText(/Both .cfg checksums passed/)).toBeVisible();
   expect(await download(/^Export/, 'cfg')).toEqual(buffer);

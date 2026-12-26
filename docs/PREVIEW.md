@@ -2,12 +2,14 @@ VKB Unleashed is an independent preview for VKB flight controllers. [Try it in y
 
 ### What’s new in 0.25
 
-* [Connect two Gladiators](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/CONTROL-MAPS.md#dual-gladiators) from Home in either order. [Try both upright EVOs](https://weldawadyathink.github.io/vkb-unleashed/?demo=dual) and check the extra rapid-fire triggers, spring-loaded switches and rotary encoders.
+* [Connect two Gladiators](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/CONTROL-MAPS.md#dual-gladiators) from Home in either order. [Try both upright EVOs](https://weldawadyathink.github.io/vkb-unleashed/?demo=dual) and check the extra rapid-fire triggers, spring-loaded switches and rotary encoders. [Check axis travel](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/CONTROL-MAPS.md#check-travel-on-both-sticks) and save a snapshot of both input checks.
 * [Compare button assignments by contact](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/CONTROL-MAPS.md#compare-controls) across Shift layers. [Compare axes](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/CONTROL-MAPS.md#compare-the-axes) and copy selected directions, deadzones, independent curves or ordinary button numbers into the other draft. Review and undo changes together. Each stick keeps its own calibration.
 * [Back up both sticks](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/PROFILES.md#back-up-both-gladiators) with reported slots and optional macro banks. Save both drafts or both original files separately. Importing from the opposite hand now starts with all sections unchecked.
 * On compatible XT2 controllers, use **Check device → [Check primary slot](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/PROFILES.md#check-the-primary-before-writing)** to compare slot 0 with your last read. A failed check clears the previous comparison.
 * [Navigate changed bytes](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/DEVICE.md#inspect-changes) by address or keyboard in the read-only **Block map**. Compare the original and draft values in binary and hexadecimal. Trigger and brake thresholds have their own labels.
 * [File tests with VKBDevCfg 0.94.52](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/FORMATS.md#windows-utility-interoperability) reproduced edited Classic, XT and XT2 files byte for byte using a simulated USB controller.
+
+**V20 file compatibility** · Keep **Original .bin** from your controller. A 6,208-byte V20 .cfg saved by VKBDevCfg-C 0.94.52 during a [simulated USB test](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/V20.md#v20-file-compatibility) failed the profile check in Unleashed. Retain vendor backups separately.
 
 ### Before using onboard profiles
 

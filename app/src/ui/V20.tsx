@@ -69,6 +69,11 @@ function PairFile({ label, load, error, disabled }: {
   </>;
 }
 
+function V20Compatibility() {
+  return <p className="dim"><b>V20 file compatibility</b> · A .cfg saved by VKBDevCfg 0.94.52 failed the profile check here.
+    Keep an original .bin from the controller for recovery. A .cfg conversion replaces the first four bytes.</p>;
+}
+
 export function V20({ open, resumeOwner, close }: {
   open: (pair: Pair, source?: V20Connection) => void; resumeOwner: (device: HIDDevice) => boolean; close: () => void;
 }) {
@@ -162,6 +167,7 @@ export function V20({ open, resumeOwner, close }: {
         </section>
         <section className="panel">
           <h2>Open a V20 file</h2>
+          <V20Compatibility/>
           <p>Choose a 6,208-byte .cfg or .bak file, or a raw 6,144-byte .bin with one controller record and one profile. Use a file from the same NG firmware revision.</p>
           <div className="row"><PairFile label="Open V20 file" load={open} error={warn} disabled={!!hid || !!progress}/>
             <V20Library load={p => open(p)} disabled={!!hid || !!progress}/>
@@ -286,6 +292,7 @@ export function V20Editor({ id, pair, source, close, back, reopen, report, visib
           <button className="btn" onClick={() => exit('back')}>Open another pair</button>
         </div>
       </div>}
+      {visible && <V20Compatibility/>}
       {visible && source?.read.inventory && section !== 4 && <p className="dim">Unit inventory · {source.read.inventory.length} reported.
         {' '}<button className="link" onClick={() => show(4)}>Compare units</button></p>}
       {pair.demo ? <Notice>
@@ -297,7 +304,7 @@ export function V20Editor({ id, pair, source, close, back, reopen, report, visib
           axisPage ? 'axes' : section === 3 || section === 6 || section === 7 || sheetPage ? 'buttons' : undefined}
         bank={bank} macros={macros} dirty={unsaved} reopen={reopen} draft={block} original={original} changed={!!changes.length}
         saved={() => mark(block)}><Differences data={block} baseline={original} warnings={false}/></V20Write> :
-        <Notice>Offline V20 draft. {pair.header ? 'Both .cfg checksums passed when opened.' : 'Raw records have no verified file checksum.'} Export keeps the {format} format. Experimental .cfg export replaces the first four controller bytes with a file checksum. Raw .bin export keeps those bytes as opened. Keep the original and match the NG firmware revision.</Notice>}
+        <Notice>Offline V20 draft. {pair.header ? 'Both .cfg checksums passed when opened.' : 'Raw records have no verified file checksum.'} Export keeps the {format} format. Raw .bin export preserves the first four bytes as opened. Match the NG firmware revision.</Notice>}
       {visible && <>
       {error && <Notice kind="warn">{error}</Notice>}
       <Sections names={['Axes', 'Curves', 'Routing', 'Buttons', 'Units', 'Device', 'Lighting', 'Boolean', 'Compare', 'Macros', 'Report', 'Bindings']} label="V20 tools" selected={section}
