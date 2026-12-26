@@ -130,8 +130,9 @@ records at 0x007289A6–0x007289D3. The first four header bytes check the
 following 60. The next four duplicate the checksum stored at the start of
 the controller record, covering the remaining 6,140 payload bytes.
 The editor refuses a damaged header instead of guessing a different profile
-format. A V20 save from VKBDevCfg-C 0.94.52 passed the header check but
-failed the payload check. VKBDevCfg also rejected a file from Unleashed.
+format. VKBDevCfg-C 0.93.89 and 0.94.52 produced identical V20 files in
+the simulator. Both files passed the header check and failed the payload
+check here. Both versions also rejected the file exported by Unleashed.
 See [V20 file compatibility](V20.md#v20-file-compatibility).
 No physical V20 file is distributed.
 

@@ -228,7 +228,7 @@ for (const width of [1440, 390]) test('V20 .cfg file conversion and checksum fai
   };
   const home = page.getByLabel('Choose profile file');
   await home.setInputFiles(sample());
-  await expect(page.getByText(/Unleashed and VKBDevCfg 0.94.52 each rejected/)).toBeVisible();
+  await expect(page.getByText('V20 .cfg exchange failed in both directions with VKBDevCfg 0.93.89 and 0.94.52')).toBeVisible();
   await page.getByLabel('Anti-deadzone (%)').fill('21.3');
   await download('Save as .cfg', 'cfg');
   await button(page, 'Open another pair').click();

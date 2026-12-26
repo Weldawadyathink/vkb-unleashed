@@ -9,7 +9,7 @@ VKB Unleashed is an independent preview for VKB flight controllers. [Try it in y
 * [Navigate changed bytes](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/DEVICE.md#inspect-changes) by address or keyboard in the read-only **Block map**. Compare the original and draft values in binary and hexadecimal. Trigger and brake thresholds have their own labels.
 * [File tests with VKBDevCfg 0.94.52](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/FORMATS.md#windows-utility-interoperability) reproduced edited Classic, XT and XT2 files byte for byte using a simulated USB controller.
 
-**V20 file compatibility** · Keep **Original .bin** from your controller. In a [simulated USB test](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/V20.md#v20-file-compatibility), Unleashed and VKBDevCfg-C 0.94.52 each rejected the other’s V20 .cfg. Keep vendor backups separately. Use **Export** for your draft. **Save as** makes a converted copy and leaves edits marked unsaved.
+**V20 file compatibility** · Keep **Original .bin** from your controller. In a [simulated USB test](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/V20.md#v20-file-compatibility), V20 .cfg exchange with VKBDevCfg-C 0.93.89 and 0.94.52 failed in both directions. Keep vendor backups separately. Use **Export** for your draft. **Save as** makes a converted copy and leaves edits marked unsaved.
 
 ### Before using onboard profiles
 

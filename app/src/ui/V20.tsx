@@ -70,7 +70,7 @@ function PairFile({ label, load, error, disabled }: {
 }
 
 function V20Compatibility() {
-  return <p className="dim"><b>V20 file compatibility</b> · In a simulated test, Unleashed and VKBDevCfg 0.94.52 each rejected the other’s V20 .cfg.
+  return <p className="dim"><b>V20 file compatibility</b> · V20 .cfg exchange failed in both directions with VKBDevCfg 0.93.89 and 0.94.52 in simulated tests.
     Keep the original .bin from the controller. Converting to .cfg replaces the first four bytes.</p>;
 }
 
