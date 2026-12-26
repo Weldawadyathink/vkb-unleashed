@@ -56,7 +56,7 @@ export const SCG_AXES: { slot: number; label: string; note?: string }[] = [
   { slot: 0, label: 'Stick X' },
   { slot: 1, label: 'Stick Y', note: 'This one runs backwards from what you might expect: the value goes down as the stick goes forward.' },
   { slot: 2, label: 'Twist' },
-  { slot: 3, label: 'Throttle', note: 'This one runs backwards from what you might expect: the value goes down as the lever goes forward.' },
+  { slot: 3, label: 'Base wheel', note: 'The small analogue wheel on the base is often mapped to throttle. The rotary encoder sends button presses.' },
   { slot: 4, label: 'Mini-stick X' }, { slot: 5, label: 'Mini-stick Y' },
 ];
 

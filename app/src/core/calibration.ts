@@ -1,13 +1,15 @@
 import { axisCount } from './block';
+import type { GladiatorParts } from './gladiator';
+import { gladiatorCalibration, gladiatorSteps } from './gladiatorCalibration';
 import { allSensors, calibrationAxes } from './commands';
 import { axisInfo } from './input';
 import { moduleSlot, moduleSummary } from './modules';
 import { physicalAxisUnused } from './schema';
 import { stecsLayout } from './stecs';
 
-type Step = { name: string; before: string; during: string; mask: number; throttle?: boolean };
+export type CalibrationStep = { name: string; before: string; during: string; mask: number; throttle?: boolean; module?: number };
 
-const hints: Record<number, Omit<Step, 'name' | 'mask'>> = {
+const hints: Record<number, Omit<CalibrationStep, 'name' | 'mask'>> = {
   2: { before: 'Rest both feet off the pedals.', during: 'Press the left pedal fully, then the right. Let both return to centre.' },
   3: { before: 'Let the grip rest in its neutral position.', during: 'If a twist axis is fitted, rotate it to both limits and release.' },
   6: { before: 'Centre the stick.', during: 'Move the stick through both extremes of X and Y and let it centre.' },
@@ -27,13 +29,13 @@ const general = { before: 'Release spring-loaded controls to centre. Check the s
   during: 'Move each selected control slowly through its full travel in both directions, including any base throttle.' };
 
 /** Derive suggestions from active bindings. Never use the suggestions to limit a full calibration. */
-export function calibrationPlan(b: Uint8Array, pid?: number) {
+export function calibrationPlan(b: Uint8Array, pid?: number, parts?: GladiatorParts) {
   const count = calibrationAxes(b);
   const outputs = Array.from({ length: axisCount(b) }, (_, i) => ({ i, ...axisInfo(b, i) })).filter(a => a.enabled);
   const rows = Array.from({ length: count }, (_, i) => ({
     i, outputs: outputs.filter(a => a.sensor === i), sources: [] as string[], empty: physicalAxisUnused(b, i),
   }));
-  const groups: Step[] = [];
+  const groups: CalibrationStep[] = [];
   let assigned = 0;
   for (let index = 0; index < 8; index++) {
     const m = moduleSummary(b, index);
@@ -47,13 +49,15 @@ export function calibrationPlan(b: Uint8Array, pid?: number) {
       mask |= 1 << i;
     }
     if (mask) {
-      groups.push({ name: m.name + ' · module ' + (index + 1), mask, throttle: m.type >= 19 && m.type <= 22, ...(hintsFor(m.type) ?? general) });
+      groups.push({ module: index, name: m.name + ' · module ' + (index + 1), mask, throttle: m.type >= 19 && m.type <= 22, ...(hintsFor(m.type) ?? general) });
       assigned |= mask;
     }
   }
   const base = rows.reduce((mask, r) => mask | ((!r.empty || r.outputs.length) ? 1 << r.i : 0), 0) & ~assigned;
   if (base) groups.unshift({ name: 'Base and other controls', mask: base, ...general });
-  return { rows, groups, stecs: stecsLayout(pid), full: allSensors(b) };
+  const stecs = stecsLayout(pid);
+  const gladiator = stecs ? undefined : gladiatorCalibration(b, pid, rows, base, parts);
+  return { rows, groups, stecs, gladiator, full: allSensors(b) };
 }
 
 /** V20 uses different axis bindings. Reuse hardware-specific movement
@@ -78,7 +82,8 @@ type Movement = { name: string; during: string; mask?: number; marker?: 0 | 100 
 /** Marker changes are a checklist only. Module bindings and the USB selection
  * remain untouched, including on throttles with custom sensor assignments. */
 export function calibrationGuide(plan: ReturnType<typeof calibrationPlan>, mask: number) {
-  const selected = selectedSteps(plan, mask);
+  const groups = selectedSteps(plan, mask);
+  const selected = plan.gladiator ? gladiatorSteps(plan.gladiator, groups) : groups;
   const stecs = mask === plan.full ? plan.stecs : undefined;
   const prepare = stecs ? selected.filter(g => !g.throttle) : selected;
   const movements: Movement[] = stecs ? [

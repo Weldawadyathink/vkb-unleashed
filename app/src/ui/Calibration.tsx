@@ -61,7 +61,9 @@ export function Calibration({ session, actions, changed, stopWatching, saveMacro
   const [reset, target] = useState<number>();
   const [result, setResult] = useState<{ before: Uint8Array; stored: Uint8Array; message: string; found?: FoundModule[] }>();
   const block = session.original;
-  const plan = useMemo(() => calibrationPlan(block, session.productId), [block, session.productId]);
+  const parts = session.layout?.gladiator;
+  const plan = useMemo(() => calibrationPlan(block, session.productId, parts), [block, session.productId, parts]);
+  const stick = plan.gladiator;
   const guide = useMemo(() => calibrationGuide(plan, mask), [plan, mask]);
   const occupied = knownSlots(session);
   const chooseReset = (bits?: number) => { setTyped(''); check(false); target(bits); };
@@ -79,7 +81,7 @@ export function Calibration({ session, actions, changed, stopWatching, saveMacro
     if (job === 'calibrate') {
       actions.run((progress, repick, interact) => calibrate(session, { mask, device },
         () => interact<CalibrationAction>('Calibration in progress', answer =>
-          <Calibrating session={session} mask={mask} answer={answer}/>), progress, repick),
+          <Calibrating session={session} mask={mask} guide={guide} stick={stick?.title} answer={answer}/>), progress, repick),
       ({ stored, changed, action }) => complete(stored,
         action === 'cancel' ? 'Cancelled. Stored settings match the original.' :
         changed ? 'Calibration ended. Check the new measurements below.' : 'Calibration ended. No change detected in stored values.'));
@@ -108,6 +110,12 @@ export function Calibration({ session, actions, changed, stopWatching, saveMacro
       <div className="spread"><h2>Axis calibration <span className="pill unsure">Experimental</span></h2>
         <button className="btn primary" disabled={disabled('calibrate') || !mask} onClick={() => open('calibrate')}><Crosshair/>Start calibration</button></div>
       <p className="dim">The firmware measures sensor travel and writes the results. Leave all axes selected for a full calibration, or select the physical axes to recalibrate.</p>
+      {stick && <div className="calibration-guide">
+        <strong>{stick.title}</strong>
+        <p>Match these sensor names to the controls on this stick before starting. Custom wiring can differ.</p>
+        {!stick.mini && !!(stick.miniX | stick.miniY) &&
+          <Notice kind="warn">The diagram shows a hat at A1, but this profile has A1 axis bindings. Check Grip &amp; base and the module settings before continuing.</Notice>}
+      </div>}
       <div className="row">
         <button className="link" onClick={() => setMask(allSensors(block))}>Select all</button>
         <button className="link" onClick={() => setMask(0)}>Clear selection</button>
@@ -121,7 +129,10 @@ export function Calibration({ session, actions, changed, stopWatching, saveMacro
           return <tr key={i}>
             <td><Toggle label={'Axis ' + (i + 1)} checked={!!(mask & 1 << i)} set={on => setMask(on ? mask | 1 << i : mask & ~(1 << i))}/></td>
             <td>{outputs.map(a => a.name).join(', ') || '—'}</td>
-            <td>{empty && !sources.length && !outputs.length ? 'Unused' : inputType(block, i)}{sources.length > 0 && <small> · {sources.join(', ')}</small>}</td><td>{empty ? '—' : block[at + 4]}</td>
+            <td>{stick?.names.has(i) && <><b>{stick.names.get(i)}</b><br/></>}
+              {empty && !sources.length && !outputs.length ? 'Unused' : inputType(block, i)}
+              {sources.length > 0 && <small> · {sources.join(', ')}</small>}</td>
+            <td>{empty ? '—' : block[at + 4]}</td>
             <td>{empty ? '—' : block[at + 5]}</td><td>{empty ? '—' : bias}</td></tr>;
         })}</tbody></table></div>
       <details><summary>Multi-device configuration</summary>
@@ -144,7 +155,8 @@ export function Calibration({ session, actions, changed, stopWatching, saveMacro
       })}
     </section>
     {job && <Modal title={titles[job]} onClose={() => ask(undefined)}>
-      {job === 'calibrate' && guide.stecs ? <section className="calibration-guide">
+      {job === 'calibrate' && stick ? <p><strong>{stick.title}</strong> · Only this controller will be calibrated.</p> :
+      job === 'calibrate' && guide.stecs ? <section className="calibration-guide">
         <strong>STECS · Starting position</strong>
         <ThrottleMark target={50}/>
         <p>Line up each throttle lever with the 50 mark on the base. Centre the STEM up/down lever if fitted. Release spring-loaded controls.</p>
@@ -185,7 +197,9 @@ export function Calibration({ session, actions, changed, stopWatching, saveMacro
   </>;
 }
 
-function Calibrating({ session, mask, answer }: { session: Session; mask: number; answer: (action: CalibrationAction) => void }) {
+function Calibrating({ session, mask, guide, stick, answer }: {
+  session: Session; mask: number; guide: ReturnType<typeof calibrationGuide>; stick?: string; answer: (action: CalibrationAction) => void;
+}) {
   useEffect(() => {
     const t = session.transport;
     if (!(t instanceof WebHidTransport)) return;
@@ -195,13 +209,14 @@ function Calibrating({ session, mask, answer }: { session: Session; mask: number
     return () => navigator.hid.removeEventListener('disconnect', unplug);
   }, [session.transport, answer]);
   const live = useLive(session, 0, 'detailed');
-  const { stecs, movements: steps } = useMemo(() => calibrationGuide(calibrationPlan(session.original, session.productId), mask), [session.original, session.productId, mask]);
+  const { stecs, movements: steps } = guide;
   const [step, go] = useState(0);
   const current = steps[step];
   const [complete, setComplete] = useState(false);
   const [cancel, setCancel] = useState(false);
   return <>
-    {stecs ? <p>Follow the marks on the throttle base in order. The controller keeps measuring as you advance the guide.</p> :
+    {stick ? <p><strong>{stick}</strong> · Work through the selected controls. The controller keeps measuring between steps.</p> :
+      stecs ? <p>Follow the marks on the throttle base in order. The controller keeps measuring as you advance the guide.</p> :
       <p>Slowly move each selected control from one end to the other, including twist, levers and mini-sticks. Release spring-loaded controls to centre before finishing.</p>}
     <p>Selected sensors <b>{sensorList(mask)}</b></p>
     {current && <section className="calibration-guide" aria-live="polite">
@@ -214,7 +229,7 @@ function Calibrating({ session, mask, answer }: { session: Session; mask: number
       {steps.length > 1 && <div className="spread">
         <button className="btn compact" disabled={!step} onClick={() => go(step - 1)}>Previous</button>
         <small>Guide {step + 1} of {steps.length}</small>
-        <button className="btn compact" disabled={step === steps.length - 1} onClick={() => go(step + 1)}>{stecs ? 'Next step' : 'Next group'}</button>
+        <button className="btn compact" disabled={step === steps.length - 1} onClick={() => go(step + 1)}>{stecs || stick ? 'Next step' : 'Next group'}</button>
       </div>}
     </section>}
     <DemoPad session={session}/>

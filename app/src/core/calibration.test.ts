@@ -108,3 +108,47 @@ describe('model-specific steps', () => {
     expect(calibrationPlan(b).groups[1].mask).toBe(0x24);
   });
 });
+
+describe('Gladiator movement guide', () => {
+  it.each(['gladiator', 'left', 'omni'] as const)('separates the base, wheel, twist and A1 for %s', key => {
+    const { stock } = demoProfile(key);
+    const before = stock.slice(), plan = calibrationPlan(stock, DEMOS[key].pid);
+    expect(plan.gladiator?.title).toContain(key === 'gladiator' ? 'Right' : 'Left');
+    expect(plan.gladiator?.omni).toBe(key === 'omni');
+    expect([...plan.gladiator!.names.values()]).toEqual(['Stick X', 'Stick Y', 'Base wheel', 'Twist', 'A1 X', 'A1 Y']);
+    const steps = calibrationGuide(plan, plan.full).movements;
+    expect(steps.map(s => [s.name, s.mask])).toEqual([
+      ['Stick X and Y', 3], ['Base wheel', 8], ['Grip twist', 4], ['A1 mini-stick', 48],
+    ]);
+    for (let mask = 1; mask <= 255; mask++) {
+      const selected = calibrationGuide(plan, mask);
+      const combined = selected.movements.reduce((bits, s) => bits | s.mask!, 0);
+      expect(combined).toBe(mask & 63);
+      expect(selected.prepare.map(s => s.mask)).toEqual(selected.movements.map(s => s.mask));
+    }
+    expect(calibrationGuide(plan, 0x20).movements[0].during).toContain('up and down');
+    expect(calibrationGuide(plan, 1).movements[0].during).not.toContain('forward');
+    expect(stock).toEqual(before);
+  });
+
+  it('respects the fitted A1, module roles, axis remapping and ambiguous bindings', () => {
+    const b = demoBlock(), pid = 0x0200;
+    const digital = calibrationPlan(b, pid, { base: 'evo', mini: false, rapid: false, thumbHat: false });
+    expect(digital.gladiator?.names.has(4)).toBe(false);
+    expect(calibrationGuide(digital, 48).movements.map(s => s.name)).toEqual(['Other grip sensors']);
+    b[0x338] = 0xa1;
+    b[0x339] = 0x81;
+    expect(calibrationPlan(b, pid).gladiator?.names.get(5)).toBe('A1 X');
+    expect(calibrationGuide(calibrationPlan(b, pid), 0x20).movements[0].during).toContain('left and right');
+    b[0x339] = 0xa1;
+    expect(calibrationPlan(b, pid).gladiator?.names.has(5)).toBe(false);
+    b[0x338] = b[0x339] = 0;
+    b[0x33b] = 0x65;
+    const unbound = calibrationPlan(b, pid);
+    expect(unbound.gladiator?.twist).toBe(0);
+    expect(calibrationGuide(unbound, 0xff).movements.map(s => s.name)).not.toContain('A1 mini-stick');
+    expect(unbound.gladiator?.names.has(3)).toBe(false);
+    expect(calibrationPlan(b).gladiator).toBeUndefined();
+    expect(calibrationPlan(b, DEMOS.gunfighter.pid).gladiator).toBeUndefined();
+  });
+});

@@ -45,6 +45,15 @@ A secondary axis stores its partner’s number in place of a low deadzone value.
 
 Check the starting positions for your model before continuing. See VKB's [Gladiator NXT and EVO](https://www.youtube.com/watch?v=2ghsBvOaujg), [Gunfighter SCG](https://www.youtube.com/watch?v=Vagms3zgLdI), [Gunfighter MCG and MCGU](https://www.youtube.com/watch?v=j7bmFNrOP60) and [STECS](https://www.youtube.com/watch?v=efbdFvC4c_4) guides. After starting, use the group instructions as a checklist. **Next group** only advances the instructions. The device keeps measuring the complete selection until you finish or cancel.
 
+On a Gladiator NXT or EVO with a recognized Space Combat grip, check the **Left** or **Right** label against the stick in front of you. Calibrate one hand at a time. The guide identifies familiar physical sensor bindings and narrows each movement to the selected sensors.
+
+* Move the stick through its selected X and Y limits. Return spring-loaded axes to centre.
+* Roll the small **Base wheel** to both stops. The rotary encoder and spring-loaded base switch send button presses.
+* Rotate an unlocked grip in both directions. Leave a locked twist alone.
+* For an analogue **A1 mini-stick**, use axis mode and move through the requested directions. If the diagram and profile disagree, check **Grip & base** and the module bindings before starting.
+
+The labels are suggestions. Unknown or shared bindings can appear as **Other base sensors** or **Other grip sensors**. The guide never changes which sensors the controller calibrates. After restarting, [check travel on both sticks](CONTROL-MAPS.md#check-travel-on-both-sticks) and [measure return to centre](CONTROL-MAPS.md#check-return-to-centre).
+
 For a full calibration on a recognized STECS, align each throttle lever with the **50** mark before starting. Centre the STEM up/down lever if present. Follow the physical scale down to **0** and up to **100**, then work through the grip and remaining controls. The Space grip uses a two-axis gimbal. Use **Next step** to follow the guide. The marker illustrates the target position. A reversed or remapped joystick output may show a different value. Partial selection keeps the sensor group instructions. Try the [STECS Standard](https://weldawadyathink.github.io/vkb-unleashed/?demo=stecs&tab=calibrate) or [STECS Space](https://weldawadyathink.github.io/vkb-unleashed/?demo=space&tab=calibrate) simulation first.
 
 The live bars show the primary joystick outputs and any matched [additional outputs](#outputs-916). Some controllers suspend joystick reporting during calibration. Finish only after moving all selected physical controls. Wait for the controller to restart and check the comparison. Cancellation instead asks the firmware to discard the calibration and checks that the original settings remain intact. If the target disconnects while the movement guide is open, the app ends the guide and blocks further commands on that session. If interrupted, power cycle the device and reopen the workspace. Compare against your backup.
