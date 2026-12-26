@@ -4,18 +4,21 @@ import { ngDifferences } from '../core/v20';
 import { ngRestorePlan, type NgArea } from '../core/v20Areas';
 import { canRestoreNg, type NgEntry } from '../core/v20Library';
 import type { NgRead } from '../core/v20Usb';
-import { hexId, Modal, Notice, Toggle } from './shared';
+import { hexId, Issues, Modal, Notice, Toggle } from './shared';
 import { NG_RECORD } from '../core/block';
 import { hex } from '../core/bytes';
 import { ngNamedChanges } from '../core/v20Differences';
+import { ngReviewIssues } from '../core/v20Review';
 import { ChangedSettings } from './ChangedSettings';
 
-export function Differences({ data, baseline }: { data: Uint8Array; baseline: Uint8Array }) {
+export function Differences({ data, baseline, warnings = true }: { data: Uint8Array; baseline: Uint8Array; warnings?: boolean }) {
+  const issues = useMemo(() => warnings ? ngReviewIssues(baseline, data) : [], [warnings, baseline, data]);
   const changes = useMemo(() => ngDifferences(data, baseline), [data, baseline]);
   const rows = useMemo(() => ngNamedChanges(baseline, data), [baseline, data]);
   const [count, setCount] = useState(50);
   if (!changes.length) return <p>Both records match byte for byte.</p>;
   return <>
+    <Issues list={issues}/>
     {!!rows.length && <ChangedSettings rows={rows}/>}
     <p>{changes.length} changed byte{changes.length === 1 ? '' : 's'}. Addresses are relative to each record.</p>
     <div className="ng-changes">

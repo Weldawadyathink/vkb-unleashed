@@ -2,16 +2,17 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Download, Usb } from 'lucide-react';
 import { formatFirmware } from '../core/block';
 import { backupNg, type NgEntry } from '../core/v20Library';
+import { ngReviewIssues } from '../core/v20Review';
 import { ngWritePlan } from '../core/v20Areas';
 import { type NgRead } from '../core/v20Usb';
 import { grantedSticks, openGranted, type WebHidTransport } from '../core/webhid';
 import { download, slug } from '../session';
 import { withGeneration } from '../usbMetadata';
-import { messageOf, Modal, Notice, Toggle } from './shared';
+import { Issues, messageOf, Modal, Notice, Toggle } from './shared';
 
 export type V20Connection = { device: HIDDevice; version: number; read: NgRead };
 const byteCount = (count: number) => count + ' changed byte' + (count === 1 ? '' : 's');
-type Review = ReturnType<typeof ngWritePlan> & { hid: WebHidTransport; target: Uint8Array };
+type Review = ReturnType<typeof ngWritePlan> & { hid: WebHidTransport; target: Uint8Array; issues: string[] };
 
 export function V20Write({ source, draft, original, changed, saved, children }: {
   source: V20Connection; draft: Uint8Array; original: Uint8Array; changed: boolean; saved: () => void; children: ReactNode;
@@ -66,11 +67,12 @@ export function V20Write({ source, draft, original, changed, saved, children }: 
     try {
       const target = draft.slice();
       const plan = ngWritePlan(original, target);
+      const issues = ngReviewIssues(original, target);
       const matches = (await grantedSticks()).filter(d => d.productId === device.productId);
       if (matches.length !== 1 || matches[0] !== device) throw new Error('Reconnect just the original controller and read it again.');
       const hid = handle.current = await openGranted(device);
       if (!mounted.current) await release();
-      else show({ hid, target, ...plan });
+      else show({ hid, target, issues, ...plan });
     } catch (e) { warn(messageOf(e)); }
     finally { status(''); busy.current = false; }
   }
@@ -119,7 +121,8 @@ export function V20Write({ source, draft, original, changed, saved, children }: 
           <p><b>Profile {read.slot}</b> · {review.profile ? byteCount(review.profile) + '.' : 'Unchanged. Skipped.'}</p>
         </div>
         {review.global > 0 && review.profile > 0 && <Notice kind="warn">Two separate writes are needed. If the second fails, shared settings may already have changed.</Notice>}
-        {!!(draft[0x17] & 1) && <Notice kind="warn">Check system commands. They can sleep or power off the computer.</Notice>}
+        {!!(review.target[0x17] & original[0x17] & 1) && <Notice kind="warn">Check system commands. They can sleep or power off the computer.</Notice>}
+        <Issues list={review.issues}/>
         <details><summary>Inspect settings and byte changes</summary>{children}</details>
         <p>The app will check the device, save and verify a local backup for {review.global ? 'all occupied slots (' + read.slots.join(', ') + ')' : 'slot ' + read.slot}, then write and read back the result. Choose this controller again if prompted.</p>
         <Toggle label="I have a separate original copy and understand the risk." checked={risk} set={accept}/>

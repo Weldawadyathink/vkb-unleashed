@@ -212,6 +212,25 @@ try {
   await new Promise(resolve => probe.close(resolve));
   await assert.rejects(win.evaluate(p => window.unleashed.modifierInput(p, () => {}), port), /Start a modifier link/);
   await button('Close workspace').click();
+  // The dual-record editor uses a separate store on the desktop origin.
+  await button('Choose a demo controller').click();
+  await win.getByRole('button', { name: /^NJoy32 V20/ }).click();
+  await button('Boolean record 1').click({ timeout: 8000 });
+  await button('Profile rule 1').click();
+  assert.equal(await win.getByLabel('LED number', { exact: true }).inputValue(), '9');
+  await win.getByLabel('LED number', { exact: true }).fill('119');
+  await button('Save to library').click();
+  await win.getByLabel('Profile name', { exact: true }).fill('Practice chord');
+  await button('Save copy').click();
+  await win.getByText('Saved locally', { exact: true }).waitFor({ timeout: 6000 });
+  await button('Open another pair').click();
+  await button('V20 library').click();
+  await button('Open').click();
+  await button('Boolean record 1').click();
+  await button('Profile rule 1').click();
+  assert.equal(await win.getByLabel('LED number', { exact: true }).inputValue(), '119');
+  assert.equal(await button('Review write').count(), 0);
+  await button('Back to home').click();
   await button('Choose a demo controller').click();
   await win.getByRole('button', { name: /^GNX USB Controller/ }).click();
   await button('Z-Link').click();

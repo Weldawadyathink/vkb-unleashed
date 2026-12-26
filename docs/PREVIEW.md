@@ -1,17 +1,15 @@
 VKB Unleashed is an independent preview for VKB flight controllers. [Try it in your browser](https://weldawadyathink.github.io/vkb-unleashed/) or download a desktop archive below. Both versions support profiles, the control map, assignments, curves, detents, macros, lighting, calibration, diagnostics, T-Link and testing. Desktop adds process-based game profiles and direct PDF export.
 
-### What’s new in 0.9
+### What’s new in 0.10
 
-* [Choose a game and test its rules](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/app/README.md#desktop-game-profiles) on desktop, including macOS app bundles and common Wine or Proton process names on Linux. A shared scan serves all armed controllers. Automatic rules check again before writing or switching a slot.
-* [Start game detection on several controllers](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/PROFILES.md#start-game-detection-on-several-controllers) from the controller switcher. Check profile compatibility and slot approvals together, then stop all watchers in one place.
-* Open [panel diagrams](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/CONTROL-MAPS.md#panel-diagrams) for GNX modules, STECS throttles and inserts, and supported Gunfighter and SCG-M grips. Press a control to see its output. Click through to edit it, or print a [binding sheet](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/BINDINGS.md) for a game layer.
-* [Set up differential brakes](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/LINK.md#differential-brakes) with a preview of both sides. Try the [T-Rudder simulation](https://weldawadyathink.github.io/vkb-unleashed/?demo=rudder&tab=link) before editing a profile.
-* Configure SPI2 LED chains up to 64 lights in the main editor and edit the separate [V20 port settings](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/V20.md#configure-the-controller-and-hats) offline.
-* Stop game detection before calibration and save pending macro changes before a factory reset.
+* [Try the V20 example](https://weldawadyathink.github.io/vkb-unleashed/?demo=v20). Follow a two-button chord to its virtual output and LED. Try the truth table or follow axis 3 to four button zones. The example stays offline.
+* Configure a folding trigger, brake, shared and profile lighting, base LED channels and 30 Boolean records in the [two-record editor](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/V20.md). V20 now reads the firmware number and controller type from the correct locations.
+* Save [local V20 copies](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/V20.md#keep-local-copies), compare named settings and restore selected sections as one undoable change. Review new conflicts before exporting or writing.
+* [Experimental V20 writes](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/V20.md#review-a-device-write) require a fresh device read, a matching unit and slot, local backups and typed confirmation. The app checks the original again before writing, skips unchanged records and verifies both records on readback. A shared change affects every slot. No physical V20 write has been verified. Keep the original outside the app and have a recovery method ready.
 
 ### Updating an existing desktop app
 
-In 0.4 through 0.8, choose **App updates → Include preview releases → Check for updates → Download and verify**. You can enable a daily check. [Install the archive manually](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/UPDATES.md) after finishing controller operations. Versions before 0.4 need a manual download.
+In 0.4 through 0.9, choose **App updates → Include preview releases → Check for updates → Download and verify**. You can enable a daily check. [Install the archive manually](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/UPDATES.md) after finishing controller operations. Versions before 0.4 need a manual download.
 
 ### Also included
 
@@ -37,7 +35,7 @@ Keep the extracted files together. Use [Linux device permissions](https://github
 
 * Start with the [simulated controllers](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/CONTROL-MAPS.md). Never write a demo's calibration to your controller.
 * The main editor targets 4 KiB NJoy32 XT2 configurations. Hardware, firmware and attachment combinations vary. The standalone tester can inspect input from devices the editor cannot configure.
-* [Back up the original configuration](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/PROFILES.md) and any macro bank before making changes. Writes restart the controller. Wait for the app to verify it after reconnecting.
+* [Back up the original configuration](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/PROFILES.md) and any macro bank before making changes. Standard writes restart the controller. Wait for verification after reconnecting. V20 uses a separate workflow with manual restart.
 * Many settings and maintenance commands have only been tested in simulation. [Firmware updates](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/FIRMWARE.md) are experimental and have no physical-device validation. Keep official recovery tools available. Firmware files are supplied separately.
 
 [Project and instructions](https://github.com/Weldawadyathink/vkb-unleashed) · [Report a problem](https://github.com/Weldawadyathink/vkb-unleashed/issues)

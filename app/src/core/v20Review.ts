@@ -1,0 +1,92 @@
+import { firmwareWord, NG_PAIR, typeId } from './block';
+import { povWarnings } from './device';
+import { destination, logicBase, logicOutputCount } from './logic';
+import { logicGraph } from './logicGraph';
+import { outputAt } from './outputs';
+import { ngAdvanced, ngLayer, ngOutput, ngVirtual } from './v20';
+import { ngFunction } from './v20Buttons';
+import { encoderPair, encoderWarnings } from './v20Encoder';
+import { ngGripPlan } from './v20Grip';
+import { routingPlan } from './v20Routing';
+import { ngAllocation } from './v20Units';
+
+function conflicts(b: Uint8Array) {
+  const issues = new Set<string>();
+  const report = (name: string, list: string[]) => {
+    for (const item of list) issues.add(name + ' · ' + item);
+  };
+  const { warnings, blockers } = ngAllocation(b);
+  report('Units', [...warnings, ...blockers]);
+  const virtual = new Map<number, string[]>();
+  const register = (line: number, name: string) => {
+    if (line < 1 || line > 128) return;
+    const others = virtual.get(line);
+    if (others) others.push(name); else virtual.set(line, [name]);
+  };
+  const routes = routingPlan(b);
+  for (const route of routes) {
+    const name = route.table + ' ' + (route.index + 1);
+    report(name, route.issues);
+    for (let i = 0; i < route.count; i++) register(route.first + i, name);
+  }
+  for (const grip of ngGripPlan(b, routes)) {
+    report(grip.name, grip.issues);
+    for (const line of grip.lines) if (line.active) register(line.number, grip.name);
+  }
+  for (const node of logicGraph(b)) {
+    const name = 'Boolean ' + (node.index + 1);
+    report(name, node.issues);
+    const at = logicBase(node.index, b);
+    if (destination(b, at) !== 1) continue;
+    const count = logicOutputCount(b, node.index);
+    for (let k = 0; k < count; k++) {
+      const line = b[at + 3] + 1 + k;
+      const other = virtual.get(line);
+      if (other) issues.add(name + ' · Virtual line ' + line + ' is also used by ' + other.join(', ') + '.');
+    }
+  }
+  for (let i = 0; i < 4; i++) report('Hat ' + (i + 1), povWarnings(b, i));
+  for (let i = 0; i < 32; i++) {
+    const at = ngVirtual(i);
+    if ((b[at + 5] & 64) && (b[at + 3] === i || b[at + 3] >= 32))
+      issues.add('Input ' + (i + 1) + ' · Choose a different axis from 1 to 32 for the circular deadzone.');
+  }
+  for (let i = 0; i < 128; i++) {
+    if (!(i & 1) && encoderPair(b, i) === 'encoder') report('Encoder ' + (i + 1), encoderWarnings(b, i));
+    const kind = outputAt(b, ngOutput(i));
+    const line = 'Logical button ' + (i + 1) + ' · ';
+    if (kind === 'key' && (b[0xb] & 12) !== 12) issues.add(line + 'Keyboard shortcuts need logical mapping and a virtual keyboard.');
+    if (kind === 'mouse' && !(b[0x34] & 3)) issues.add(line + 'Enable a virtual mouse.');
+    if (kind === 'system' && !(b[0x17] & 1)) issues.add(line + 'Enable system controls.');
+    if ((kind === 'media' || kind === 'app' || kind === 'audio') && !(b[0x17] & 2))
+      issues.add(line + 'Enable multimedia controls.');
+  }
+  return issues;
+}
+
+/** Compare the two complete pairs so that e.g. disabling the keyboard can
+ * expose an existing shortcut. Only report newly introduced problems. */
+export function ngReviewIssues(original: Uint8Array, draft: Uint8Array) {
+  if (original.length !== NG_PAIR || draft.length !== NG_PAIR) throw new Error('Expected two V20 pairs.');
+  const old = conflicts(original);
+  const issues = [...conflicts(draft)].filter(s => !old.has(s));
+  if (firmwareWord(original) !== firmwareWord(draft) || typeId(original) !== typeId(draft))
+    issues.unshift('Controller type or firmware differs between these records. Check compatibility before transferring settings.');
+  if ((draft[0x34] & 3) && (draft[0x34] & 4) && ((original[0x34] ^ draft[0x34]) & 7))
+    issues.unshift('Always-on mouse control can move the pointer unexpectedly.');
+  if ((draft[0x17] & 1) && !(original[0x17] & 1))
+    issues.unshift('System controls can sleep or power off your computer. Check the assigned buttons.');
+  if (ngAdvanced.read(original) && !ngAdvanced.read(draft))
+    issues.unshift('Advanced mapping was turned off. The stored virtual button functions will be bypassed.');
+  else if (!ngAdvanced.read(draft)) {
+    for (let i = 0; i < 128; i++) {
+      const at = ngLayer(i);
+      if (ngFunction(draft, 'layer', i) !== 'storage' && ngFunction(original, 'layer', i) !== 'storage' &&
+          draft.subarray(at, at + 3).some((v, n) => v !== original[at + n])) {
+        issues.push('Advanced mapping is off. Edits to virtual button functions will be bypassed.');
+        break;
+      }
+    }
+  }
+  return issues;
+}

@@ -235,3 +235,20 @@ test('selecting sections offline only transfers supported bits and never authori
   original[3072 + 32] = 0xf4;
   expect((await readFile(await (await file).path())).equals(original)).toBe(true);
 });
+
+test('a new Boolean feedback loop appears in the live confirmation before any transfer', async ({ page }) => {
+  await edit(page);
+  await button(page, 'Boolean').click();
+  await label(page, 'Boolean function').selectOption('1');
+  await label(page, 'Input 1 layer').selectOption('6');
+  await label(page, 'Input 1 number').fill('1');
+  await button(page, 'Compare').click();
+  await expect(page.getByText(/Boolean 1 · Feedback loop/)).toBeVisible();
+  await button(page, 'Review write').click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByText(/Boolean 1 · Feedback loop/)).toBeVisible();
+  await expect(button(page, 'Write and verify')).toBeDisabled();
+  await button(page, 'Cancel').click();
+  await expect(dialog).toHaveCount(0);
+  expect(await state(page)).toMatchObject({ open: false, sent: 0, transfers: [] });
+});
