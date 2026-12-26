@@ -168,6 +168,7 @@ On XT2 controllers with slot support, the profile currently running and the slot
 
 - Close other configuration tools. Finish any pending operation and reconnect the controller before making changes. Keep a copy of your known-good settings outside the app.
 - Use the current web app or desktop 0.24 and later. For a primary write, the app selects slot 0 and reads it back before saving a recovery copy. It selects slot 0 again immediately before sending the settings or a section mask. These steps also apply to desktop game rules that write a profile.
+- Recovery archives, factory resets, firmware preparation in normal mode, calibration and module discovery also check the primary before saving it. Onboard game rules verify the actual primary when you review a return to slot 0 and again just before switching.
 - If the primary differs, the write stops. Choose **Check now** under **Check stored settings** and review the differences. Export your edits before choosing **Load controller settings**, then check again. If selection was interrupted, restart the controller and check again before writing.
 - If an older preview reported a failed write, compare both the primary and any spare that was open with your backups. A failed check after restart does not guarantee the spare was untouched.
 

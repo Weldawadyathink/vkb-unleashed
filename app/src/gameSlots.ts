@@ -1,6 +1,6 @@
 import { hex } from './core/bytes';
 import { unsafeAutomatic, validateRules, type GameRule, type SlotRule } from './core/games';
-import { exclusive, preflight, sameConfig, type Progress, type Session } from './session';
+import { exclusive, preflight, sameConfig, verifyPrimary, type Progress, type Session } from './session';
 import { checkActiveSlot, readSlot, switchRefusal, switchSlot } from './slots';
 
 /** A rule references the reviewed contents. Device slot numbers alone can go stale. */
@@ -8,7 +8,7 @@ export async function reviewGameSlot(s: Session, slot: number) {
   const error = switchRefusal(s, slot);
   if (error) throw new Error(error);
   if (await checkActiveSlot(s)) throw new Error('Return to slot 0 in Diagnostics before reviewing game profiles.');
-  const block = slot ? await readSlot(s, slot) : await exclusive(s, async () => (await preflight(s)).block);
+  const block = slot ? await readSlot(s, slot) : await exclusive(s, async () => verifyPrimary(s, await preflight(s)));
   if (slot && sameConfig(s.original, block))
     throw new Error('This slot returned the primary settings. Select slot 0 instead.');
   if (unsafeAutomatic(s.original, block))

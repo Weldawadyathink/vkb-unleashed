@@ -42,7 +42,7 @@ describe('calibration selection', () => {
   it('reads the selected second-bank changes back after simulated USB restart', async () => {
     const s = await connectDemo(false, newFirmware()), t = s.transport as MockStick;
     const { stored } = await calibrate(s, { mask: 0x8000, device: 1 }, async () => 'finish', noop);
-    expect(t.commands[0]).toEqual({ name: 'axes', arg: 0x8000 });
+    expect(t.commands.slice(0, 2)).toEqual([{ name: 'profile', arg: 0 }, { name: 'axes', arg: 0x8000 }]);
     expect(t.calibrationMask).toBe(65535);
     expect(s.calibrationPending).toBe(false);
     expect(stored[physicalAxisBase(15) + 4]).toBe(161);
@@ -58,12 +58,12 @@ describe('calibration selection', () => {
     };
     await expect(calibrate(s, { mask: 0x100, device: 1 }, cancel, noop)).rejects.toThrow(/Disconnect/);
     await expect(maintenance(s, 'defaults', noop)).rejects.toThrow(/Calibration was interrupted/);
-    expect(t.commands).toEqual([{ name: 'axes', arg: 0x100 }]);
+    expect(t.commands).toEqual([{ name: 'profile', arg: 0 }, { name: 'axes', arg: 0x100 }]);
   });
   it('leaves an unplugged session blocked without issuing finish or cancel', async () => {
     const s = await connectDemo(false, newFirmware()), t = s.transport as MockStick;
     await expect(calibrate(s, { mask: 65535, device: 1 }, async () => 'interrupted', noop)).rejects.toThrow(/USB disconnected/);
-    expect(t.commands).toEqual([{ name: 'start', arg: 0 }]);
+    expect(t.commands).toEqual([{ name: 'profile', arg: 0 }, { name: 'start', arg: 0 }]);
     expect(s.calibrationPending).toBe(true);
     await expect(maintenance(s, 'restart', noop)).rejects.toThrow(/Calibration was interrupted/);
   });

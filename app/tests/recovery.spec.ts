@@ -68,5 +68,5 @@ test('a device factory reset saves a verified ZIP and needs informed, typed conf
   await reset.click();
   expect((await download).suggestedFilename()).toMatch(/-recovery-.*\.zip$/);
   await expect(page.getByRole('heading', { name: 'Last operation' })).toBeVisible({ timeout: 9000 });
-  expect(await invoke(page, 'state')).toMatchObject({ commands: [{ name: 'defaults', arg: 0 }] });
+  expect(await invoke(page, 'state')).toMatchObject({ commands: [{ name: 'profile', arg: 0 }, { name: 'defaults', arg: 0 }] });
 });

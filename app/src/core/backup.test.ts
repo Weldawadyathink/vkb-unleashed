@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { unzipSync, zipSync } from 'fflate';
 import { describe, expect, it, vi } from 'vitest';
 import { connectDemo, exclusive, preflight, sameConfig } from '../session';
-import { maintenance } from '../maintenance';
+import { calibrate, maintenance } from '../maintenance';
 import { readMetadata } from '../usbMetadata';
 import { knownSlots, prepareRecovery } from '../recovery';
 import { createArchive, readArchive, type ControllerBackup } from './backup';
@@ -106,6 +106,24 @@ describe('reset with backup', () => {
     expect(t.writes).toBe(0);
   });
 
+  it.each(['defaults', 'discover', 'scan', 'calibration', 'archive'] as const)(
+    'stops %s if an unreported spare hides changed primary settings', async task => {
+      const s = await connectDemo(), t = s.transport as MockStick;
+      t.slots.set(2, s.original.slice());
+      t.slot = 2;
+      t.flash[0x60] ^= 1;
+      t.flash = withFixedCrc(t.flash);
+      const operation = task === 'archive' ? exclusive(s, async () => prepareRecovery(s, await preflight(s), 'Test', noop)) :
+        task === 'calibration' ? calibrate(s, { mask: 1, device: 1 }, async () => 'finish', noop) :
+        maintenance(s, task, noop);
+      await expect(operation).rejects.toThrow(/primary profile differs/);
+      expect(t.commands).toEqual([{ name: 'profile', arg: 0 }]);
+      expect(s.slotPending).toBe(true);
+      expect(s.calibrationPending).toBeFalsy();
+      expect(t.writes).toBe(0);
+      expect(t.slots.get(2)).toEqual(s.original);
+    });
+
   it('reopens the archive, backs up known slots and macros and leaves the primary selected', async () => {
     const s = await connectDemo();
     const t = s.transport as MockStick;
@@ -113,7 +131,7 @@ describe('reset with backup', () => {
     const backup = await exclusive(s, async () => prepareRecovery(s, await preflight(s), 'Test', noop));
     expect([...backup.profiles.keys()]).toEqual([0, 2]);
     expect(sameBank(backup.macros!, t.macros)).toBe(true);
-    expect(t.commands.map(c => c.arg)).toEqual([2, 0]);
+    expect(t.commands.map(c => c.arg)).toEqual([0, 2, 0]);
     expect(t.slot).toBe(0);
     expect(t.writes).toBe(0);
   });

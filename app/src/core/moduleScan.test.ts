@@ -42,7 +42,7 @@ it('scans the NXT platform with the fifth reply, restarts once and compares the 
   expect(found?.map(m => m.name)).toEqual(['THQ', 'SEM', 'FSM.GA']);
   expect(count).toBe(5);
   expect(stored).toEqual(s.original);
-  expect(t.commands).toEqual([{ name: 'units', arg: 48 }, { name: 'restart', arg: 0 }]);
+  expect(t.commands).toEqual([{ name: 'profile', arg: 0 }, { name: 'units', arg: 48 }, { name: 'restart', arg: 0 }]);
   expect(t.writes).toBe(0);
   expect(s.checked?.ok).toBe(true);
 });
@@ -50,15 +50,15 @@ it('scans the NXT platform with the fifth reply, restarts once and compares the 
 it('rejects an unmatched reply without restarting, and refuses unsupported controllers up front', async () => {
   const s = await connectDemo(), t = s.transport as MockStick;
   const receive = t.receive.bind(t);
-  t.receive = async () => t.commands.length ? new Uint8Array(128) : receive();
+  t.receive = async () => t.commands.at(-1)?.name === 'units' ? new Uint8Array(128) : receive();
   await expect(maintenance(s, 'scan', () => {})).rejects.toThrow(/acknowledgement/);
-  expect(t.commands).toEqual([{ name: 'units', arg: 48 }]);
+  expect(t.commands).toEqual([{ name: 'profile', arg: 0 }, { name: 'units', arg: 48 }]);
   expect(s.checked?.ok).toBe(false);
   expect(() => shortFrame(t.token, 'units', 0x31)).toThrow();
   expect(nxtModuleScan('unknown', 'NJoy32 platform NXT')).toBe(true);
   s.name = 'Gunfighter';
   await expect(maintenance(s, 'scan', () => {})).rejects.toThrow(/NXT/);
-  expect(t.commands).toHaveLength(1);
+  expect(t.commands).toHaveLength(2);
 });
 
 it('refuses a scan that changes the stored profile', async () => {

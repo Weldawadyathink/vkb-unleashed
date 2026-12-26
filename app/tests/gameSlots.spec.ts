@@ -72,6 +72,6 @@ for (const changed of [false, true]) test(changed ? 'XT2 refuses a different pro
   await expect(button('Start watching')).toBeVisible();
   expect((await invoke(page, 'active')).reported).toBe(0);
   const result = await invoke(page, 'state');
-  expect(result.commands.map((c: { arg: number }) => c.arg)).toEqual([2, 0, 2, 0, 2, 0, 0x52, 0x50, 2, 0]);
+  expect(result.commands.map((c: { arg: number }) => c.arg)).toEqual([2, 0, 0, 2, 0, 0, 2, 0, 0x52, 0, 0x50, 2, 0]);
   expect(result.writes).toBe(0);
 });

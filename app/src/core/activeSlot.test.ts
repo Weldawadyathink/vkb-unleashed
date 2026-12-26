@@ -79,7 +79,7 @@ describe('onboard profile activation', () => {
         return 'finish';
       }, idle)).rejects.toThrow(/Slot 2 is active/);
       expect(s.calibrationPending).toBe(true);
-      expect(t.commands.map(c => c.name)).toEqual(['start']);
+      expect(t.commands.map(c => c.name)).toEqual(['profile', 'start']);
     } finally { off?.(); }
   });
 

@@ -126,7 +126,7 @@ test('unplugging the calibration target releases the dialog without sending a fi
   await dialog.getByRole('button', { name: 'Close', exact: true }).last().click();
   await expect(button('Start calibration')).toBeDisabled();
   await expect(page.getByText(/Calibration was interrupted/)).toBeVisible();
-  expect((await invoke(page, 'state')).commands.map((x: { name: string }) => x.name)).toEqual(['start']);
+  expect((await invoke(page, 'state')).commands.map((x: { name: string }) => x.name)).toEqual(['profile', 'start']);
 });
 
 test('WebHID calibrates only sensor 16 on a simulated 2.21.4 controller', async ({ page }) => {
@@ -148,7 +148,7 @@ test('WebHID calibrates only sensor 16 on a simulated 2.21.4 controller', async 
   await button('Finish and read back').click();
   await expect(page.getByRole('main').getByText(/Calibration ended. Check/)).toBeVisible({ timeout: 12000 });
   const state = await invoke(page, 'state');
-  expect(state.commands.map((x: any) => [x.name, x.arg])).toEqual([['axes', 32768], ['start', 0], ['finish', 0]]);
+  expect(state.commands.map((x: any) => [x.name, x.arg])).toEqual([['profile', 0], ['axes', 32768], ['start', 0], ['finish', 0]]);
   await page.locator('.diff-list details summary').click();
   await expect(page.locator('.diff-grid')).toContainText('0x696');
 });
@@ -183,7 +183,7 @@ for (const demo of [true, false]) test('NXT inspection restarts without applying
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   await page.screenshot({ path: 'test-results/module-scan-' + width + '.png' });
   if (!demo) expect(await invoke(page, 'state')).toMatchObject({
-    commands: [{ name: 'units', arg: 0x30 }, { name: 'restart', arg: 0 }], writes: 0, open: true,
+    commands: [{ name: 'profile', arg: 0 }, { name: 'units', arg: 0x30 }, { name: 'restart', arg: 0 }], writes: 0, open: true,
   });
 });
 

@@ -6,7 +6,7 @@ import { scgConfiguration, scgModule } from './core/scg';
 import { receiveFrame, sleep } from './core/protocol';
 import { stecsInserts, stecsLayout } from './core/stecs';
 import { knownSlots, prepareRecovery } from './recovery';
-import { afterRestart, backUp, exclusive, preflight, readDevice, sameConfig, type Session, type Progress, type Repick } from './session';
+import { afterRestart, backUp, exclusive, preflight, readDevice, sameConfig, verifyPrimary, type Session, type Progress, type Repick } from './session';
 
 export type Maintenance = 'restart' | 'defaults' | 'discover' | 'scan';
 
@@ -27,6 +27,7 @@ export async function maintenance(s: Session, task: Maintenance, progress: Progr
       await prepareRecovery(s, controller, 'Before factory reset', progress);
     } else if (task === 'discover' || task === 'scan') {
       progress('Saving and verifying a recovery profile…');
+      await verifyPrimary(s, controller);
       await backUp(s, 'Before module discovery');
     }
     s.checked = { at: new Date(), how: 'check', ok: false };
@@ -61,8 +62,10 @@ export async function calibrate(s: Session, opts: CalibrateOptions, perform: () 
   if (!Number.isInteger(mask) || mask < 1 || mask > allSensors(s.original)) throw new Error('Select at least one axis.');
   if (!Number.isInteger(device) || device < 1 || device > 8) throw new Error('Invalid controller number.');
   return exclusive(s, async () => {
-    const { stick, token, unit, assertCurrent } = await preflight(s);
+    const controller = await preflight(s);
+    const { stick, token, unit, assertCurrent } = controller;
     progress('Saving a recovery copy of the existing calibration…');
+    await verifyPrimary(s, controller);
     await backUp(s, 'Before calibration');
     assertCurrent();
     const t = stick.transport;

@@ -85,7 +85,7 @@ describe('short controller commands', () => {
       return 'finish';
     }, noop);
     expect(res.changed).toBe(true);
-    expect(t.commands.map(c => c.name)).toEqual(['axes', 'start', 'finish']);
+    expect(t.commands.map(c => c.name)).toEqual(['profile', 'axes', 'start', 'finish']);
     expect(blockCrcOk(res.stored)).toBe(true);
     for (let i = 0; i < 8; i++) {
       const at = physicalAxisBase(i) + 4;
@@ -96,7 +96,7 @@ describe('short controller commands', () => {
     const s = await connectDemo(), t = s.transport as MockStick;
     await expect(calibrate(s, { mask: 0, device: 1 }, async () => 'finish', noop)).rejects.toThrow(/axis/);
     const r = await calibrate(s, { mask: 255, device: 2 }, async () => 'cancel', noop);
-    expect(t.commands).toEqual([{ name: 'start', arg: 0 }, { name: 'cancel', arg: 2 }]);
+    expect(t.commands).toEqual([{ name: 'profile', arg: 0 }, { name: 'start', arg: 0 }, { name: 'cancel', arg: 2 }]);
     expect(t.calibrating).toBe(false);
     expect(r.changed).toBe(false);
     expect(s.checked?.ok).toBe(true);

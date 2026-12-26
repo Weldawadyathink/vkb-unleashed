@@ -4,7 +4,7 @@ import { detentWriteRefusal } from './core/detentGuard';
 import { selectProfile, sendShort } from './core/commands';
 import { saveBackup } from './core/library';
 import { sleep, STATUS_OK, WRITE_STATUS } from './core/protocol';
-import { afterRestart, exclusive, pendingOperation, preflight, readDevice, sameConfig, usbConflict, type Progress, type Repick, type Session } from './session';
+import { afterRestart, exclusive, pendingOperation, preflight, readDevice, sameConfig, usbConflict, verifyPrimary, type Progress, type Repick, type Session } from './session';
 
 type CheckedController = Awaited<ReturnType<typeof preflight>>;
 export interface SlotSnapshot {
@@ -132,10 +132,13 @@ export function knownSlots(s: Session) {
 
 /** The caller holds the USB transaction. Include only the inventory the user actually read. */
 export async function collectSlots(s: Session, checked: CheckedController, progress: Progress) {
-  const profiles = new Map<number, Uint8Array>([[0, checked.block.slice()]]);
   const slots = knownSlots(s);
   if (slots === undefined && s.original.length === BLOCK_SIZE && ((s.capability?.slots ?? 0) & 0xfe))
     throw new Error('Additional profiles reported without a verified XT2 inventory. Read device info before backing up.');
+  // Without a complete inventory there might be no alternate read to
+  // restore the selector. Never label the initially addressed block slot 0.
+  const primary = await verifyPrimary(s, checked);
+  const profiles = new Map<number, Uint8Array>([[0, primary.slice()]]);
   if (slots !== undefined) {
     for (let slot = 1; slot <= 7; slot++) {
       if (!(slots & (1 << slot))) continue;
@@ -198,7 +201,9 @@ export function switchSlot(s: Session, slot: number, mode: SwitchMode, progress:
       const issue = switchRefusal(s, slot);
       if (issue) throw new Error(issue);
     };
-    const read = await readDevice(t, unit, { size: original.length });
+    // Automatic returns must address slot 0 even while a different slot
+    // is running. Nonzero targets are addressed and restored by inspect.
+    const read = await readDevice(t, unit, { size: original.length, restorePrimary: !!automatic && slot === 0 });
     const { token, block } = read;
     assertCurrent();
     if ((before === 0 || automatic) && !sameConfig(original, block)) {
