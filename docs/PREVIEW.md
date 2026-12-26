@@ -1,15 +1,16 @@
 VKB Unleashed is an independent preview for VKB flight controllers. [Try it in your browser](https://weldawadyathink.github.io/vkb-unleashed/) or download a desktop archive below. Both versions support profiles, the control map, assignments, curves, detents, macros, lighting, calibration, diagnostics, T-Link and testing. Desktop adds process-based game profiles and direct PDF export.
 
-### What’s new in 0.10
+### What’s new in 0.11
 
-* [Try the V20 example](https://weldawadyathink.github.io/vkb-unleashed/?demo=v20). Follow a two-button chord to its virtual output and LED. Try the truth table or follow axis 3 to four button zones. The example stays offline.
-* Configure a folding trigger, brake, shared and profile lighting, base LED channels and 30 Boolean records in the [two-record editor](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/V20.md). V20 now reads the firmware number and controller type from the correct locations.
-* Save [local V20 copies](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/V20.md#keep-local-copies), compare named settings and restore selected sections as one undoable change. Review new conflicts before exporting or writing.
-* [Experimental V20 writes](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/V20.md#review-a-device-write) require a fresh device read, a matching unit and slot, local backups and typed confirmation. The app checks the original again before writing, skips unchanged records and verifies both records on readback. A shared change affects every slot. No physical V20 write has been verified. Keep the original outside the app and have a recovery method ready.
+* **Check V20 axis direction when upgrading.** In earlier previews **Invert output** edited the source-reversal bit. That control is now **Reverse source data**. **Invert output** now edits logical inversion. Existing files stay unchanged. See the [V20 guide](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/V20.md#evidence-and-validation).
+* [Rebuild settings after a firmware update](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/PROFILES.md#rebuild-settings-after-a-firmware-update). Choose individual changes, review skipped settings and undo the whole import in one step. Full profile transfers still require matching firmware.
+* [Configure encoders](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/BUTTONS.md#set-up-an-encoder) with corrected Shift and modal destinations, scroll direction, pulse options and a shared multiplier table. Tune forced limits on relative axes.
+* [Try the V20 editor](https://weldawadyathink.github.io/vkb-unleashed/?demo=v20). Configure external modules and ports or [bring individual settings from an older file](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/V20.md#import-an-older-profile) to an offline V20 draft. Hardware behavior remains unverified.
+* Calibration-preserving and section imports keep your USB product ID, folding-trigger calibration and undocumented tables. A full restore includes them. Automatic onboard switching checks the extra virtual mapping table.
 
 ### Updating an existing desktop app
 
-In 0.4 through 0.9, choose **App updates → Include preview releases → Check for updates → Download and verify**. You can enable a daily check. [Install the archive manually](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/UPDATES.md) after finishing controller operations. Versions before 0.4 need a manual download.
+In 0.4 through 0.10, choose **App updates → Include preview releases → Check for updates → Download and verify**. You can enable a daily check. [Install the archive manually](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/UPDATES.md) after finishing controller operations. Versions before 0.4 need a manual download.
 
 ### Also included
 

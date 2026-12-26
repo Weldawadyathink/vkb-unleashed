@@ -76,6 +76,7 @@ test('V20 USB generation gate rejects XT2, accepts a separate slot and releases 
   await expect(page.getByRole('heading', { name: /Gladiator EVO R · slot 2/ })).toBeVisible();
   expect(await invoke(page, 'v20Status')).toMatchObject({ open: false, commands: [], writes: 0, reads: [0, 9216], selectors: [2, 0] });
   await button(page, 'Compare').click();
+  await expect(button(page, 'Import older profile')).toHaveCount(0);
   await expect(page.getByText('Both records match byte for byte.')).toBeVisible();
   await button(page, 'Open another pair').click();
   await page.getByLabel('Open V20 file').setInputFiles({ ...sample(), buffer: Buffer.alloc(6144) });

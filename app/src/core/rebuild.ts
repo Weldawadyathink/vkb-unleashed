@@ -1,17 +1,17 @@
 import { outputSettings, partner } from './axes';
-import { axisCount, blockCrcOk, firmwareWord, hatCount, modelRefusal, transferRefusal, typeId, withFixedCrc } from './block';
+import { axisCount, blockCrcOk, firmwareWord, hatCount, modelRefusal, NG_PAIR, transferRefusal, typeId, withFixedCrc } from './block';
 import { curveMode, curveUsers, setGains } from './curve';
-import { povBase, pulseSettings } from './device';
+import { hatRecord, povBase, povOutput, pulseSettings } from './device';
 import { fieldText, type FieldDifference } from './fieldDifferences';
 import { axisInfo } from './input';
 import { moduleAxisCount, moduleBase } from './modules';
-import { assignOutput, fieldsForOutput, keyboardShortcut, outputName, outputOf } from './outputs';
+import { fieldsForOutput, outputAt, outputFieldsAt, outputName, outputNameAt, outputOf, setOutputAt, shortcutAt } from './outputs';
 import { owners, physicalOf, physicalSettings } from './physical';
 import { CURVE_COUNT, CURVE_POINTS, curveBase, EXT_TYPES, extDevice, logicalAxisBase, logicalEntry, physicalAxisBase, sensorType } from './schema';
 import { validateValue, type Setting } from './settings';
 
 export const rebuildGroups = {
-  axes: 'Axis direction and deadzones', curves: 'Response curves', outputs: 'Joystick outputs',
+  axes: 'Axis direction and deadzones', curves: 'Response curves', filters: 'Sensor filters', outputs: 'Joystick outputs',
   shift: 'Shift destinations', timing: 'Pulse and tempo timing', keys: 'Keyboard shortcuts',
 } as const;
 export type RebuildGroup = keyof typeof rebuildGroups;
@@ -57,19 +57,21 @@ function sameAxis(a: Uint8Array, b: Uint8Array, n: number) {
     !((a[at + 6] ^ b[at + 6]) & 128) && sameSensor(a, b, info.sensor) && partner(a, n) === partner(b, n);
 }
 
-function joystick(b: Uint8Array, i: number) {
-  const kind = outputOf(b, i);
+function joystick(b: Uint8Array, i: number, at = logicalEntry(i)) {
+  const kind = outputAt(b, at);
   return kind === 'auto' || kind === 'button' || kind === 'hat' || kind === 'none';
 }
 
-function outputEdit(current: Uint8Array, source: Uint8Array, i: number): string | Edit {
+function outputEdit(current: Uint8Array, source: Uint8Array, i: number, target: number): string | Edit {
   const at = logicalEntry(i), kind = outputOf(source, i);
-  if (!joystick(current, i) && outputOf(current, i) !== 'key') return 'The current line has a special function.';
+  const ng = current.length === NG_PAIR;
+  if (!joystick(current, i, target) && outputAt(current, target) !== 'key') return 'The current line has a special function.';
   if (kind === 'key') {
     if ((current[0xb] & 12) !== 12) return 'Enable logical mapping and a virtual keyboard first.';
     const usage = source[at] + 1, modifiers = (source[at + 1] + 1) & 255;
+    if (ng && usage > 103) return 'Check extended keyboard assignments manually on V20.';
     if (usage === 102) return 'A power key needs manual configuration.';
-    return b => keyboardShortcut(b, i, usage, modifiers);
+    return b => shortcutAt(b, target, usage, modifiers, !ng && !!(b[0x10] & 128));
   }
   if (kind !== 'auto' && kind !== 'none' && kind !== 'button' && kind !== 'hat')
     return 'Only joystick outputs and keyboard shortcuts can be rebuilt.';
@@ -78,16 +80,73 @@ function outputEdit(current: Uint8Array, source: Uint8Array, i: number): string 
     return 'The assigned button exceeds the current button count.';
   if (kind === 'hat') {
     const hat = values[0] - 1;
-    if (hat >= hatCount(current) || hat >= (current[0x1e] & 7) || values[2] > 1 + (current[0x1e] >> 3 & 7))
+    if (hat >= hatCount(source) || hat >= hatCount(current) || hat >= (current[0x1e] & 7) || values[2] > 1 + (current[0x1e] >> 3 & 7))
       return 'The destination hat or virtual controller is unavailable.';
     const start = povBase(hat);
-    if (source.subarray(start, start + 4).some((v, j) => v !== current[start + j]))
-      return 'Hat behavior differs between profiles.';
+    const different = ng
+      ? povOutput(current, hat) !== 0 || povOutput(source, hat) !== 0 ||
+        (source[start] & 7) !== (current[hatRecord(current, hat).at] & 7)
+      : source.subarray(start, start + 4).some((v, j) => v !== current[start + j]);
+    if (different) return 'Hat behavior differs between profiles.';
   }
   return b => {
-    assignOutput(b, i, kind);
-    fieldsForOutput(b, i).forEach((field, j) => field.write(b, values[j]));
+    setOutputAt(b, target, kind);
+    outputFieldsAt(b, target, b).forEach((field, j) => field.write(b, values[j]));
   };
+}
+
+export type RebuildPlan = {
+  changes: RebuildChange[];
+  skipped: string[];
+  apply: (selected: ReadonlySet<number>) => Uint8Array;
+};
+
+/** The destination is a private snapshot. Only decoded operations can be selected. */
+export function rebuildBuilder(base: Uint8Array, source: Uint8Array) {
+  const changes: RebuildChange[] = [], edits: Edit[] = [], skipped: string[] = [];
+  const offer = (group: RebuildGroup, label: string, from: string, to: string, edit: Edit) => {
+    changes.push({ group, label, from, to });
+    edits.push(edit);
+  };
+  function setting(group: RebuildGroup, prefix: string, field: Setting, old = field) {
+    const from = field.read(base), to = old.read(source);
+    if (from === to) return;
+    const label = prefix + field.label;
+    try { validateValue(field, to); }
+    catch { skipped.push(label + ' · Value out of range.'); return; }
+    offer(group, label, fieldText(field, from), fieldText(field, to), b => field.write(b, to));
+  }
+  function output(i: number, target = logicalEntry(i)) {
+    const label = 'Line ' + (i + 1), at = logicalEntry(i);
+    if (base[target] === source[at] && base[target + 1] === source[at + 1]) return;
+    const edit = outputEdit(base, source, i, target);
+    if (typeof edit === 'string') { skipped.push(label + ' · ' + edit); return; }
+    // A canonical round trip catches invalid packed values and spare payload bytes.
+    const check = base.slice();
+    try { edit(check); }
+    catch (err) {
+      skipped.push(label + ' · ' + (err instanceof Error ? err.message : 'Unsupported output.'));
+      return;
+    }
+    if (check[target] !== source[at] || check[target + 1] !== source[at + 1]) {
+      skipped.push(label + ' · Output has unrecognized data.');
+      return;
+    }
+    const keys = outputAt(base, target) === 'key' || outputOf(source, i) === 'key';
+    offer(keys ? 'keys' : 'outputs', label, outputNameAt(base, target, 'Auto · ' + (i + 1)), outputName(source, i), edit);
+  }
+  function plan(finish: (b: Uint8Array) => Uint8Array): RebuildPlan {
+    const apply = (selected: ReadonlySet<number>) => {
+      const draft = base.slice();
+      for (const id of selected) {
+        if (!Number.isInteger(id) || !edits[id]) throw new RangeError('Unknown rebuild setting.');
+        edits[id](draft);
+      }
+      return finish(draft);
+    };
+    return { changes, skipped, apply };
+  }
+  return { offer, setting, output, skipped, plan };
 }
 
 /** Build named operations against a snapshot of the destination. An old
@@ -95,19 +154,8 @@ function outputEdit(current: Uint8Array, source: Uint8Array, i: number): string 
 export function planRebuild(current: Uint8Array, source: Uint8Array) {
   const error = rebuildRefusal(current, source);
   if (error) throw new Error(error);
-  const base = current.slice(), changes: RebuildChange[] = [], edits: Edit[] = [], skipped: string[] = [];
-  const offer = (group: RebuildGroup, label: string, from: string, to: string, edit: Edit) => {
-    changes.push({ group, label, from, to });
-    edits.push(edit);
-  };
-  function setting(group: RebuildGroup, prefix: string, field: Setting) {
-    const from = field.read(base), to = field.read(source);
-    if (from === to) return;
-    const label = prefix + field.label;
-    try { validateValue(field, to); }
-    catch { skipped.push(label + ' · Value out of range.'); return; }
-    offer(group, label, fieldText(field, from), fieldText(field, to), b => field.write(b, to));
-  }
+  const base = current.slice();
+  const { setting, offer, skipped, output, plan } = rebuildBuilder(base, source);
   for (let n = 0; n < axisCount(base); n++) {
     const info = axisInfo(base, n), primary = partner(base, n), label = 'Axis ' + (n + 1) + ' · ' + info.name + ' · ';
     if (!info.enabled && !axisInfo(source, n).enabled) continue;
@@ -136,7 +184,7 @@ export function planRebuild(current: Uint8Array, source: Uint8Array) {
 
   const here = owners(base), there = owners(source);
   for (let i = 0; i < 128; i++) {
-    const label = 'Line ' + (i + 1), at = logicalEntry(i);
+    const label = 'Line ' + (i + 1);
     if (here[i] === i && there[i] === i && physicalOf(base, i) === 'button' && physicalOf(source, i) === 'button') {
       for (const f of physicalSettings(base, i)) {
         const to = f.read(source);
@@ -147,32 +195,12 @@ export function planRebuild(current: Uint8Array, source: Uint8Array) {
         setting('shift', label + ' · ', f);
       }
     }
-    if (base[at] === source[at] && base[at + 1] === source[at + 1]) continue;
-    const edit = outputEdit(base, source, i);
-    if (typeof edit === 'string') { skipped.push(label + ' · ' + edit); continue; }
-    // A canonical round trip catches invalid packed values and spare payload bytes.
-    const check = base.slice();
-    try { edit(check); }
-    catch (err) {
-      skipped.push(label + ' · ' + (err instanceof Error ? err.message : 'Unsupported output.'));
-      continue;
-    }
-    if (check[at] !== source[at] || check[at + 1] !== source[at + 1]) {
-      skipped.push(label + ' · Output has unrecognized data.');
-      continue;
-    }
-    const keys = outputOf(base, i) === 'key' || outputOf(source, i) === 'key';
-    offer(keys ? 'keys' : 'outputs', label, outputName(base, i), outputName(source, i), edit);
+    output(i);
   }
   for (const f of pulseSettings.slice(0, 4)) setting('timing', '', f);
-  return { changes, skipped, apply(selected: ReadonlySet<number>) {
-    const draft = base.slice();
-    for (const id of selected) {
-      if (!Number.isInteger(id) || !edits[id]) throw new RangeError('Unknown rebuild setting.');
-      edits[id](draft);
-    }
+  return plan(draft => {
     const result = withFixedCrc(draft), reason = transferRefusal(base, result);
     if (reason) throw new Error(reason);
     return result;
-  } };
+  });
 }

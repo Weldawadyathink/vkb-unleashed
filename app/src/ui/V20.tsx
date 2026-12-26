@@ -23,6 +23,7 @@ import { V20Lighting } from './V20Lighting';
 import { V20Generator } from './V20Generator';
 import { V20Device } from './V20Device';
 import { V20Encoder } from './V20Encoder';
+import { V20Rebuild } from './V20Rebuild';
 import { V20Routing } from './V20Routing';
 import { V20Units } from './V20Units';
 import { HistoryButtons, useEditorKeys, type Step } from './EditorTools';
@@ -255,6 +256,7 @@ function PairEditor({ pair, source, close, back }: { pair: Pair; source?: V20Con
         <div className="spread"><h2>Compare with {compare?.name ?? 'the original'}</h2>
           <div className="row"><PairFile label="Compare file" load={p => { choose(p); warn(''); }} error={warn}/>
             <V20Library compare load={(p, entry) => { choose({ ...p, entry }); warn(''); }}/>
+            {!source && <V20Rebuild current={block} apply={next => { ed.edit(b => b.set(next)); choose(undefined); }}/>}
             {compare && <button className="btn" onClick={() => choose(undefined)}>Use original</button>}</div>
         </div>
         {compare && (pair.header || compare.header) && <p className="dim">Controller offsets 0–3 contain the file checksum for .cfg files. Changes there can reflect file format or edits anywhere in the pair.</p>}
