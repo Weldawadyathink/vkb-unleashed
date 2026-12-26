@@ -164,6 +164,7 @@ Object.assign(window, { usbTest: {
     setupReceiver(stick.flash, { pid: second.productId, index: 2, first: 9, registers: 2, axes: 8, trim: true });
     stick.flash = withFixedCrc(stick.flash); source.flash = withFixedCrc(source.flash);
   },
+  busSlot: (second: boolean) => { const peer = second ? source : stick; peer.activeSlot = 2; peer.report(); },
   busShift: (n: number) => { stick.demoShifts = n; stick.report(); },
   busState: () => ({ count: stick.busReports, data: stick.lastBus && [...stick.lastBus], shifts: source.busShifts,
     writes: source.writes + stick.writes, open: second.opened }),

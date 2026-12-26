@@ -44,7 +44,7 @@ export function HostModifiers({ ed, session, actions, changed }: Props) {
     () => {
       listen(false);
       actions.notify('Modifier link stopped. All global modifiers released.');
-    }, () => listen(false));
+    }, () => { listen(false); confirm(false); });
   }
 
   return <>

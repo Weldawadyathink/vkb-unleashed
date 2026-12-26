@@ -85,7 +85,7 @@ export function TLink({ ed, session, actions, changed }: { ed: Editor; session: 
     actions.run((progress, _repick, interact) => runLink(session, config, progress, (stream, signal) =>
       interact<string | undefined>('T-Link active', finish => <Active session={session} config={config} stream={stream} signal={signal}
         pad={usePad ? selected : undefined} source={useVkb ? other : undefined} finish={finish}/>)),
-    () => actions.notify('T-Link stopped. Sent a neutral button report.'));
+    () => actions.notify('T-Link stopped. Sent a neutral button report.'), () => confirm(false));
   }
 
   return <>

@@ -14,6 +14,8 @@ Save a backup of each profile before changing any address, register or module. S
 4. Set the axis roles in **Device settings → Modules**. For the optional GNX trim example, eight source axes are available and axes 4, 7 and 8 trim target axes 7, 1 and 2. The two registers starting at 9 cover lines 65–80. Adapt the example to your hardware.
 5. Write and verify the target. In **Z-Link → Connect controllers**, select the source and check both stored profiles. Start the link before using a simulator. Both controllers must remain connected. The app identifies both units and re-reads their profiles every time the link starts.
 
+Keep both controllers on slot 0. On XT2 firmware after 2.19.E the app watches for active slot reports from both units during startup and while linked. A report showing another slot stops the session, discards queued input and requests release of any modifiers sent. A report already submitted can still arrive. Check both units before starting again. The same rule applies to the receiving controller in **Host modifiers**. Changes without a valid slot report cannot be detected this way.
+
 The browser stops a link when the page is hidden. For background use, keep the desktop window open. Use **Stop Z-Link** or Escape to finish before unplugging either cable. The app sends a final zero modifier state when it used the return path. It does not synthesize a neutral axis packet. Verify that the target’s controls are at rest after stopping. Reconnect if either controller is still applying an old input. Physical controller behavior and firmware variants have not been tested.
 
 ## Send modifiers from the computer

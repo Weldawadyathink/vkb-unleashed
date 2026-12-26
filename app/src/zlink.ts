@@ -1,6 +1,7 @@
 import { busInputId, busFrame, shiftFrame, shiftWord } from './core/busFrames';
 import { MockStick } from './core/mock';
 import { receiverIssue, sourceIssue, sourceMask } from './core/zlink';
+import { withLinkSlots } from './linkSlots';
 import { exclusive, preflight, type Progress, type Session } from './session';
 import type { Transport } from './core/protocol';
 
@@ -85,7 +86,7 @@ export class BusRelay {
   get sent() { return this.forward.sent; }
   get replies() { return this.reverse.sent; }
 
-  private fail = (e: unknown) => {
+  fail = (e: unknown) => {
     if (this.signal.aborted) return;
     this.forward.stop(true); this.reverse.stop(true);
     this.fault.abort(e);
@@ -134,17 +135,21 @@ export class BusRelay {
 
 export function runBus(target: Session, source: Session, progress: Progress,
   active: (relay: BusRelay) => Promise<string | undefined>) {
-  return exclusive(target, async () => {
+  return exclusive(target, () => withLinkSlots(target, source, async slots => {
     const issue = pairIssue(target, source);
     if (issue) throw new Error(issue);
     // exclusive already holds the origin-wide USB transaction lock for both preflights.
     progress('Checking the target profile…');
-    await preflight(target);
+    const checkedTarget = await preflight(target);
+    slots.throwIfAborted();
     progress('Checking the source profile…');
-    await preflight(source);
+    const checkedSource = await preflight(source);
+    slots.throwIfAborted();
+    checkedTarget.assertCurrent();
+    checkedSource.assertCurrent();
     const relay = new BusRelay(endpoint(target), endpoint(source), source.productId!, sourceMask(source.original));
-    return openRelay(relay, progress, active);
-  });
+    return openRelay(relay, slots, progress, active);
+  }), source);
 }
 
 export function modifierIssue(target: Session) {
@@ -167,11 +172,12 @@ export class ModifierRelay {
   shifts = 0;
 
   constructor(private target: Endpoint, readonly mask: number) {
-    this.output = new Output(target, e => {
-      this.output.stop(true);
-      this.fault.abort(e);
-    });
+    this.output = new Output(target, this.fail);
   }
+  fail = (e: unknown) => {
+    this.output.stop(true);
+    this.fault.abort(e);
+  };
   get sent() { return this.output.sent; }
   state(source: keyof typeof this.inputs) { return this.inputs[source]; }
 
@@ -206,12 +212,14 @@ export class ModifierRelay {
 
 export function runModifiers(target: Session, progress: Progress,
   active: (relay: ModifierRelay) => Promise<string | undefined>, port?: number) {
-  return exclusive(target, async () => {
+  return exclusive(target, () => withLinkSlots(target, undefined, async slots => {
     const issue = modifierIssue(target);
     if (issue) throw new Error(issue);
     progress('Checking the controller profile…');
-    await preflight(target);
-    return openRelay(new ModifierRelay(endpoint(target), sourceMask(target.original)), progress, async relay => {
+    const { assertCurrent } = await preflight(target);
+    slots.throwIfAborted();
+    assertCurrent();
+    return openRelay(new ModifierRelay(endpoint(target), sourceMask(target.original)), slots, progress, async relay => {
       if (port === undefined) return active(relay);
       const input = typeof window !== 'undefined' && window.unleashed?.modifierInput;
       if (!input) throw new Error('Local modifier input requires the desktop app.');
@@ -220,23 +228,30 @@ export function runModifiers(target: Session, progress: Progress,
         relay.local = state;
         relay.update('external', state.word);
       });
-      try { return await active(relay); }
+      try { relay.signal.throwIfAborted(); return await active(relay); }
       finally { unsubscribe(); }
     });
-  });
+  }));
 }
 
-async function openRelay<T extends ModifierRelay | BusRelay>(relay: T, progress: Progress,
+async function openRelay<T extends ModifierRelay | BusRelay>(relay: T, slots: AbortSignal, progress: Progress,
   active: (relay: T) => Promise<string | undefined>) {
   const background = typeof window !== 'undefined' && window.unleashed?.linkActive;
+  const stop = () => relay.fail(slots.reason);
+  slots.addEventListener('abort', stop);
   try {
     if (background) await background(true, relay instanceof ModifierRelay);
+    slots.throwIfAborted();
     relay.start();
+    relay.signal.throwIfAborted();
     const reason = await active(relay);
     if (reason) throw new Error(reason);
   } finally {
     progress('Stopping controller link…');
     try { await relay.close(); }
-    finally { if (background) await background(false); }
+    finally {
+      slots.removeEventListener('abort', stop);
+      if (background) await background(false);
+    }
   }
 }

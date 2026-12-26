@@ -139,7 +139,7 @@ export class LinkStream {
     this.queue.push(this.mask);
     this.flush();
   }
-  private fail(err: unknown) {
+  fail(err: unknown) {
     if (this.failed) return;
     this.failed = true; this.queue.length = 0;
     this.failure(err instanceof Error ? err : new Error(String(err)));

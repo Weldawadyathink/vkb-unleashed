@@ -70,7 +70,7 @@ export function ZLink({ ed, session, actions, changed }: Props) {
     warn('');
     actions.run((progress, _repick, interact) => runBus(session, other, progress, relay =>
       interact<string | undefined>('Z-Link active', finish => <Active target={session} source={other} relay={relay} finish={finish}/>)),
-    () => actions.notify('Controller link stopped.'));
+    () => actions.notify('Controller link stopped.'), () => confirm(false));
   }
 
   return <>

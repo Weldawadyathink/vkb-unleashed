@@ -169,3 +169,38 @@ test('WebHID single target sends only allowed shifts, neutralizes, then rejects 
   await expect(page.getByRole('dialog')).toContainText(/configuration changed/);
   expect(await invoke(page, 'busState')).toMatchObject({ count: 0, shifts: 0, writes: 0 });
 });
+
+for (const source of [false, true]) test('WebHID stops routing on a slot change at the ' + (source ? 'source' : 'target'), async ({ page }) => {
+  await openPair(page);
+  await button(page, 'Start Z-Link').click();
+  await expect(button(page, 'Stop Z-Link')).toBeVisible();
+  await invoke(page, 'busShift', 0x4102);
+  await expect.poll(async () => (await invoke(page, 'busState')).shifts).toBe(0x4102);
+  await invoke(page, 'busSlot', source);
+  await expect(page.getByRole('dialog')).toContainText((source ? 'Source' : 'Target') + ' reported slot 2');
+  const end = await invoke(page, 'busState');
+  expect(end).toMatchObject({ shifts: 0, writes: 0 });
+  await invoke(page, 'press', true);
+  await invoke(page, 'busShift', 3);
+  await button(page, 'Close').click();
+  await expect(button(page, 'Start Z-Link')).toBeDisabled();
+  expect(await invoke(page, 'busState')).toEqual(end);
+});
+
+test('a running modifier session releases the source and clears approval on a slot change', async ({ page }) => {
+  await virtualUsb(page);
+  await page.goto('/?tab=zlink');
+  await invoke(page, 'busSetup');
+  await invoke(page, 'other');
+  await button(page, 'Connect controller').click();
+  await button(page, 'Host modifiers').click();
+  await page.getByLabel(/I have checked the controller/).check();
+  await button(page, 'Start modifier link').click();
+  await button(page, 'Sub 7').click();
+  await expect.poll(async () => (await invoke(page, 'busState')).shifts).toBe(0x4000);
+  await invoke(page, 'busSlot', true);
+  await expect(page.getByRole('dialog')).toContainText('Target reported slot 2');
+  await button(page, 'Close').click();
+  await expect(button(page, 'Start modifier link')).toBeDisabled();
+  expect(await invoke(page, 'busState')).toMatchObject({ count: 0, shifts: 0, writes: 0 });
+});

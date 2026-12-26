@@ -76,3 +76,20 @@ test('WebHID T-Link rejects a loopback and drives and releases from a second dev
   await expect(page.getByRole('dialog')).toContainText('Source controller disconnected.');
   expect((await invoke(page, 'state')).link).toEqual(Array(16).fill(0));
 });
+
+test('T-Link releases held virtual buttons and clears approval on a target slot change', async ({ page }) => {
+  const button = await connect(page, 'link');
+  await page.getByLabel('Brake source').selectOption('vkb');
+  await invoke(page, 'other');
+  await button('Choose source device').click();
+  await page.getByLabel(/My target supports T-Link/).check();
+  await button('Start link').click();
+  await expect(button('Stop link')).toBeVisible();
+  await invoke(page, 'press', true);
+  await expect.poll(async () => (await invoke(page, 'state')).link[1]).toBe(1);
+  await invoke(page, 'busSlot', false);
+  await expect(page.getByRole('dialog')).toContainText('Target reported slot 2');
+  await button('Close').click();
+  await expect(button('Start link')).toBeDisabled();
+  expect((await invoke(page, 'state')).link).toEqual(Array(16).fill(0));
+});

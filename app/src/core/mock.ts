@@ -130,6 +130,7 @@ export class MockStick implements Transport {
 
   get model() { return this.opts.model ?? 'gladiator'; }
   get labels() { return this.opts.labels; }
+  get inputListeners() { return this.listeners.size; }
 
   onInput(listener: (reportId: number, data: Uint8Array) => void) {
     this.listeners.add(listener);

@@ -60,16 +60,19 @@ export async function usbLock<T>(work: () => Promise<T>) {
 }
 
 /** A sequence of feature reports is one transaction. Inputs may continue during it. */
-export async function exclusive<T>(session: Session, work: () => Promise<T>): Promise<T> {
-  const t = session.transport;
-  if (!t || session.source === 'file') throw new Error('Connect a controller first.');
+export async function exclusive<T>(session: Session, work: () => Promise<T>, peer?: Session): Promise<T> {
+  const t = session.transport, second = peer?.transport;
+  if (!t || session.source === 'file' || (peer && (!second || peer.source === 'file')))
+    throw new Error('Connect a controller first.');
   const busy = 'Another operation is using the controller. Wait for it to finish.';
-  if (inUse.has(t)) throw new Error(busy);
+  if (inUse.has(t) || (second && inUse.has(second))) throw new Error(busy);
   inUse.add(t);
+  if (second) inUse.add(second);
   try {
     return await (session.source === 'device' ? usbLock(work) : work());
   } finally {
     inUse.delete(t);
+    if (second) inUse.delete(second);
   }
 }
 
