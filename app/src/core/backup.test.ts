@@ -92,6 +92,20 @@ describe('reset with backup', () => {
     expect(t.commands).toEqual([]);
   });
 
+  it('does not select additional profiles without a verified generation and a primary slot', async () => {
+    const s = await connectDemo();
+    const t = s.transport as MockStick;
+    await readMetadata(s, 'info');
+    const info = s.capability!;
+    for (const partial of [{ generation: '' }, { slots: 4 }]) {
+      s.capability = { ...info, ...partial };
+      expect(knownSlots(s)).toBeUndefined();
+      await expect(maintenance(s, 'defaults', noop)).rejects.toThrow(/without a verified XT2 inventory/);
+    }
+    expect(t.commands).toEqual([]);
+    expect(t.writes).toBe(0);
+  });
+
   it('reopens the archive, backs up known slots and macros and leaves the primary selected', async () => {
     const s = await connectDemo();
     const t = s.transport as MockStick;

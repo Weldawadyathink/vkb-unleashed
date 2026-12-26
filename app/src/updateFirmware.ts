@@ -9,7 +9,7 @@ import { sleep } from './core/protocol';
 import { VirtualLoader } from './core/virtualLoader';
 import { WebHidTransport } from './core/webhid';
 import { prepareRecovery } from './recovery';
-import { afterRestart, exclusive, preflight, readDevice, usbLock, type Progress, type Repick, type Session } from './session';
+import { afterRestart, exclusive, pendingOperation, preflight, readDevice, usbLock, type Progress, type Repick, type Session } from './session';
 
 export type BootPort = NonNullable<Awaited<ReturnType<typeof requestBootloader>>>;
 export type AskLoader = () => Promise<BootPort | undefined>;
@@ -29,8 +29,11 @@ export function restartSize(info: Capability, version?: number) {
 export function updateRefusal(session: Session, image?: FirmwareImage) {
   if (session.source === 'file') return 'Connect a controller to update its firmware.';
   if (session.source === 'demo') return session.transport instanceof MockStick ? '' : 'No simulator attached.';
-  if (!(session.transport instanceof WebHidTransport) || !session.transport.connected || !session.unit)
+  if (!(session.transport instanceof WebHidTransport) || !session.transport.connected || !session.unit ||
+      session.transport.productId !== session.productId || session.transport.name !== session.name)
     return 'Reconnect the original controller before updating.';
+  const issue = pendingOperation(session);
+  if (issue) return issue;
   const legacy = session.original.length !== BLOCK_SIZE;
   if (legacy && (!session.capability || descriptorSize(session.capability.generation) !== session.original.length ||
     !session.capability.version || session.capability.version !== firmwareWord(session.original)))
@@ -81,10 +84,14 @@ export async function updateFirmware(session: Session, image: FirmwareImage | un
   return exclusive(session, async () => {
     progress('Checking controller identity and settings…');
     const controller = await preflight(session);
+    const recheck = updateRefusal(session, image);
+    if (recheck) throw new Error(recheck);
     const { stick, token, unit } = controller;
     const t = stick.transport;
     const demo = session.source === 'demo';
     await prepareRecovery(session, controller, 'Before firmware update', progress);
+    const afterBackup = updateRefusal(session, image);
+    if (afterBackup) throw new Error(afterBackup);
     try {
       progress('Starting the bootloader…');
       controller.assertCurrent();

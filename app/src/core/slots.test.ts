@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { applyToStick, checkStick, connectDemo, sameConfig } from '../session';
-import { readSlot, slotWriteRefusal, writeSlot } from '../slots';
+import { applyToStick, checkStick, connectDemo, preflight, sameConfig } from '../session';
+import { knownSlots, readSlot, slotWriteRefusal, switchRefusal, writeSlot } from '../slots';
 import { readMetadata } from '../usbMetadata';
 import { loadBlockFile, withFixedCrc } from './block';
 import { listProfiles } from './library';
@@ -37,6 +37,30 @@ describe('alternate profile transactions', () => {
     await expect(writeSlot(s, 2, wanted, yes, noop)).rejects.toThrow(/XT2/);
     s.capability = undefined;
     await expect(writeSlot(s, 2, wanted, yes, noop)).rejects.toThrow(/inventory/);
+    expect(t.commands).toEqual([]);
+    expect(t.writes).toBe(0);
+  });
+
+  it('treats unknown future generations and conflicting USB versions as unsafe for commands', async () => {
+    const { s, t, wanted } = await setup();
+    const original = s.capability!;
+    for (const generation of ['XT20', 'XT3', 'XT2Plus', 'V20']) {
+      s.capability = { ...original, generation };
+      expect(knownSlots(s)).toBeUndefined();
+      expect(switchRefusal(s, 2)).toContain('inventory');
+      expect(() => readSlot(s, 2)).toThrow(/XT2/);
+      await expect(applyToStick(s, wanted, noop)).rejects.toThrow(/generation/);
+      await expect(applyToStick(s, wanted, noop, undefined, { mask: 8 })).rejects.toThrow(/XT2/);
+    }
+    s.capability = { ...original, generation: ' xt2.1 ' };
+    expect(knownSlots(s)).toBe(5);
+    const controller = await preflight(s);
+    s.capability = { ...original, version: original.version + 1 };
+    expect(knownSlots(s)).toBeUndefined();
+    expect(switchRefusal(s, 2)).toContain('disagree');
+    expect(() => controller.assertCurrent()).toThrow(/disagree/);
+    await expect(applyToStick(s, wanted, noop)).rejects.toThrow(/disagree/);
+    await expect(writeSlot(s, 2, wanted, yes, noop)).rejects.toThrow(/disagree/);
     expect(t.commands).toEqual([]);
     expect(t.writes).toBe(0);
   });

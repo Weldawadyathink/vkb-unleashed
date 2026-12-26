@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Check, Download, Search } from 'lucide-react';
 import type { Editor } from '../App';
-import { BLOCK_SIZE, blockCrcOk, cfgEncrypt, firmwareText, firmwareWord, typeId } from '../core/block';
+import { BLOCK_SIZE, blockCrcOk, cfgEncrypt, descriptorSize, firmwareText, firmwareWord, typeId } from '../core/block';
 import { hex } from '../core/bytes';
 import { reportSummary, unitTypes, type Unit } from '../core/commands';
 import { detentLayout } from '../core/detents';
@@ -117,7 +117,7 @@ export function Diagnostics({ session, actions, ed }: Props) {
   const occupied = (n: number) => info?.slots === undefined || !!(info.slots & (1 << n));
   const b = session.original;
   const t = session.transport;
-  const slotsSupported = b.length === BLOCK_SIZE && firmwareWord(b) > 0x219e && (!info?.generation || info.generation.startsWith('XT2'));
+  const slotsSupported = b.length === BLOCK_SIZE && firmwareWord(b) > 0x219e && (!info?.generation || descriptorSize(info.generation) === BLOCK_SIZE);
   const refusal = slotsSupported && slotWriteRefusal(session, profile, ed.block);
   const write = () => actions.run((progress, repick, interact) => writeSlot(session, profile, ed.block,
     (target, wanted) => interact<boolean>('Review slot ' + profile, done =>

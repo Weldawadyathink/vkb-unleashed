@@ -1,10 +1,10 @@
 import { activeRestriction, slotStatus, waitForSlot } from './core/activeSlot';
-import { BLOCK_SIZE, blockCrcOk, firmwareWord, transferRefusal, withFixedCrc, writeRefusal } from './core/block';
+import { BLOCK_SIZE, blockCrcOk, descriptorSize, firmwareWord, transferRefusal, withFixedCrc, writeRefusal } from './core/block';
 import { detentWriteRefusal } from './core/detentGuard';
 import { sendShort } from './core/commands';
 import { saveBackup } from './core/library';
 import { sleep, STATUS_OK, WRITE_STATUS } from './core/protocol';
-import { afterRestart, exclusive, pendingOperation, preflight, readDevice, sameConfig, type Progress, type Repick, type Session } from './session';
+import { afterRestart, exclusive, pendingOperation, preflight, readDevice, sameConfig, usbConflict, type Progress, type Repick, type Session } from './session';
 
 type CheckedController = Awaited<ReturnType<typeof preflight>>;
 export interface SlotSnapshot {
@@ -16,13 +16,13 @@ export interface SlotSnapshot {
 function checkNumber(s: Session, slot: number) {
   if (s.original.length !== BLOCK_SIZE || firmwareWord(s.original) <= 0x219e || !Number.isInteger(slot) || slot < 1 || slot > 7)
     throw new Error('This profile slot is unavailable.');
-  if (s.capability?.generation && !s.capability.generation.startsWith('XT2'))
+  if (s.capability?.generation && descriptorSize(s.capability.generation) !== BLOCK_SIZE)
     throw new Error('This controller does not identify as XT2.');
 }
 
 export function slotWriteRefusal(s: Session, slot: number, draft: Uint8Array) {
   checkNumber(s, slot);
-  if (!s.capability?.generation.startsWith('XT2') || !((s.capability.slots ?? 0) & 1))
+  if (!s.capability || descriptorSize(s.capability.generation) !== BLOCK_SIZE || !((s.capability.slots ?? 0) & 1))
     return 'Read device info first. Writing needs an XT2 inventory with a primary slot.';
   const pending = pendingOperation(s);
   if (pending) return pending;
@@ -128,10 +128,19 @@ export async function writeSlot(s: Session, slot: number, draft: Uint8Array, app
   });
 }
 
+export function knownSlots(s: Session) {
+  const info = s.capability;
+  if (!info || usbConflict(s) || s.original.length !== BLOCK_SIZE || descriptorSize(info.generation) !== BLOCK_SIZE ||
+      firmwareWord(s.original) <= 0x219e || info.slots === undefined || !(info.slots & 1)) return;
+  return info.slots;
+}
+
 /** The caller holds the USB transaction. Include only the inventory the user actually read. */
 export async function collectSlots(s: Session, checked: CheckedController, progress: Progress) {
   const profiles = new Map<number, Uint8Array>([[0, checked.block.slice()]]);
-  const slots = s.original.length === BLOCK_SIZE ? s.capability?.slots : undefined;
+  const slots = knownSlots(s);
+  if (slots === undefined && s.original.length === BLOCK_SIZE && ((s.capability?.slots ?? 0) & 0xfe))
+    throw new Error('Additional profiles reported without a verified XT2 inventory. Read device info before backing up.');
   if (slots !== undefined) {
     for (let slot = 1; slot <= 7; slot++) {
       if (!(slots & (1 << slot))) continue;
@@ -151,7 +160,7 @@ export function switchRefusal(s: Session, slot: number) {
   if (!s.transport?.onInput || !s.unit || s.source === 'file') return 'Connect a controller with live joystick reports.';
   if (s.original.length !== BLOCK_SIZE || firmwareWord(s.original) <= 0x219e)
     return 'Switching requires XT2 firmware with onboard profile support.';
-  if (!info?.generation.startsWith('XT2') || !((info.slots ?? 0) & 1)) return 'Read device info to verify the XT2 slot inventory.';
+  if (!info || descriptorSize(info.generation) !== BLOCK_SIZE || !((info.slots ?? 0) & 1)) return 'Read device info to verify the XT2 slot inventory.';
   if (info.multiDevice) return 'Active profile switching is unavailable in MultiDevice mode.';
   if (info.multiDevice === undefined) return 'The USB information did not confirm single-device mode.';
   const pending = pendingOperation(s);

@@ -21,6 +21,8 @@ export interface Session {
   transport?: Transport;
   productId?: number;
   capability?: Capability;
+  /** A descriptor read returned a different version. Only a matching info read can clear it. */
+  usbVersionMismatch?: boolean;
   labels?: Map<number, string>;
   /** Local contact names are separate from USB labels and profile bytes. */
   names?: ReadonlyMap<number, string>;
@@ -183,11 +185,24 @@ export function openFile(name: string, data: Uint8Array): Session {
 export const sameConfig = (a: Uint8Array, b: Uint8Array) =>
   a.length === b.length && a.every((x, i) => (i >= 4 && i < 8) || x === b[i]);
 
+export function usbConflict(session: Session) {
+  const info = session.capability;
+  if (session.usbVersionMismatch || (info?.version && info.version !== firmwareWord(session.original)))
+    return 'The USB firmware version and configuration disagree. Read device info again or reconnect the controller.';
+  if (info?.generation) {
+    const reported = descriptorSize(info.generation);
+    if (!reported) return 'Unrecognized USB generation. Check the controller model and firmware before changing settings.';
+    if (reported !== session.original.length)
+      return 'The USB generation and profile size disagree. Reconnect with the correct format.';
+  }
+  return '';
+}
+
 export function pendingOperation(session: Session) {
   if (session.calibrationPending) return 'Calibration was interrupted. Power cycle the controller and reopen the workspace before sending commands.';
   if (session.maskPending) return 'A previous section mask is unconfirmed. Restart and reconnect before writing.';
   if (session.slotPending) return 'The primary profile needs verification. Restart the controller and use Check device.';
-  return '';
+  return usbConflict(session);
 }
 
 /** Never recover from a failed preflight by writing to another interface with the same product name. */
@@ -202,13 +217,11 @@ export async function preflight(session: Session) {
   const assertCurrent = () => {
     if (session.transport !== transport || session.unit !== unit || session.original !== original)
       throw new Error('The controller changed during the check. No settings were written.');
-    const restriction = activeRestriction(transport);
+    const restriction = usbConflict(session) || activeRestriction(transport);
     if (restriction) throw new Error(restriction);
   };
   assertCurrent();
   const size = original.length;
-  const reported = descriptorSize(session.capability?.generation ?? '');
-  if (reported && reported !== size) throw new Error('The USB generation and profile size disagree. Reconnect with the correct format.');
   const read = await readDevice(transport, unit, { size });
   assertCurrent();
   if (!sameConfig(read.block, original)) {
@@ -234,7 +247,7 @@ export async function applyToStick(session: Session, next: Uint8Array, progress:
   if (sameConfig(wanted, session.original)) throw new Error('No changes to write.');
   if (mask !== DEVICE_SECTIONS) {
     if (session.original.length !== BLOCK_SIZE || !Number.isInteger(mask) || mask < 1 || mask > 254 || confirmGame ||
-      (session.capability?.generation && !session.capability.generation.startsWith('XT2')))
+      (session.capability?.generation && descriptorSize(session.capability.generation) !== BLOCK_SIZE))
       throw new Error('Invalid XT2 partial-write mask.');
     if (firmwareMask(session.original, wanted) & ~mask)
       throw new Error('The selected section mask excludes some of the requested changes.');

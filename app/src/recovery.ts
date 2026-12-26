@@ -1,19 +1,12 @@
-import { BLOCK_SIZE, firmwareWord } from './core/block';
 import { createArchive, readArchive, type ControllerBackup } from './core/backup';
 import { saveBackup, saveBank } from './core/library';
 import { macroSupport, sameBank } from './core/macros';
 import { readMacroBank } from './macroTransfer';
 import { download, exclusive, preflight, sameConfig, slug, type Progress, type Session } from './session';
-import { collectSlots } from './slots';
+import { collectSlots, knownSlots } from './slots';
+export { knownSlots };
 
 type Controller = Awaited<ReturnType<typeof preflight>>;
-
-export function knownSlots(s: Session) {
-  const { capability } = s;
-  if (s.original.length !== BLOCK_SIZE || !capability?.generation.startsWith('XT2') || firmwareWord(s.original) <= 0x219e ||
-    capability.slots === undefined || !(capability.slots & 1)) return;
-  return capability.slots;
-}
 
 async function collect(s: Session, controller: Controller, progress: Progress, includeMacros: boolean) {
   if (!s.productId) throw new Error('Reconnect to identify the controller.');

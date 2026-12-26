@@ -2,7 +2,7 @@ import { detentWriteRefusal } from '../core/detentGuard';
 import { useMemo, useState } from 'react';
 import { CheckCheck, Download, RotateCcw, Usb } from 'lucide-react';
 import type { Editor } from '../App';
-import { BLOCK_SIZE, cfgEncrypt, transferRefusal } from '../core/block';
+import { BLOCK_SIZE, cfgEncrypt, descriptorSize, transferRefusal } from '../core/block';
 import { changesByArea, type Snapshot } from '../core/draft';
 import { foreignSigns } from '../core/identity';
 import { detentLayout } from '../core/detents';
@@ -30,7 +30,7 @@ export function Changes({ session, ed, snapshot, actions, close, discard, count 
     [partial, active, before, ed.block]);
   const mask = useMemo(() => firmwareMask(before, target), [before, target]);
   const canMask = before.length === BLOCK_SIZE && mask > 0 && mask < DEVICE_SECTIONS &&
-    (!session.capability?.generation || session.capability.generation.startsWith('XT2'));
+    (!session.capability?.generation || descriptorSize(session.capability.generation) === BLOCK_SIZE);
   const masked = useMask && canMask;
   const selectedCount = partial ? changesByArea(before, target).reduce((n, g) => n + g.offsets.length, 0) : count;
   const refusal = pendingOperation(session) || transferRefusal(before, target) || detentWriteRefusal(session.productId, before, target);

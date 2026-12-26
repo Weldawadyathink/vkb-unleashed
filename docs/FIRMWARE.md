@@ -24,6 +24,8 @@ The catalog covers VKB's first generation, Gladiator, Gladiator NXT and EVO, GNX
 
 Suggestions use the connected name, product ID and the platform string when available. The app narrows the list when the controller explicitly reports a BlackBox revision. A custom name or product ID may change the match. They cannot identify every grip, twist module, generation or installed adapter. Check the physical labels and the illustrated guides inside the ZIP. The controller also checks the image signature. Never assume that a passed signature check identifies the correct grip.
 
+The updater checks the connected name, product ID and any available USB generation and firmware version again before sending the first bootloader command. An unknown reported generation, mismatched version or conflicting profile size stops the update. If the controller advertises extra slots without a usable XT2 inventory, refresh the inventory first. See [USB information conflicts](CHECKS.md#usb-information-disagrees-with-the-profile).
+
 ### Identify by hardware
 
 When you open the original ZIP, choose **Hardware family → Identify by hardware**. This filter is available both on the Firmware screen and in home-screen recovery. It leaves the final choice blank even if one image matches. Changing an answer clears your selection and risk confirmation. The filter cannot override a connected controller’s family check.

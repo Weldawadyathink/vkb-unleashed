@@ -138,9 +138,18 @@ export async function readMetadata(s: Session, mode: StringGroup) {
   return exclusive(s, async () => {
     if (s.transport !== t) throw new Error('The controller has changed. Reconnect and try again.');
     const data = await read();
-    if (s.transport !== t || data.version && data.version !== firmwareWord(s.original))
-      throw new Error('The USB metadata does not match the connected controller.');
-    if (mode === 'info') s.capability = capabilities(data);
-    else s.labels = buttonNames(data);
+    if (s.transport !== t) throw new Error('The controller has changed. Reconnect and try again.');
+    if (data.version && data.version !== firmwareWord(s.original)) {
+      // The previous inventory must not authorize a transfer after conflicting evidence.
+      s.usbVersionMismatch = true;
+      s.capability = undefined;
+      s.labels = undefined;
+      s.checked = { how: 'check', ok: false, at: new Date() };
+      throw new Error('The USB metadata does not match the connected controller. Read device info again or reconnect.');
+    }
+    if (mode === 'info') {
+      if (data.version) s.usbVersionMismatch = false;
+      s.capability = capabilities(data);
+    } else s.labels = buttonNames(data);
   });
 }

@@ -19,6 +19,10 @@ Use **Diagnostics → Run read-only checks** after a successful connection to a 
 
 A failure stops subsequent reads. If a configuration changes, **Check device** lets you review it. The test never approves a write, marks a profile as trusted or clears a pending verification. A passing result says nothing about calibration accuracy, physical wiring, write or firmware compatibility.
 
+### USB information disagrees with the profile
+
+A mismatched USB firmware version invalidates the previous inventory and button labels. Use **Read device info** again on the same controller. A new matching version clears the conflict. A verified read of a different controller requires a new workspace. If the reported generation is unknown or does not match the open profile size, confirm the correct generation before using the configuration editor. For example, a future generation called XT20 cannot be treated as XT2.
+
 ## Share an observation
 
 A check report includes the app version, web or desktop environment, simulation or USB source, product and hardware type numbers, firmware, profile size, HID report layout summary, input report IDs and counts, timings and fixed result codes. The check report omits serial numbers, identity hashes, names, profiles, macros, USB report contents, timestamps and raw error messages. A rare hardware combination may still be recognizable.

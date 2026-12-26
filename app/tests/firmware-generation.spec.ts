@@ -87,3 +87,37 @@ for (const [before, after] of [[1024, 4096], [2048, 2048]]) test('checked loader
   await expect(button(page, 'Axis 16')).toBeVisible();
   expect(await invoke(page, 'state')).toMatchObject({ prepared: true, writes: 0, pages: 303, bootOpen: false, open: true });
 });
+
+test('an XT2 update loses permission when a refreshed inventory contradicts the current profile', async ({ page }) => {
+  test.skip(!archive, 'Set VKB_FIRMWARE_ZIP to the original 2.20.C archive.');
+  await virtualUsb(page);
+  await page.goto('/?tab=firmware');
+  await button(page, 'Connect controller').click();
+  await page.getByLabel('Choose firmware file').setInputFiles(archive!);
+  await page.getByRole('combobox', { name: 'Firmware image', exact: true }).selectOption({ index: 1 });
+  await expect(page.getByText('Digest matched')).toBeVisible();
+  const start = button(page, 'Back up and start bootloader');
+  const risk = page.getByLabel(/I checked the hardware/);
+  await button(page, 'Read onboard inventory').click();
+  await risk.check();
+  await expect(start).toBeEnabled();
+
+  await changeUSB(page, 'versionMismatch');
+  await button(page, 'Refresh onboard inventory').click();
+  const failure = page.getByRole('dialog', { name: /complete operation/ });
+  await expect(failure).toContainText('USB metadata does not match');
+  await failure.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(start).toBeDisabled();
+  await expect(page.getByText(/USB firmware version and configuration disagree/)).toBeVisible();
+  await changeUSB(page, 'futurePrefix');
+  await button(page, 'Read onboard inventory').click();
+  await expect(page.getByText(/Unrecognized USB generation/)).toBeVisible();
+  await risk.check();
+  await expect(start).toBeDisabled();
+  await changeUSB(page, 'ok');
+  await button(page, 'Read onboard inventory').click();
+  await expect(risk).not.toBeChecked();
+  await risk.check();
+  await expect(start).toBeEnabled();
+  expect(await invoke(page, 'state')).toMatchObject({ prepared: false, pages: 0, writes: 0, commands: [] });
+});
