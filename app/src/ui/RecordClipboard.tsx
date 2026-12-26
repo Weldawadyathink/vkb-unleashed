@@ -3,7 +3,7 @@ import type { Editor } from '../App';
 import { firmwareText, formatName } from '../core/block';
 import { layerNames, type Layer } from '../core/buttonGroup';
 import { physicalOwner } from '../core/physical';
-import { copyRecords, pasteRecords, recordCount, type RecordArea, type RecordCopy } from '../core/recordClipboard';
+import { copyRecords, multiplierDifferences, pasteRecords, recordCount, type RecordArea, type RecordCopy } from '../core/recordClipboard';
 import { physicalFunction } from '../core/schema';
 import { Diff } from './Diff';
 import { RangeClipboard, type ClipboardSlot } from './RangeClipboard';
@@ -32,6 +32,7 @@ export function RecordClipboard({ area, ed, index, select }: {
     return { next, details: <>
       <Notice>References to lines, buttons, LEDs and macros keep their original numbers. Check the target wiring and any dependent functions.
         {copy.area === 'buttons' && copy.layer !== 'physical' && ' Auto follows the new line number.'}</Notice>
+      {multiplierDifferences(b, copy).map(issue => <Notice kind="warn" key={issue}>{issue}</Notice>)}
       <Diff before={b} after={next}/>
     </> };
   }, [b]);

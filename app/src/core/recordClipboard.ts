@@ -1,5 +1,7 @@
 import { CLASSIC_SIZE, firmwareWord, hasButtonExtension, isProfileSize } from './block';
 import { checkPairs, type Layer } from './buttonGroup';
+import { encoderMultipliers } from './encoder';
+import { multiplierUses } from './encoderTable';
 import { eventAt, ledCount } from './lighting';
 import { applyLogicExtension, hasPulse, LOGIC_COUNT, logicBase, logicExtension } from './logic';
 import { extensionEntry } from './physical';
@@ -29,6 +31,7 @@ export type RecordCopy = ReturnType<typeof copyRecords>;
 export function copyRecords(b: Uint8Array, area: RecordArea, first: number, last: number, layer: Layer = 'both') {
   checkRange(recordCount(b, area), first, last);
   const parts: Part[] = [];
+  const multipliers: { index: number; value: number }[] = [];
   let pulse: Uint8Array | undefined;
   const take = (offset: Part['offset'], size: number) => {
     parts.push({ offset, bytes: b.slice(offset(first), offset(last) + size) });
@@ -37,7 +40,12 @@ export function copyRecords(b: Uint8Array, area: RecordArea, first: number, last
     if (layer !== 'logical') {
       checkPairs(b, first, last);
       take(physicalEntry, 2);
-      if (hasButtonExtension(b)) take(extensionEntry, 2);
+      if (hasButtonExtension(b)) {
+        take(extensionEntry, 2);
+        multiplierUses(b, first, last).forEach((users, index) => {
+          if (users.length) multipliers.push({ index, value: encoderMultipliers[index].read(b) });
+        });
+      }
     }
     if (layer !== 'physical') take(logicalEntry, 2);
   } else if (area === 'leds') {
@@ -46,7 +54,15 @@ export function copyRecords(b: Uint8Array, area: RecordArea, first: number, last
     take(logicBase, 8);
     if (hasPulse(b)) pulse = b.slice(logicExtension(first), logicExtension(last) + 4);
   }
-  return { area, layer, first, last, parts, pulse, firmware: firmwareWord(b), size: b.length };
+  return { area, layer, first, last, parts, pulse, multipliers, firmware: firmwareWord(b), size: b.length };
+}
+
+export function multiplierDifferences(b: Uint8Array, copy: RecordCopy) {
+  return copy.multipliers.flatMap(({ index, value }) => {
+    const here = encoderMultipliers[index].read(b);
+    return here !== value ? ['Multiplier ' + (index + 1) + ' uses ' + (here || 'an unset value') +
+      ' here. The copied encoder used ' + (value || 'an unset value') + '.'] : [];
+  });
 }
 
 export function pasteRecords(b: Uint8Array, copy: RecordCopy, target: number) {

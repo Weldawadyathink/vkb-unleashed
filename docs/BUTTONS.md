@@ -4,6 +4,17 @@ Open **Buttons → Assignments**. A line's physical function tells the firmware 
 
 Select a control on the map or choose **Select what I press**. A controller must supply physical button data for press selection. The list also accepts a name, line number or output as a filter. **All 128** includes spare lines. **Edited** compares your draft with the last device read or opened file.
 
+## Set up an encoder
+
+Select the first contact of a pair, for example line 1 for lines 1–2. On a new pair choose **Encoder** and confirm replacing both physical functions. Each direction can pulse a separate logical output. Set **Normal first output** to the first line. The other direction uses the next line.
+
+* Use **Modifier 1** or **Modifier 2** to choose a different destination with Shift. XT2 extensions also support modal switches. A modifier with the same stored destination as Normal is off. Changing the normal route keeps disabled modifiers linked to it.
+* Choose **Trimmer** to adjust an axis. Select an axis and multiplier. On supported XT2 firmware **Scroll** is also available as a normal action. Choose its direction and multiplier. Test the physical result before relying on it.
+* **Use multiplier table** changes the interpretation of every trimmer assignment on the pair. Check each axis and slot after switching. Open **Encoder multipliers** here or under **Device → Timing & trim** to inspect all users of each slot. Enter factors from 1 to 4095. Applying the table is one undoable draft edit. **Reset line** leaves shared factors alone.
+* For a partial transfer, **Common settings and hats** includes the shared table. **Buttons and logic** includes the encoder routes. Copying a button range keeps the destination controller's multiplier values. The paste preview lists differences for referenced slots.
+
+See [encoder storage](BLOCK-BUTTONS.md#24-encoder-record-type-12-4-bytes). This mapping has software and simulated-device tests. Timing, scrolling and modal behavior need physical confirmation.
+
 ## Control an axis with a button
 
 Select **Trimmer** as the physical function. **Trim** and **Auto** apply a step to a selected axis. On newer XT2 firmware, choose **Custom** for a multiplier from 1 to 256. **Set +** and **Set −** use positions in 5% steps. **Set 2** stores one signed position from −100% to +100%. Firmware 2.17.6 and later also offers **Incremental** for that position. **Reset**, **Return** and **Disable trimming** use a check list of axes. The last option requires firmware newer than 2.19.D.

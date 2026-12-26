@@ -179,7 +179,7 @@ export class MockStick implements Transport {
     }
     for (const l of this.held) {
       const out = rowSends(profile, l, input[44] & 1 ? 1 : input[44] & 2 ? 2 : 0);
-      if (out.text === 'nothing' || out.trimAxis) continue;
+      if (out.text === 'nothing' || out.trimAxis || out.scroll) continue;
       set(layers, 0, out.via); set(layers, 16, out.via);
       if (out.hat) input[32 + 2 * (out.hat.n - 1)] = ['up', 'up-right', 'right', 'down-right', 'down', 'down-left', 'left', 'up-left'].indexOf(out.hat.dir);
       for (const button of out.buttons ?? []) set(input, 16, button);

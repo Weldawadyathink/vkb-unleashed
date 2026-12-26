@@ -2,7 +2,8 @@
 // This is the model behind the picture; nothing here draws anything.
 import { logicalEntry, logicalFunction, physicalEntry, physicalFunction, setLogical } from './schema';
 import type { Control } from './wiring';
-import { extensionEntry, hasExtension, physicalOwner, referencedLines } from './physical';
+import { encoderModifier, encoderRoute } from './encoder';
+import { extensionEntry, physicalOwner, referencedLines } from './physical';
 import { outputName } from './outputs';
 import { boundedIndex } from './settings';
 import { isPovOnlyAvailable, miniSwitchLines, USTICK } from './miniSwitch';
@@ -86,6 +87,7 @@ export interface Sends {
   hat?: { n: number; dir: string };
   /** Encoder actions that change a trimmer do not pulse a virtual line. */
   trimAxis?: number;
+  scroll?: boolean;
 }
 
 /**
@@ -112,15 +114,14 @@ function output(block: Uint8Array, line: number): Omit<Sends, 'via'> {
 }
 
 function encoderOutput(b: Uint8Array, line: number, layer: Layer, second: boolean): Sends {
-  const owner = line - (second ? 2 : 1), at = physicalEntry(owner);
+  const owner = line - (second ? 2 : 1);
   if (owner >= 127) return { via: line, simple: false, text: 'Incomplete encoder' };
-  const extended = hasExtension(b), ext = extended ? b[extensionEntry(owner)] : 0;
-  const index = layer && (!extended || ((ext >> (2 * (layer - 1))) & 3) === 1) ? layer : 0;
-  const value = (b[at + 1 + index] + 1) & 255;
-  if (value & 128) {
-    const trimAxis = (value & (ext & 128 ? 15 : 7)) + 1;
-    const multiplier = ext & 128 ? 'slot ' + (((value >> 4) & 7) + 1) : '×' + (1 << ((value >> 3) & 15));
-    return { via: line, simple: false, trimAxis, text: 'Trim axis ' + trimAxis + ' · ' + multiplier };
+  const index = layer && encoderModifier(b, owner, layer) === 1 ? layer : 0;
+  const { value, axis, slot, factor, action } = encoderRoute(b, owner, index);
+  if (action) {
+    const multiplier = slot === undefined ? '×' + factor : 'slot ' + (slot + 1) + (factor ? ' · ×' + factor : ' · unset');
+    const name = axis ? 'Trim axis ' + axis : 'Scroll ' + (value & 1 ? '−' : '+');
+    return { via: line, simple: false, trimAxis: axis, scroll: !axis, text: name + ' · ' + multiplier };
   }
   if (!value) return { via: line, simple: false, text: 'nothing' };
   const via = value + (second ? 1 : 0);

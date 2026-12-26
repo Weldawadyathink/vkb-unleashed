@@ -1,9 +1,10 @@
 import { outputSettings, sensorSettings, zoneBase, zoneSettings } from './axes';
-import { axisCount, BLOCK_SIZE, CLASSIC_SIZE, hatCount, isProfileSize } from './block';
+import { axisCount, BLOCK_SIZE, CLASSIC_SIZE, hasButtonExtension, hatCount, isProfileSize } from './block';
 import { curveChoice, curveMode } from './curve';
 import { detentAddresses, detentControls, ENABLED, extended, NEW_DETENTS, tecsControls, type Throttle } from './detents';
 import { fixedAxes, idSettings, keySettings, mouseSettings, pointFields, povBase, povSettings,
   pulseSettings, SCREEN_POINTS, screenSettings, trimFields, usbSettings } from './device';
+import { encoderMultipliers, multiplierBase } from './encoder';
 import { fieldDifferences, type FieldDifference } from './fieldDifferences';
 import { gripControls } from './grip';
 import { channelMask, eventAt, eventSettings, gaugeAt, gaugeSettings, ledCount, lightingSettings, rgbValue } from './lighting';
@@ -43,6 +44,8 @@ export function profileDifferences(before: Uint8Array, after: Uint8Array, family
     for (let n = 0; n < 3; n++) fields('USART ' + (n + 1), serialSettings(n));
     if (!classic) fields('Lighting', lightingSettings);
   }
+  if (hasButtonExtension(before) && hasButtonExtension(after) && changed(multiplierBase, 16))
+    fields('Encoder table', encoderMultipliers);
   if (changed(0x20, 2)) fields('Register mask', Array.from({ length: 16 }, (_, i) => flag('Register ' + (i + 1), 0x20, i)));
   if (changed(0x32c, 2)) fields('Controller', systemAddress);
   if (changed(0x2d, 3) || (!classic && changed(0x608, 18)))

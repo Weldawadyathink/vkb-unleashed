@@ -1,12 +1,13 @@
 import { auxiliaryFields, axisMask, relativeFields, trimFields } from './axisButtons';
 import { zoneInfo } from './axes';
 import { CLASSIC_SIZE, firmwareWord, hasButtonExtension as hasExtension, hatCount } from './block';
+import { encoderFields, encoderRoute } from './encoder';
 import { gripLines } from './grip';
 import { inlineFields } from './inlineLogic';
 import { miniFields } from './miniSwitch';
 import { LOGIC_COUNT, logicBase, logicOutputCount, logicSignals, logicType } from './logic';
 import { boundedIndex, choice, computed, flag, packed, setting, verified, type Setting } from './settings';
-import { getBits, LED_EVENT_MAX, LED_EVENT_SIZE, LED_EVENTS_AT, logicalEntry, physicalEntry, physicalFunction, setBits } from './schema';
+import { extensionEntry, getBits, LED_EVENT_MAX, LED_EVENT_SIZE, LED_EVENTS_AT, logicalEntry, physicalEntry, physicalFunction, setBits } from './schema';
 
 // Each 2-byte physical entry has its own 2-byte extension. Encoders and the original
 // inline Boolean format use a second physical entry, never the second logical output.
@@ -20,8 +21,7 @@ export const functions = {
   param: 'Disable deadzone', param2: 'Manual filter', none: 'No function',
 };
 export type Physical = keyof typeof functions;
-export const extensionEntry = (i: number) => 0x800 + boundedIndex(i, 128) * 2;
-export { hasExtension };
+export { extensionEntry, hasExtension };
 export function physicalOf(b: Uint8Array, i: number): Physical | 'unknown' | 'rotary' {
   const at = physicalEntry(boundedIndex(i, 128)), code = b[at], data = b[at + 1];
   if (code >= 128) return 'button';
@@ -130,30 +130,6 @@ export function resetLine(b: Uint8Array, original: Uint8Array, i: number) {
   b.set(original.subarray(output, output + 2), output);
 }
 
-const multipliers = Array.from({ length: 14 }, (_, i) => '×' + (1 << i));
-function encoderFields(b: Uint8Array, at: number, ext: number, extended: boolean) {
-  const fields = [choice('Encoder type', at, 0, 3, ['Virtual', 'Advanced', '1/4', '2/4', '4/4'])];
-  if (extended && firmwareWord(b) >= 0x217f) fields.push(setting('Pulse length (ms)', ext + 1, 0, 4, { scale: 10, hint: '0 uses the global encoder pulse' }),
-    choice('Pulse mode', ext + 1, 4, 2, ['Standard', 'GT1', 'GT+']));
-  if (extended) fields.push(flag('Use multiplier table', ext, 7));
-  for (let n = 0; n < 3; n++) {
-    const byte = at + n + 1, name = n === 0 ? 'Normal' : 'Modifier ' + n;
-    if (n && extended) fields.push(choice(name, ext, (n - 1) * 2, 2, ['Off', 'SHIFT' + n, 'Modal switch 1', 'Modal switch 2']));
-    if (n && extended && !getBits(b, ext, 2 * (n - 1), 2)) continue;
-    const trimmer = !!((b[byte] + 1) & 128);
-    fields.push(computed(name + ' action', d => ((d[byte] + 1) >> 7) & 1,
-      (d, v) => { d[byte] = v ? 127 : 0; }, { choices: ['Button pair', 'Trimmer'] }));
-    if (trimmer) {
-      const alt = extended && !!(b[ext] & 128);
-      fields.push(packed(name + ' axis', byte, 0, alt ? 4 : 3, { offset: 1 }),
-        alt ? packed(name + ' multiplier slot', byte, 4, 3, { offset: 1 }) :
-          packed(name + ' multiplier', byte, 3, 4, { choices: multipliers }));
-      if (extended) fields.push(flag(name + ' extended mode', ext, n + 4));
-    } else fields.push(packed(name + ' first output', byte, 0, 7, { min: 1, max: 127, hint: 'Second direction uses the next line' }));
-  }
-  return fields;
-}
-
 export function physicalSettings(b: Uint8Array, i: number): Setting[] {
   const at = physicalEntry(i), data = at + 1, ext = extensionEntry(i);
   const sub = b[at] & 7, extended = hasExtension(b);
@@ -184,7 +160,7 @@ export function physicalSettings(b: Uint8Array, i: number): Setting[] {
       setting('POV number', data, 0, 2, { max: hatCount(b), offset: 1, ...verified }), setting('Virtual controller', data, 2, 2, { offset: 1 })];
     case 'mini': case 'miniHat': return miniFields(b, data, ext, kind === 'miniHat');
     case 'inline': return inlineFields(b, i);
-    case 'encoder': return i < 127 ? encoderFields(b, at, ext, extended) : [];
+    case 'encoder': return i < 127 ? encoderFields(b, i) : [];
     case 'cyclic':
       fields.push(setting('Positions', at, 0, 3, { offset: 1, min: 2 }), packed('First output line', data, 0, 7, { min: 1 }),
         packed('Reversible', data, 7, 1, { toggle: true }));
@@ -262,10 +238,9 @@ export function referencedLines(b: Uint8Array) {
     } else if (type === 'encoder') {
       mark(i + 2);
       if (++i === 128) break;
-      for (let k = 1; k <= 3; k++) {
-        if (k > 1 && hasExtension(b) && !((ext >> (2 * (k - 2))) & 3)) continue;
-        const target = (b[at + k] + 1) & 255;
-        if (target && target < 128) mark(target, 2);
+      for (let k = 0; k < 3; k++) {
+        const route = encoderRoute(b, i - 1, k);
+        if (route.active && !route.action && route.value) mark(route.value, 2);
       }
     } else if (type === 'inline') {
       if (++i === 128) break;

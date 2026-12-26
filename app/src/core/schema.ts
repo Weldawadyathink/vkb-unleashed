@@ -128,6 +128,7 @@ export function physicalAxisUnused(block: Uint8Array, n: number): boolean {
 // ------------------------------------------------------------- buttons ---
 
 export const LINES = 128;
+export const extensionEntry = (line: number) => 0x800 + 2 * slot(line, LINES);
 export const physicalEntry = (line: number) => 0x10c + 2 * line;
 export const logicalEntry = (line: number) => 0x20c + 2 * line;
 

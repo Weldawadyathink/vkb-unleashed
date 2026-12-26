@@ -40,6 +40,11 @@ select.full, input.full { width: 100%; min-width: 0; }
 .setting-fields .field input[type=number] { max-width: 46%; }
 .setting-fields .field select { max-width: 54%; min-width: 0; }
 .setting-fields .field:focus-within { color: var(--fg); }
+.encoder-settings { margin-bottom: 8px; }
+.encoder-rates .field { padding-block: 6px; }
+.encoder-rates input { width: 86px; max-width: 38%; }
+.encoder-rates input[aria-invalid=true] { border-color: var(--warn); }
+.encoder-rates .here { color: var(--accent); }
 .output-summary { display: flex; align-items: center; gap: 7px; color: var(--accent); margin: 12px 0; font-size: 13px; }
 .binary-summary { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 13px; display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; font-size: 12px; }
 .binary-summary .link svg { vertical-align: middle; }

@@ -9,6 +9,7 @@ import {
 import { CLASSIC_SIZE } from '../core/block';
 import { outputOf } from '../core/outputs';
 import { flag } from '../core/settings';
+import { EncoderTable } from './EncoderTable';
 import { Hats } from './Hats';
 import { Sections, SettingGroup, SettingRow, Settings } from './Settings';
 import { Modules, Ports } from './Modules';
@@ -26,7 +27,11 @@ export function Device({ ed, session }: { ed: Editor; session: Session }) {
     </div>
     {tab === 0 && <USB ed={ed}/>}
     {tab === 1 && <div className="settings-grid">
-      <SettingGroup title="Buttons & encoders" ed={ed} fields={pulseSettings}/>
+      <section className="panel">
+        <h3>Buttons & encoders</h3>
+        <Settings ed={ed} fields={pulseSettings}/>
+        <EncoderTable ed={ed}/>
+      </section>
       <SettingGroup title="Trimming & limits" ed={ed} fields={trimFields(ed.block)}/>
       <SettingGroup title="Fixed axes" ed={ed} fields={fixedAxes(ed.block)}/>
     </div>}

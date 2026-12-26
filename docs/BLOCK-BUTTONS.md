@@ -277,12 +277,28 @@ The record takes entries *L* and *L* + 1, and *L* must be an odd line number
 | 2 | output under the first modifier | same form. Equal to byte 1 = no second output |
 | 3 | output under the second modifier | same form. Equal to byte 1 = none |
 
-Extension entry: e0 bits 0–1 and 2–3 choose the two modifiers (SHIFT1 or
-SHIFT2, or Modal Switch 1 or 2), bits 4–6 mark outputs 1–3 as the signed
-"extended" kind, bit 7 switches the trimmer form to a 4-bit axis and a 3-bit
-index into a table of eight 16-bit multipliers at `0x5F0`. e1 bits 0–3 = pulse
-time in 10 ms (0 = the global T_Enc at `0x015`), bits 4–5 = mode (STD, GT1,
-GT+).
+The extension byte e0 stores selectors in bits 0–1 and 2–3. A modifier
+destination equal to the normal byte disables the route. For distinct
+destinations selector 0 means the corresponding SHIFT, 1 means modal
+switch 1 and 2 means modal switch 2. Selector 3 is reserved. This follows
+the byte comparison in 0.93.89 at `0x00454C08`, the selector change handler
+at `0x0045ABFC` and the writers at `0x0045B0F0` and `0x004611C8` (0.94.52).
+
+Starting at 2.17.A, e0 bit 4 selects Scroll. Bit 0 of the decoded normal
+destination gives the sign, 0 for plus and 1 for minus. The option builder
+at `0x0044F0D4` adds Scroll only for the normal route. The reader checks
+bits 5–6 too, but those options are absent from the two modifier menus.
+The editor preserves stored variants. Byte e1 holds the pulse duration
+in units of 10 ms in bits 0–3 from 2.17.E, with zero selecting the global
+value at `0x015`. Bits 4–5 hold the mode (STD, GT1, GT+) from 2.17.F.
+
+Bit 7 of e0 enables a four-bit axis and three-bit multiplier index. Eight
+little-endian words start at `0x5F0`. Each factor uses the low 12 bits.
+Both `ENC_TNChange` writers (0.93.89 at `0x00461C20`, 0.94.52 at
+`0x00467E8C`) preserve the high nibble. The spin controls advertise an
+upper limit of 8191, but the readers at `0x00454920` and `0x00454C08`
+also mask to 12 bits. VKB Unleashed accepts 1–4095 and keeps unassigned
+zero fields until edited.
 
 ---
 

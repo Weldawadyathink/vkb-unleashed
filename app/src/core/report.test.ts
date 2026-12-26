@@ -59,12 +59,12 @@ describe('portable assignment report', () => {
 describe('encoder routes', () => {
   it('resolves two directions, ignores disabled Shift routes and never treats a continuation as an encoder header', () => {
     const b = demoBlock(), at = physicalEntry(0), ext = extensionEntry(0);
-    b.set([0x63, 126, 0x63, 112], at);
+    b.set([0x63, 126, 126, 126], at);
     expect(rowSends(b, 1, 1)).toMatchObject({ text: 'Button 127', via: 127 });
     expect(rowSends(b, 2, 2)).toMatchObject({ text: 'Button 128', via: 128 });
     expect(rowSends(b, 3)).toMatchObject({ text: 'Button 25', via: 3 });
     expect(referencedLines(b).has(100)).toBe(false);
-    b[ext] = 1 | 4;
+    b.set([0x63, 112], at + 2);
     expect(rowSends(b, 2, 1).via).toBe(101);
     expect(rowSends(b, 1, 2).via).toBe(113);
     expect(referencedLines(b).has(100)).toBe(true);
@@ -83,8 +83,8 @@ describe('encoder routes', () => {
     b.set([0x61, 0x8a - 1, 0x49, 0xbd - 1], physicalEntry(0));
     expect(rowSends(b, 1).text).toBe('Trim axis 3 · ×2');
     expect(rowSends(b, 2).trimAxis).toBe(3);
-    b[extensionEntry(0)] = 0x84;
-    expect(rowSends(b, 1, 2).text).toBe('Trim axis 14 · slot 4');
+    b[extensionEntry(0)] = 0x80;
+    expect(rowSends(b, 1, 2).text).toBe('Trim axis 14 · slot 4 · unset');
     expect(rowSends(b, 2, 2).trimAxis).toBe(14);
     const mock = new MockStick({ block: b });
     mock.held.add(2);

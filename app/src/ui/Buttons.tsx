@@ -9,6 +9,7 @@ import { assignPhysical, extensionEntry, functions, hasExtension, physicalOf, ph
   resetLine, unavailableFunction, type Physical } from '../core/physical';
 import { logicalEntry, physicalEntry, physicalFunction } from '../core/schema';
 import { Settings } from './Settings';
+import { EncoderTable } from './EncoderTable';
 import { KeyboardCapture } from './KeyboardCapture';
 import { Modal, Notice, Numeric, Toggle } from './shared';
 import { CLASSIC_SIZE } from '../core/block';
@@ -147,6 +148,7 @@ function PhysicalPanel({ ed, n, select, owner, on }: { ed: Editor; n: number; se
       {kind === 'shift' && <p className="dim">Assign the shifted lines on each button, or use the diagram to choose shifted outputs.</p>}
       {kind === 'replica' && (b[at + 1] & 127) === n && <Notice kind="warn">A replica should refer to a different contact.</Notice>}
       <Settings ed={ed} fields={fields}/>
+      {kind === 'encoder' && n < 127 && (b[ext] & 128) !== 0 && <EncoderTable ed={ed} line={n + 1}/>}
       {fields.some(f => f.conf !== 'verified') && <small>Some parameters depend on firmware and have only been checked against vendor software.</small>}
     </>}
     <div className="binary-summary"><code>{record}</code>
