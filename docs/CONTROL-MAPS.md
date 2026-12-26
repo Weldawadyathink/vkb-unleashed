@@ -6,6 +6,17 @@ The module map lists enabled axes and groups contacts by slot. Search by control
 
 With **Live** selected, holding Shift changes the displayed routes. Choose Normal, Shift 1 or Shift 2 to inspect a layer without holding the button. The names and routes follow the draft. Live values follow the stored controller settings until a write succeeds. Use [Device report](PROFILES.md#print-or-share-assignments) for a printable version.
 
+## Panel diagrams
+
+Choose **Panel diagram** in the control map on a [GNX USB Controller](https://weldawadyathink.github.io/vkb-unleashed/?demo=gnx) or [STECS Standard](https://weldawadyathink.github.io/vkb-unleashed/?demo=stecs) demo. Pick a panel by name. Press a switch to highlight its contact, or point to a control to see the selected layer’s output. Select the control or focus it and press Enter to open the corresponding editor. On narrow screens, scroll sideways or use **Fit full panel**.
+
+- THQ, SEM, FSM-GA and STEM use the register addresses in the open profile. Multiple modules have separate tabs. On a WWII quadrant, the diagram shows the shared base controls.
+- ATEM uses the detected STECS layout. A profile file alone might not identify the throttle.
+- **#** identifies a physical line. **AX** identifies a logical axis when the profile uniquely associates a lever with an enabled sensor route. A dash marks controls with no clear connection. Use the table and input monitor to check overlapping registers, custom wiring, switches configured as axes and additional grip controls.
+- The panels are schematic. Positions follow the hardware shown in the [GNX and STECS templates](https://vkbsimcontrollers.com/pages/downloads). Dial contacts A and B describe encoder inputs. Check rotation and actual game outputs on the controller.
+
+Use [Binding sheets](BINDINGS.md#print-and-share) for a printable panel with game actions.
+
 ## Try a simulated controller
 
 Use the arrow next to **Try the demo** or one of these links. Demo controllers are independent. A reset returns to that model's starting profile. Closing the workspace discards the current simulation. Library copies and desktop rules stay on the computer.

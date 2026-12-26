@@ -1,9 +1,10 @@
-import { memo, useMemo, useState } from 'react';
+import { lazy, memo, Suspense, useMemo, useState } from 'react';
 import { Activity, ArrowRight, Cable, ChevronRight, SlidersHorizontal } from 'lucide-react';
 import type { Editor } from '../App';
 import type { Session } from '../session';
 import type { Layer } from '../core/chart';
 import { mapGroups, type MapGroup } from '../core/controlMap';
+import { hardwarePanels } from '../core/panels';
 import { axisCount } from '../core/block';
 import { axisInfo, type LiveState } from '../core/input';
 import { inputType } from '../core/schema';
@@ -15,6 +16,8 @@ import { DemoPad } from './DemoPad';
 import { SwitchAxes } from './SwitchAxes';
 import { hexId, Notice, range, Toggle } from './shared';
 import './control-map.css';
+
+const PanelMap = lazy(() => import('./PanelMap').then(m => ({ default: m.PanelMap })));
 
 interface Props {
   ed: Editor;
@@ -63,6 +66,8 @@ export function GripInfo({ session, actions }: Pick<Props, 'session' | 'actions'
 export function ControlMap({ ed, session, live, actions, diagram }: Props) {
   const [query, search] = useState('');
   const [all, showAll] = useState(false);
+  const [picture, illustrate] = useState(false);
+  const panels = useMemo(() => hardwarePanels(ed.block, ed.controls, session.layout), [ed.block, ed.controls, session.layout]);
   const [follow, choose] = useState<'auto' | '0' | '1' | '2'>('auto');
   const layer = follow === 'auto' ? live?.shift1 ? 1 : live?.shift2 ? 2 : 0 : +follow as Layer;
   const groups = useMemo(() => mapGroups(ed.block, ed.original, ed.controls, layer), [ed.block, ed.original, ed.controls, layer]);
@@ -77,6 +82,8 @@ export function ControlMap({ ed, session, live, actions, diagram }: Props) {
       <div><h2>{session.name}</h2>
         <p className="dim">Select an axis or contact to edit its assignment. Names follow local edits, USB labels and detected modules.</p></div>
       <div className="row">
+        {!!panels.length && <button className={'btn' + (picture ? ' primary' : '')} aria-pressed={picture}
+          onClick={() => illustrate(!picture)}>Panel diagram</button>}
         <button className="btn" onClick={() => ed.rename(last ?? 1)}>Control names</button>
         {diagram && <button className="btn" onClick={diagram}>Stick diagram</button>}
         {session.transport && <button className="btn" onClick={() => ed.go('live')}><Activity/>Input monitor</button>}
@@ -109,6 +116,9 @@ export function ControlMap({ ed, session, live, actions, diagram }: Props) {
       {last ? <button className="btn primary" onClick={() => ed.go('buttons', last - 1)}>Edit last press · {last}<ChevronRight/></button> :
         <button className="btn" onClick={() => ed.go('buttons')}><SlidersHorizontal/>Button editor</button>}
     </div>
+    {picture && !!panels.length && <Suspense fallback={<p role="status">Loading layout…</p>}>
+      <PanelMap panels={panels} groups={groups} ed={ed} held={live ? [...live.lines].join(',') : ''}/>
+    </Suspense>}
     {shown.map(g => <LineGroup group={g} key={g.id} ed={ed} held={g.lines.filter(r => live?.lines.has(r.line)).map(r => r.line).join(',')}
       vertical={g.slot !== undefined && !!vertical?.includes(g.slot)}/>)}
     {!shown.length && <div className="panel empty">

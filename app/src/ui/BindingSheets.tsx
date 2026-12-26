@@ -5,9 +5,11 @@ import { bindingCsv, bindingRows, editBinding, filterRows, LAYERS, needsReview, 
   type BindingRow, type Route, type SheetFilter } from '../core/bindings';
 import { chartFits } from '../core/chart';
 import { stickModel } from '../core/identity';
+import { hardwarePanels } from '../core/panels';
 import { deviceReport } from '../core/report';
 import { download, sameConfig, slug, type Session } from '../session';
 import { BindingDiagram, diagramPng } from './BindingDiagram';
+import { PanelSheet } from './PanelSheet';
 import { BindingTable } from './BindingTable';
 import { DemoPad } from './DemoPad';
 import { exportSheet, SaveSheet, SheetLibrary } from './SheetLibrary';
@@ -24,7 +26,7 @@ export function BindingSheets({ draft, session, ed }: { draft: BindingDraft; ses
   const [follow, listen] = useState(false);
   const [layer, select] = useState(0);
   const [withShifts, expand] = useState<boolean>();
-  const [picture, diagram] = useState(false);
+  const [picture, diagram] = useState('');
   const [error, warn] = useState(''), [notice, note] = useState('');
   const [busy, wait] = useState(false);
   const drawing = useRef<SVGSVGElement>(null);
@@ -41,7 +43,10 @@ export function BindingSheets({ draft, session, ed }: { draft: BindingDraft; ses
   const shifts = withShifts ?? (shifted || mapped);
   const supportsDiagram = useMemo(() => chartFits(ed.controls), [ed.controls]);
   const model = stickModel(ed.block, session.productId);
-  const illustrated = supportsDiagram && picture;
+  const panels = useMemo(() => hardwarePanels(ed.block, ed.controls, session.layout), [ed.block, ed.controls, session.layout]);
+  const panel = panels.find(p => p.id === picture);
+  const stick = supportsDiagram && picture === 'stick';
+  const illustrated = stick || !!panel;
   const result = useMemo(() => filterRows(rows, sheet, filter, query), [rows, sheet.actions, filter, query]);
   const shown = useRef(result);
   shown.current = result;
@@ -56,7 +61,7 @@ export function BindingSheets({ draft, session, ed }: { draft: BindingDraft; ses
   const choose = (key: string) => {
     if (document.querySelector('dialog[open]')) return;
     if (/\.[12]$/.test(key)) expand(true);
-    search(''); show('all'); diagram(false);
+    search(''); show('all'); diagram('');
     focus(key);
   };
   const edit = useCallback((route: Route, action: string, accept = false) => {
@@ -71,6 +76,7 @@ export function BindingSheets({ draft, session, ed }: { draft: BindingDraft; ses
   }, []);
   const jump = (row: BindingRow) => ed.go(row.kind === 'Axis' ? 'axes' : 'buttons', row.number - 1);
   const filename = slug(sheet.title || session.name) + '-bindings';
+  const illustratedName = filename + (panel ? '-' + slug(panel.name) : '') + '-' + slug(LAYERS[layer]);
   const pdf = window.unleashed?.reportPdf;
   const generate = async (kind: 'png' | 'pdf' | 'json' | 'csv') => {
     if (busy) return;
@@ -79,19 +85,19 @@ export function BindingSheets({ draft, session, ed }: { draft: BindingDraft; ses
       if (kind === 'json') exportSheet(sheet);
       if (kind === 'csv') download(filename + '.csv', new TextEncoder().encode(bindingCsv(sheet, result, shifts)), 'text/csv;charset=utf-8');
       if (kind === 'png' && drawing.current)
-        download(filename + '-' + slug(LAYERS[layer]) + '.png', await diagramPng(drawing.current), 'image/png');
+        download(illustratedName + '.png', await diagramPng(drawing.current), 'image/png');
       if (kind === 'pdf') {
         await document.fonts.ready;
         if (pdf) {
           const data = await pdf();
           if (!data?.length) throw new Error('The PDF could not be created.');
-          download(filename + (illustrated ? '-' + slug(LAYERS[layer]) : '') + '.pdf', data, 'application/pdf');
+          download((illustrated ? illustratedName : filename) + '.pdf', data, 'application/pdf');
         } else window.print();
       }
     } catch (e) { warn(messageOf(e)); }
     finally { wait(false); }
   };
-  const reset = () => { show('active'); search(''); select(0); expand(undefined); diagram(false); warn(''); note(''); };
+  const reset = () => { show('active'); search(''); select(0); expand(undefined); diagram(''); warn(''); note(''); };
   const shiftsToggle = (v: boolean) => { expand(v); if (!v) select(0); };
   const dirty = !sameConfig(ed.original, ed.block);
   const actions = Object.keys(sheet.actions).length;
@@ -127,12 +133,16 @@ export function BindingSheets({ draft, session, ed }: { draft: BindingDraft; ses
       {notice && !draft.dirty && <Notice kind="ok">{notice}</Notice>}
       {error && <Notice kind="warn">{error}</Notice>}
       {!!review && <Notice kind="warn">{review} {review === 1 ? 'action has' : 'actions have'} a different control or output in this profile.{' '}
-        <button className="link" onClick={() => { show('review'); search(''); expand(true); diagram(false); }}>Review bindings</button></Notice>}
+        <button className="link" onClick={() => { show('review'); search(''); expand(true); diagram(''); }}>Review bindings</button></Notice>}
       <div className="spread sheet-tools">
-        {supportsDiagram && <div className="seg">
-          <button aria-pressed={!illustrated} className={!illustrated ? 'on' : ''} onClick={() => diagram(false)}>Table</button>
-          <button aria-pressed={illustrated} className={illustrated ? 'on' : ''} onClick={() => diagram(true)}>Stick diagram</button>
+        {(supportsDiagram || !!panels.length) && <div className="seg">
+          <button aria-pressed={!illustrated} className={!illustrated ? 'on' : ''} onClick={() => diagram('')}>Table</button>
+          {supportsDiagram && <button aria-pressed={stick} className={stick ? 'on' : ''} onClick={() => diagram('stick')}>Stick diagram</button>}
+          {!!panels.length && <button aria-pressed={!!panel} className={panel ? 'on' : ''} onClick={() => diagram(panel?.id ?? panels[0].id)}>Panel diagram</button>}
         </div>}
+        {panel && panels.length > 1 && <select value={panel.id} onChange={e => diagram(e.target.value)} aria-label="Diagram panel">
+          {panels.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+        </select>}
         {illustrated ? <select value={layer} onChange={e => select(Number(e.target.value))} aria-label="Diagram layer">
           {LAYERS.map((name, i) => <option key={name} value={i}>{name}</option>)}
         </select> : <>
@@ -156,14 +166,16 @@ export function BindingSheets({ draft, session, ed }: { draft: BindingDraft; ses
         {!draft.dialog && !busy && <Follow session={session} select={line => choose('b' + line + '.' + (shifts ? layer : 0))}/>}
         <DemoPad session={session}/>
       </div>}
-      <p className="dim small">{illustrated
-        ? 'Choose a row to edit it. The diagram covers the SCG controls and six standard axes. Long labels are shortened. Use the table for full notes and expansion modules.'
+      <p className="dim small">{panel
+        ? 'Select a panel control or row to edit its game action. Printing and PNG use this panel and layer. Use the table for full notes and additional controls.'
+        : illustrated ? 'Choose a row to edit it. The diagram covers the SCG controls and six standard axes. Long labels are shortened. Use the table for full notes and expansion modules.'
         : 'Enter moves down a column. Select a control name to edit the profile. Printing and CSV use the visible rows and layers. JSON keeps the entire sheet.'}</p>
       {!shifts && shifted && !illustrated && <p className="dim small">Some actions are hidden. <button className="link" onClick={() => expand(true)}>Show Shift layers</button></p>}
     </div>
     {illustrated ? <div className="diagram-paper">
+      {panel ? <PanelSheet panel={panel} drawing={drawing} rows={rows} sheet={sheet} layer={layer} choose={choose}/> :
       <BindingDiagram drawing={drawing} rows={rows} sheet={sheet} hand={model.hand ?? 'right'} mount={model.mount ?? 'standard'}
-        controls={ed.controls} layer={layer} choose={choose}/>
+        controls={ed.controls} layer={layer} choose={choose}/>}
     </div> : <>
       <div className="print-filters"><h2>{sheet.title || 'Binding sheet'}</h2>
         {session.name} · {dirty ? 'Editor draft' : 'Current profile'} · {result.length} {result.length === 1 ? 'control' : 'controls'} · {shifts ? 'All layers' : 'Normal layer'}

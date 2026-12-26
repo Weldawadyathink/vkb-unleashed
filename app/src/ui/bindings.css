@@ -38,7 +38,7 @@
 .sheet-table .route-alert { color: var(--warn); font-size: 12px; grid-column: 1/-1; display: flex; gap: 5px 12px; flex-wrap: wrap; }
 .sheet-table .route-alert span { flex-basis: 100%; }
 .diagram-paper { margin-top: 18px; background: white; border-radius: 10px; overflow: auto; }
-.diagram-paper svg { display: block; width: 100%; min-width: 920px; height: auto; }
+.diagram-paper > svg { display: block; width: 100%; min-width: 920px; height: auto; }
 @media screen and (max-width: 720px) {
   .sheet-tools .seg button { flex: none; }
   .sheet-meta { grid-template-columns: minmax(0,1fr); }
@@ -56,7 +56,7 @@
   .binding-sheet.illustrated { page: stick-diagram; }
   .binding-sheet .sheet-ui, .sheet-table input, .sheet-table .route-alert button { display: none; }
   .binding-sheet .diagram-paper { margin: 0; border: none; border-radius: 0; overflow: visible; }
-  .diagram-paper svg { width: 100%; min-width: 0; max-height: 188mm; }
+  .diagram-paper > svg { width: 100%; min-width: 0; max-height: 188mm; }
   .sheet-table :is(td,th), .sheet-table .line-name { font-size: 8.5pt; line-height: 1.24; font-weight: 500; padding: 1.6mm 1mm; }
   .sheet-table .line-name { padding: 0; gap: 1mm; }
   .sheet-table .route-number { font-size: 8pt; padding: 0; min-width: 7mm; text-align: left; }

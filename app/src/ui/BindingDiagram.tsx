@@ -19,7 +19,7 @@ const colours = [
 ].join('\n');
 const font = 'Arial, sans-serif';
 let measure: CanvasRenderingContext2D | null;
-function short(value: string, width: number, px: number) {
+export function short(value: string, width: number, px: number) {
   measure ??= document.createElement('canvas').getContext('2d');
   if (!measure) return value;
   measure.font = 'bold ' + px + 'px ' + font;
