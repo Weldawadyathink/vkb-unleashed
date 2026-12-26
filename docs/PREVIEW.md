@@ -12,7 +12,7 @@ VKB Unleashed is an independent preview for VKB flight controllers. [Try it in y
 
 ### Check older V20 profiles
 
-* Review **Toggle** and **ButtonS** assignments to 128. VKBDevCfg reads this target as zero and can also reverse the Toggle Slave flag. Check cyclic switches that reach button 128 or use Reverse. The editor flags these settings and preserves the stored bytes until you edit them.
+* Review **Toggle**, **ButtonS** and **ButtonCS** assignments to 128. VKBDevCfg reads this target as zero and can also reverse the Toggle Slave flag. For versions before 0.18, compare [ButtonCS, ButtonD and complementary switch edits](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/V20.md#edit-button-functions) with an original backup. Selecting a new value in these fields could clear other bits in the same byte. Check cyclic switches that reach button 128 or use Reverse. The editor flags these settings and preserves the stored bytes until you edit them.
 * For versions before 0.16, compare [radio groups and Crv1 switches](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/V20.md#edit-button-functions) against an original backup. Older previews could change related fields. For 0.10 and earlier, check both axis direction flags if you edited **Invert output**.
 
 ### Updating an existing desktop app

@@ -19,7 +19,7 @@ export type NgFunction = keyof typeof ngFunctionNames;
 const preserved = {
   encoder: 'Encoder · two contacts', continuation: 'Encoder continuation', genF: 'Axis generator',
   storage: 'Axis generator data', virtualShift: 'Virtual SubShift',
-  unknown: 'Unrecognized assignment',
+  storedComplement: 'Complementary switch · F3', unknown: 'Unrecognized assignment',
 };
 type FunctionCode = NgFunction | keyof typeof preserved;
 export const ngLabel = (key: FunctionCode) => Object.hasOwn(ngFunctionNames, key)
@@ -77,6 +77,7 @@ export function ngFunction(b: Uint8Array, table: NgTable, index: number): Functi
       if (sub === 0) return 'subButton';
       if (sub === 1) return 'cycleButton';
       if (sub === 2) return 'buttonX';
+      if (sub === 3 && table === 'contact') return 'storedComplement';
       if (sub === 4) return 'dependent';
       break;
     case 31: return 'button';
@@ -100,7 +101,7 @@ export function setNgFunction(b: Uint8Array, table: NgTable, index: number, key:
     button: [table === 'contact' ? 0xfb : 0xf8, index, index],
     alt: [0x5c, 0xff, 0xff], radio: [0x5c, 0, 0xff], shift: [0x49, 3, 0xff], sub: [0x4c, 1, 9],
     subButton: [0xf0, Math.min(index, 126), 1], dependent: [0xf4, index ? 0 : 1, 0xff],
-    cycleButton: [0xf1, index, 0], buttonX: [0xf2, index, 1], toggle: [0x5a, Math.min(index, 126), 0xff],
+    cycleButton: [0xf1, Math.min(index, 126), 0], buttonX: [0xf2, index, 1], toggle: [0x5a, Math.min(index, 126), 0xff],
     cyclic: [0x18, 1, Math.min(126, index + 1)], complement: [0x1b, index ? 0 : 1, 0],
     profile: [0x1a, 0, 0], curves: [0x68, 0, 0], dz: [0x1f, 0, 0],
     aux: [0, 0, 0], fix: [0x10, 0, 0], trim: [0x30, 0, 0], mini: [0x1e, 0, 0], hat: [0x3c, 0, 0],
@@ -110,7 +111,6 @@ export function setNgFunction(b: Uint8Array, table: NgTable, index: number, key:
   b.set(defaults[key], buttonRecord(table, index));
 }
 
-const target = (label: string, at: number, max = 128) => setting(label, at, 0, 8, { offset: 1, max });
 const alternate = (at: number) => flag('Alternate action', at, 7);
 
 export function ngShiftRoute(index: number, bit: 0 | 1) {
@@ -121,10 +121,10 @@ export function ngShiftRoute(index: number, bit: 0 | 1) {
       if (d[line] >= 128) d[line] = index;
     } else d[at] |= 1 << bit;
   }, { toggle: true });
-  return { enabled, destination: target('Shift ' + (bit + 1) + ' destination', line) };
+  return { enabled, destination: setting('Shift ' + (bit + 1) + ' destination', line, 0, 8, { offset: 1, max: 128 }) };
 }
 
-// VKBDevCfg reads ButtonS and Toggle as (stored + 1) & 127. For Toggle
+// VKBDevCfg reads ButtonS, ButtonCS and Toggle as (stored + 1) & 127. For Toggle
 // the same addition also precedes the Slave test. A stored 127 or 255
 // changes meaning when reopened. Preserve existing bytes until edited.
 const shortTarget = (label: string, at: number) => setting(label, at, 0, 7, {
@@ -133,7 +133,8 @@ const shortTarget = (label: string, at: number) => setting(label, at, 0, 7, {
 
 export function ngButtonWarnings(b: Uint8Array, table: NgTable, index: number): string[] {
   const kind = ngFunction(b, table, index);
-  if (kind !== 'cyclic' && kind !== 'toggle' && kind !== 'subButton' && kind !== 'shift' && kind !== 'sub') return [];
+  const short = kind === 'toggle' || kind === 'subButton' || kind === 'cycleButton';
+  if (!short && kind !== 'cyclic' && kind !== 'shift' && kind !== 'sub' && kind !== 'storedComplement') return [];
   const at = buttonRecord(table, index), x = b[at + 1], y = b[at + 2];
   const warnings: string[] = [];
   if (kind === 'cyclic') {
@@ -142,7 +143,12 @@ export function ngButtonWarnings(b: Uint8Array, table: NgTable, index: number): 
     if (b[at] & 1)
       warnings.push('VKBDevCfg can save Reverse but may skip it when reopening. Check the direction before using the switch.');
   }
-  if ((kind === 'toggle' || kind === 'subButton') && (x & 127) === 127)
+  if (kind === 'storedComplement')
+    warnings.push('F3 stores complementary button ' + ((x & 127) + 1) + ' and switch value ' + (y & 7) +
+      '. VKBDevCfg reads and writes this switch number differently. Keep the original record unless you intend to replace it.');
+  if (kind === 'cycleButton' && (y & 15) >= 7)
+    warnings.push('ButtonCS refers to cyclic switch ' + ((y & 15) + 1) + '. Choose a switch from 1 to 7.');
+  if (short && (x & 127) === 127)
     warnings.push(ngFunctionNames[kind] + ' targets 128. VKBDevCfg reads this as zero' + (kind === 'toggle' ? ' and reverses the Slave flag.' : '.'));
   if (kind === 'shift' && !(b[at] & 7) && !(x & 128))
     warnings.push('Shift 0 normally tracks a button. Enable tracking or choose a different shift.');
@@ -189,12 +195,12 @@ export function ngButtonFields(b: Uint8Array, table: NgTable, index: number): Se
       choice('SubShift type', y, 7, 1, ['Single', 'Multi'])];
     case 'buttonX': return [setting('Virtual button', x, 0, 7, { offset: 1 }), setting('SubShift number', y, 0, 3, { min: 1 }),
       flag('Use Shift 1', y, 6), flag('Use Shift 2', y, 7)];
-    case 'dependent': return [target('Master button', x)];
+    case 'dependent': return [setting('Master button', x, 0, 7, { offset: 1 })];
     case 'radio': return radioFields(x);
     case 'alt': return latchFields(x);
     case 'toggle': return [shortTarget('Toggle button', x), flag('Slave', x, 7)];
-    case 'cycleButton': return [target('First virtual button', x), target('Cyclic switch', y, 7)];
-    case 'complement': return [target('Complementary button', x), target('Switch number', y, 8)];
+    case 'cycleButton': return [shortTarget('First virtual button', x), setting('Cyclic switch', y, 0, 4, { offset: 1, max: 7 })];
+    case 'complement': return [setting('Complementary button', x, 0, 7, { offset: 1 }), setting('Switch number', y, 0, 3, { offset: 1 })];
     case 'cyclic': return [
       computed('Switch direction', d => d[at] & 1 ? 2 : d[x] >> 7, (d, n) => {
         d[at] = (d[at] & 0xf8) | +(n === 2);

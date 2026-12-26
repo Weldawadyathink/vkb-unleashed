@@ -18,8 +18,12 @@ describe('V20 review', () => {
     b.set([0x5a, 0xff, 0xff], ngContact(126));
     b.set([0xf0, 0x7f, 2], ngContact(127));
     b.set([0x19, 7, 121], ngLayer(2));
+    b.set([0xf1, 0xff, 0xe6], ngLayer(3));
+    b.set([0xf1, 0x7f, 0xa8], ngContact(4));
     expect(ngReviewIssues(before, b)).toEqual([
       expect.stringMatching(/Virtual 3.*cyclic/), expect.stringMatching(/Virtual 3.*Reverse/),
+      expect.stringMatching(/Virtual 4.*ButtonCS.*zero/), expect.stringMatching(/Physical 5.*cyclic switch 9/),
+      expect.stringMatching(/Physical 5.*ButtonCS.*zero/),
       expect.stringMatching(/Physical 127.*reverses the Slave flag/), expect.stringMatching(/Physical 128.*ButtonS.*zero/),
     ]);
     expect(ngReviewIssues(b, b.slice())).toEqual([]);

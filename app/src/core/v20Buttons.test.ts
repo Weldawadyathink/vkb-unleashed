@@ -127,11 +127,11 @@ describe('V20 button tables', () => {
     expect(() => set('Generator value', 64)).toThrow();
   });
 
-  it('limits ButtonS and Toggle to round-trippable targets, keeping spare bits and existing 128', () => {
+  it('limits ButtonS, ButtonCS and Toggle to round-trippable targets, keeping spare bits and existing 128', () => {
     const b = ngExample(), at = ngContact(127);
-    for (const [type, fieldName] of [[0xf0, 'Virtual button'], [0x5a, 'Toggle button']] as const) {
+    for (const [type, fieldName] of [[0xf0, 'Virtual button'], [0xf1, 'First virtual button'], [0x5a, 'Toggle button']] as const) {
       for (let raw = 0; raw < 256; raw++) {
-        b.set([type, raw, 0xfb], at);
+        b.set([type, raw, type === 0xf1 ? 0xf6 : 0xfb], at);
         const target = field(b, 'contact', 127, fieldName);
         expect(target.read(b)).toBe((raw & 127) + 1);
         const warnings = ngButtonWarnings(b, 'contact', 127);
@@ -143,6 +143,45 @@ describe('V20 button tables', () => {
         expect(ngButtonWarnings(b, 'contact', 127)).toEqual([]);
       }
     }
+  });
+
+  it('protects the ButtonCS switch selector and treats the last line as a valid source on either layer', () => {
+    for (const table of ['contact', 'layer'] as const) {
+      const b = ngExample(), at = buttonRecord(table, 127);
+      setNgFunction(b, table, 127, 'cycleButton');
+      expect([...b.slice(at, at + 3)]).toEqual([0xf1, 126, 0]);
+      const get = (label: string) => field(b, table, 127, label);
+      b.set([0xf1, 0xff, 0xff], at);
+      expect(ngButtonWarnings(b, table, 127)).toHaveLength(2);
+      expect(() => get('Cyclic switch').write(b, 8)).toThrow();
+      get('Cyclic switch').write(b, 7);
+      get('First virtual button').write(b, 100);
+      expect(ngButtonWarnings(b, table, 127)).toEqual([]);
+      expect([...b.slice(at, at + 3)]).toEqual([0xf1, 0xe3, 0xf6]);
+    }
+  });
+
+  it('preserves the high bits and all 128 targets of ButtonD and complementary switches', () => {
+    const b = ngExample(), at = ngContact(5);
+    for (const [code, label] of [[0xf4, 'Master button'], [0x1b, 'Complementary button']] as const) {
+      const get = (name: string) => field(b, 'contact', 5, name);
+      b.set([code, 0xff, 0xfd], at);
+      expect(get(label).read(b)).toBe(128);
+      get(label).write(b, 2);
+      if (code === 0x1b) {
+        expect(get('Switch number').read(b)).toBe(6);
+        get('Switch number').write(b, 8);
+      }
+      expect([...b.slice(at, at + 3)]).toEqual([code, 0x81, code === 0x1b ? 0xff : 0xfd]);
+    }
+    b.set([0xf3, 0xff, 0xfd], at);
+    expect(ngFunction(b, 'contact', 5)).toBe('storedComplement');
+    expect(ngButtonFields(b, 'contact', 5)).toEqual([]);
+    expect(ngButtonWarnings(b, 'contact', 5)[0]).toMatch(/button 128 and switch value 5/);
+    setNgFunction(b, 'contact', 4, 'dependent');
+    expect([...b.slice(at, at + 3)]).toEqual([0xf3, 0xff, 0xfd]);
+    setNgFunction(b, 'contact', 5, 'complement');
+    expect([...b.slice(at, at + 3)]).toEqual([0x1b, 0, 0]);
   });
 
   it('keeps hidden or spare SubShift bits and only shows choices for the selected mode', () => {
