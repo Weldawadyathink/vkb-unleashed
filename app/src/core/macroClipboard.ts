@@ -1,3 +1,4 @@
+import { exactLegacyCode, setLegacyCode } from './legacyTimes';
 import { macroUsage } from './macroBuilder';
 import {
   columns, isUsed, MACRO_COUNT, macroOptions, macroProblems, macros, setOptions, stepAt, stepInfo,
@@ -12,26 +13,26 @@ export function endOfChain(b: Uint8Array, row: number) {
   return row;
 }
 
-function pair(b: Uint8Array, set: number) {
-  const t = timing(b, set);
+function pair(b: Uint8Array, set: number, legacy: boolean) {
+  const t = timing(b, set, legacy);
   return t.press + '/' + t.release;
 }
 
-export function copyMacros(b: Uint8Array, first: number, last: number) {
-  validateBank(b);
+export function copyMacros(b: Uint8Array, first: number, last: number, legacy = false) {
+  validateBank(b, legacy);
   boundedIndex(first, MACRO_COUNT); boundedIndex(last, MACRO_COUNT);
   if (last < first) throw new Error('The last macro must follow the first.');
-  const sets = new Map<number, { bytes: Uint8Array; key: string }>();
+  const sets = new Map<number, { bytes?: Uint8Array; key: string; press: number; release: number }>();
   const rows = macros.slice(first, last + 1).map(row => {
     const { set, next } = macroOptions(b, row);
     const used = isUsed(b, row);
     if (used) {
-      if (!validTiming(b, set)) throw new Error('Review timing set ' + (set + 1) + ' before copying.');
+      if (!validTiming(b, set, legacy)) throw new Error('Review timing set ' + (set + 1) + ' before copying.');
       const start = timeAt(set);
-      sets.set(set, { key: pair(b, set), bytes: b.slice(start, start + 2) });
+      sets.set(set, { key: pair(b, set, legacy), ...timing(b, set, legacy), bytes: legacy ? undefined : b.slice(start, start + 2) });
     }
     const at = stepAt(row, 0);
-    const calls = columns.map(col => stepInfo(b, row, col).target);
+    const calls = columns.map(col => stepInfo(b, row, col, legacy).target);
     return { bytes: b.slice(at, at + 8), calls, set, next, used };
   });
   return { first, last, rows, sets };
@@ -43,24 +44,30 @@ export type MacroCopy = ReturnType<typeof copyMacros>;
  * Reserve equal press/release pairs first. Then allocate missing times in
  * unreferenced sets so a paste cannot retime any other sequence in the bank.
  */
-function planTiming(out: Uint8Array, copy: MacroCopy, dest: number, keepTimes: boolean) {
+function planTiming(out: Uint8Array, copy: MacroCopy, dest: number, keepTimes: boolean, legacy: boolean) {
   const numbers = Array.from({ length: TIME_SETS }, (_, i) => i);
   const protectedSets = new Set<number>(), mapping = new Map<number, number>(), changed: number[] = [];
   const end = dest + copy.rows.length;
   for (const i of macros) if ((i < dest || i >= end) && isUsed(out, i)) protectedSets.add(macroOptions(out, i).set);
   for (const [set, value] of copy.sets) {
-    const match = !keepTimes || pair(out, set) === value.key ? set :
-      numbers.find(i => validTiming(out, i) && pair(out, i) === value.key);
+    const match = !keepTimes || pair(out, set, legacy) === value.key ? set :
+      numbers.find(i => validTiming(out, i, legacy) && pair(out, i, legacy) === value.key);
     if (match !== undefined) { mapping.set(set, match); protectedSets.add(match); }
   }
   for (const [set, value] of copy.sets) {
     if (mapping.has(set)) continue;
-    const reused = changed.find(i => pair(out, i) === value.key);
+    const reused = changed.find(i => pair(out, i, legacy) === value.key);
     const free = reused ?? (!protectedSets.has(set) ? set : numbers.find(i => !protectedSets.has(i)));
     if (free === undefined)
       throw new Error('No unused timing set can hold these durations. Clear a set or use the destination timings.');
     if (reused === undefined) {
-      out.set(value.bytes, timeAt(free));
+      if (legacy) setLegacyCode(out, free, exactLegacyCode(value.press, value.release));
+      else if (value.bytes) out.set(value.bytes, timeAt(free));
+      else {
+        if (value.press % 10 || value.release % 10)
+          throw new Error('These legacy durations need fractions of a 10 ms tick. Use the destination timings or convert the source first.');
+        out.set([value.press / 10 | 128, value.release / 10 | 128], timeAt(free));
+      }
       changed.push(free);
     }
     mapping.set(set, free); protectedSets.add(free);
@@ -68,14 +75,14 @@ function planTiming(out: Uint8Array, copy: MacroCopy, dest: number, keepTimes: b
   return { mapping, changed };
 }
 
-export function pasteMacros(b: Uint8Array, copy: MacroCopy, dest: number, keepTimes = true, profile?: Uint8Array) {
+export function pasteMacros(b: Uint8Array, copy: MacroCopy, dest: number, keepTimes = true, profile?: Uint8Array, legacy = false) {
   const total = profile ? maxMacro(profile) : MACRO_COUNT;
   boundedIndex(dest, total);
   const end = dest + copy.rows.length - 1;
   if (end >= total) throw new Error('The destination runs beyond macro ' + total + '.');
-  const out = validateBank(b).slice();
+  const out = validateBank(b, legacy).slice();
   const usage = macroUsage(b, profile);
-  const { mapping, changed } = planTiming(out, copy, dest, keepTimes);
+  const { mapping, changed } = planTiming(out, copy, dest, keepTimes, legacy);
   const lines = new Set<number>(), callers = new Set<number>(), outside = new Set<number>();
   const occupied: number[] = [];
   let relocated = 0;
@@ -96,9 +103,9 @@ export function pasteMacros(b: Uint8Array, copy: MacroCopy, dest: number, keepTi
       relocated++;
     }
   });
-  const issues = macroProblems(out, profile);
+  const issues = macroProblems(out, profile, legacy);
   if (issues.errors.length) {
-    const previous = new Set(macroProblems(b, profile).errors);
+    const previous = new Set(macroProblems(b, profile, legacy).errors);
     const issue = issues.errors.find(e => !previous.has(e));
     if (issue) throw new Error(issue);
   }

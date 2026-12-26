@@ -35,7 +35,7 @@ function validate(copies: readonly SavedPair[], version: number, macros?: Uint8A
     if (!global.every((v, i) => v === data[i])) throw new Error('The controller records in this V20 backup differ.');
   }
   if (macros !== undefined) {
-    validateBank(macros);
+    validateBank(macros, false);
     const data = copies[0].data;
     if (!(mask & 1) || firmwareWord(data) !== version || !macroSupport(data))
       throw new Error('A V20 macro backup needs a matching modern firmware revision and slot 0.');

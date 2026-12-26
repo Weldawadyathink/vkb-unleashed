@@ -12,6 +12,17 @@ Choose **Macro editor** on the start screen to create a bank or access **Macro f
 
 To apply a bank, save a local copy or export the file. Connect the controller and open the same bank under **Macros → Macro files**. Check it again alongside your device settings. A bank can contain keyboard shortcuts, mouse actions or system commands. Review every imported sequence before enabling it.
 
+## Check the timing format
+
+For an older controller, choose **Macro files → New legacy bank** or open the original `.mcr`. Select **Timing format** to check how the editor reads a file.
+
+* **Read as legacy** or **Read as current** keeps every byte. These choices appear when the relevant enable marker is valid. A raw `.mcr` has no version field. A disabled current bank with a 370 ms first press can look like an enabled legacy bank. For ambiguous files the editor starts in current mode. The local library and library ZIPs remember an explicit format.
+* In **Timing sets** a legacy bank has a repeat interval and a release interval. Release time is part of the repeat time. A 25 ms repeat with one quarter released produces a 19 ms press and 6 ms release.
+* **Convert** rewrites the timing sets and leaves the draft disabled. Review all eight results first. The legacy-to-current conversion follows VKBDevCfg, which can turn 25 ms into 200 ms or produce a zero-length press. Correct zero-length presses before using the affected sets. For current-to-legacy conversion Unleashed suggests the closest pair from 32 combinations, minimizing the sum of squared differences. **Undo** restores the previous format and bytes.
+* When copying rows between formats, **Keep copied press and release times** requires an exact match. If no match exists, convert a copy of the source or choose the destination timings explicitly.
+
+A connected controller must use the same format as the draft. The app reads a Classic legacy bank twice before accepting the baseline. Readback and backup tests use simulated hardware. Keep a separate copy of the original bank.
+
 ## Build a keyboard sequence
 
 In **Macros** or the standalone **Macro editor**, choose **Build sequence**. Select the first macro number and a timing set. The two durations are the press and release times in milliseconds.
@@ -51,7 +62,7 @@ Calls between copied rows follow their new positions and keep their repeat setti
 
 The review lists changed actions, timing sets, continuations and the enable switch. When enabling a previously disabled bank, check the separate list of existing actions that will become active. For a long list, filter by macro number, action or timing. A different encoding of the same visible setting includes its original and replacement bytes.
 
-Writes keep the four reserved bytes from the live bank. If the only differences are reserved bytes, no write is needed. The original file stays as saved. After a verified write the editor shows the bank read back from the device.
+Writes keep the four reserved bytes from a current bank. Legacy banks keep the other data in their timing table and the final five bytes. If the only differences are reserved bytes, no write is needed. The original file stays as saved. After a verified write the editor shows the bank read back from the device.
 
 ## Format
 
@@ -86,12 +97,9 @@ at `0071C654`. The editor protects neighboring nibbles and rejects cycles.
 Group copies and moves keep explicit call targets and logical line assignments
 at their original numbers.
 
-Legacy banks use an enable marker at `3B0` and a different timing table at
-`3B8`. The tool checks for a marker at `3B0` when `3FC` is inactive
-(`CheckMacroOldFormat`, `0041FC78`). A modern press time of 370 ms can
-produce the same marker. Unleashed offers conversion on request, leaves the
-converted bank disabled and keeps an undo step. It uses the newer format
-for standard profiles with firmware words above `1986` and for V20 above `1988`.
+Older Classic banks store the enable flag at `3B0` and one byte per timing set at `3B8–3BF`. Preserve `3B1–3B7`, `3FB–3FF` and the high three bits of each timing byte. After complementing the byte, bits 2–4 select 16, 25, 50, 100, 150, 250, 500 or 1,000 ms. Bits 0–1 select 10 ms released, one quarter, one half or all but 10 ms. Fractions round down. The action table and option nibbles use the same offsets in both formats.
+
+See `ShowSheetMacro` at `00719818`, `RefreshMacrosesConfig` at `0071C654` and `CheckMacroOldFormat` at `0041FC78`. The last handler rounds each duration down to 10 ms ticks and substitutes ten ticks each when both round to a single tick. The device selector at `00415480` uses current timing above firmware word `1986` for standard profiles and above `1988` for V20. Unleashed offers legacy USB transfers only on 1,024-byte Classic profiles with firmware words `1820–1986` that pass the normal profile integrity and identity checks. Earlier files remain editable offline. See [device version checks](COMMANDS.md) for the 1.82 cutoff.
 
 ## Wire behavior
 

@@ -1,6 +1,6 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 import { cfgEncrypt, loadBlockFile } from './block';
-import { sameBank, validateBank } from './macros';
+import { legacyMacroProfile, sameBank, validateBank } from './macros';
 import { hex } from './bytes';
 import { validateRules, type GameRule } from './games';
 
@@ -21,6 +21,7 @@ export interface Profile {
 }
 
 export interface MacroFile {
+  legacy?: boolean;
   id: string;
   name: string;
   device: string;
@@ -175,10 +176,11 @@ export async function listBanks() {
 
 export const deleteBank = async (id: string) => (await db()).delete('macros', id);
 
-export async function saveBank(source: ProfileSource, file: Uint8Array, name: string, backup = false) {
+export async function saveBank(source: ProfileSource, file: Uint8Array, name: string, backup = false, legacy?: boolean) {
   const entry: MacroFile = {
     id: hex(crypto.getRandomValues(new Uint8Array(16)), ''), name: cleanName(name), device: source.name,
-    unit: source.unit, backup, updated: Date.now(), file: validateBank(file).slice(),
+    unit: source.unit, backup, updated: Date.now(), file: validateBank(file, legacy).slice(),
+    ...(legacy !== undefined && { legacy }),
   };
   const database = await db();
   const tx = database.transaction('macros', 'readwrite', { durability: 'strict' });
@@ -194,7 +196,7 @@ export async function saveBank(source: ProfileSource, file: Uint8Array, name: st
   await tx.store.add(entry);
   await tx.done;
   const saved = await database.get('macros', entry.id);
-  if (!saved || !sameBank(saved.file, entry.file)) throw new Error('The local macro backup could not be verified.');
+  if (!saved || saved.legacy !== entry.legacy || !sameBank(saved.file, entry.file)) throw new Error('The local macro backup could not be verified.');
   return saved;
 }
 
@@ -209,8 +211,9 @@ export async function importRecovery(backup: import('./backup').ControllerBackup
     name: cleanName(title + ' · Slot ' + slot), file: cfgEncrypt(block),
     description: 'Imported from a controller backup made ' + new Date(backup.created).toLocaleString(),
   }));
+  const legacy = legacyMacroProfile(profiles.get(0)!);
   const bank: MacroFile | undefined = macros && {
-    id: id(), name: cleanName(title + ' · Macros'), device, backup: false, updated: time, file: validateBank(macros).slice(),
+    id: id(), name: cleanName(title + ' · Macros'), device, legacy, backup: false, updated: time, file: validateBank(macros, legacy).slice(),
   };
   const tx = (await db()).transaction(['profiles', 'macros'], 'readwrite', { durability: 'strict' });
   const jobs = imported.map(p => tx.objectStore('profiles').add(p));
@@ -235,7 +238,7 @@ export async function importLibrary(items: import('./libraryTransfer').LibraryIt
       // A ZIP cannot grant automatic writes or bind an entry to a physical controller.
       return item.type === 'profile'
         ? profiles.add({ id, name, device, updated, file, created, description, productId, verified: false, kind: backup ? 'backup' : 'profile' })
-        : banks.add({ id, name, device, updated, file, backup });
+        : banks.add({ id, name, device, updated, file, backup, legacy: item.legacy });
     });
     await Promise.all([...jobs, tx.done]);
     return { added: plan.items.length, renamed: plan.renamed, skipped: plan.skipped };

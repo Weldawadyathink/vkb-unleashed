@@ -1,18 +1,26 @@
 import { rc4 } from './core/bytes';
 import { saveBank } from './core/library';
-import { bankForWrite, BANK_SIZE, macroProblems, macroSupport, sameBank, validateBank } from './core/macros';
+import { bankForWrite, BANK_SIZE, legacyMacroProfile, macroProblems, macroSupport, sameBank, validateBank } from './core/macros';
 import { longWriteFrames, sleep, type Stick } from './core/protocol';
 import { exclusive, preflight, type Progress, type Session } from './session';
 
-export async function readMacroBank(stick: Stick, token: Uint8Array) {
+export async function readMacroBank(stick: Stick, token: Uint8Array, legacy = false) {
   const data = await stick.longRead(6, BANK_SIZE);
-  return validateBank(rc4(data, token.subarray(0, 15)));
+  return validateBank(rc4(data, token.subarray(0, 15)), legacy);
+}
+
+function checkSupport(session: Session) {
+  if (!macroSupport(session.original)) throw new Error('This firmware uses earlier macro timings. Use the offline editor for conversion.');
 }
 
 async function check(session: Session) {
-  if (!macroSupport(session.original)) throw new Error('This firmware uses earlier macro timings. Use the offline editor for conversion.');
+  checkSupport(session);
   const { stick, token, assertCurrent } = await preflight(session);
-  const read = await readMacroBank(stick, token);
+  const legacy = legacyMacroProfile(session.original);
+  const read = await readMacroBank(stick, token, legacy);
+  if (legacy && !sameBank(read, await readMacroBank(stick, token, legacy)))
+    throw new Error('The legacy macro bank changed between reads. Reconnect before continuing.');
+  assertCurrent();
   return { stick, token, read, assertCurrent };
 }
 
@@ -21,11 +29,13 @@ export function readMacros(session: Session) {
 }
 
 /** VKB sends the bank as a single long write with no status transaction. Require exact readback. */
-export async function writeMacros(session: Session, original: Uint8Array, draft: Uint8Array, progress: Progress) {
-  const before = validateBank(original).slice();
-  const { payload: next } = bankForWrite(before, draft);
+export async function writeMacros(session: Session, original: Uint8Array, draft: Uint8Array, progress: Progress, legacy = false) {
+  checkSupport(session);
+  if (legacy !== legacyMacroProfile(session.original)) throw new Error('The macro timing format does not match the controller.');
+  const before = validateBank(original, legacy).slice();
+  const { payload: next } = bankForWrite(before, draft, legacy);
   if (sameBank(before, next)) throw new Error('No macro changes to write.');
-  const { errors } = macroProblems(next, session.original);
+  const { errors } = macroProblems(next, session.original, legacy);
   if (errors.length) throw new Error(errors[0]);
   return exclusive(session, async () => {
     progress('Checking controller identity, profile and macro bank…');
@@ -33,10 +43,10 @@ export async function writeMacros(session: Session, original: Uint8Array, draft:
     if (!sameBank(read, before)) throw new Error('Macros changed on the controller. Read the bank again before writing.');
     if (session.source === 'device') {
       progress('Saving and verifying a macro backup…');
-      await saveBank(session, read, 'Before macro write · ' + new Date().toLocaleString(), true);
+      await saveBank(session, read, 'Before macro write · ' + new Date().toLocaleString(), true, legacy);
       progress('Checking the macro bank after backup…');
       assertCurrent();
-      if (!sameBank(await readMacroBank(stick, token), before))
+      if (!sameBank(await readMacroBank(stick, token, legacy), before))
         throw new Error('Macros changed during the backup. Read the bank again before writing.');
     }
     progress('Writing macro bank…');
@@ -49,7 +59,7 @@ export async function writeMacros(session: Session, original: Uint8Array, draft:
       }
       progress('Reading all 1,024 bytes back…');
       if (t.pace) await sleep(150);
-      const verified = await readMacroBank(stick, token);
+      const verified = await readMacroBank(stick, token, legacy);
       if (!sameBank(verified, next)) throw new Error('The macro bank read back differently.');
       return verified;
     } catch (err) {

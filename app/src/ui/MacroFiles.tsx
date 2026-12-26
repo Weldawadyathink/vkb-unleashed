@@ -6,7 +6,7 @@ import { macroDifferences } from '../core/macroDifferences';
 import { ChangedSettings } from './ChangedSettings';
 import { deleteBank, listBanks, saveBank, type MacroFile } from '../core/library';
 import {
-  affectedRows, clearRow, columns, editGroup, emptyBank, enabled, isUsed, macroProblems, macros, macroSupport,
+  affectedRows, clearRow, columns, editGroup, emptyBank, enabled, isUsed, legacyMacroProfile, macroProblems, macros, macroSupport,
   sameBank, TIME_SETS, timing,
 } from '../core/macros';
 import { readMacroFile, readMacros, writeMacros } from '../macroTransfer';
@@ -47,6 +47,7 @@ function SaveBank({ bank, session, actions }: MacroView) {
   const close = () => bank.show(undefined);
   return <Modal title="Save macro bank" locked={saving} onClose={close}>
     <p>Macro files include all 118 sequences and their timing sets. Button assignments stay in the controller profile.</p>
+    <p>{bank.legacy ? 'Legacy' : 'Current'} timing. The library remembers this choice. When reopening a raw .mcr, check Timing format before editing.</p>
     <label className="field">Bank name<input value={name} disabled={saving} maxLength={120} onChange={e => rename(e.target.value)}/></label>
     {error && <Notice kind="warn">{error}</Notice>}
     <div className="actions">
@@ -54,7 +55,7 @@ function SaveBank({ bank, session, actions }: MacroView) {
       <button className="btn primary" disabled={saving || !name.trim()} onClick={async () => {
         pending(true);
         try {
-          const entry = await saveBank(session, bank.block, name);
+          const entry = await saveBank(session, bank.block, name, false, bank.legacy);
           bank.markSaved(bank.block); bank.title(entry.name); actions.notify('Saved “' + entry.name + '” to macro files.'); close();
         } catch (err) { warn(messageOf(err)); pending(false); }
       }}><Save/>Save to library</button>
@@ -73,9 +74,9 @@ function Files({ bank, actions }: MacroView) {
     });
     return () => { closed = true; };
   }, []);
-  const use = (name: string, bytes: Uint8Array) => {
+  const use = (name: string, bytes: Uint8Array, legacy?: boolean) => {
     try {
-      bank.load(bytes, name); actions.notify('Loaded “' + name + '” into the macro editor.');
+      bank.load(bytes, name, legacy); actions.notify('Loaded “' + name + '” into the macro editor.');
     } catch (err) { warn(messageOf(err)); }
   };
   return <Modal title="Macro files" onClose={close} locked={pending} wide>
@@ -90,12 +91,13 @@ function Files({ bank, actions }: MacroView) {
           catch (err) { warn(messageOf(err)); }
           finally { wait(false); }
         }}/></label>
-      <button className="btn" disabled={pending} onClick={() => use('New bank', emptyBank())}>New blank bank</button>
+      <button className="btn" disabled={pending} onClick={() => use('New bank', emptyBank(), false)}>New blank bank</button>
+      <button className="btn" disabled={pending} onClick={() => use('New legacy bank', emptyBank(true), true)}>New legacy bank</button>
     </div>
     {error && <Notice kind="warn">{error}</Notice>}
     {ready && !files.length && <div className="empty">No local macro files or backups yet.</div>}
     {files.map(entry => <div className="spread bank-file" key={entry.id}>
-      <div><b>{entry.name}</b> {entry.backup && <span className="pill">Backup</span>}
+      <div><b>{entry.name}</b> {entry.legacy && <span className="pill">Legacy</span>} {entry.backup && <span className="pill">Backup</span>}
         <small>{entry.device} · {new Date(entry.updated).toLocaleString()}</small></div>
       {remove === entry.id ? <div className="row">
         <button className="btn" onClick={() => ask('')}>Cancel</button>
@@ -108,7 +110,7 @@ function Files({ bank, actions }: MacroView) {
       </div> : <div className="row">
         <button className="icon-btn" aria-label={'Delete ' + entry.name} onClick={() => ask(entry.id)}><Trash2/></button>
         <button className="icon-btn" aria-label={'Export ' + entry.name} onClick={() => download(slug(entry.name) + '.mcr', entry.file)}><Download/></button>
-        <button className="btn" disabled={pending} onClick={() => use(entry.name, entry.file)}>Open</button>
+        <button className="btn" disabled={pending} onClick={() => use(entry.name, entry.file, entry.legacy)}>Open</button>
       </div>}
     </div>)}
   </Modal>;
@@ -119,7 +121,7 @@ function ReadBank({ bank, session, actions }: ConnectedView) {
   const read = (keep: boolean) => {
     close();
     actions.run(progress => { progress('Reading controller macros…'); return readMacros(session); },
-      data => { bank.read(data, keep); actions.notify(keep ? 'Controller bank read. Editor contents kept.' : 'Read macro bank into editor.'); });
+      data => { bank.read(data, keep, legacyMacroProfile(session.original)); actions.notify(keep ? 'Controller bank read. Editor contents kept.' : 'Read macro bank into editor.'); });
   };
   return <ReadBankDialog bank={bank} session={session} read={read} close={close}/>;
 }
@@ -128,10 +130,11 @@ type BankTarget = Pick<Session, 'original' | 'name' | 'source'>;
 type BankDialog = { bank: MacroDraft; session: BankTarget; close: () => void; disabled?: boolean; shared?: boolean };
 
 export function ReadBankDialog({ bank, session, read, close, disabled, shared }: BankDialog & { read: (keep: boolean) => void }) {
-  const compare = bank.dirty || bank.device || !sameBank(bank.block, emptyBank());
+  const compare = bank.dirty || bank.device || !sameBank(bank.block, emptyBank(legacyMacroProfile(session.original)));
   return <Modal title="Read controller macros" onClose={close}>
     {disabled && <Notice kind="warn">Controller disconnected. Reopen the controller to read macros.</Notice>}
     {shared && <Notice>V20 uses a shared bank. This checks slot 0 and reads the entire bank twice.</Notice>}
+    {macroSupport(session.original) && legacyMacroProfile(session.original) && <Notice>Classic firmware uses legacy timing. This reads the bank twice and compares all 1,024 bytes.</Notice>}
     {macroSupport(session.original) ? <>
       <p>Read the separate 1,024-byte macro bank from {session.name}. Profile edits stay in your workspace.</p>
       {compare && <Notice>Keep your draft to compare it with the current bank before writing. Loading the controller bank replaces the draft and can be undone.</Notice>}
@@ -140,7 +143,7 @@ export function ReadBankDialog({ bank, session, read, close, disabled, shared }:
         <button className={'btn' + (compare ? '' : ' primary')} disabled={disabled} onClick={() => read(false)}>Read into editor</button>
         {compare && <button className="btn primary" disabled={disabled} onClick={() => read(true)}>Read and keep draft</button>}
       </div>
-    </> : <Notice kind="warn">This controller uses an older timing format. Hardware transfers are unavailable. You can still import a legacy .mcr file to convert its time sets.</Notice>}
+    </> : <Notice kind="warn">This controller’s timing format is unverified. Hardware transfers are unavailable. You can still import a legacy .mcr file to convert its time sets.</Notice>}
   </Modal>;
 }
 
@@ -148,22 +151,31 @@ function WriteBank({ bank, session, actions, before }: ConnectedView & { before:
   const close = () => bank.show(undefined);
   return <WriteBankDialog bank={bank} session={session} close={close} before={before} write={() => {
     close();
-    actions.run(progress => writeMacros(session, before, bank.block, progress), verified => {
-      bank.read(verified);
+    actions.run(progress => writeMacros(session, before, bank.block, progress, bank.legacy), verified => {
+      bank.read(verified, false, bank.legacy);
       actions.notify('Macro bank written and verified byte for byte.');
     });
   }}/>;
 }
 
-export function WriteBankDialog({ bank, session, close, before, write, disabled, shared }: BankDialog & {
-  before: Uint8Array; write: () => void;
-}) {
+type ReviewProps = BankDialog & { before: Uint8Array; write: () => void };
+export function WriteBankDialog(props: ReviewProps) {
+  const { bank, session, close } = props;
+  const legacy = legacyMacroProfile(session.original);
+  if (bank.legacy !== legacy || bank.deviceLegacy !== legacy) return <Modal title="Check macro timing format" onClose={close}>
+    <Notice kind="warn">This controller needs {legacy ? 'legacy' : 'current'} timing. Open Timing format in the editor to review the conversion, then read the controller again if needed.</Notice>
+    <div className="actions"><button className="btn" onClick={close}>Back to editor</button></div>
+  </Modal>;
+  return <ReviewBank {...props}/>;
+}
+
+function ReviewBank({ bank, session, close, before, write, disabled, shared }: ReviewProps) {
   const [confirmed, accept] = useState(false);
-  const changes = useMemo(() => macroDifferences(before, bank.block), [before, bank.block]);
+  const changes = useMemo(() => macroDifferences(before, bank.block, bank.legacy), [before, bank.block, bank.legacy]);
   const b = changes.after, rows = affectedRows(before, b);
-  const { warnings, errors } = macroProblems(b, session.original);
+  const { warnings, errors } = macroProblems(b, session.original, bank.legacy);
   const sets = range(TIME_SETS).filter(i => {
-    const was = timing(before, i), now = timing(b, i);
+    const was = timing(before, i, bank.legacy), now = timing(b, i, bank.legacy);
     return was.press !== now.press || was.release !== now.release;
   });
   const real = session.source === 'device';
@@ -171,10 +183,10 @@ export function WriteBankDialog({ bank, session, close, before, write, disabled,
     <p>Replace the full macro bank on <b>{session.name}</b>. The main profile and its button assignments stay unchanged.</p>
     {disabled && <Notice kind="warn">Controller disconnected. Reopen the controller before writing.</Notice>}
     {shared && <Notice kind="warn">V20 shares this bank across slots. All stored profiles can be affected. Checks use the controller settings you read, excluding any edits in your draft.</Notice>}
-    <p>Macros will be <b>{enabled(b) ? 'enabled' : 'disabled'}</b>. {macros.filter(i => isUsed(b, i)).length} of 118 rows are in use.</p>
+    <p>Macros will be <b>{enabled(b, bank.legacy) ? 'enabled' : 'disabled'}</b>. {macros.filter(i => isUsed(b, i)).length} of 118 rows are in use.</p>
     {!!rows.length && <p>Changed rows · {rows.map(i => i + 1).join(', ')}</p>}
     {!!sets.length && <p>Changed timing sets · {sets.map(i => i + 1).join(', ')}</p>}
-    {!!changes.preserved.length && <Notice>The controller keeps its original values for {changes.preserved.length} reserved {changes.preserved.length === 1 ? 'byte' : 'bytes'} at {changes.preserved.map(n => '0x' + n.toString(16).toUpperCase()).join(', ')}. The imported file stays unchanged.</Notice>}
+    {!!changes.preserved.length && <Notice>The controller keeps its reserved {bank.legacy ? 'bits' : 'bytes'} at {changes.preserved.map(n => '0x' + n.toString(16).toUpperCase()).join(', ')}. The imported file stays unchanged.</Notice>}
     {changes.rows.length ? <ChangedSettings rows={changes.rows}/> : !errors.length && <Notice>No writable settings differ from the controller.</Notice>}
     {!!changes.activating.length && <>
       <h3>Existing actions that will become active</h3>

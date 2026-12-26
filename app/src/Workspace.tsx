@@ -24,6 +24,7 @@ import { GameProfiles, useGames } from './ui/Games';
 import { Crosshair, NotebookText, FileText, HardDriveDownload, Link2, Network, SlidersVertical, ListOrdered, Stethoscope } from 'lucide-react';
 import { throttleFamily } from './core/detents';
 import { HistoryButtons, useEditorKeys, type Step } from './ui/EditorTools';
+import { legacyMacroProfile } from './core/macros';
 import { useMacroDraft } from './ui/useMacroDraft';
 import { useBindingDraft } from './ui/useBindingDraft';
 
@@ -142,7 +143,7 @@ export function Workspace({ id, initial, workspaces, visible, attention, pauseGa
   const [gone, setGone] = useState(false);
   const lastGroup = useRef({ key: '', at: 0 });
   const count = useMemo(() => changesByArea(session.original, block).reduce((n, g) => n + g.offsets.length, 0), [session.original, block]);
-  const bank = useMacroDraft();
+  const bank = useMacroDraft(undefined, legacyMacroProfile(session.original));
   const bindings = useBindingDraft();
   const sheetPage = page === 'bindings';
   const macroPage = page === 'macros';

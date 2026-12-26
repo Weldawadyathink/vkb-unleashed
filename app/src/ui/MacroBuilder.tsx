@@ -20,15 +20,15 @@ export function MacroBuilder({ bank, profile, done, close }: {
   const held = useRef(0), previous = useRef<number>(), recordedSteps = useRef(0);
   const list = useRef<HTMLDivElement>(null);
   const extended = !profile || extendedKeys(profile);
-  const { press, release } = timing(bank.block, set);
+  const { press, release } = timing(bank.block, set, bank.legacy);
   const steps = countSteps(strokes), rows = Math.ceil(steps / POINTS);
   const free = emptyRange(usage, Math.max(1, rows));
   const warnings = impact(usage, first, rows);
   const draft = useMemo(() => {
     if (!strokes.length) return {};
-    try { return { next: composeShortcuts(bank.block, profile, first, set, strokes) }; }
+    try { return { next: composeShortcuts(bank.block, profile, first, set, strokes, bank.legacy) }; }
     catch (e) { return { error: messageOf(e) }; }
-  }, [bank.block, profile, first, set, strokes]);
+  }, [bank.block, profile, first, set, strokes, bank.legacy]);
   const ready = draft.next && !sameBank(draft.next.block, bank.block);
 
   useEffect(() => { confirm(false); }, [first, set, strokes, usage]);
@@ -93,7 +93,7 @@ export function MacroBuilder({ bank, profile, done, close }: {
       <label className="field"><span>Timing set</span>
         <select value={set} onChange={e => choose(+e.target.value)}>
           {range(TIME_SETS).map(i => {
-            const t = timing(bank.block, i);
+            const t = timing(bank.block, i, bank.legacy);
             return <option key={i} value={i}>{i + 1} · {t.press} / {t.release} ms</option>;
           })}
         </select>

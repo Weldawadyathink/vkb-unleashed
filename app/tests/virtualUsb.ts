@@ -1,6 +1,7 @@
 // Bundled only for Playwright's addInitScript. Exercises the actual WebHID branch without USB access.
 import { V20Peer } from './v20Peer';
 import { setupReceiver, setupSource } from '../src/core/zlink';
+import { emptyBank } from '../src/core/macros';
 import { MockStick } from '../src/core/mock';
 import { VirtualLoader } from '../src/core/virtualLoader';
 import { FRAME } from '../src/core/protocol';
@@ -201,6 +202,12 @@ Object.assign(window, { usbTest: {
   active: () => ({ reported: stick.activeSlot, startup: stick.startupSlot, selector: stick.slot, writes: stick.writes }),
   drift: () => { stick.flash[0x60] ^= 1; stick.flash = withFixedCrc(stick.flash); },
   version: reportVersion,
+  legacyBank: () => {
+    stick.macros = emptyBank(true);
+    stick.macros[0x3b8] = 0x5a;
+    stick.macros[0x3fc] = 0x2f;
+  },
+  macroState: () => ({ writes: stick.macroWrites, profileWrites: stick.writes, bank: [...stick.macros] }),
   streamErrors: (enabled: boolean) => { stick.bus = enabled; },
   errorBurst: () => {
     const packet = new Uint8Array(63);

@@ -1,7 +1,7 @@
 import { unzipSync, zipSync } from 'fflate';
 import { BLOCK_SIZE, CLASSIC_SIZE, blockCrcOk, cfgEncrypt, isProfileSize, loadBlockFile, writeRefusal } from './block';
 import { hex } from './bytes';
-import { BANK_SIZE, validateBank } from './macros';
+import { BANK_SIZE, legacyMacroProfile, validateBank } from './macros';
 
 const META = 'manifest.json', BANK = 'macros.mcr';
 const FORMAT = 'vkb-unleashed/controller-backup/1';
@@ -37,7 +37,7 @@ export async function createArchive(backup: ControllerBackup) {
     checkSlot(n, primary, block);
     data['slot-' + n + '.cfg'] = cfgEncrypt(block);
   }
-  if (macros) data[BANK] = validateBank(macros).slice();
+  if (macros) data[BANK] = validateBank(macros, legacyMacroProfile(primary)).slice();
   const files: Record<string, string> = {};
   for (const [path, payload] of Object.entries(data)) files[path] = await digest(payload);
   const manifest = { format: FORMAT, created, name: safeName(backup.name), productId, simulated, inventory, files };
@@ -86,5 +86,5 @@ export async function readArchive(file: Blob): Promise<ControllerBackup> {
   }
   const { created, name, productId, simulated, inventory } = manifest;
   return { created: new Date(created).toISOString(), name: safeName(name), productId, simulated, inventory,
-    profiles, macros: data[BANK] ? validateBank(data[BANK]) : undefined };
+    profiles, macros: data[BANK] ? validateBank(data[BANK], legacyMacroProfile(profiles.get(0)!)) : undefined };
 }

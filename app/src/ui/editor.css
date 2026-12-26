@@ -179,6 +179,11 @@ select.full, input.full { width: 100%; min-width: 0; }
 }
 
 .unsaved-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--warn); margin-left: auto; }
+.macro-convert caption { text-align: left; color: var(--fg-faint); padding-bottom: 6px; font-size: 12px; }
+.macro-convert :is(th, td) { white-space: nowrap; font-variant-numeric: tabular-nums; }
+@media (max-width: 520px) {
+  .lines.macro-convert :is(th, td) { padding: 8px 5px; font-size: 12px; }
+}
 .bank-bar { border-bottom: 1px solid var(--line); padding-bottom: 14px; }
 .macro-strip { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 9px; }
 .macro-strip button { display: grid; align-content: start; gap: 8px; padding: 14px; text-align: left; background: var(--bg-2); border: 1px solid var(--line); border-radius: 10px; }

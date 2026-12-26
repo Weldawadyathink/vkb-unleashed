@@ -2,7 +2,7 @@ import { version } from '../package.json';
 import { activeRestriction } from './core/activeSlot';
 import { cfgDecrypt, cfgEncrypt, firmwareText, formatFirmware, formatName, NG_PAIR, typeId } from './core/block';
 import { reportSummary } from './core/commands';
-import { macroSupport, sameBank } from './core/macros';
+import { legacyMacroProfile, macroSupport, sameBank } from './core/macros';
 import type { Capability } from './core/metadata';
 import type { NgInspection, NgRead } from './core/v20Usb';
 import { readNgFile, writeNgFile } from './core/v20File';
@@ -111,9 +111,9 @@ export function checkController(session: Session, options: { ram: boolean; macro
           } else {
             const { stick, token } = last!;
             const retries = stick.retries;
-            const first = await readMacroBank(stick, token);
+            const first = await readMacroBank(stick, token, legacyMacroProfile(original));
             if (activeRestriction(t)) row.fault = 'active';
-            else if (!sameBank(first, await readMacroBank(stick, token))) row.fault = 'mismatch';
+            else if (!sameBank(first, await readMacroBank(stick, token, legacyMacroProfile(original)))) row.fault = 'mismatch';
             row.retries = stick.retries - retries;
           }
           if (activeRestriction(t)) row.fault = 'active';

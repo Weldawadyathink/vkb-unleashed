@@ -1,3 +1,4 @@
+import { legacyTimeAt } from './legacyTimes';
 import { hex } from './bytes';
 import type { FieldDifference } from './fieldDifferences';
 import { bankForWrite, columns, enabled, macroOptions, macros, stepAt, stepInfo, TIME_SETS, timeAt, timing } from './macros';
@@ -19,16 +20,22 @@ function stepLabel(b: Uint8Array, row: number, col: number) {
 }
 
 /** Surface every changed setting, including two encodings with the same
- * visible value. The four protected bytes are left out of the write image. */
-export function macroDifferences(before: Uint8Array, draft: Uint8Array) {
-  const { payload: after, preserved } = bankForWrite(before, draft);
+ * visible value. Device-owned bits are left out of the comparison. */
+export function macroDifferences(before: Uint8Array, draft: Uint8Array, legacy = false) {
+  const { payload: after, preserved } = bankForWrite(before, draft, legacy);
   const rows: Difference[] = [];
-  const firstEnable = enabled(after) && !enabled(before);
-  if (enabled(before) !== enabled(after))
-    rows.push({ area: 'Macro bank', label: 'Enabled', from: on(enabled(before)), to: on(enabled(after)) });
+  const firstEnable = enabled(after, legacy) && !enabled(before, legacy);
+  if (enabled(before, legacy) !== enabled(after, legacy))
+    rows.push({ area: 'Macro bank', label: 'Enabled', from: on(enabled(before, legacy)), to: on(enabled(after, legacy)) });
   for (let set = 0; set < TIME_SETS; set++) {
     const at = timeAt(set);
-    const prev = timing(before, set), now = timing(after, set);
+    const prev = timing(before, set, legacy), now = timing(after, set, legacy);
+    if (legacy) {
+      const code = legacyTimeAt(set);
+      if (before[code] !== after[code]) rows.push({ area: 'Timing set ' + (set + 1), label: 'Press / release',
+        from: prev.press + ' / ' + prev.release + ' ms', to: now.press + ' / ' + now.release + ' ms' });
+      continue;
+    }
     for (const [i, label, a, b] of [[0, 'Press', prev.press, now.press], [1, 'Release', prev.release, now.release]] as const) {
       const old = before[at + i], next = after[at + i];
       if (old === next) continue;

@@ -83,7 +83,7 @@ async function readUnits(stick: Stick) {
 // In V20 mode the macro commands carry the plain, separate 1,024-byte
 // bank. The generation must be established by a full settings read first.
 async function macroBank(stick: Stick) {
-  return validateBank(await stick.longRead(6, BANK_SIZE));
+  return validateBank(await stick.longRead(6, BANK_SIZE), false);
 }
 
 function readiness(info: Capability, unit: Uint8Array) {

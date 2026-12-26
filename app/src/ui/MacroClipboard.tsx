@@ -15,13 +15,13 @@ export function MacroClipboard({ bank, profile, source, select }: {
   const [keep, preserve] = useState(true);
   const total = profile ? maxMacro(profile) : MACRO_COUNT;
   const capture = useCallback((first: number, last: number) => {
-    const data = copyMacros(block, first, last);
+    const data = copyMacros(block, first, last, bank.legacy);
     return { data, detail: data.rows.length + (first === last ? ' row' : ' rows') +
       ' · ' + data.sets.size + (data.sets.size === 1 ? ' timing set' : ' timing sets') };
-  }, [block]);
+  }, [block, bank.legacy]);
   const preview = useCallback((copy: MacroCopy, dest: number) => {
     const { next, occupied, lines, callers, outside, changed, relocated, truncated, issues } =
-      pasteMacros(block, copy, dest, keep, profile);
+      pasteMacros(block, copy, dest, keep, profile, bank.legacy);
     if (sameBank(next, block)) throw new Error('The destination already matches the copy.');
     const warnings: string[] = [];
     if (occupied.length) warnings.push('Replaces existing macros ' + occupied.join(', ') + '.');
@@ -39,15 +39,15 @@ export function MacroClipboard({ bank, profile, source, select }: {
       <div className="table-scroll"><table className="lines">
         <thead><tr><th aria-label="Macro">#</th><th>New actions</th><th>Press / release</th></tr></thead>
         <tbody>{copy.rows.map((_, n) => {
-          const i = dest + n, opts = macroOptions(next, i), times = timing(next, opts.set);
-          const steps = columns.map(col => stepInfo(next, i, col)).filter(s => s.kind !== 'auto');
+          const i = dest + n, opts = macroOptions(next, i), times = timing(next, opts.set, bank.legacy);
+          const steps = columns.map(col => stepInfo(next, i, col, bank.legacy)).filter(s => s.kind !== 'auto');
           return <tr key={i}><td>{i + 1}</td>
             <td>{steps.map(step => step.label).join(' → ') || 'Empty'}{opts.next && ' → Continue'}</td>
             <td>Set {opts.set + 1} · {times.press} / {times.release} ms</td></tr>;
         })}</tbody>
       </table></div>
     </> };
-  }, [block, keep, profile]);
+  }, [block, keep, profile, bank.legacy]);
   return <RangeClipboard slot={slot} label="Macro" entry="Macro" current={row} total={total} source={source}
     initial={[row, Math.min(total - 1, endOfChain(block, row))]} onOpen={() => preserve(true)} capture={capture} preview={preview}
     pasteOptions={<Toggle label="Keep copied press and release times" checked={keep} set={preserve}/>}

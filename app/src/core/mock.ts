@@ -12,7 +12,7 @@ import { rowSends } from './chart';
 import { brakeLines, brakePairs, brakePreview, type BrakePair } from './pedals';
 import { physicalOwner } from './physical';
 import type { DemoKey } from './demoCatalog';
-import { BANK_SIZE, emptyBank } from './macros';
+import { BANK_SIZE, emptyBank, legacyMacroProfile } from './macros';
 import { axisInfo } from './input';
 import { allSensors, calibrationAxes, calibrationSelection, shortFrame, type Short } from './commands';
 import { composeSections } from './sections';
@@ -99,7 +99,7 @@ export class MockStick implements Transport {
     this.linked.set(frame.subarray(20, 36)); this.linkReports++;
     this.report();
   }
-  macros = emptyBank();
+  macros: Uint8Array<ArrayBuffer>;
   readonly axes = new Array<number>(8).fill(0);
   readonly held = new Set<number>();
   private listeners = new Set<(reportId: number, data: Uint8Array) => void>();
@@ -119,6 +119,7 @@ export class MockStick implements Transport {
   constructor(private opts: MockOptions = {}) {
     this.token[3] ^= opts.unitId ?? 0;
     this.flash = withFixedCrc(opts.block ?? opts.stock ?? demoBlock());
+    this.macros = emptyBank(legacyMacroProfile(this.flash));
     this.calibrationMask = allSensors(this.flash);
     this.resetAxes();
   }
@@ -283,7 +284,7 @@ export class MockStick implements Transport {
         this.flash = withFixedCrc(b);
       }
       for (const index of this.slots.keys()) if (!arg || (arg & (1 << index))) this.slots.delete(index);
-      if (!arg) this.macros = emptyBank();
+      if (!arg) this.macros = emptyBank(legacyMacroProfile(this.flash));
     }
     if (name === 'restart' || name === 'defaults' || name === 'finish' || (name === 'units' && arg === 16))
       this.restart();

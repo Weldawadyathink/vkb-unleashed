@@ -2,10 +2,12 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, ChevronLeft, ChevronRight, Copy, FolderOpen, ListOrdered, RotateCcw, Trash2 } from 'lucide-react';
 import type { Editor } from '../App';
 import {
-  affectedRows, assignStep, clearRow, columns, convertOldTimes, enabled, enableBank, hasLegacyMarker, isUsed, macroOptions, macroProblems,
-  macros, sequence, setOptions, stepAt, stepFields, stepInfo, stepLabels, TIME_SETS, timing, timingFields,
+  affectedRows, assignStep, clearRow, columns, enabled, enableBank, hasLegacyMarker, isUsed, macroOptions, macroProblems,
+  macros, sequence, setOptions, stepAt, stepFields, stepInfo, stepLabels, TIME_SETS, timing, timingFields, validMarker,
 } from '../core/macros';
 import { assignOutput, extendedKeys, fieldsForOutput, lineMacro, maxMacro, outputName, shortcutAt, type Output } from '../core/outputs';
+import { legacyFields, setLegacyCode } from '../core/legacyTimes';
+import { MacroFormat } from './MacroFormat';
 import { MacroClipboard } from './MacroClipboard';
 import { MacroBuilder } from './MacroBuilder';
 import { KeyboardCapture } from './KeyboardCapture';
@@ -30,12 +32,12 @@ export function Macros(props: MacroView & { assignments?: Assignments; connected
   const rows = useMemo(() => {
     const changes = new Set(affectedRows(bank.original, block));
     return macros.map(i => {
-      const steps = columns.map(j => stepInfo(block, i, j)).filter(p => p.kind !== 'auto');
+      const steps = columns.map(j => stepInfo(block, i, j, bank.legacy)).filter(p => p.kind !== 'auto');
       const opt = macroOptions(block, i);
       return { i, changed: changes.has(i), used: isUsed(block, i), steps, opt,
         search: [i + 1, ...steps.map(p => p.label)].join(' ').toLowerCase() };
     });
-  }, [block, bank.original]);
+  }, [block, bank.original, bank.legacy]);
   const filtered = rows.filter(r => (filter === 'all' || (filter === 'used' ? r.used : r.changed) || row === r.i) &&
     r.search.includes(query.trim().toLowerCase()));
   const opt = rows[row].opt;
@@ -65,14 +67,17 @@ export function Macros(props: MacroView & { assignments?: Assignments; connected
       props.actions.notify('Added ' + count + (count === 1 ? ' macro row' : ' linked rows') + ' to the draft.');
     }}/>}
     <div className="bank-bar spread">
-      <div className="row"><Toggle label="Enable macros" checked={enabled(block)} set={v => bank.edit(b => enableBank(b, v))}/>
+      <div className="row"><Toggle label="Enable macros" checked={enabled(block, bank.legacy)} set={v => bank.edit(b => enableBank(b, v, bank.legacy))}/>
+        <button className="link" onClick={() => bank.show('format')}>Timing format · {bank.legacy ? 'Legacy' : 'Current'}</button>
         <small>{rows.filter(r => r.used).length} / 118 in use</small></div>
       <small>{bank.device ? bank.different ? 'Draft differs from controller' : 'Matches controller' :
         session.transport || props.connected ? 'Read the device bank before writing.' : 'Offline · save as .mcr'} {bank.dirty && '· Unsaved'}</small>
     </div>
     {bank.error && <Notice kind="warn">{bank.error} <button className="link" onClick={() => bank.warn('')}>Dismiss</button></Notice>}
-    {hasLegacyMarker(block) && <Notice kind="warn">Possible legacy timing format. If this is an older macro file, convert its time sets and check each duration before enabling.
-      {' '}<button className="link" onClick={() => { bank.edit(convertOldTimes); clock(0); }}>Convert legacy timings</button></Notice>}
+    {!bank.legacy && !enabled(block) && validMarker(block, true) && <Notice kind="warn">Possible legacy timing format. {hasLegacyMarker(block) ?
+      'The first press (370 ms) can also mean an older bank is enabled.' : 'The first press byte could be an older bank’s disabled marker.'}
+      {' '}<button className="link" onClick={() => bank.show('format')}>Inspect timing format</button></Notice>}
+    {bank.dialog === 'format' && <MacroFormat bank={bank} done={() => clock(0)}/>}
     {tab === 1 ? <Times bank={bank} set={set} select={select} choose={choose}/> :
       <div className="mapping-layout">
         <section className="panel line-browser">
@@ -104,7 +109,7 @@ export function Macros(props: MacroView & { assignments?: Assignments; connected
           </div>
           <div className="macro-strip">
             {columns.map(i => {
-              const p = stepInfo(block, row, i);
+              const p = stepInfo(block, row, i, bank.legacy);
               return <button key={i} onClick={() => focus(i)} aria-pressed={col === i} aria-label={'Step ' + (i + 1)}>
                 <small>0{i + 1}</small><b>{p.label}</b>
                 <small>{p.kind === 'macro' ? 'Call' : p.kind !== 'auto' ? p.duration + ' ms' : '—'}</small>
@@ -118,7 +123,7 @@ export function Macros(props: MacroView & { assignments?: Assignments; connected
               <label className="field"><span>Timing set</span>
                 <select aria-label="Timing set" value={opt.set} onChange={e => bank.edit(b => setOptions(b, row, +e.target.value, opt.next))}>
                   {range(8).map(i => {
-                    const t = timing(block, i);
+                    const t = timing(block, i, bank.legacy);
                     return <option key={i} value={i}>{i + 1} · {t.press} / {t.release} ms</option>;
                   })}
                 </select>
@@ -144,7 +149,7 @@ export function Macros(props: MacroView & { assignments?: Assignments; connected
 }
 
 function Point({ bank, profile, col, choose }: { bank: MacroDraft; profile?: Uint8Array; col: number; choose: (n: number) => void }) {
-  const { block, row } = bank, p = stepInfo(block, row, col);
+  const { block, row } = bank, p = stepInfo(block, row, col, bank.legacy);
   const at = stepAt(row, col);
   return <section className="panel">
     <h3>Step {col + 1}</h3>
@@ -199,7 +204,7 @@ function Assigned({ ed, row }: { ed: Assignments; row: number }) {
 }
 
 function Rehearsal({ bank, choose }: { bank: MacroDraft; choose: (i: number, col: number) => void }) {
-  const { actions, time, stopped } = sequence(bank.block, bank.row);
+  const { actions, time, stopped } = sequence(bank.block, bank.row, bank.legacy);
   return <section className="panel">
     <div className="spread"><h3><ListOrdered size={17}/> Sequence preview</h3><span className="pill">{time} ms</span></div>
     <small>Estimated single pass. No actions are sent to your computer.</small>
@@ -218,7 +223,7 @@ function Times({ bank, set, select, choose }: { bank: MacroDraft; set: number; s
   const users = macros.filter(i => isUsed(data, i) && macroOptions(data, i).set === set);
   return <>
     <div className="module-list">{range(TIME_SETS).map(i => {
-      const t = timing(data, i);
+      const t = timing(data, i, bank.legacy);
       return <button key={i} aria-label={'Timing set ' + (i + 1)} aria-pressed={i === set} onClick={() => select(i)}>
         <small>Set {i + 1}</small><b>{t.press} / {t.release}</b><small>milliseconds</small>
       </button>;
@@ -226,12 +231,14 @@ function Times({ bank, set, select, choose }: { bank: MacroDraft; set: number; s
     <div className="settings-grid">
       <section className="panel">
         <h3>Timing set {set + 1}</h3>
-        <Settings ed={bank} fields={timingFields(set)}/>
-        <button className="btn" onClick={() => bank.edit(b => b.set([138, 138], 0x3b0 + 2 * set))}>Reset to 100 / 100 ms</button>
+        <Settings ed={bank} fields={bank.legacy ? legacyFields(set) : timingFields(set)}/>
+        {bank.legacy ?
+          <button className="btn" onClick={() => bank.edit(b => setLegacyCode(b, set, 14))}>Reset to 50 / 50 ms</button> :
+          <button className="btn" onClick={() => bank.edit(b => b.set([138, 138], 0x3b0 + 2 * set))}>Reset to 100 / 100 ms</button>}
       </section>
       <section className="panel">
         <h3>Shared timing</h3>
-        <p>Press for {timing(data, set).press} ms and release for {timing(data, set).release} ms. The multiplier applies independently to each value.</p>
+        <p>Press for {timing(data, set, bank.legacy).press} ms and release for {timing(data, set, bank.legacy).release} ms. {bank.legacy ? 'Release is part of the repeat interval.' : 'The multiplier applies independently to each value.'}</p>
         <div className="row">
           {users.map(i => <button className="btn" key={i} onClick={() => choose(i)}>Macro {i + 1}</button>)}
           {!users.length && <small>No sequences use this set.</small>}
@@ -242,7 +249,7 @@ function Times({ bank, set, select, choose }: { bank: MacroDraft; set: number; s
 }
 
 function BankCheck({ bank, profile, close }: { bank: MacroDraft; profile?: Uint8Array; close: () => void }) {
-  const { errors, warnings } = macroProblems(bank.block, profile);
+  const { errors, warnings } = macroProblems(bank.block, profile, bank.legacy);
   return <Modal title="Check macro bank" onClose={close}>
     <p>Checked 118 sequences for invalid actions, timing values and circular calls. No keys or commands were sent.</p>
     {!profile && <p className="dim">Controller-specific output limits and interfaces need an open profile.</p>}

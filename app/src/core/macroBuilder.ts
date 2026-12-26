@@ -63,16 +63,16 @@ export function impact(usage: MacroUsage, first: number, count: number) {
   return conflicts;
 }
 
-export function composeShortcuts(b: Uint8Array, profile: Uint8Array | undefined, first: number, set: number, strokes: readonly Stroke[]) {
-  const next = validateBank(b).slice();
+export function composeShortcuts(b: Uint8Array, profile: Uint8Array | undefined, first: number, set: number, strokes: readonly Stroke[], legacy = false) {
+  const next = validateBank(b, legacy).slice();
   const limit = profile ? maxMacro(profile) : MACRO_COUNT;
   boundedIndex(first, limit);
-  const { press, release } = timing(b, set);
+  const { press, release } = timing(b, set, legacy);
   const steps = countSteps(strokes);
   if (!steps) throw new Error('Add at least one shortcut.');
   const count = Math.ceil(steps / POINTS);
   if (first + count > limit) throw new Error('This sequence would extend beyond macro ' + limit + '. Choose an earlier start.');
-  if (!validTiming(b, set))
+  if (!validTiming(b, set, legacy))
     throw new Error('Choose a timing set with valid press and release times.');
   const at = stepAt(first, 0);
   next.fill(255, at, at + count * 8);

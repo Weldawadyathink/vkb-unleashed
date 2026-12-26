@@ -1,6 +1,6 @@
 import { createArchive, readArchive, type ControllerBackup } from './core/backup';
 import { saveBackup, saveBank } from './core/library';
-import { macroSupport, sameBank } from './core/macros';
+import { legacyMacroProfile, macroSupport, sameBank } from './core/macros';
 import { readMacroBank } from './macroTransfer';
 import { download, exclusive, preflight, sameConfig, slug, type Progress, type Session } from './session';
 import { collectSlots, knownSlots } from './slots';
@@ -14,7 +14,10 @@ async function collect(s: Session, controller: Controller, progress: Progress, i
   let macros: Uint8Array | undefined;
   if (includeMacros && macroSupport(s.original)) {
     progress('Reading the macro bank…');
-    macros = await readMacroBank(controller.stick, controller.token);
+    const legacy = legacyMacroProfile(s.original);
+    macros = await readMacroBank(controller.stick, controller.token, legacy);
+    if (legacy && !sameBank(macros, await readMacroBank(controller.stick, controller.token, legacy)))
+      throw new Error('The legacy macro bank changed between reads. Check the controller before making a backup.');
   }
   const backup: ControllerBackup = {
     name: s.name, productId: s.productId, created: new Date().toISOString(), simulated: s.source === 'demo',
@@ -52,7 +55,7 @@ export async function prepareRecovery(s: Session, controller: Controller, reason
     progress('Saving and verifying recovery copies in the library…');
     for (const [slot, block] of profiles)
       await saveBackup(s, block, reason + ' · slot ' + slot);
-    if (macros) await saveBank(s, macros, reason + ' · ' + new Date().toLocaleString(), true);
+    if (macros) await saveBank(s, macros, reason + ' · ' + new Date().toLocaleString(), true, legacyMacroProfile(s.original));
     exportFile(saved);
   }
   return saved.backup;
