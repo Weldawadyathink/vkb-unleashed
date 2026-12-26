@@ -1,23 +1,23 @@
 VKB Unleashed is an independent preview for VKB flight controllers. [Try it in your browser](https://weldawadyathink.github.io/vkb-unleashed/) or download a desktop build below. Both versions support profiles, the control map, assignments, curves, detents, macros, lighting, calibration, diagnostics, T-Link and testing. Desktop adds process-based game profiles and direct PDF export.
 
-### What’s new in 0.16
+### What’s new in 0.17
 
-This release includes the changes from the 0.15 source tag. We stopped the 0.15 release before publication to correct the V20 radio group editor.
+* **Firmware guide** — [Identify your hardware or check files offline](https://weldawadyathink.github.io/vkb-unleashed/?firmware). The catalog recognizes the 2.20.C ZIP and 161 images, including renamed files. The 50 archived V20 images are for identification only. The app refuses to install them.
+* **USB checks** — Conflicting generation, firmware or slot information now stops transfers. [Refresh device information](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/CHECKS.md#usb-information-disagrees-with-the-profile) before retrying. The firmware chooser asks for a hardware match when the same product ID can describe several setups.
+* **Profile names** — [Import VKB-ProfileID.ini and zconfig names](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/DEVICE.md#profile-names-and-ids). Use a name when saving a library copy or identifying a slot. Labels stay on this computer. Changing a profile’s numeric ID is a separate edit.
+* **VKB-Link** — [Move keyboard bindings](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/ZLINK.md#move-keyboard-bindings-from-vkb-link) through INI files. Save routes for each controller and start each link explicitly. Keys work while the app has focus.
+* **Controller tester** — [Save a plot as PNG or download axis samples and button events as CSV](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/TESTER.md#save-plots-and-events). See ranges and gaps for up to eight traces during live use or replay.
+* **Buttons and lighting** — Edit [Classic lighting](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/LIGHTING.md#classic-lighting) and see which switches belong to a [Synchronize](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/BUTTONS.md#synchronize-switches) group. Try a temporary light on V20 without writing a profile.
+* **V20 profiles** — [Copy ranges of buttons, Boolean rules or light events](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/V20.md#copy-a-range), import individual Shift routes from older profiles and review the affected bytes. Shift 0 and SubShift now show controls for the active mode.
 
-* **V20 correction** — If you changed a radio group in an older build, [check the number, master and alternate flags against your backup](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/V20.md#edit-button-functions). The old editor could change all three together. Group and flag edits are now independent. Select one startup master for a group with one undoable action. Alternate latches have three reset sets and an Off option.
-* **V20 curve switches** — Check Crv1 switches edited in older previews against your backup. Crv1 has three packed targets. Earlier versions showed Crv2’s two pairs instead. Copy protection and review now include all three targets. Relative axes, deadzone switches and fixed-position buttons expose their target fields. GTR and GTR2 offer all four pulse multipliers.
-* **Searchable help** — Press **F1** or choose **Help** to find instructions for your current tool. The guides work offline in the desktop app.
-* **Small screens** — Use the SCG grip diagram on phones and tablets. Choose a marker, check its assignment and edit the button or axis.
+### Check older V20 profiles
 
-* **Ubuntu and Debian** — Install a [Debian package](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/LINUX.md) for Intel/AMD or 64-bit Arm. It includes a desktop launcher, a VKB HID access rule and an AppArmor profile for the installed executable. Ubuntu 24.04 can block the portable build. Leave sandboxing enabled.
-* **Desktop sessions** — Choose [Run in background](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/PROFILES.md#run-in-the-background) during a controller link or game detection. Use the tray or Session menu to return or stop an activity. Starting the app again brings back the existing window.
-* **Throttle frames** — [Copy whole sets or only measured positions and widths](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/DETENTS.md#reuse-stops-across-profiles) between open profiles. Review the effect on each set, undo the paste together and retain per-game button events when moving measurements.
-* **TECS files** — [Open, edit and export a detent database](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/DETENTS.md#manage-a-tecs-database). The offline editor adds named sets for the VKBDevCfg 0.94.52 layout. The file formats remain experimental. The original hardware detents and names stay protected on IDs `013D` through `013F`.
-* **Upgrading from older previews** — If you used V20 **Invert output** on 0.10 or earlier, review both direction flags. Previous versions changed **Reverse source data** instead.
+* Review **Toggle** and **ButtonS** assignments to 128. VKBDevCfg reads this target as zero and can also reverse the Toggle Slave flag. Check cyclic switches that reach button 128 or use Reverse. The editor flags these settings and preserves the stored bytes until you edit them.
+* For versions before 0.16, compare [radio groups and Crv1 switches](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/V20.md#edit-button-functions) against an original backup. Older previews could change related fields. For 0.10 and earlier, check both axis direction flags if you edited **Invert output**.
 
 ### Updating an existing desktop app
 
-In 0.4 through 0.14, choose **App updates → Include preview releases → Check for updates → Download and verify**. You can enable a daily check. [Install the archive manually](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/UPDATES.md) after finishing controller operations. Versions before 0.4 need a manual download. To switch from a Linux archive to the Debian package, download the matching `.deb` below.
+In 0.4 through 0.16, choose **App updates → Include preview releases → Check for updates → Download and verify**. You can enable a daily check. [Install the archive manually](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/UPDATES.md) after finishing controller operations. Versions before 0.4 need a manual download. To switch from a Linux archive to the Debian package, download the matching `.deb` below.
 
 ### Also included
 
