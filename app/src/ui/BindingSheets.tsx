@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Download, FileDown, ImageDown, Printer } from 'lucide-react';
 import type { Editor } from '../App';
 import { bindingCsv, bindingRows, editBinding, filterRows, LAYERS, needsReview, NOTE_LIMIT, TITLE_LIMIT,
@@ -19,6 +19,8 @@ import { messageOf, Notice, Toggle } from './shared';
 import './report.css';
 import './bindings.css';
 
+const DcsImport = lazy(() => import('./DcsImport'));
+
 export function BindingSheets({ draft, session, ed }: { draft: BindingDraft; session: Session; ed: Editor }) {
   const rows = useMemo(() => bindingRows(deviceReport(session.name, ed.block, ed.original, ed.controls)),
     [ed.block, ed.original, ed.controls, session.name]);
@@ -26,15 +28,15 @@ export function BindingSheets({ draft, session, ed }: { draft: BindingDraft; ses
   const model = stickModel(ed.block, session.productId);
   const panels = useMemo(() => hardwarePanels(ed.block, ed.controls, session.layout), [ed.block, ed.controls, session.layout]);
   const jump = (row: BindingRow) => ed.go(row.kind === 'Axis' ? 'axes' : 'buttons', row.number - 1);
-  return <BindingPage rows={rows} draft={draft} name={session.name} dirty={!sameConfig(ed.original, ed.block)} jump={jump}
+  return <BindingPage block={ed.block} rows={rows} draft={draft} name={session.name} dirty={!sameConfig(ed.original, ed.block)} jump={jump}
     visuals={{ session, model, supportsDiagram, panels, controls: ed.controls }}/>;
 }
 
 type Visuals = { session: Session; model: ReturnType<typeof stickModel>; supportsDiagram: boolean;
   panels: ReturnType<typeof hardwarePanels>; controls: Editor['controls'] };
 
-export function BindingPage({ draft, name, dirty, jump, rows, visuals, watch }: {
-  draft: BindingDraft; name: string; dirty: boolean; jump: (row: BindingRow) => void; rows: BindingRow[]; visuals?: Visuals;
+export function BindingPage({ block, draft, name, dirty, jump, rows, visuals, watch }: {
+  block: Uint8Array; draft: BindingDraft; name: string; dirty: boolean; jump: (row: BindingRow) => void; rows: BindingRow[]; visuals?: Visuals;
   watch?: (press: (line: number) => void) => ReactNode;
 }) {
   const { session, supportsDiagram, panels = [] } = visuals ?? {};
@@ -142,7 +144,8 @@ export function BindingPage({ draft, name, dirty, jump, rows, visuals, watch }: 
             }}/></label>
         </div>
         <p className="dim small">Record the actions you assigned in your game. This sheet stays separate from the game and controller settings.
-          {' '}<button className="link" onClick={() => draft.show('library')}>Open or import a sheet</button></p>
+          {' '}<button className="link" onClick={() => draft.show('library')}>Open or import a sheet</button>
+          {' · '}<button className="link" onClick={() => draft.show('dcs')}>Import DCS bindings</button></p>
       </div>
       {notice && !draft.dirty && <Notice kind="ok">{notice}</Notice>}
       {error && <Notice kind="warn">{error}</Notice>}
@@ -199,6 +202,12 @@ export function BindingPage({ draft, name, dirty, jump, rows, visuals, watch }: 
         <button className="link" onClick={reset}>Reset filters</button></div>}
       <BindingTable rows={result} sheet={sheet} shifts={shifts} edit={edit} advance={advance} jump={jump}/>
     </>}
+    {draft.dialog === 'dcs' && <Suspense fallback={<p role="status">Opening DCS import…</p>}>
+      <DcsImport rows={rows} block={block} sheet={sheet} close={() => draft.show(undefined)}
+        done={next => {
+          draft.edit(next); draft.show(undefined); reset(); show('actions'); listen(false);
+        }}/>
+    </Suspense>}
     {draft.dialog === 'save' && <SaveSheet draft={draft} device={name} done={note}/>}
     {draft.dialog === 'library' && <SheetLibrary draft={draft} rows={rows} opened={reset}/>}
   </article>;

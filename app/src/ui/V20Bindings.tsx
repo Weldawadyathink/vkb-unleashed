@@ -25,7 +25,7 @@ export function V20Bindings({ draft, name, block, original, editAxis, editButton
   editAxis: (index: number) => void; editButton: (index: number, tab: number) => void;
 }) {
   const rows = useMemo(() => bindingRows(ngDeviceReport(name, block, original)), [name, block, original]);
-  return <BindingPage draft={draft} name={name} dirty={block.some((v, i) => v !== original[i])} rows={rows}
+  return <BindingPage block={block} draft={draft} name={name} dirty={block.some((v, i) => v !== original[i])} rows={rows}
     watch={watch ? press => <FollowContact watch={watch} slot={slot} press={press}/> : undefined}
     jump={row => row.kind === 'Axis' ? editAxis(row.number - 1) : editButton(row.number - 1, 1)}/>;
 }

@@ -21,7 +21,7 @@ Give custom wiring [local control names](docs/CONTROL-MAPS.md#give-controls-loca
 
 Copy [button, Boolean and lighting records](docs/BUTTONS.md#copy-between-workspaces), [detent sets or measurements](docs/DETENTS.md#reuse-stops-across-profiles) and [macro sequences](docs/MACROS.md#copy-a-sequence-between-banks) between open workspaces. Review each paste before applying it to your draft.
 
-Use [Binding sheets](docs/BINDINGS.md) to record your game actions beside the controller outputs and print a reference for each game. Supported SCG layouts and [panel diagrams](docs/CONTROL-MAPS.md#panel-diagrams) also export illustrated PNGs.
+Use [Binding sheets](docs/BINDINGS.md) to record your game actions or [import DCS World bindings](docs/BINDINGS.md#import-dcs-world-bindings) beside the controller outputs and print a reference for each game. Supported SCG layouts and [panel diagrams](docs/CONTROL-MAPS.md#panel-diagrams) also export illustrated PNGs.
 
 On the web, choose **[Offline use](docs/OFFLINE.md) → Save for offline use** to keep the app available without a network connection. Finish controller operations and save drafts before closing all tabs to activate a web update.
 

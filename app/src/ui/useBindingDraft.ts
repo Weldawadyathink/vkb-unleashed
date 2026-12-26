@@ -11,7 +11,7 @@ const start = (sheet: Sheet): Timeline<Sheet> => ({ past: [], present: sheet, fu
 export function useBindingDraft() {
   const [saved, setSaved] = useState<SavedSheet>();
   const [history, update] = useState(() => start(blank));
-  const [dialog, show] = useState<'save' | 'library'>();
+  const [dialog, show] = useState<'save' | 'library' | 'dcs'>();
   const group = useRef({ key: '', at: 0 });
   function edit(next: Sheet, key = '') {
     const at = performance.now();

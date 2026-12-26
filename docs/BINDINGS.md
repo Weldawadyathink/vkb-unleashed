@@ -26,6 +26,20 @@ A sheet with any action on axes 17–32 uses JSON version 2. Open it in VKB Unle
 
 The comparison uses the displayed labels and routes. Firmware timing, macros, Boolean rules, game mapping, module wiring and the fitted hardware can change the result without changing those labels. Test the actual outputs in the [controller tester](TESTER.md).
 
+## Import DCS World bindings
+
+1. In DCS World, save the joystick column for one aircraft and controller. Use the matching controller workspace in Unleashed. A [DCS joystick profile](https://forum.dcs.world/topic/183972-help-understanding-joystick-profiles/) stores changes to the aircraft defaults. It can leave out working bindings that you never changed.
+2. Choose **Import DCS bindings → Open .diff.lua**. Review the action, DCS input and proposed sheet control. The controller profile can send a different number than the physical line. In the Gladiator example, the first trigger on line 10 sends `JOY_BTN1`.
+3. Only direct, unambiguous matches on empty controls start selected. Check the selected total across all pages and filters. **Clear all** starts over without selections. **Reset all choices** restores the initial suggestions.
+4. Choose **Needs a choice** to see remaining conflicts, game modifiers, multiple outputs, extra virtual controllers and unsupported keys. **Place** lets you pick a control, adjust the wording or explicitly replace an existing note. Each sheet cell holds one label. Combine names yourself if several game commands share a button.
+5. Choose **Removed in DCS** to inspect cleared defaults. They never clear notes. Choose **Selected** to check your choices. **Apply to sheet** changes all selected labels in one undo step. Save the sheet when you are satisfied.
+
+DCS modifiers appear in the label. They can come from a keyboard or another device. Only choose a hardware Shift column if it sends the intended output. Slider order depends on the game, so confirm each slider. The importer cannot infer missing default bindings, multi-step functions, virtual joystick numbering or the installed hardware. Verify the result in DCS.
+
+Files stay local. Unleashed accepts literal UTF-8 `.diff.lua` data tables up to 1 MiB and 4,096 changes. It never runs Lua or copies the filename into a sheet. The action label is limited to 96 characters. Importing a file leaves axis filters, DCS files and controller settings untouched.
+
+The reference implementation is the diagram load command in VKBDevCfg-C 0.94.52 at `0x004AF7BC`, with the DCS reader at `0x004531B4`. We also checked the data layout using [Gladiator EVO profiles](https://github.com/gmaghera/dcs-flight-controls) and [Gunfighter profiles](https://github.com/ashchan/dcs-bindings).
+
 ## Print and share
 
 - **Print / PDF** in the browser or **Save PDF** on desktop uses the current view. Use **With actions** for a compact table or **In use** for a blank worksheet with space to write. The table includes the full notes. **CSV** follows the visible rows and layers.

@@ -113,6 +113,8 @@ function checkedText(value: unknown, field: string, limit: number, multiline = f
   return value.trim();
 }
 
+export const actionLabel = (value: string) => checkedText(value, 'game action', ACTION_LIMIT);
+
 const extendedAxis = /^a(?:1[7-9]|2\d|3[0-2])$/;
 
 function checkedSheet(data: Partial<Sheet> | null | undefined, extended: boolean) {
@@ -128,7 +130,7 @@ function checkedSheet(data: Partial<Sheet> | null | undefined, extended: boolean
     actions[key] = {
       control: checkedText(value?.control, 'control', 256),
       output: checkedText(value?.output, 'output', 256),
-      action: checkedText(value?.action, 'game action', ACTION_LIMIT),
+      action: actionLabel(value?.action),
     };
   }
   return { title, notes, actions };
