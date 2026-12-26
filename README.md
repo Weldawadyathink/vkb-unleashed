@@ -2,7 +2,7 @@
 
 An independent web and desktop configurator for VKB flight controllers. Edit a local profile, see what the buttons and axes send, and review each change before writing to a controller.
 
-[Open the web app](https://weldawadyathink.github.io/vkb-unleashed/) · [Download for Apple Silicon](https://github.com/Weldawadyathink/vkb-unleashed/releases/download/v0.14.0/VKB-Unleashed-0.14.0-macos-arm64.zip) · [Choose a desktop download](https://weldawadyathink.github.io/vkb-unleashed/?downloads) · [All releases](https://github.com/Weldawadyathink/vkb-unleashed/releases) · [Research and pilot’s guide](https://weldawadyathink.github.io/vkb-unleashed/guide/)
+[Open the web app](https://weldawadyathink.github.io/vkb-unleashed/) · [Download for Apple Silicon](https://github.com/Weldawadyathink/vkb-unleashed/releases/download/v0.16.0/VKB-Unleashed-0.16.0-macos-arm64.zip) · [Choose a desktop download](https://weldawadyathink.github.io/vkb-unleashed/?downloads) · [All releases](https://github.com/Weldawadyathink/vkb-unleashed/releases) · [Research and pilot’s guide](https://weldawadyathink.github.io/vkb-unleashed/guide/)
 
 ## Get started
 
@@ -23,7 +23,7 @@ Use [Binding sheets](docs/BINDINGS.md) to record your game actions beside the co
 
 On the web, choose **[Offline use](docs/OFFLINE.md) → Save for offline use** to keep the app available without a network connection. Finish controller operations and save drafts before closing all tabs to activate a web update.
 
-Desktop 0.4 and later include [app updates](docs/UPDATES.md). Check on demand or enable a daily check. Choose when to download, verify and install an archive. Earlier versions need a manual download.
+Desktop 0.4 and later include [app updates](docs/UPDATES.md). Check on demand or enable a daily check. Choose when to download and verify a package. Installation is manual. On Debian or Ubuntu, [install the `.deb`](docs/LINUX.md) for your processor. Earlier versions need a manual download.
 
 ## Hardware status
 
