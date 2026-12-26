@@ -1,16 +1,13 @@
 VKB Unleashed is an independent preview for VKB flight controllers. [Try it in your browser](https://weldawadyathink.github.io/vkb-unleashed/) or download a desktop build below. Both versions support profiles, the control map, assignments, curves, detents, macros, lighting, calibration, diagnostics, T-Link and testing. Desktop adds process-based game profiles and direct PDF export.
 
-### What’s new in 0.17
+### What’s new in 0.18
 
-* **Firmware guide** — [Identify your hardware or check files offline](https://weldawadyathink.github.io/vkb-unleashed/?firmware). The catalog recognizes the 2.20.C ZIP and 161 images, including renamed files. The 50 archived V20 images are for identification only. The app refuses to install them.
-* **USB checks** — Conflicting generation, firmware or slot information now stops transfers. [Refresh device information](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/CHECKS.md#usb-information-disagrees-with-the-profile) before retrying. The firmware chooser asks for a hardware match when the same product ID can describe several setups.
-* **Controller links** — T-Link, Z-Link and host modifiers stop on supported XT2 controllers when the target reports a switch away from slot 0. Z-Link also checks its source. Check for held controls before restarting a link.
-* **Profile names** — [Import VKB-ProfileID.ini and zconfig names](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/DEVICE.md#profile-names-and-ids). Use a name when saving a library copy or identifying a slot. Labels stay on this computer. Changing a profile’s numeric ID is a separate edit.
-* **VKB-Link** — [Move keyboard bindings](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/ZLINK.md#move-keyboard-bindings-from-vkb-link) through INI files. Save routes for each controller and start each link explicitly. Keys work while the app has focus.
-* **Controller tester** — [Save a plot as PNG or download axis samples and button events as CSV](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/TESTER.md#save-plots-and-events). See ranges and gaps for up to eight traces during live use or replay.
-* **Buttons and lighting** — Edit [Classic lighting](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/LIGHTING.md#classic-lighting) and see which switches belong to a [Synchronize](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/BUTTONS.md#synchronize-switches) group. Try a temporary light on V20 without writing a profile.
-* **Shared outputs** — Automatic Shift assignments now leave [ButtonX and ButtonM ranges](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/BUTTONS.md#shared-output-lines) alone. If you used both in an older preview, check for shared destinations.
-* **V20 profiles** — [Copy ranges of buttons, Boolean rules or light events](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/V20.md#copy-a-range), import individual Shift routes from older profiles and review the affected bytes. Shift 0 and SubShift now show controls for the active mode.
+* **USB connections** — If a transfer times out, the app closes the session and waits for pending USB work to finish or the device to disconnect. Keep your draft open and use **Review → Reconnect** to verify stored settings against the original controller. Check [firmware recovery](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/FIRMWARE.md) if an update was interrupted.
+* **USB interfaces** — [Inspect authorized VKB devices](https://weldawadyathink.github.io/vkb-unleashed/?usb) without opening a controller or sending reports. The app checks full report sizes for configuration, recovery and link output. [Open a saved descriptor](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/TESTER.md#inspect-usb-interfaces) offline. New JSON exports omit names and item strings.
+* **Controller tester** — [Filter virtual joysticks](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/TESTER.md#multiple-joystick-reports) by report ID. The tester distinguishes repeated axis, button and hat names in live readings, replay and event exports. USB mode handles up to 512 buttons. If one input stream stops, its trace leaves a gap.
+* **Gunfighter and pedals** — Open older XT2 BlackBox files with a variable header prefix. [Set up differential braking with an existing grip lever](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/LINK.md#use-a-brake-lever), including brake outputs 9–16 on a configured virtual controller. This mode leaves calibration and buttons untouched.
+* **Linked controllers** — Use [two open workspaces](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/ZLINK.md#reuse-an-open-controller) for T-Link or Z-Link. [Check a saved controller pair](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/ZLINK.md#check-a-saved-controller-pair) from VKB-Link.ini or zLink2.ini and export the four model fields.
+* **Button assignments** — [Follow Shift, ButtonS, ButtonX and ButtonM](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/BUTTONS.md#follow-a-modifier-to-its-output) to their output lines and inspect modal switch references. If you used automatic Shift assignments before 0.17, check for [overlapping destinations](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/BUTTONS.md#shared-output-lines).
 
 ### Check older V20 profiles
 
@@ -19,7 +16,7 @@ VKB Unleashed is an independent preview for VKB flight controllers. [Try it in y
 
 ### Updating an existing desktop app
 
-In 0.4 through 0.16, choose **App updates → Include preview releases → Check for updates → Download and verify**. You can enable a daily check. [Install the archive manually](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/UPDATES.md) after finishing controller operations. Versions before 0.4 need a manual download. To switch from a Linux archive to the Debian package, download the matching `.deb` below.
+In 0.4 through 0.17, choose **App updates → Include preview releases → Check for updates → Download and verify**. You can enable a daily check. [Install the archive manually](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/UPDATES.md) after finishing controller operations. Versions before 0.4 need a manual download. To switch from a Linux archive to the Debian package, download the matching `.deb` below.
 
 ### Also included
 
