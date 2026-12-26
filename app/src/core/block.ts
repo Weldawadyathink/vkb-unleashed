@@ -39,9 +39,9 @@ const readU32 = (b: Uint8Array, at: number) => new DataView(b.buffer, b.byteOffs
 export function looksLikeBlock(b: Uint8Array) {
   if (b.length < 12) return false;
   if (b[0] === 0xff && b[1] === 0xff) return true;
-  // A Gunfighter MCG Ultimate profile marked 2.11.8 has type 0C and
-  // marker FF. Other XT2 types still require their familiar FF FF prefix.
-  if (b.length === BLOCK_SIZE) return b[2] === 0x0c && b[3] === 0xff && (b[9] >>> 4) === 2;
+  // Verified in Gunfighter MCG Ultimate (2.11.8), Gladiator NXT and
+  // EVO OT (2.12.2) files. Keep the marker and generation constraints.
+  if (b.length === BLOCK_SIZE) return (b[2] === 0x0c || b[2] === 0x11) && b[3] === 0xff && (b[9] >>> 4) === 2;
   return (b.length === CLASSIC_SIZE || b.length === XT_SIZE) &&
     b[2] > 0 && b[2] !== 0xff && (b[9] >>> 4 === 1 || b[9] >>> 4 === 2);
 }

@@ -132,10 +132,14 @@ it('retains a Classic header, rejects device-owned changes and tolerates out-of-
   expect(deviceReport('Test', b, b, new Map()).axes[0].sensor).toBe('Unavailable');
 });
 
-it('round-trips early XT2 BlackBox headers and keeps all four original device bytes on a transfer', async () => {
+it.each([
+  ['Gunfighter MCG Ultimate', 0x9d, 0xa0, 0x0c, 0x2118],
+  ['Gladiator EVO OT left', 0x2f, 0x2f, 0x11, 0x2122],
+  ['Gladiator NXT right', 0xbe, 0xb3, 0x11, 0x2122],
+] as const)('round-trips the early XT2 %s header and protects all four bytes on transfer', async (_, first, second, type, version) => {
   const b = demoBlock();
-  b.set([0x9d, 0xa0, 0x0c, 0xff]);
-  b.set([0x18, 0x21], 8);
+  b.set([first, second, type, 0xff]);
+  b.set([version & 0xff, version >>> 8], 8);
   const original = withFixedCrc(b);
   const saved = cfgEncrypt(original);
   expect(loadBlockFile(saved)).toEqual(original);
@@ -148,7 +152,7 @@ it('round-trips early XT2 BlackBox headers and keeps all four original device by
     other[i] ^= 1;
     expect(writeRefusal(original, other)).toBeTruthy();
   }
-  for (const [at, value] of [[2, 0x11], [2, 0xff], [3, 0x7f], [9, 0], [9, 0x31]]) {
+  for (const [at, value] of [[2, 0x13], [2, 0xff], [3, 0x7f], [9, 0], [9, 0x31]]) {
     const other = original.slice();
     other[at] = value;
     expect(looksLikeBlock(other)).toBe(false);
