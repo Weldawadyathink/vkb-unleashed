@@ -130,13 +130,24 @@ export class NgRead {
       ? 'The stored revision differs from USB firmware. Check for a pending upgrade or reset before writing.' : '');
   }
   get running() { return this.#uncertain ? undefined : this.#running; }
+  /** A passive report can invalidate an earlier check. It can never
+   * confirm a slot for switching or clear an uncertain command outcome. */
+  observeRunning(t: Transport) {
+    return t.onInput?.((id, data) => {
+      if (id !== 1 || this.#sent || this.#busy) return;
+      const slot = reportedSlot(data);
+      if (slot !== undefined && slot !== (this.#running ?? 0)) this.#uncertain = true;
+    });
+  }
+
   get switchRefusal() {
     return this.#revisionIssue || (this.#info.multiDevice !== false ? 'Single-device mode was not confirmed.' :
       !this.slots.includes(0) || this.slots.length < 2 ? 'Switching needs a primary profile and at least one alternate.' :
       this.#sent ? 'Read the controller again before switching.' : '');
   }
   get writeRefusal() {
-    return this.#revisionIssue || (this.#uncertain ? 'Running profile unconfirmed. Check the active slot before continuing.' :
+    return this.#revisionIssue || (this.#uncertain ? this.slots.length > 1 ? 'Running profile unconfirmed. Check the active slot before continuing.' :
+      'The running slot differs from USB inventory. Read the controller again.' :
       this.#running ? 'Slot ' + this.#running + ' is active. Return to slot 0 before changing controller settings.' : '');
   }
   profileName(slot: number) { return this.#info.profiles[slot] || (slot ? 'Stored' : 'Primary'); }

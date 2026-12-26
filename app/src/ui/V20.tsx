@@ -21,7 +21,7 @@ import { download, slug, usbLock } from '../session';
 import { readGeneration } from '../usbMetadata';
 import { SaveV20, V20Library } from './V20Library';
 import { V20Write, type V20Connection } from './V20Write';
-import { Logic } from './Logic';
+import { useWatchedLines, V20Activity, V20Logic, type V20Watch } from './V20Watch';
 import { V20Lighting } from './V20Lighting';
 import { V20Generator } from './V20Generator';
 import { V20Curves } from './V20Curves';
@@ -167,6 +167,7 @@ function PairEditor({ pair, source, close, back, reopen }: {
   const [history, update] = useState(() => draft(checkPair(pair.data)));
   const [saved, mark] = useState(pair.data);
   const [section, show] = useState(0);
+  const [watch, setWatch] = useState<WebHidTransport>();
   const bank = useMacroDraft();
   const [message, notify] = useState('');
   const macros = section === 9;
@@ -240,7 +241,8 @@ function PairEditor({ pair, source, close, back, reopen }: {
         Offline example with invented values. Keep it off real hardware. Try the two-button chord in{' '}
         <button className="link" onClick={() => { selectRecord(0); show(7); }}>Boolean record 1</button>, then follow its LED rule.
         {' '}Axis 3 also drives four <button className="link" onClick={() => { chooseRoute(8); show(2); }}>button zones</button>.
-      </Notice> : source ? <V20Write source={source} bank={bank} macros={macros} dirty={dirty || bank.dirty} reopen={reopen} draft={block} original={original} changed={!!changes.length}
+      </Notice> : source ? <V20Write source={source} watchHere={section === 3 || section === 7} watch={watch} setWatch={setWatch}
+        bank={bank} macros={macros} dirty={dirty || bank.dirty} reopen={reopen} draft={block} original={original} changed={!!changes.length}
         saved={() => mark(block)}><Differences data={block} baseline={original} warnings={false}/></V20Write> :
         <Notice>Offline V20 draft. {pair.header ? 'Both .cfg checksums passed when opened.' : 'Raw records have no verified file checksum.'} Export keeps the {format} format. Experimental .cfg export replaces the first four controller bytes with a file checksum. Raw .bin export keeps those bytes as opened. Keep the original and match the NG firmware revision.</Notice>}
       {error && <Notice kind="warn">{error}</Notice>}
@@ -268,7 +270,7 @@ function PairEditor({ pair, source, close, back, reopen }: {
       {section === 2 && <V20Routing ed={ed} selected={route} choose={chooseRoute}
         axis={n => { selectSensor(n); show(0); }} sensor={sensor}
         open={n => { startButtons({ index: n, tab: ngAdvanced.read(block) ? 2 : 0 }); show(3); }}/>}
-      {section === 3 && <Lines ed={ed} target={target} macro={n => { bank.select(n); show(9); }}/>}
+      {section === 3 && <Lines ed={ed} target={target} watch={watch} slot={source?.read.slot} macro={n => { bank.select(n); show(9); }}/>}
       {macros && <ToolBoundary><Suspense fallback={<p>Opening macros…</p>}>
         <h2>{bank.name || (bank.device ? 'Controller macro bank' : 'Macro bank')}</h2>
         {message && <Notice kind="ok">{message} <button className="link" onClick={() => notify('')}>Dismiss</button></Notice>}
@@ -279,7 +281,7 @@ function PairEditor({ pair, source, close, back, reopen }: {
       {section === 5 && <V20Device ed={ed} buttons={() => { startButtons(undefined); show(3); }}
         contact={index => { startButtons({ index, tab: 1 }); show(3); }}/>}
       {section === 6 && <V20Lighting ed={ed} initial={light} openLogic={n => { selectRecord(n); show(7); }}/>}
-      {section === 7 && <Logic ed={{ ...ed, openLight: id => { selectLight(id); show(6); } }} live={null}
+      {section === 7 && <V20Logic ed={{ ...ed, openLight: id => { selectLight(id); show(6); } }} watch={watch} slot={source?.read.slot}
         index={record} select={selectRecord}
         line={(index, layer) => { startButtons({ index, tab: [1, 2, 0][layer] }); show(3); }}/>}
       {section === 8 && <section className="panel">
@@ -305,14 +307,28 @@ function PairEditor({ pair, source, close, back, reopen }: {
   </>;
 }
 
-function Lines({ ed, target, macro }: { ed: Editable; macro: (index: number) => void; target?: { index: number; tab: number } }) {
+function Lines({ ed, target, macro, watch, slot }: V20Watch & { ed: Editable; macro: (index: number) => void; target?: { index: number; tab: number } }) {
   const [line, select] = useState(target?.index ?? 0);
   const [tab, switchTab] = useState(target?.tab ?? 0);
+  const live = useWatchedLines(watch);
+  const [follow, sync] = useState(false);
+  const held = tab === 1 ? live?.lines : tab === 2 ? live?.after : live?.logical;
+  const last = useRef<NonNullable<typeof live>['monitor']['lastPress']>();
   const [search, filter] = useState('');
   const [changed, edited] = useState(false);
   const table: NgTable | undefined = tab === 1 ? 'contact' : tab === 2 ? 'layer' : undefined;
   const advanced = ngAdvanced.read(ed.block);
   const go = (next: number) => { switchTab(next); filter(''); edited(false); };
+  const jump = (n: number, next: number) => { go(next); select(n); };
+  useEffect(() => {
+    if (!watch) sync(false);
+    const event = live?.monitor.lastPress;
+    if (!event || event === last.current) return;
+    last.current = event;
+    if (!follow || tab !== 1 || slot !== live?.activeSlot || document.querySelector('dialog[open]') ||
+        document.activeElement?.matches('select, textarea, input:not([type=checkbox]), [contenteditable]')) return;
+    filter(''); edited(false); select(event.control - 1);
+  }, [watch, live, slot, tab, follow]);
   const rows = useMemo(() => range(128).map(i => {
     const row = ngLine(ed.block, i);
     const at = table ? buttonRecord(table, i) : ngOutput(i);
@@ -337,8 +353,10 @@ function Lines({ ed, target, macro }: { ed: Editable; macro: (index: number) => 
   const at = ngOutput(line), kind = outputAt(ed.block, at), binding = lineMacro(ed.block, line);
   const label = table === 'contact' ? 'Physical contact' : table ? 'Virtual line' : 'Logical line';
   return <>
+    {watch && <V20Activity live={live} slot={slot} open={jump}/>}
     <div className="spread ng-mode">
       <Sections label="Button table" names={['Logical', 'Physical', 'Virtual']} selected={tab} select={go}/>
+      {watch && tab === 1 && <Toggle label="Select what I press" checked={follow} set={sync} disabled={!live || slot !== live.activeSlot}/>}
       <Settings ed={ed} fields={[ngAdvanced]}/>
     </div>
     {table === 'layer' && !advanced && <Notice>Advanced mapping is off. Editing a virtual line does not turn it on.</Notice>}
@@ -350,8 +368,8 @@ function Lines({ ed, target, macro }: { ed: Editable; macro: (index: number) => 
         <input type="search" aria-label="Filter button records" className="search" value={search} onChange={e => filter(e.target.value)}
           placeholder="Find a line, assignment or byte sequence"/>
         <div className="ng-lines" role="group" aria-label={label + 's'}>
-          {visible.map(row => <button key={row.i} ref={line === row.i ? selected : null} aria-pressed={line === row.i} onClick={() => select(row.i)}>
-            <b>{row.i + 1}</b><span>{row.name}{row.changed && ' · Edited'}<small>{row.note}</small></span>
+          {visible.map(row => <button key={row.i} ref={line === row.i ? selected : null} className={held?.has(row.i + 1) ? 'held' : undefined} aria-pressed={line === row.i} onClick={() => select(row.i)}>
+            <b>{row.i + 1}</b><span>{row.name}{held?.has(row.i + 1) && <em className="pill ok">Live</em>}{row.changed && ' · Edited'}<small>{row.note}</small></span>
             <code>{row.bytes}</code></button>)}
           {!visible.length && <p>No matching lines.</p>}
         </div>

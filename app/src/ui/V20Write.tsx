@@ -28,8 +28,9 @@ export type V20Connection = { device: HIDDevice; version: number; read: NgRead }
 const byteCount = (count: number) => count + ' changed byte' + (count === 1 ? '' : 's');
 type Review = ReturnType<typeof ngWritePlan> & { hid: WebHidTransport; target: Uint8Array; issues: string[] };
 
-export function V20Write({ source, bank, macros, draft, original, changed, dirty, saved, reopen, children }: {
+export function V20Write({ source, bank, macros, watchHere, watch, setWatch, draft, original, changed, dirty, saved, reopen, children }: {
   bank: MacroDraft; macros: boolean;
+  watchHere: boolean; watch?: WebHidTransport; setWatch: (hid?: WebHidTransport) => void;
   dirty: boolean; reopen: (next: V20Connection) => void;
   source: V20Connection; draft: Uint8Array; original: Uint8Array; changed: boolean; saved: () => void; children: ReactNode;
 }) {
@@ -78,6 +79,20 @@ export function V20Write({ source, bank, macros, draft, original, changed, dirty
     };
   }, [device]);
 
+  useEffect(() => watch && read.observeRunning(watch), [watch, read]);
+
+  useEffect(() => {
+    if (watch && (lost || !watchHere)) void stopWatch();
+  }, [watch, lost, watchHere]);
+
+  async function stopWatch() {
+    if (!watch || busy.current) return;
+    busy.current = true;
+    status('Closing live inputs…');
+    try { await release(); }
+    finally { setWatch(undefined); status(''); busy.current = false; }
+  }
+
   async function release() {
     await handle.current?.close();
     handle.current = undefined;
@@ -123,7 +138,7 @@ export function V20Write({ source, bank, macros, draft, original, changed, dirty
     }
   }
 
-  async function prepare(action: 'games' | 'profile' | 'backup' | 'write' | 'restart' | 'calibrate') {
+  async function prepare(action: 'watch' | 'games' | 'profile' | 'backup' | 'write' | 'restart' | 'calibrate') {
     if (action === 'games' && (changed || bank.dirty || read.switchRefusal || !window.unleashed?.usbStrings)) return;
     if (action === 'calibrate' && (changed || bank.dirty || calibrationReason)) return;
     if (busy.current || lost || (action === 'restart' ? !read.canRestart : read.attempted)) return;
@@ -133,7 +148,8 @@ export function V20Write({ source, bank, macros, draft, original, changed, dirty
       const target = draft.slice();
       const plan = action !== 'write' ? undefined : { ...ngWritePlan(original, target), issues: ngReviewIssues(original, target) };
       const hid = await openOriginal();
-      if (!mounted.current) await release();
+      if (!mounted.current || !hid.connected) await release();
+      else if (action === 'watch') setWatch(hid);
       else if (plan) show({ hid, target, ...plan });
       else if (action === 'games') games(hid);
       else if (action === 'profile') profiles(hid);
@@ -263,6 +279,13 @@ export function V20Write({ source, bank, macros, draft, original, changed, dirty
     }
   }
 
+  if (watch) return <div className="spread ng-source">
+    <div><b>Watching buttons</b>
+      <p className="dim">Live values follow the running profile. Draft edits stay local. Stop watching to use other USB tools.</p>
+    </div>
+    <button className="btn" disabled={!!progress} onClick={stopWatch}>{progress || 'Stop watching'}</button>
+  </div>;
+
   return <>
     <div className="spread ng-source">
       <div><b>USB read · {formatFirmware(version)}</b>
@@ -275,6 +298,8 @@ export function V20Write({ source, bank, macros, draft, original, changed, dirty
         <button className="btn" disabled={!!progress} onClick={() =>
           download(slug(device.productName) + '-v20-slot-' + read.slot + '-original.bin', original)}><Download/>Original .bin</button>
         {!lost && <button className="btn" disabled={!!progress} onClick={() => test(true)}>Test inputs</button>}
+        {watchHere && !lost && !read.attempted &&
+          <button className="btn" disabled={!!progress} onClick={() => prepare('watch')}>Watch buttons</button>}
         {!read.refusal && !lost && !read.attempted && <>
           <button className="btn" disabled={!!progress} onClick={() => showCheck(true)}>Controller check</button>
           <button className="btn" disabled={!!progress} onClick={() => prepare('backup')}>Back up all slots</button>

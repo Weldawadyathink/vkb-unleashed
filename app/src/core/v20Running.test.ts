@@ -13,6 +13,25 @@ async function setup() {
 }
 
 describe('V20 running profiles', () => {
+  it('treats passive slot changes as a reason to recheck without granting switch approval', async () => {
+    const { read, t, check } = await setup();
+    read.observeRunning(t)?.();
+    expect(read.running).toBeUndefined();
+    expect(read.writeRefusal).toBe('');
+    await check();
+    t.running = 2;
+    read.observeRunning(t)?.();
+    expect(read.running).toBeUndefined();
+    expect(read.writeRefusal).toMatch(/unconfirmed/);
+    t.running = 0;
+    read.observeRunning(t)?.();
+    expect(read.writeRefusal).toMatch(/unconfirmed/);
+    await expect(read.runningProfile(t, info, idle, temporary)).rejects.toThrow(/Check the active/);
+    expect(t.activations).toEqual([]);
+    await check();
+    expect(read.writeRefusal).toBe('');
+  });
+
   it('switches without uploading settings or touching the chosen transfer slot', async () => {
     const { read, t, check } = await setup(), baseline = read.original;
     expect(read.running).toBeUndefined();

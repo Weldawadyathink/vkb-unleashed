@@ -339,6 +339,11 @@ dialog:has(.tune-rows) { scroll-padding-block: 72px; }
 .ng-lines button { display: grid; grid-template-columns: 28px 1fr auto; gap: 10px; text-align: left; width: 100%; padding: 10px; border-top: 1px solid var(--line); }
 .ng-lines button[aria-pressed="true"] { color: var(--accent); background: #16302f; }
 .ng-lines button:hover { background: var(--bg-3); }
+.ng-lines button.held { box-shadow: inset 3px 0 var(--accent); }
+.ng-lines button .pill { margin-left: 6px; }
+.ng-live { display: grid; gap: 8px; margin: 12px 0 16px; font-size: 13px; }
+.ng-live .ng-activity { gap: 8px; flex-wrap: wrap; margin: 0; padding-right: 8px; }
+.ng-activity .link { font: 600 13px var(--mono); min-width: 20px; }
 .ng-lines small { display: block; font: 11px/1.6 var(--mono); margin-top: 4px; color: var(--fg-faint); }
 .ng-changes > div { padding: 6px 10px; display: grid; grid-template-columns: minmax(90px, 160px) 70px 1fr; gap: 5px; border-top: 1px solid var(--line); }
 

@@ -137,6 +137,16 @@ Object.assign(window, { usbTest: {
     stored[419] = value;
   },
   v20Active: (slot: number) => { pair!.running = stick.activeSlot = slot; stick.report(); },
+  v20Lights: (enabled: boolean) => {
+    normal.off?.(); normal.off = undefined;
+    const data = new Uint8Array(63);
+    if (enabled) {
+      data[5] = 1 << 6; // virtual 47
+      data[16 + 15] = 128; // logical 128
+      data[32] = 1; // Boolean 1
+    }
+    normal.dispatchEvent(event('inputreport', { reportId: 12, data: view(data) }));
+  },
   v20Swap: () => { pair!.unit[0]++; },
   v20Drift: () => { pair!.records.get(0)![0x15]++; },
   v20Reject: () => { pair!.status.push(0x0088a55a, 0x33dead33); },

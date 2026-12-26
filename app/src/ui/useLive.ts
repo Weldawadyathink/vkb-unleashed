@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { ReportMonitor, sameEditorReport, type LiveState } from '../core/input';
+import { reportedSlot, ReportMonitor, sameEditorReport, type LiveState } from '../core/input';
 import type { Session } from '../session';
 
-export function useLive(session: Session | null, reset = 0, mode: 'editor' | 'buttons' | 'detailed' = 'editor') {
+export function useLive(session: Pick<Session, 'transport'> | null, reset = 0, mode: 'editor' | 'buttons' | 'detailed' | 'v20' = 'editor') {
   const [state, setState] = useState<LiveState | null>(null);
   const t = session?.transport;
   useEffect(() => {
     setState(null);
     if (!t?.onInput) return;
-    const monitor = new ReportMonitor();
+    let monitor = new ReportMonitor();
     const detailed = mode === 'detailed';
     let frame = 0, last = -Infinity;
     function draw(time: number) {
@@ -19,8 +19,13 @@ export function useLive(session: Session | null, reset = 0, mode: 'editor' | 'bu
     const off = t.onInput((id, data) => {
       if (!detailed) {
         if (id !== 1 && id !== 12) return;
+        if (mode === 'v20' && (id === 1 ? data.length !== 63 : data.length < 16 || data.length > 63)) return;
         const prev = monitor.packets.get(id)?.bytes;
-        if (sameEditorReport(id, prev, data, mode === 'buttons')) return;
+        if (sameEditorReport(id, prev, data, mode === 'buttons' || mode === 'v20')) return;
+        // Do not carry a previous profile's contact edges or layer lights
+        // past a running-slot change, even when both reports arrive in one frame.
+        if (mode === 'v20' && id === 1 && prev && (reportedSlot(prev) !== reportedSlot(data) || prev[46] !== data[46]))
+          monitor = new ReportMonitor();
       }
       monitor.accept(id, data);
       if (!frame && monitor.reports && (detailed || monitor.joystickCount)) frame = requestAnimationFrame(draw);
