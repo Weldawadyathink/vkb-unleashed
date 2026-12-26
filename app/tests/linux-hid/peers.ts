@@ -1,6 +1,6 @@
 import { demoProfile } from '../../src/core/demoProfiles';
 export { cfgEncrypt, withFixedCrc } from '../../src/core/block';
-export { curveNumberAt } from '../../src/core/schema';
+export { curveNumberAt, physicalAxisBase } from '../../src/core/schema';
 import { MockStick } from '../../src/core/mock';
 
 export function pair() {

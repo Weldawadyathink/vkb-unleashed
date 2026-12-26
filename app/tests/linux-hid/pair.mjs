@@ -12,12 +12,15 @@ import assert from 'node:assert/strict';
 
 assert.equal(process.platform, 'linux');
 assert.notEqual(process.getuid(), 0, 'Run the app as a regular user');
+const verifyWrite = process.argv.includes('--verify-write');
+const verifyCalibration = process.argv.includes('--verify-calibration');
+assert.ok(!(verifyWrite && verifyCalibration), 'Run the simulated profile and calibration tests separately.');
 const exe = process.env.UNLEASHED_EXE || path.resolve('release', 'VKB Unleashed-linux-' + process.arch, 'VKB Unleashed');
 const built = await build({ configFile: false, logLevel: 'error', build: {
   write: false, lib: { entry: 'tests/linux-hid/peers.ts', formats: ['es'] },
 } });
 const chunk = (Array.isArray(built) ? built[0] : built).output.find(o => o.type === 'chunk');
-const { pair, cfgEncrypt, withFixedCrc, curveNumberAt } = await import('data:text/javascript;base64,' + Buffer.from(chunk.code).toString('base64'));
+const { pair, cfgEncrypt, withFixedCrc, curveNumberAt, physicalAxisBase } = await import('data:text/javascript;base64,' + Buffer.from(chunk.code).toString('base64'));
 const sticks = pair();
 const counts = { L: { set: 0, get: 0 }, R: { set: 0, get: 0 } };
 const tmp = await mkdtemp(path.join(tmpdir(), 'unleashed-joysticks-'));
@@ -154,37 +157,97 @@ try {
   await right.locator('.travel-check').getByText(/1 of 6 reached/).waitFor();
   assert.equal(JSON.stringify(counts), before, 'Monitoring sent feature commands');
   console.log('Rapid-fire, switch, encoder, travel, centre and disconnect passed');
-  if (process.argv.includes('--verify-write')) {
-    // Exercise a single simulated flash transaction with the right profile.
-    // Require the active interface, unique name, descriptor and mock peer to
-    // agree before using the same review control as a pilot.
-    const expected = 'Unleashed CI EVO R ' + token;
-    await right.getByRole('button', { name: /Edit right axis 1 / }).click();
-    assert.ok((await win.locator('.device-card b').textContent()).includes(expected));
-    const field = win.getByLabel('Anti-deadzone (%)', { exact: true });
-    await field.fill('4.5');
-    await win.locator('header.workspace-bar').getByRole('button', { name: /^Review/ }).click();
+  const expected = 'Unleashed CI EVO R ' + token;
+  async function requireRightSimulator() {
     const enabled = await win.evaluate(async () => (await navigator.hid.getDevices())
       .filter(d => d.opened).map(d => [d.vendorId, d.productId, d.productName]));
     assert.deepEqual(enabled, [[0x231d, 0x200, expected]]);
-    const original = sticks.R.flash.slice();
-    const backup = path.join(tmp, 'simulated-backup.cfg');
+    assert.ok((await win.locator('.device-card b').textContent()).includes(expected));
+  }
+  async function expectBackup(name, original) {
+    const backup = path.join(tmp, name + '.cfg');
     if (!web) await instance.evaluate(({ BrowserWindow }, path) => {
       BrowserWindow.getAllWindows()[0].webContents.session.once('will-download', (_event, item) => item.setSavePath(path));
     }, backup);
     const download = web ? win.waitForEvent('download') : null;
+    return async () => {
+      if (download) await (await download).saveAs(backup);
+      assert.deepEqual(new Uint8Array(await readFile(backup)), cfgEncrypt(original));
+    };
+  }
+
+  if (verifyWrite) {
+    await right.getByRole('button', { name: /Edit right axis 1 / }).click();
+    await requireRightSimulator();
+    const field = win.getByLabel('Anti-deadzone (%)', { exact: true });
+    await field.fill('4.5');
+    await win.locator('header.workspace-bar').getByRole('button', { name: /^Review/ }).click();
+    const original = sticks.R.flash.slice();
+    const checkBackup = await expectBackup('simulated-backup', original);
+    await requireRightSimulator();
     await click('Write to controller');
-    if (download) await (await download).saveAs(backup);
     await win.getByText('Written and verified after restart.').waitFor({ timeout: 20000 });
+    await checkBackup();
     assert.equal(await field.inputValue(), '4.5');
     assert.equal(sticks.L.writes, 0);
     assert.equal(sticks.R.writes, 1);
-    assert.deepEqual(new Uint8Array(await readFile(backup)), cfgEncrypt(original));
     original[curveNumberAt(0) + 1] = 45;
     assert.deepEqual(sticks.R.flash, withFixedCrc(original));
     assert.equal(sticks.R.slot, 0);
     assert.deepEqual(sticks.R.commands.map(c => [c.name, c.arg]), [['profile', 0], ['profile', 0], ['profile', 0]]);
     console.log('Simulated write, archive, reopen and readback passed', counts.R);
+  }
+
+  if (verifyCalibration) {
+    // A1 vertical on the right Premium grip. Check cancellation first.
+    await right.getByRole('button', { name: 'Calibration', exact: true }).click();
+    await requireRightSimulator();
+    const original = sticks.R.flash.slice();
+    const dialog = win.getByRole('dialog');
+    const main = win.getByRole('main');
+    await click('Clear selection');
+    await win.getByLabel('Axis 6', { exact: true }).check();
+    for (const mode of ['cancel', 'finish']) {
+      await click('Start calibration');
+      await dialog.getByText('Right Gladiator · Space Combat', { exact: true }).waitFor();
+      await dialog.getByText('A1 mini-stick', { exact: true }).waitFor();
+      assert.match(await dialog.innerText(), /Selected sensors 6/);
+      assert.doesNotMatch(await dialog.innerText(), /Base wheel|Grip twist/);
+      await dialog.getByLabel(/understand the risks/).check();
+      const checkBackup = await expectBackup('before-' + mode, original);
+      await requireRightSimulator();
+      await dialog.getByRole('button', { name: 'Start calibration' }).click();
+      await dialog.locator('.calibration-guide').getByText(/up and down/).waitFor();
+      await checkBackup();
+      assert.equal(sticks.R.calibrating, true);
+      assert.equal(sticks.R.calibrationMask, 1 << 5);
+      if (mode === 'cancel') {
+        await click('Cancel calibration');
+        await requireRightSimulator();
+        await click('Cancel and check');
+        await main.getByText(/Cancelled. Stored settings match/).waitFor();
+        assert.deepEqual(sticks.R.flash, original);
+      } else {
+        for (const value of [0, 1, 0.5]) {
+          sticks.R.axes[5] = value;
+          sticks.R.report();
+          await win.waitForTimeout(120);
+        }
+        await dialog.getByRole('checkbox', { name: /full range/ }).check();
+        await requireRightSimulator();
+        await click('Finish and read back');
+        await main.getByText(/Calibration ended. Check/).waitFor({ timeout: 20000 });
+        // Only the selected sensor's simulated gain and the checksum may change.
+        const result = original.slice();
+        result[physicalAxisBase(5) + 4] ^= 1;
+        assert.deepEqual(sticks.R.flash, withFixedCrc(result));
+      }
+      assert.equal(sticks.R.calibrating, false);
+      assert.equal(sticks.R.writes, 0);
+      assert.equal(sticks.L.writes, 0);
+    }
+    assert.deepEqual(sticks.R.commands.map(c => c.name), ['profile', 'axes', 'start', 'cancel', 'profile', 'axes', 'start', 'finish']);
+    console.log('Simulated A1 vertical calibration, cancellation, backups and restart passed', counts.R);
   }
   assert.deepEqual(errors, []);
 } catch (e) {

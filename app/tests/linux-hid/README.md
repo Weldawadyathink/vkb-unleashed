@@ -20,6 +20,10 @@ Run `npx playwright install chromium`, then use `npm run test:linux-hid -- --web
 
 Add `--verify-write` after the npm separator, for example `npm run test:linux-hid -- --verify-write`. This test proceeds only when the right-hand mock is the sole open interface and has the expected product ID and random name. It uses **Review** to change the first axis anti-deadzone to 4.5%. It checks the original download and resulting mock profile byte for byte, expects a single write and checks the slot selection before and after reopening the HID device. The simulated right stick pauses briefly on the same kernel device. The earlier left disconnect is a separate removal test.
 
+## Optional simulated calibration
+
+Run `npm run test:linux-hid -- --verify-calibration` separately from `--verify-write`. Add `--web` to use the Chromium picker. The helper checks the sole open interface and temporary product name before sending commands. It selects the right Premium grip’s vertical mini-stick sensor, cancels a calibration and checks that the profile is unchanged. Then it finishes a second calibration and verifies both backups, the selected sensor, restart and readback. The simulator changes a synthetic gain by one count.
+
 ## Limits
 
 The Linux UHID driver supplies the joystick interfaces. There are no physical USB descriptors for the optional USB string helper. A passing result checks OS and browser integration with simulated data. Physical timing, restart, calibration, sustained high-rate input, saved configuration, firmware and recovery require separate tests.
