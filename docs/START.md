@@ -9,7 +9,7 @@ Use **Try the demo** to practice with a simulated stick or the arrow beside it t
 3. Select **Connect controller** and pick the device. Grant access to one unit at a time. After a restart you might need to choose the same unit again.
 4. Open **Diagnostics** and choose [Run read-only checks](CHECKS.md) to verify repeated reads and input reports. Keep a separate file backup of the original profile and any [macro bank](MACROS.md) before changing settings.
 
-For a left and right Space Combat grip, choose **Connect two Gladiators** on Home. Select the sticks one at a time, then **Open in Dual Gladiators** to [check both hands](CONTROL-MAPS.md#dual-gladiators). You can also use **Switch controller → Connect opposite grip** from an open Gladiator.
+For a left and right Space Combat grip, choose **Connect two Gladiators** on Home. Select the sticks one at a time, then **Open in Dual Gladiators** to [check both hands](CONTROL-MAPS.md#dual-gladiators). You can also use **Switch controller → Connect opposite grip** from an open Gladiator. Follow the [first check with two Gladiator EVOs](CHECKS.md#first-check-with-two-gladiator-evos) before changing settings.
 
 On XT2 devices that support multiple profiles, choose **Check device → [Check primary slot](PROFILES.md#check-the-primary-before-writing)** before editing if another program might have left a spare selected.
 

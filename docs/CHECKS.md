@@ -10,9 +10,18 @@ Use **Diagnostics → Run read-only checks** after a successful connection to a 
 4. If useful, include **RAM comparison** or **macro bank** and run again. These options add USB reads. Old firmware can lack the newer macro layout.
 5. Expand **Preview check report** to see exactly what **Save check report** will download. Save it before leaving Diagnostics. A new run replaces the previous result.
 
-For two Space Combat grips use [Review both checks](CONTROL-MAPS.md#check-travel-on-both-sticks) to save an input snapshot with travel, contact changes and diagram choices. The paired snapshot uses incoming reports. Run the configuration checks in each workspace separately.
+## First check with two Gladiator EVOs
 
-Developers can exercise this flow through the [Linux HID integration test](../app/tests/linux-hid/README.md). Chromium and the packaged Linux ARM64 app read both simulated XT2 controllers, detected a twist, caught both directions of the switch, encoder and rapid-fire trigger, and kept the right side active after removal of the left device. A separate simulated write also verified the backup and readback. The test uses the kernel HID subsystem and synthetic controllers. It does not verify physical hardware.
+The [paired demo](https://weldawadyathink.github.io/vkb-unleashed/?demo=dual) models two upright NXT EVOs with Premium Space Combat grips. For the hardware check, start a fresh session, close other configuration tools and stop game switching and links.
+
+1. Choose **Connect two Gladiators**, select each stick once and choose **Open in Dual Gladiators**. Check **Grip & base** for each hand. Move only the left stick, then only the right. If both sides move together or the hands are wrong, check the selected controllers before continuing.
+2. In each stick’s workspace, choose **Diagnostics → Run read-only checks**. Leave both optional boxes clear. Save one check report per hand. If a read fails or the settings disagree, stop here and keep the reports. A read can match a spare slot. These checks leave the transfer selection alone.
+3. In **Dual Gladiators**, choose **Reset readings** with the controls at rest. [Check both grips](CONTROL-MAPS.md#check-both-grips) using both trigger stages, both directions of the rapid-fire trigger, the spring-loaded **SW1** and the **DIAL** encoder. The A1 mini-stick can report a hat or axes depending on the active mode.
+4. [Check travel](CONTROL-MAPS.md#check-travel-on-both-sticks), then use **Review both checks → Save check JSON** before leaving the paired view. For [Return to centre](CONTROL-MAPS.md#check-return-to-centre), leave out the base wheel and any locked twist. Save the centre readings separately.
+
+These checks leave the profiles, calibration and firmware unchanged. Before making changes, [check the primary slot](PROFILES.md#check-the-primary-before-writing) on each supported XT2 controller and [back up both sticks](PROFILES.md#back-up-both-gladiators). Those actions select slots for reading. Open the backup offline and confirm the left and right profiles are present. Keep profiles and macros private.
+
+The [Linux HID integration test](../app/tests/linux-hid/README.md) exercised two simulated XT2 controllers through Chromium and packaged Electron on ARM64. It checked the switch, encoder, rapid-fire trigger, axis travel, return to centre and removal of one stick. Separate runs checked backup, writing, cancelling and completing single-sensor calibration, and readback after a simulated restart. Physical controllers still need testing.
 
 ## Interpret a result
 

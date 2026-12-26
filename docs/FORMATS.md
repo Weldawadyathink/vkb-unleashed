@@ -62,7 +62,9 @@ For the return trip, Unleashed assigned rapid-fire down to joystick button 62 an
 
 VKBDevCfg-C 0.94.52 opened the edited XT2 file and sent **Set** to the simulated controller. After selecting slot 0 it sent 33 feature reports with 128 bytes each, beginning with `A5 A4 00 10 00 00`. Two trials produced the same report bodies. The reports from Unleashed for this file differ on the wire. After the simulated controller applied its normal header and checksum handling, both writes produced the same 4,096 bytes as the edited profile.
 
-The first test device supplied reads only. The Windows utility reported **No new data** when it received no acknowledgement. Replaying the reports through the [in-memory controller](../app/src/core/mock.ts) verified the stored result separately. This experiment cannot establish physical flash behaviour or recovery across a hardware restart.
+The first test device supplied reads only. The Windows utility reported **No new data** when it received no acknowledgement. Replaying the reports through the [in-memory controller](../app/src/core/mock.ts) verified the stored result separately.
+
+On a repeat run, the simulator returned the in-memory controller’s success reply only for that same sequence of 33 reports. The Windows utility read the reply and cleared its device list. Physical flash storage and recovery across a hardware restart still need testing.
 
 The regression tests build the synthetic state locally and compare SHA-256 digests with those of the GUI exports. These tests check the specific formats and edits described here. They do not identify a connected controller’s generation, verify its wiring or exercise writes to physical hardware.
 
