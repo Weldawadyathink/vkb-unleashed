@@ -7,6 +7,13 @@ const png = width => new Resvg(logo, { fitTo: { mode: 'width', value: width } })
 await mkdir('build', { recursive: true });
 await writeFile('build/icon.png', png(512));
 
+// The notification area on macOS tints a monochrome template automatically.
+const tray = logo.toString().replace(/<rect[^>]*\/>/, '').replace(/fill="#[0-9a-f]+"/gi, 'fill="#000"');
+for (const scale of [1, 2]) {
+  const image = new Resvg(tray, { fitTo: { mode: 'width', value: 18 * scale } }).render();
+  await writeFile('build/trayTemplate' + (scale === 2 ? '@2x' : '') + '.png', image.asPng());
+}
+
 // ICNS and ICO both accept embedded PNGs. Generate the bundle icons on every host from one path.
 function chunk(type, data) {
   const head = Buffer.alloc(8);

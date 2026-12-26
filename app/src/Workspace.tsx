@@ -98,7 +98,7 @@ interface WorkspaceProps {
 export function Workspace({ id, initial, visible, attention, pauseGames, updates, hasUpdate, onStatus, switchController, leave }: WorkspaceProps) {
   const [session, setSession] = useState(initial);
   const refresh = useCallback(() => setSession(s => ({ ...s })), []);
-  const { run, dialog, busy, active } = useOperation(session, refresh, visible ? undefined : session.name + ' · #' + id);
+  const { run, dialog, busy, active, attention: operationAlert } = useOperation(session, refresh, visible ? undefined : session.name + ' · #' + id);
   const [history, setHistory] = useState(() => draft(initial.original));
   const { present } = history;
   const { block } = present;
@@ -231,8 +231,8 @@ export function Workspace({ id, initial, visible, attention, pauseGames, updates
     load: (name, next) => { commit({ block: next, imported: name }); show('review'); },
   });
   useEffect(() => {
-    onStatus(id, { session, dirty, gone, games: legacy ? undefined : games.control, armed: games.armed, gameStatus: games.summary, attention: games.attention });
-  }, [id, session, dirty, gone, legacy, games.control, games.armed, games.summary, games.attention, onStatus]);
+    onStatus(id, { session, dirty, gone, games: legacy ? undefined : games.control, armed: games.armed, gameStatus: games.summary, attention: games.attention || operationAlert });
+  }, [id, session, dirty, gone, legacy, games.control, games.armed, games.summary, games.attention, operationAlert, onStatus]);
   const disconnect = async () => {
     if (active.current) return;
     games.stop();

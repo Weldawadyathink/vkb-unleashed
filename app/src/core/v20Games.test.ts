@@ -25,13 +25,14 @@ async function setup() {
   const off = vi.fn();
   const signal = new AbortController();
   const fail = vi.fn((_e: unknown) => signal.abort());
+  const pause = vi.fn(() => signal.abort());
   const status = vi.fn();
   const desktop = {
     running: vi.fn(async (_names: string[]) => ['Simulator']),
-    watch: vi.fn((_names: string[], send: typeof report) => { report = send; return off; }),
+    watch: vi.fn((_names: string[], send: typeof report, _pause?: () => void) => { report = send; return off; }),
   };
-  const start = () => watchV20Games(read, run, desktop, rules, signal.signal, status, fail);
-  return { t, read, view, rules, unit, start, status, fail, off, desktop, signal, report: (names: string[] | null) => report(names) };
+  const start = () => watchV20Games(read, run, desktop, rules, signal.signal, status, fail, pause);
+  return { t, read, view, rules, unit, start, status, fail, pause, off, desktop, signal, report: (names: string[] | null) => report(names) };
 }
 
 describe('V20 game rules', () => {
@@ -46,6 +47,18 @@ describe('V20 game rules', () => {
     t.records.get(9216)![419] = 0;
     const current = await reviewV20Games(read, op => op(t, info, idle));
     expect(current[1].issue).toMatch(/primary settings/);
+    expect(t.activations).toEqual([]);
+  });
+  it('stops a pending match from the desktop session menu without activating another slot', async () => {
+    const { t, start, report, pause, fail, off, desktop } = await setup();
+    await start();
+    report(['Simulator']); report(['Simulator']);
+    desktop.watch.mock.calls[0][2]!();
+    await new Promise(resolve => setTimeout(resolve, 20));
+    expect(pause).toHaveBeenCalledOnce();
+    expect(off).toHaveBeenCalledOnce();
+    expect(fail).not.toHaveBeenCalled();
+    expect(desktop.running).not.toHaveBeenCalled();
     expect(t.activations).toEqual([]);
   });
   it('uses stable matches, confirms again before activation and returns on exit without writing', async () => {

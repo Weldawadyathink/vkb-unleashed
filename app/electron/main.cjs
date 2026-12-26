@@ -1,10 +1,11 @@
 'use strict';
 
-const { app, BrowserWindow, dialog, ipcMain, Menu, powerSaveBlocker, protocol, session, shell } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, powerSaveBlocker, protocol, session, shell, Tray } = require('electron');
 const path = require('node:path');
 const { readFile } = require('node:fs/promises');
 const { pickedGame, running, gameWatches } = require('./game-processes.cjs');
 const { HOME, VENDOR, LINKS, isUnleashed, assetPath, hidOptions, validRequest } = require('./policy.cjs');
+const { backgroundControls } = require('./background.cjs');
 const { modifierInput } = require('./modifier-input.cjs');
 const { registerUpdates } = require('./update-service.cjs');
 const { readStrings } = require('./usb-strings.cjs');
@@ -52,6 +53,7 @@ function configureDevices(ses) {
     event.preventDefault();
     if (!trusted(details.frame)) return callback('');
     const options = hidOptions(details.deviceList);
+    if (!mainWindow.isVisible() || mainWindow.isMinimized()) sessions.show();
     let id = '';
     try {
       if (!options.length) {
@@ -73,7 +75,27 @@ function configureDevices(ses) {
   app.on('window-all-closed', () => granted.clear());
 }
 
-const { stop: stopWatching, watch: watchGames } = gameWatches(trusted);
+const sessions = backgroundControls({
+  window: () => mainWindow, blocked: () => firmwareBlocker !== undefined,
+  platform: process.platform, menu: items => Menu.buildFromTemplate(items),
+  applicationMenu: () => Menu.getApplicationMenu(),
+  makeTray() {
+    const mac = process.platform === 'darwin';
+    const file = mac ? 'trayTemplate.png' : process.platform === 'win32' ? 'icon.ico' : 'icon.png';
+    const source = path.join(__dirname, '..', 'build', file);
+    if (process.platform === 'win32') return new Tray(source);
+    const image = nativeImage.createFromPath(source);
+    if (image.isEmpty()) throw new Error('Tray image is missing.');
+    if (mac) image.setTemplateImage(true);
+    return new Tray(mac ? image : image.resize({ width: 22, height: 22 }));
+  },
+  stopGames: () => pauseGames(),
+  stopLink() {
+    if (trusted(mainWindow?.webContents.mainFrame)) mainWindow.webContents.send('link:stop');
+  },
+});
+const { stop: stopWatching, watch: watchGames, pause: pauseGames } =
+  gameWatches(trusted, { count: sessions.games });
 
 let receiver, modifierMode = false;
 function stopModifierInput() {
@@ -97,13 +119,14 @@ function createWindow() {
   mainWindow = win;
   win.webContents.on('did-start-navigation', details => {
     if (details.isMainFrame && !details.isSameDocument) {
+      sessions.clear();
       stopWatching();
       stopModifierInput();
       finishFirmware();
       win.webContents.setBackgroundThrottling(true);
     }
   });
-  win.webContents.on('render-process-gone', () => { stopWatching(); stopModifierInput(); finishFirmware(); updates?.cancel(); });
+  win.webContents.on('render-process-gone', () => { sessions.clear(); stopWatching(); stopModifierInput(); finishFirmware(); updates?.cancel(); });
   win.webContents.on('will-navigate', event => event.preventDefault());
   win.webContents.on('will-attach-webview', event => event.preventDefault());
   win.webContents.setWindowOpenHandler(({ url }) => {
@@ -111,17 +134,21 @@ function createWindow() {
     return { action: 'deny' };
   });
   win.webContents.on('will-prevent-unload', event => {
+    sessions.show();
     if (dialog.showMessageBoxSync(win, { type: 'warning', message: 'Close VKB Unleashed?',
       detail: 'There are unsaved changes or a device operation in progress. Closing during a transfer can interrupt it.',
       buttons: ['Keep open', 'Close anyway'], defaultId: 0, cancelId: 0 }) === 1) event.preventDefault();
   });
   win.once('ready-to-show', () => win.show());
   win.on('close', event => { if (firmwareBlocker !== undefined) event.preventDefault(); });
-  win.on('closed', () => { finishFirmware(); stopWatching(); stopModifierInput(); updates?.cancel(); mainWindow = undefined; });
+  win.on('closed', () => {
+    mainWindow = undefined;
+    sessions.clear(); finishFirmware(); stopWatching(); stopModifierInput(); updates?.cancel();
+  });
   void win.loadURL(HOME);
 }
 
-app.whenReady().then(() => {
+function ready() {
   protocol.handle('vkb', serve);
   configureDevices(session.defaultSession);
   updates = registerUpdates(trusted, () => mainWindow, () => firmwareBlocker !== undefined);
@@ -150,12 +177,19 @@ app.whenReady().then(() => {
     if (!trusted(event.senderFrame) || !validRequest(names)) throw new Error('Invalid game request.');
     return running(names);
   });
+  ipcMain.on('session:attention', (event, needed) => {
+    if (trusted(event.senderFrame) && typeof needed === 'boolean') sessions.attention(needed);
+  });
+  ipcMain.handle('session:background', event => {
+    if (!trusted(event.senderFrame) || !sessions.background()) throw new Error('Keep the app visible until the session is ready.');
+  });
   ipcMain.handle('link:active', (event, active, modifiers = false) => {
     if (!trusted(event.senderFrame) || typeof active !== 'boolean' || typeof modifiers !== 'boolean' ||
         (active && firmwareBlocker !== undefined)) throw new Error('Invalid link request.');
     stopModifierInput();
     modifierMode = active && modifiers;
-    event.sender.setBackgroundThrottling(!active);
+    sessions.link(active);
+    event.sender.setBackgroundThrottling(!active && firmwareBlocker === undefined);
   });
   ipcMain.handle('link:input', async (event, id, port) => {
     const frame = event.senderFrame;
@@ -189,12 +223,22 @@ app.whenReady().then(() => {
     ...(process.platform === 'darwin' ? [{ role: 'appMenu' }] : []),
     { role: 'fileMenu' }, { role: 'editMenu' },
     { label: 'View', submenu: [{ role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { role: 'togglefullscreen' }] },
-    { role: 'windowMenu' },
+    { role: 'windowMenu' }, { label: 'Session', submenu: sessions.items() },
     { label: 'Help', submenu: [{ label: 'App Updates…', click() {
       if (mainWindow && trusted(mainWindow.webContents.mainFrame)) mainWindow.webContents.send('updates:show');
     } }] },
   ]));
   createWindow();
-  app.on('activate', () => { if (!mainWindow) createWindow(); });
-});
-app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
+  app.on('activate', () => { if (!mainWindow) createWindow(); else sessions.show(); });
+}
+
+// A second launch should recover a hidden window, without opening another
+// writer against the same profiles or duplicating active USB sessions.
+if (app.requestSingleInstanceLock()) {
+  app.on('second-instance', () => {
+    if (mainWindow) sessions.show();
+    else if (app.isReady() && updates) createWindow();
+  });
+  app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
+  app.whenReady().then(ready);
+} else app.quit();

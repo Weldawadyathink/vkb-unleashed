@@ -80,6 +80,8 @@ Connect the controller and save a named profile. In **Game profiles**, add the e
 
 Matching is case-insensitive. Move rules up to give them priority. An optional exit rule runs after all matched games close. Rules are stored per controller, and watching starts only when requested for the current session.
 
+Use [Run in background](../docs/PROFILES.md#run-in-the-background) during detection or an active controller link. Desktop 0.15 adds tray and Session menu shortcuts to show the app and stop each activity.
+
 On Linux, use the native executable name or the Windows game’s `.exe` name for Wine or Proton. Detection checks the signed-in user’s executable names. For `.exe` rules, it also checks the first process argument of recognized Wine loaders when available. Some launchers hide or change that name. Verify the match before enabling automatic writes. File paths and process lists stay out of the saved rules.
 
 Use the [controller switcher](../docs/PROFILES.md#switch-controllers) to open another controller. [Manage game detection](../docs/PROFILES.md#start-game-detection-on-several-controllers) checks and starts several controllers together. The desktop app shares process scans across controllers and handles matching actions in sequence. Closing a workspace stops its own watcher.

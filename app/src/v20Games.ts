@@ -52,7 +52,7 @@ export function gameSlotIssue(review: V20GameReview, r: SlotRule) {
 
 type Detector = Pick<NonNullable<Window['unleashed']>, 'watch' | 'running'>;
 export async function watchV20Games(read: NgRead, run: V20GameRun, desktop: Detector, rules: SlotRule[],
-  signal: AbortSignal, status: Progress, failure: (e: unknown) => void) {
+  signal: AbortSignal, status: Progress, failure: (e: unknown) => void, pause?: () => void) {
   const ordered = slotRules(rules.map(r => ({ ...r })));
   const names = ordered.filter(r => r.enabled && r.game).map(r => r.game);
   if (!names.length) throw new Error('Enable at least one game first.');
@@ -96,7 +96,7 @@ export async function watchV20Games(read: NgRead, run: V20GameRun, desktop: Dete
       }));
       if (current()) status(ruleName(rule) + ' · Active slot ' + active);
     }, fail);
-  });
+  }, () => { stopped = true; pause?.(); });
   if (signal.aborted || stopped) off();
   else signal.addEventListener('abort', off, { once: true });
 }

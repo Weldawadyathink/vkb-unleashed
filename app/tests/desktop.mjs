@@ -39,6 +39,15 @@ try {
     const helper = path.join(resources, process.platform === 'win32' ? 'usb-info.exe' : 'usb-info');
     assert.equal(execFileSync(helper, ['--check'], { encoding: 'ascii' }).trim(), '12 58005400');
   }
+  // Exercise the same menu callbacks as the tray, including on headless
+  // runners without a notification area. No window can be hidden while idle.
+  const sessionCommand = (name, click = false) => instance.evaluate(({ Menu }, { name, click }) => {
+    const entry = Menu.getApplicationMenu().getMenuItemById('session-' + name);
+    if (click && entry.enabled) entry.click();
+    return entry.enabled;
+  }, { name, click });
+  assert.equal(await sessionCommand('background'), false);
+  await assert.rejects(win.evaluate(() => window.unleashed.background()), /until the session is ready/);
   const initial = await win.evaluate(() => window.unleashed.updates.get());
   assert.equal(initial.automatic, false);
   assert.equal(initial.previews, true);
@@ -120,9 +129,13 @@ try {
   await win.getByRole('button', { name: 'Hold Brake' }).waitFor({ timeout: 6000 });
   const throttled = () => instance.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.getBackgroundThrottling());
   assert.equal(await throttled(), false);
-  await win.getByRole('button', { name: 'Stop link' }).click();
+  assert.equal(await sessionCommand('stop-games'), false);
+  assert.equal(await sessionCommand('stop-link'), true);
+  await win.getByRole('button', { name: 'Run in background' }).click();
+  await sessionCommand('stop-link', true);
   await win.getByText('T-Link stopped. Sent a neutral button report.').first().waitFor({ timeout: 6000 });
   assert.equal(await throttled(), true);
+  assert.equal(await sessionCommand('stop-link'), false);
   await win.getByRole('button', { name: 'Firmware', exact: true }).first().click();
   await win.getByRole('button', { name: 'Rehearse update' }).click({ timeout: 6000 });
   await win.getByRole('textbox', { name: 'Confirm firmware model' }).fill('DEMO', { timeout: 6000 });
@@ -183,7 +196,12 @@ try {
   await button('Start watching').click();
   await button('Enable for this session').click();
   await win.getByText(ownName + ' · Slot 2 is active.', { exact: true }).waitFor({ timeout: 19000 });
-  await button('Stop watching').click();
+  assert.equal(await sessionCommand('stop-games'), true);
+  assert.equal(await sessionCommand('stop-link'), false);
+  await button('Run in background').click();
+  await sessionCommand('stop-games', true);
+  await button('Start watching').waitFor({ timeout: 6000 });
+  assert.equal(await sessionCommand('background'), false);
   await button('Open Diagnostics').click();
   await button('Switch to slot 0').click({ timeout: 8000 });
   await win.getByLabel(/I have checked this profile/).check();

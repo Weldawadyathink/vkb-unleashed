@@ -4,6 +4,7 @@ import { MAX_RULES, ruleName, validGameName, type SlotRule } from '../core/games
 import { loadRules, storeRules } from '../core/library';
 import type { NgRead } from '../core/v20Usb';
 import { gameSlotIssue, reviewV20Games, slotRules, watchV20Games, type V20GameReview, type V20GameRun } from '../v20Games';
+import { Background } from './Background';
 import { GameCheck, GameName } from './GameName';
 import { RuleFiles } from './RuleFiles';
 import { Differences } from './V20Compare';
@@ -73,7 +74,7 @@ export function V20Games({ read, run, lost, progress, close }: {
     const controller = watcher.current = new AbortController();
     warn(''); lock(true); ask(false);
     try {
-      await watchV20Games(read, run, window.unleashed, rules, controller.signal, report, fail);
+      await watchV20Games(read, run, window.unleashed, rules, controller.signal, report, fail, stop);
       if (mounted.current && !controller.signal.aborted) watch(true);
     } catch (e) { fail(e); }
     finally { lock(false); }
@@ -123,7 +124,7 @@ export function V20Games({ read, run, lost, progress, close }: {
     </> : <>
       <div className="spread">
         <h2>Game detection <span className={'pill' + (armed ? ' ok' : '')}>{armed ? 'Watching' : 'Paused'}</span></h2>
-        {armed ? <button className="btn" onClick={stop}><Pause/>Stop watching</button> :
+        {armed ? <div className="row"><Background/><button className="btn" onClick={stop}><Pause/>Stop watching</button></div> :
           <button className="btn primary" disabled={blocked || !names.length} onClick={() => ask(true)}><Play/>Start watching</button>}
       </div>
       <p className="dim">The first matching game after two checks wins. Keep this dialog open while playing. The app switches stored profiles without uploading a draft.</p>

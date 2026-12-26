@@ -1,3 +1,4 @@
+import { Background } from './Background';
 import { useEffect, useReducer, useRef, useState } from 'react';
 import { ArrowRight, Keyboard, Radio, Unlink } from 'lucide-react';
 import type { Editor } from '../App';
@@ -174,7 +175,7 @@ function Active({ session, relay, bindings, keep, port, finish }: {
       {port !== undefined && ' Local input can continue in the background.'} Press Escape to stop.</p>
     <div className="actions">
       <button className="btn" disabled={!relay.state('switches')} onClick={() => { relay.update('switches', 0); sync(); }}>Clear switches</button>
-      <button className="btn primary" onClick={() => stop()}><Unlink/>Stop modifier link</button>
+      <Background stop={stop}/><button className="btn primary" onClick={() => stop()}><Unlink/>Stop modifier link</button>
     </div>
   </>;
 }

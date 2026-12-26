@@ -30,6 +30,8 @@ type SessionTools = typeof import('./session');
 export function App() {
   const [entries, setEntries] = useState<Opened[]>([]);
   const [current, select] = useState<number>();
+  const needsAttention = entries.some(e => e.attention || e.gone);
+  useEffect(() => { window.unleashed?.attention?.(needsAttention); }, [needsAttention]);
   const [switcher, switchController] = useState(false);
   const serial = useRef(0);
   const report = useCallback((id: number, status: WorkspaceStatus) => {

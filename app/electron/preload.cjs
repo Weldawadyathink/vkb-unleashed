@@ -2,7 +2,14 @@
 const { contextBridge, ipcRenderer } = require('electron');
 let nextWatch = 0;
 const watchers = new Map();
-ipcRenderer.on('games:match', (_event, id, matches) => watchers.get(id)?.(matches));
+ipcRenderer.on('games:match', (_event, id, matches) => watchers.get(id)?.callback(matches));
+ipcRenderer.on('games:paused', (_event, id) => {
+  const watch = watchers.get(id);
+  if (!watch) return;
+  watchers.delete(id);
+  if (watch.pause) watch.pause();
+  else watch.callback(null);
+});
 contextBridge.exposeInMainWorld('unleashed', {
   platform: process.platform,
   updates: {
@@ -24,6 +31,13 @@ contextBridge.exposeInMainWorld('unleashed', {
       };
     },
   },
+  attention: needed => ipcRenderer.send('session:attention', needed),
+  background: () => ipcRenderer.invoke('session:background'),
+  onStopLink(callback) {
+    const stop = () => callback();
+    ipcRenderer.on('link:stop', stop);
+    return () => ipcRenderer.removeListener('link:stop', stop);
+  },
   reportPdf: () => ipcRenderer.invoke('report:pdf'),
   usbStrings: (product, mode) => ipcRenderer.invoke('device:strings', product, mode),
   linkActive: (active, modifiers = false) => ipcRenderer.invoke('link:active', active, modifiers),
@@ -39,9 +53,9 @@ contextBridge.exposeInMainWorld('unleashed', {
   firmwareActive: active => ipcRenderer.invoke('firmware:active', active),
   chooseGame: () => ipcRenderer.invoke('games:choose'),
   running: names => ipcRenderer.invoke('games:running', names),
-  watch: (names, callback) => {
+  watch: (names, callback, pause) => {
     const id = ++nextWatch;
-    watchers.set(id, callback);
+    watchers.set(id, { callback, pause });
     ipcRenderer.send('games:watch', id, names);
     return () => {
       watchers.delete(id);

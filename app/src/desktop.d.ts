@@ -4,12 +4,15 @@ interface Window {
     platform: 'linux' | 'darwin' | 'win32';
     reportPdf?: () => Promise<Uint8Array>;
     usbStrings?: (product: number, mode: 'info' | 'labels') => Promise<{ version: number; values: Record<number, string> }>;
+    attention?: (needed: boolean) => void;
+    background?: () => Promise<void>;
+    onStopLink?: (callback: () => void) => () => void;
     linkActive?: (active: boolean, modifiers?: boolean) => Promise<void>;
     modifierInput?: (port: number, changed: (s: DesktopModifierState) => void) => Promise<() => void>;
     firmwareActive?: (active: boolean) => Promise<void>;
     chooseGame?: () => Promise<string | undefined>;
     running: (executableNames: string[]) => Promise<string[]>;
-    watch: (names: string[], callback: (matches: string[] | null) => void) => () => void;
+    watch: (names: string[], callback: (matches: string[] | null) => void, pause?: () => void) => () => void;
   };
 }
 

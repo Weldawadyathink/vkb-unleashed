@@ -12,7 +12,9 @@ const arch = process.env.TARGET_ARCH || process.arch;
 if (!['darwin', 'win32', 'linux'].includes(platform) || !['x64', 'arm64'].includes(arch)) throw new Error('Unsupported target');
 await rm(dir, { recursive: true, force: true });
 await mkdir(dir, { recursive: true });
-for (const asset of ['dist', 'electron', 'build/icon.png']) {
+const tray = platform === 'darwin' ? ['build/trayTemplate.png', 'build/trayTemplate@2x.png'] :
+  platform === 'win32' ? ['build/icon.ico'] : [];
+for (const asset of ['dist', 'electron', 'build/icon.png', ...tray]) {
   await cp(asset, path.join(dir, asset), { recursive: true });
 }
 const { name, productName, version, main, license, author, description } = manifest;

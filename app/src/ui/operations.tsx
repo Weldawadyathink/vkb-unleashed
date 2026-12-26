@@ -66,5 +66,5 @@ export function useOperation(session: Session | undefined, refresh: () => void, 
     </>}
     {!status && <div className="actions"><button className="btn" onClick={() => setError('')}>Close</button></div>}
   </Modal> : null;
-  return { run, dialog, busy: !!status, active };
+  return { run, dialog, busy: !!status, active, attention: !!pick || !!error };
 }

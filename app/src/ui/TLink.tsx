@@ -1,3 +1,4 @@
+import { Background } from './Background';
 import { useEffect, useRef, useState } from 'react';
 import { Cable, Link2, Save, Unlink } from 'lucide-react';
 import type { Editor } from '../App';
@@ -293,7 +294,7 @@ function Active({ session, config, stream, signal, finish, pad, source }: Runnin
       return axis.enabled ? <span className="pill" key={i}>{axis.name} · {v}</span> : null;
     })}</div>}
     <p className="dim">Press Escape or stop the link to release both buttons and return to the editor.</p>
-    <div className="actions"><button className="btn primary" onClick={() => stop()}><Unlink/>Stop link</button></div>
+    <div className="actions"><Background stop={stop}/><button className="btn primary" onClick={() => stop()}><Unlink/>Stop link</button></div>
   </>;
 }
 

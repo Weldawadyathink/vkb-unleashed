@@ -90,8 +90,8 @@ test('one timer and one process snapshot serve all armed controllers, rejecting 
   let resolve;
   const event = { senderFrame: { send: (...args) => messages.push(args) } };
   const { watch, stop } = gameWatches(frame => frame === event.senderFrame,
-    names => { scans.push(names); return new Promise(done => { resolve = done; }); },
-    schedule, timer => timers.delete(timer));
+    { scan: names => { scans.push(names); return new Promise(done => { resolve = done; }); },
+      schedule, cancel: timer => timers.delete(timer) });
   watch({}, 3, ['Bad']);
   watch(event, 1, ['A']);
   watch(event, 2, ['B']);

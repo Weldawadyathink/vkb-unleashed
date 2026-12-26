@@ -1,3 +1,4 @@
+import { Background } from './Background';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Cable, Network, Radio, Unlink } from 'lucide-react';
 import type { Editor } from '../App';
@@ -294,6 +295,6 @@ function Active({ target, source, relay, finish }: {
       <code className="bus-frame">{relay.lastPacket ? '58 ' + hex(relay.lastPacket) : 'Waiting for data…'}</code>
     </details>
     <p className="dim">Stop before disconnecting either controller. Check that the target inputs have returned to their expected state.</p>
-    <div className="actions"><button className="btn primary" onClick={() => stop()}><Unlink/>Stop Z-Link</button></div>
+    <div className="actions"><Background stop={stop}/><button className="btn primary" onClick={() => stop()}><Unlink/>Stop Z-Link</button></div>
   </>;
 }

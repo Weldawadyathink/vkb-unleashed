@@ -95,12 +95,14 @@ async function running(names, scan = snapshot) {
 
 // One scan for all controllers, even with a minimized renderer. Snapshot
 // membership before the await so a replacement watcher cannot receive a stale match.
-function gameWatches(trusted, scan = snapshot, schedule = setTimeout, cancel = clearTimeout) {
+function gameWatches(trusted, { scan = snapshot, schedule = setTimeout, cancel = clearTimeout, count = () => {} } = {}) {
   const watches = new Map();
   let timer, busy = false;
   function stop(id) {
+    const previous = watches.size;
     if (id === undefined) watches.clear();
     else watches.delete(id);
+    if (previous !== watches.size) count(watches.size);
     if (!watches.size && timer !== undefined) { cancel(timer); timer = undefined; }
   }
   async function tick() {
@@ -126,15 +128,25 @@ function gameWatches(trusted, scan = snapshot, schedule = setTimeout, cancel = c
   function watch(event, id, names) {
     const frame = event.senderFrame;
     if (!trusted(frame) || !Number.isSafeInteger(id) || !validRequest(names)) return;
-    stop(id);
-    if (!names.length || watches.size >= 64) {
+    if (!names.length || (!watches.has(id) && watches.size >= 64)) {
+      stop(id);
       frame.send('games:match', id, null);
       return;
     }
     watches.set(id, { names, frame });
+    count(watches.size);
     if (!busy && timer === undefined) timer = schedule(tick, 0);
   }
-  return { stop, watch };
+  function pause() {
+    const previous = [...watches];
+    stop();
+    for (const [id, { frame }] of previous) {
+      try {
+        if (trusted(frame)) frame.send('games:paused', id);
+      } catch { /* The renderer has already closed. */ }
+    }
+  }
+  return { stop, watch, pause };
 }
 
 module.exports = { pickedGame, wineName, linuxNames, snapshot, matching, running, gameWatches };

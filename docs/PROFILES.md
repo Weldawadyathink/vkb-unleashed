@@ -45,6 +45,16 @@ Desktop builds from 0.9 have a shared game setup screen. Open each controller on
 4. Check each workspace for the result. Once armed, switching runs one controller at a time. Each command is independent. If a later command fails, earlier changes stay in effect.
 5. Return to **Manage game detection → Stop all watching** to end detection on all open controllers. To restore the primary profile after a temporary slot switch, use **Diagnostics → Switch to slot 0**.
 
+## Run in the background
+
+Starting with desktop 0.15, game detection, T-Link, Z-Link and the modifier link add controls to the **Session** menu and a temporary tray or menu bar icon.
+
+* Start the session first. Choose **Run in background** from the active tool. On Windows and macOS the window can hide behind the tray icon. Linux, full-screen windows and machines without a tray use ordinary minimize. Closing the window still ends the session.
+* Choose **Show VKB Unleashed** to return. You can also open the app again from the same user account to bring back your window. Switching back to an existing session does not start another controller writer.
+* The icon lists the number of controllers watching games and any active link. **Review needed** indicates a pending decision, disconnect or error in a controller workspace. Bring the app back to inspect the details. Game names and profile names stay out of the menu.
+* Choose **Stop All Game Detection** to pause new switches across workspaces. Let any USB transfer already in progress finish. The current slot stays active. **Stop Controller Link** uses the same release sequence as the link's own Stop button. If USB has disconnected, confirm the controls are at rest before resuming.
+* Focused keys and momentary on-screen controls release when you leave the window. The [modifier link](ZLINK.md#send-modifiers-from-the-computer) can keep explicitly latched switches. Gamepad availability varies in the background. The app does not start on login or restart these sessions automatically.
+
 ## Transfer game rules
 
 Desktop **Game profiles → Transfer rules** moves the assignments for one controller. The separate JSON file lists game executable names, profile names and file checksums or onboard slot numbers. Keep it private. It contains no profile contents, USB identities, device verification results or instructions to enable automatic writes.

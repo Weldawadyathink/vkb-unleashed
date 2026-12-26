@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, ArrowRightLeft, Gamepad2, Pause, Pencil, Play, Plus, Trash2 } from 'lucide-react';
+import { Background } from './Background';
 import { firstGame, forGame, matcher, MAX_RULES, needsReview, ruleName, validateRules, type GameRule, type SlotRule } from '../core/games';
 import { activeRestriction } from '../core/activeSlot';
 import type { GameControl } from '../gameDetection';
@@ -169,7 +170,7 @@ export function useGames(options: Options) {
         // Give React a chance to remove the previous progress dialog.
         await new Promise(resolve => setTimeout(resolve, 0));
       }, e => { if (!cancelled) fail(messageOf(e)); });
-    });
+    }, () => { cancelled = true; stop(); });
     return () => { cancelled = true; unsubscribe(); };
   }, [armed, rules, unit]);
 
@@ -226,7 +227,7 @@ export function GameProfiles({ session, games }: { session: Session; games: Game
       <div className="spread">
         <div><h2>Game detection <span className={armed ? 'pill ok' : 'pill'}>{armed ? 'Watching' : 'Paused'}</span></h2>
           <p className="dim">{games.status || 'Start watching to match running games for this session.'}</p></div>
-        {armed ? <button className="btn" onClick={games.stop}><Pause/>Stop watching</button> :
+        {armed ? <div className="row"><Background/><button className="btn" onClick={games.stop}><Pause/>Stop watching</button></div> :
           <button className="btn primary" disabled={blocked} onClick={() => hasWrite || hasSlots ? setConfirm(true) : games.start()}><Play/>Start watching</button>}
       </div>
       <p className="dim">The first matching rule wins after two checks, four seconds apart. Editing rules pauses detection.</p>
