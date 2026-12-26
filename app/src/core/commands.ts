@@ -1,3 +1,4 @@
+import { reportRows } from './hidLayout';
 import { rc4 } from './bytes';
 import { BLOCK_SIZE, firmwareWord } from './block';
 import { FRAME, receiveFrame, sleep, type Transport } from './protocol';
@@ -87,18 +88,7 @@ export function parseUnits(bytes: Uint8Array): Unit[] {
 
 export interface HidReportSummary { group: number; usage: number; kind: 'input' | 'output' | 'feature'; id: number; bytes: number; items: number }
 export function reportSummary(collections: HIDCollectionInfo[]) {
-  const summary: HidReportSummary[] = [];
-  const walk = (c: HIDCollectionInfo) => {
-    for (const kind of ['input', 'output', 'feature'] as const) {
-      const infos = c[kind === 'input' ? 'inputReports' : kind === 'output' ? 'outputReports' : 'featureReports'];
-      for (const r of infos ?? []) {
-        const bits = r.items?.reduce((n, v) => n + (v.reportSize ?? 0) * (v.reportCount ?? 0), 0) ?? 0;
-        summary.push({ group: c.usagePage ?? 0, usage: c.usage ?? 0, kind, id: r.reportId ?? 0,
-          bytes: Math.ceil(bits / 8), items: r.items?.length ?? 0 });
-      }
-    }
-    c.children?.forEach(walk);
-  };
-  collections.forEach(walk);
-  return summary;
+  return reportRows(collections).map(({ page, usage, kind, id, bits, items }): HidReportSummary => ({
+    group: page, usage, kind, id, bytes: Math.ceil((bits ?? 0) / 8), items,
+  }));
 }

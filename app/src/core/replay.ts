@@ -7,7 +7,7 @@ const WORKSPACE = 'time_ms,report_id,length,hex_data';
 const GAME = 'time_ms,source,axes,button_levels';
 const EXACT = GAME + ',pressed';
 const MAX_BYTES = 64 * 1024 * 1024;
-const MAX_DESCRIPTOR = 512 * 1024;
+const MAX_DESCRIPTOR = 1024 * 1024;
 const badDescriptor = () => new Error('Invalid USB input descriptor. Use the JSON exported with this capture.');
 
 type UsbSample = { time: number; id: number; bytes: Uint8Array };

@@ -1,9 +1,10 @@
+import { RECORD_SIZE } from './hidLayout';
 import { crc32Stm32, hex, rc4 } from './bytes';
 import { CATALOG, PACK_SHA256, PACK_SIZE, PACK_VERSION } from './firmware-catalog';
 import { DEVELOPER_CATALOG, DEVELOPER_VERSION } from './firmware-developer';
 export { PACK_SHA256, PACK_SIZE, PACK_VERSION, DEVELOPER_VERSION };
 
-export const RECORD_SIZE = 272;
+export { RECORD_SIZE };
 export const ENVELOPE = 192;
 
 export type FirmwareModel = Readonly<{

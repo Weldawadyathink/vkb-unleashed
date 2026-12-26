@@ -1,5 +1,7 @@
 # Check a connected controller
 
+If a device fails to connect, start with [USB interfaces](TESTER.md#inspect-usb-interfaces) from the home screen to check the exposed reports without opening it.
+
 Use **Diagnostics → Run read-only checks** after a successful connection to a Classic, XT or XT2 controller. On V20, use [Controller check](V20.md#check-the-controller) instead. The [demo](https://weldawadyathink.github.io/vkb-unleashed/?demo&tab=diagnostics) has the same workflow and marks its report as a simulation. No controller output, calibration, reset, slot selection or profile write is part of this check.
 
 1. Close other configuration tools and stop game switching or links. Keep the primary profile active. Connect using the [appropriate USB format](FORMATS.md). V20 uses a [separate reader](V20.md).

@@ -1,10 +1,11 @@
+import { HidView } from './HidView';
 import { useSlotLabel } from './useProfileNames';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Check, Download, Search } from 'lucide-react';
 import type { Editor } from '../App';
 import { BLOCK_SIZE, blockCrcOk, cfgEncrypt, descriptorSize, firmwareText, firmwareWord, typeId } from '../core/block';
 import { hex } from '../core/bytes';
-import { reportSummary, unitTypes, type Unit } from '../core/commands';
+import { unitTypes, type Unit } from '../core/commands';
 import { detentLayout } from '../core/detents';
 import { foreignSigns } from '../core/identity';
 import { reviewIssues } from '../core/review';
@@ -22,25 +23,6 @@ import { ControllerCheck } from './ControllerCheck';
 import { Recovery } from './Recovery';
 import { hexId, Issues, Modal, Notice, NumberField, range, Toggle } from './shared';
 import type { DeviceActions } from './operations';
-
-export function HidView({ device }: { device: HIDDevice }) {
-  const reports = useMemo(() => reportSummary(device.collections), [device]);
-  return <section className="panel">
-    <div className="spread"><h2>HID descriptors</h2>
-      <button className="btn" onClick={() => {
-        const { vendorId, productId, productName, collections } = device;
-        download('vkb-hid.json', new TextEncoder().encode(JSON.stringify({ vendorId, productId, productName, reports, collections }, null, 2)), 'application/json');
-      }}><Download/>Export JSON</button></div>
-    <p className="dim">{device.productName} · {hexId(device.vendorId)}:{hexId(device.productId)} · report sizes exclude the ID.</p>
-    <div className="table-scroll"><table className="lines"><thead><tr>
-      <th>Usage page</th><th>Usage</th><th>Report</th><th>ID</th><th>Bytes</th><th>Items</th>
-    </tr></thead><tbody>{reports.map((r, i) => <tr key={i}>
-      <td>0x{hexId(r.group)}</td><td>0x{hexId(r.usage)}</td><td>{r.kind}</td>
-      <td>0x{hexId(r.id, 2)}</td><td>{r.bytes}</td><td>{r.items}</td>
-    </tr>)}</tbody></table></div>
-    {!reports.length && <p className="dim">No reports exposed for this interface.</p>}
-  </section>;
-}
 
 type Props = { session: Session; actions: DeviceActions; ed: Editor };
 

@@ -8,6 +8,7 @@ import { ToolBoundary } from './ToolBoundary';
 import { artSize, spot, StickArt } from './StickArt';
 import { hexId, Modal, Notice, ProfileFile, range, REPO } from './shared';
 
+const UsbInterfaces = lazy(() => import('./UsbInterfaces').then(module => ({ default: module.UsbInterfaces })));
 const Offline = lazy(() => import('./Offline').then(module => ({ default: module.Offline })));
 
 export function Brand() {
@@ -82,24 +83,30 @@ export function Home({ children, updates, hasUpdate, connect, demo, file, librar
   const [format, selectFormat] = useState<ProfileSize | 'auto'>(BLOCK_SIZE);
   const canDetect = !!window.unleashed?.usbStrings || 'usb' in navigator;
   const [downloads, showDownloads] = useState(() => !window.unleashed && new URLSearchParams(location.search).has('downloads'));
+  const [interfaces, showInterfaces] = useState(() => !downloads && new URLSearchParams(location.search).has('usb'));
   const [formats, showFormats] = useState(false);
   const [offline, showOffline] = useState(false);
   const canSaveSite = import.meta.env.PROD && !window.unleashed && isSecureContext &&
     /^https?:$/.test(location.protocol) && 'serviceWorker' in navigator && 'caches' in window;
   const supported = webHidAvailable();
   useEffect(() => {
-    if (!supported) return;
-    let current = true;
-    const refresh = () => grantedSticks().then(list => { if (current) setDevices(list.filter(d => !d.opened)); }).catch(() => {});
+    if (!supported || interfaces) return;
+    let revision = 0;
+    const refresh = () => {
+      const id = ++revision;
+      void grantedSticks().then(list => {
+        if (id === revision) setDevices(list.filter(d => !d.opened));
+      }).catch(() => { if (id === revision) setDevices([]); });
+    };
     void refresh();
     navigator.hid.addEventListener('connect', refresh);
     navigator.hid.addEventListener('disconnect', refresh);
     return () => {
-      current = false;
+      revision++;
       navigator.hid.removeEventListener('connect', refresh);
       navigator.hid.removeEventListener('disconnect', refresh);
     };
-  }, [supported]);
+  }, [supported, interfaces]);
   return <div className="home">
     <header className="home-nav"><div>
       <Brand/>
@@ -133,7 +140,7 @@ export function Home({ children, updates, hasUpdate, connect, demo, file, librar
             </button></p>}
           {!supported && <Notice kind="warn">{browserFit() === 'not-chromium' ? 'USB access needs the desktop app or desktop Chrome or Edge.' :
             'WebHID is unavailable. Use the desktop app or open this site over HTTPS in desktop Chrome or Edge.'} You can still open files and try the demo.</Notice>}
-          {error && <Notice kind="warn">{error} <button className="link" onClick={help}>Connection help</button></Notice>}
+          {error && <Notice kind="warn">{error} <button className="link" onClick={help}>Connection help</button> <button className="link" onClick={() => showInterfaces(true)}>Inspect USB</button></Notice>}
         </div>
         <div className="home-art"><Blueprint/></div>
       </div>
@@ -160,11 +167,15 @@ export function Home({ children, updates, hasUpdate, connect, demo, file, librar
       <button className="link" onClick={help}>Getting started</button>
       {canSaveSite && <button className="link" disabled={!!busy} onClick={() => showOffline(true)}>Offline use</button>}
       <button className="link" disabled={!!busy} onClick={() => detents()}>New detent database</button>
+      <button className="link" disabled={!!busy} onClick={() => showInterfaces(true)}>USB interfaces</button>
       <button className="link" disabled={!!busy} onClick={firmware}>Firmware guide</button>
       <button className="link" disabled={!!busy} onClick={recovery}>Firmware recovery</button>
       <a href={REPO} target="_blank" rel="noreferrer">Source code</a>
       <a href={REPO + '/tree/master/docs'} target="_blank" rel="noreferrer"><FileText size={14}/>Protocol notes</a>
     </footer>
+    {interfaces && <ToolBoundary close={() => showInterfaces(false)}><Suspense fallback={<p role="status">Opening USB interfaces…</p>}>
+      <UsbInterfaces close={() => showInterfaces(false)}/>
+    </Suspense></ToolBoundary>}
     {offline && <ToolBoundary close={() => showOffline(false)}><Suspense fallback={<p role="status">Opening offline settings…</p>}>
       <Offline close={() => showOffline(false)}/>
     </Suspense></ToolBoundary>}

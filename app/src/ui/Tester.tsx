@@ -1,3 +1,4 @@
+import { DescriptorDownload } from './HidView';
 import { HelpButton } from './Help';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Circle, Download, Gamepad2, Pause, Play, RotateCcw, Usb, Volume2 } from 'lucide-react';
@@ -423,19 +424,13 @@ function Inventory({ reader, device, formats }: { reader: Tester; formats: Repor
   const ids = Array.from(reader.packets.keys());
   const id = selected !== undefined && ids.includes(selected) ? selected : ids[0];
   const packet = reader.packets.get(id);
-  const save = () => {
-    if (!device) return;
-    const { productName, productId, vendorId, collections } = device;
-    const json = JSON.stringify({ productName, productId, vendorId, collections }, (key, value) => key === 'strings' ? undefined : value, 2);
-    download('vkb-usb-' + hexId(productId) + '.json', new TextEncoder().encode(json), 'application/json');
-  };
   return <>
     <section className="panel">
       <div className="spread">
         <h2>{device ? 'USB interface · ' + hexId(device.vendorId) + ' / ' + hexId(device.productId) : 'Recorded USB inputs'}</h2>
-        {device && <button className="btn" onClick={save}><Download/>Export descriptor</button>}
+        {device && <DescriptorDownload device={device}/>}
       </div>
-      <p className="dim">Sizes exclude the report ID.{device && ' The JSON lists the report descriptors exposed by WebHID. It excludes captured inputs and item strings.'}</p>
+      <p className="dim">Sizes exclude the report ID.{device && ' The JSON includes USB IDs and report layouts. It excludes names, item strings and captured inputs.'}</p>
       <div className="table-scroll"><table className="lines"><thead>
         <tr><th>Collection</th><th>Type</th><th>Report ID</th><th>Bytes</th><th>Controls</th><th>Received</th></tr>
       </thead><tbody>{formats.map((f, i) => <tr key={i}>

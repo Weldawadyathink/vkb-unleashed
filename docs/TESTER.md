@@ -4,6 +4,23 @@ Open **Controller tester** on the home screen. It works independently of the con
 
 In a [V20 device draft](V20.md#test-inputs-while-editing), **Test inputs** opens the tester for that specific USB interface. Return to your draft after saving any captures.
 
+## Inspect USB interfaces
+
+If a controller does not appear, open [USB interfaces](https://weldawadyathink.github.io/vkb-unleashed/?usb) on the home screen. After a connection error you can also use **Inspect USB**. This provides the VKB interface list and USB identifiers you might look up in Show_HID. Only interfaces exposed by the system and authorized for this app can appear.
+
+1. Select **Choose VKB device** and grant access. The list refreshes on connection and disconnection. **Refresh list** checks again. The inspector never opens a device, reads inputs, changes settings or switches to bootloader mode.
+2. Find the product and read its vendor and product codes. The same controller can expose several interfaces. An **Already open** badge means a tool in this window has the interface open. Keep any existing session open if you only want to inspect its descriptor.
+3. Expand **Report layout**. Each row identifies the collection by usage page and usage, the direction, report ID and size. WebHID can include nested items in a parent report. The size check uses the outermost report for that ID. Byte counts round up, so check the bit count for an exact match.
+4. **Export descriptor** saves USB IDs, numeric report data and field metadata locally. You can open the JSON here on another computer without a device. **Open descriptor** accepts files up to 1 MiB, including older JSON exports from Diagnostics and the tester. The app recomputes the results from the collections. A file cannot authorize USB access.
+
+| Report | Expected data size, excluding ID | What the app checks |
+| --- | --- | --- |
+| Configuration feature `0x59` | 128 bytes | Nonzero product ID outside the bootloader list. The [profile format](FORMATS.md) still needs to match the device. |
+| Bootloader feature `0x59` | 272 bytes | Product `0915` or `0916`. Older `0912` and `0913` are listed for identification only. |
+| Link output `0x58` | 63 bytes | A candidate output path. Check support before using [T-Link](LINK.md) or [Z-Link](ZLINK.md). |
+
+The layout cannot identify the installed firmware, grip or wiring. A matching size does not prove a device is ready to program. Older exports may contain product names or item strings. The app drops these when opening and re-exporting the file. The remaining USB information may still identify an unusual setup.
+
 ## Pick an input source
 
 * **Game inputs** uses the [Gamepad API](https://developer.mozilla.org/en-US/docs/Web/API/Gamepad_API/Using_the_Gamepad_API). Bring the window to the front and press a button on the controller. Pick the device and slot. The available buttons and axes, their order and any normalization are determined by the browser and operating system. A tap shorter than a screen refresh can fall between samples.
@@ -17,7 +34,7 @@ One physical controller can expose several interfaces. If an interface lists onl
 2. In **Axis plots**, set X and Y and select a two-, five- or ten-second history. Select up to eight independent traces. **Mark reference** lets you see how far the axes move from that position. Reset with the controller stationary to measure jitter from the standard deviation.
 3. **Event log** lists the most recent 256 button transitions and hat changes. Times refer to the local clock. USB delivery and game sampling latency affect durations. Pausing skips new samples and wall time continues to advance.
 4. Start **Capture**, reproduce a problem and stop. Save the CSV before resetting, leaving the tester or closing the window. Captures stay in memory and stop at 10,000 samples. USB files contain raw input bytes. Gamepad files contain sampled axes and button levels. The final state and capture remain available after unplugging.
-5. In **USB reports**, **Export descriptor** saves the product name, IDs and collections in JSON. It leaves out HID item strings and recorded data. Check what you share, especially raw reports.
+5. In **USB reports**, **Export descriptor** saves USB IDs and collections in JSON. It leaves out product names, HID item strings and recorded data. Check what you share, especially raw reports.
 
 ## Save plots and events
 

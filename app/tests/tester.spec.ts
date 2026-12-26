@@ -68,7 +68,7 @@ for (const width of [1440, 390]) test('USB-only inspection, sampling and unplug 
   await button('Export descriptor').click();
   const descriptor = JSON.parse(await readFile(await (await json).path(), 'utf8'));
   expect(descriptor).toMatchObject({ vendorId: 0x231d, productId: 0x200 });
-  expect(Object.keys(descriptor).sort()).toEqual(['collections', 'productId', 'productName', 'vendorId']);
+  expect(Object.keys(descriptor).sort()).toEqual(['collections', 'productId', 'vendorId']);
   await invoke(page, 'disconnect');
   await expect(page.locator('.connection')).toHaveText('Disconnected');
   const download = page.waitForEvent('download');

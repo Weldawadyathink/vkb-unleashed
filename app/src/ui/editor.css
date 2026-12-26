@@ -522,3 +522,15 @@ dialog:has(.name-actions) { scroll-padding-block: 74px; }
   .button-route { grid-template-columns: minmax(0,1fr) minmax(0,1.1fr); }
   .button-route .row { grid-column: 1 / -1; }
 }
+
+.hid-view h3 { overflow-wrap: anywhere; }
+.hid-view .spread > div { min-width: 0; }
+.hid-view details + .dim, .hid-view details .dim, .hid-view > .link { margin-top: 12px; }
+table.usb-layout td:first-child small { display: block; }
+table.usb-layout td:nth-child(2) { text-transform: capitalize; }
+@media (max-width: 540px) {
+  table.usb-layout :is(th, td) { padding-inline: 4px; font-size: 12px; white-space: normal; }
+  table.usb-layout :is(th, td):last-child { display: none; }
+  table.usb-layout code { display: block; }
+  table.usb-layout td small { font-size: 10px; }
+}
