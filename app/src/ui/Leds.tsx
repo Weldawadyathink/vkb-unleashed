@@ -1,18 +1,19 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronDown, ChevronUp, Copy, Lightbulb, Plus, RotateCcw, Trash2 } from 'lucide-react';
+import { useState } from 'react';
+import { Lightbulb, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import type { Editor } from '../App';
 import { firmwareWord } from '../core/block';
 import { hex } from '../core/bytes';
 import { restoreRange } from '../core/device';
 import type { LiveState } from '../core/input';
 import {
-  channelMask, createGauge, eventSettings, eventTitle, gaugeAt, gaugeSettings, ledCount, ledFrame, lightingSettings, maskColor,
-  matchesInput, moveEvent, newEvent, rgbValue, setRgb, type Lamp, type RGB,
+  createGauge, gaugeAt, gaugeSettings, ledFrame, lightingSettings,
+  rgbValue, setRgb, type Lamp,
 } from '../core/lighting';
-import { LED_COLOR_MODES, LED_MODES, ledCss, ledEvent, type LedEvent } from '../core/schema';
+import { LED_COLOR_MODES, LED_MODES } from '../core/schema';
 import { flag } from '../core/settings';
 import { exclusive, type Session } from '../session';
 import type { DeviceActions } from './operations';
+import { LedRules, Preview } from './LedRules';
 import { RecordClipboard } from './RecordClipboard';
 import { Color } from './Color';
 import { Sections, Settings } from './Settings';
@@ -29,7 +30,8 @@ export function Leds(props: View) {
       <Sections names={['Event rules', 'Axis indicators', 'Hardware', 'Test lights']} label="Lighting tools" selected={tab} select={select}/>
       {tab === 0 && <small>Higher rule numbers take priority on the same LED.</small>}
     </div>
-    {tab === 0 && <Rules {...props} test={preview}/>}
+    {tab === 0 && <LedRules ed={props.ed} live={props.live} test={props.session.transport ? preview : undefined}
+      clipboard={(index, select) => <RecordClipboard area="leds" ed={props.ed} index={index} select={select}/>}/>}
     {tab === 1 && <Gauges ed={props.ed}/>}
     {tab === 2 && <Hardware ed={props.ed}/>}
     {tab === 3 && <LampTest {...props}/>}
@@ -53,103 +55,6 @@ function send({ session, actions }: Testing, lights: Lamp[], done?: () => void) 
     actions.notify(session.source === 'demo' ? 'LED test sent to the simulator.' :
       'LED test sent. Reconnect or restart to restore saved rules.');
   });
-}
-
-function Preview({ lamp, b }: { lamp: Lamp; b: Uint8Array }) {
-  const one = maskColor(lamp.c1, channelMask(b, lamp.led, 0)), two = maskColor(lamp.c2, channelMask(b, lamp.led, 1));
-  const mix = one.map((n, i) => Math.min(7, n + two[i])) as RGB;
-  const colors = lamp.mode ? [[one], [two], [one, two], [two, one], [mix], [one], [two]][lamp.colorMode] ?? [one, two] : [[0, 0, 0] as RGB];
-  return <div className="lamp-preview">
-    <span className="bulbs">{colors.map((rgb, i) => <i key={i} style={{ background: ledCss(rgb), color: ledCss(rgb) }}/>)}</span>
-    <span><b>{lamp.led === 0 ? 'System LED' : 'LED ' + lamp.led}</b>
-      <small>{LED_MODES[lamp.mode]} · {LED_COLOR_MODES[lamp.colorMode]}</small></span>
-  </div>;
-}
-
-function Rules({ ed, live, session, test }: View & { test: (e: LedEvent) => void }) {
-  const [index, select] = useState(() => ed.index !== undefined && ed.index >= 0 && ed.index < ledCount(ed.block) ? ed.index : 0), [all, show] = useState(false), [filter, search] = useState('');
-  const list = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const container = list.current, row = container?.querySelector('[aria-pressed=true]');
-    if (!row || !container) return;
-    const view = container.getBoundingClientRect(), active = row.getBoundingClientRect();
-    container.scrollTop += Math.min(0, active.top - view.top) + Math.max(0, active.bottom - view.bottom);
-  }, [index]);
-  const b = ed.block;
-  const events = useMemo(() => range(ledCount(b)).map(i => ledEvent(b, i)), [b]);
-  const e = events[index], { at } = e;
-  const fields = eventSettings(b, index);
-  const filtered = events.filter(entry => (all || !entry.empty || entry.index === index) &&
-    (entry.index + 1 + ' ' + eventTitle(entry) + ' led ' + entry.led).toLowerCase().includes(filter.trim().toLowerCase()));
-  const priority = events.filter(other => !other.empty && other.led === e.led && other.index > index);
-  const slot = events.find(entry => entry.empty);
-  const add = (clone?: number) => {
-    if (!slot) return;
-    ed.edit(d => newEvent(d, slot.index, clone), 'static', undefined, () => { search(''); select(slot.index); });
-  };
-  const move = (to: number) => {
-    ed.edit(d => moveEvent(d, index, to), 'static', undefined, () => select(to));
-  };
-  const bytes = b.subarray(at, at + 6);
-  const changed = bytes.some((v, i) => v !== ed.original[at + i]);
-  return <div className="mapping-layout">
-    <section className="panel line-browser">
-      <div className="line-filters">
-        <input aria-label="Find LED rule" placeholder="Trigger or LED" value={filter} onChange={ev => search(ev.target.value)}/>
-        <select aria-label="Show LED rules" value={+all} onChange={ev => show(!!+ev.target.value)}>
-          <option value="0">In use</option><option value="1">All {events.length}</option>
-        </select>
-      </div>
-      <div className="line-list led-list" ref={list}>
-        {filtered.map(item => <button key={item.index} aria-label={'Rule ' + (item.index + 1)}
-          aria-pressed={index === item.index} onClick={() => select(item.index)} className={matchesInput(item, live) ? 'held' : ''}>
-          <code>{item.index + 1}</code>
-          <span>{item.empty ? 'Empty' : eventTitle(item)}
-            {!item.empty && <small>LED {item.led} · {LED_MODES[item.mode]}</small>}</span>
-          <i style={{ background: ledCss(item.colorMode === 1 ? item.c2 : item.c1) }}/>
-        </button>)}
-        {filtered.length === 0 && <div className="empty">No matching rules.</div>}
-      </div>
-      <button className="btn add-rule" disabled={!slot} onClick={() => add()}><Plus/>Add rule</button>
-    </section>
-    <div className="line-detail">
-      <div className="spread">
-        <h2>Rule {index + 1} {changed && <span className="pill ok">Edited</span>}</h2>
-        <div className="row">
-          <button className="icon-btn" aria-label="Move rule up" disabled={!index || e.empty} onClick={() => move(index - 1)}><ChevronUp/></button>
-          <button className="icon-btn" aria-label="Move rule down" disabled={index === events.length - 1 || e.empty} onClick={() => move(index + 1)}><ChevronDown/></button>
-          <RecordClipboard area="leds" ed={ed} index={index} select={n => { search(''); show(true); select(n); }}/>
-          <button className="btn" disabled={!slot || e.empty} onClick={() => add(index)}><Copy/>Duplicate</button>
-          <button className="btn" disabled={e.empty} onClick={() => ed.edit(d => d.fill(0, at, at + 6), 'static')}><Trash2/>Clear</button>
-        </div>
-      </div>
-      {e.empty ? <section className="panel">
-        <h3>Empty rule</h3>
-        <p className="dim">Choose a condition and the colors to display while it’s active.</p>
-        <button className="btn" onClick={() => ed.edit(d => newEvent(d, index), 'static')}><Plus/>Create here</button>
-      </section> : <>
-        <Preview b={b} lamp={e}/>
-        <div className="mapping-panels" key={index}>
-          <section className="panel">
-            <h3>Condition {matchesInput(e, live) !== undefined &&
-              <span className={'pill ' + (matchesInput(e, live) ? 'ok' : '')}>{matchesInput(e, live) ? 'Input active' : 'Idle'}</span>}</h3>
-            <Settings ed={ed} fields={fields.source}/>
-            {!!priority.length && <p className="dim">Higher priority on LED {e.led} · {priority.map(p => p.index + 1).join(', ')}</p>}
-            <h3>Output</h3>
-            <Settings ed={ed} fields={fields.effect}/>
-            {session.transport && <button className="btn" onClick={() => test(e)}><Lightbulb/>Test this effect</button>}
-          </section>
-          <section className="panel">
-            {([0, 1] as const).map(n => <Color key={n} name={'Color ' + (n + 1)} value={n ? e.c2 : e.c1}
-              mask={channelMask(b, e.led, n)} set={rgb => ed.edit(d => setRgb(d, at, 9 * n, rgb), 'static', 'rgb-' + at + '-' + n)}/>)}
-          </section>
-        </div>
-      </>}
-      <div className="binary-summary"><code>{hex(bytes)}</code>
-        <button className="btn ghost" disabled={!changed} onClick={() => ed.edit(d => restoreRange(d, ed.original, at, 6))}><RotateCcw/>Reset rule</button>
-      </div>
-    </div>
-  </div>;
 }
 
 function Gauges({ ed }: { ed: Editor }) {

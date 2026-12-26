@@ -9,6 +9,7 @@ import { ngButtonFields, ngFunction, ngLabel, type NgTable } from './v20Buttons'
 import { encoderPair, encoderRoute, encoderSettings } from './v20Encoder';
 import { generatorFields } from './v20Generator';
 import { ngGripRecords } from './v20Grip';
+import { ngLight, ngLightSettings, ngLights, type NgLightTable } from './v20Lighting';
 import { routingFields, routingRecord, routingTables } from './v20Routing';
 import { ngUnitAddress, ngUnitFields } from './v20Units';
 
@@ -66,6 +67,16 @@ export function ngNamedChanges(before: Uint8Array, after: Uint8Array) {
     if (i < 4 && changed(NG_RECORD + 0x270 + 6 * i, 6)) {
       const hat = (b: Uint8Array) => Object.values(povSettings(b, i)).flat();
       fields('Hat ' + (i + 1), hat(before), hat(after));
+    }
+  }
+  for (const table of Object.keys(ngLights) as NgLightTable[]) {
+    const { at, count, label } = ngLights[table];
+    for (let i = 0; i < count; i++) if (changed(at + i * 6, 6)) {
+      const area = label + ' ' + (i + 1);
+      const read = (b: Uint8Array) => Object.values(ngLightSettings(b, table, i)).flat();
+      fields(area, read(before), read(after));
+      compare(area, 'Color 1', b => ngLight(b, table, i).c1.join(' · '));
+      compare(area, 'Color 2', b => ngLight(b, table, i).c2.join(' · '));
     }
   }
   for (const record of ngGripRecords) if (changed(record.at, record.size)) fields(record.name, record.fields);

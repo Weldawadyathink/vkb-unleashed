@@ -263,7 +263,11 @@ export interface LedEvent {
 }
 
 export function ledEvent(block: Uint8Array, index: number): LedEvent {
-  const at = LED_EVENTS_AT + index * LED_EVENT_SIZE;
+  return ledEventAt(block, index, LED_EVENTS_AT + index * LED_EVENT_SIZE);
+}
+
+export function ledEventAt(block: Uint8Array, index: number, at: number): LedEvent {
+  if (!Number.isInteger(at) || at < 0 || at + LED_EVENT_SIZE > block.length) throw new RangeError('Invalid LED rule location.');
   const g = (bit: number, w = 3) => getBits(block, at, bit, w);
   const b3 = block[at + 3];
   const type = (b3 & 0x0f) + ((b3 >> 5) & 1) * 16;

@@ -4,7 +4,7 @@ import { checkPair, ngDifferences } from './v20';
 // Each editable bit belongs to exactly one group. Keep physical and virtual
 // assignments together because some encoders and generators span records.
 export const ngAreas = [
-  'Axis settings', 'Response curves', 'Routing and grip', 'Buttons and hats',
+  'Axis settings', 'Response curves', 'Routing and grip', 'Buttons and hats', 'Profile lighting', 'Shared lighting',
   'Controller settings', 'Unit bindings',
 ] as const;
 export type NgArea = typeof ngAreas[number];
@@ -31,6 +31,8 @@ table('Buttons and hats', profile + 0x270, 4, [0xff, 0xff, 0xff, 0x0f, 0xff, 0])
 table('Buttons and hats', profile + 0x6c0, 128 * 2, [0xff]);
 table('Buttons and hats', profile + 0x800, 128 * 3, [0xff]);
 table('Buttons and hats', profile + 0x9e0, 128 * 3, [0xff]);
+table('Shared lighting', 0x10e, 32 * 6, [0xff]);
+table('Profile lighting', profile + 0x3f8, 20 * 6, [0xff]);
 table('Controller settings', 0x0b, 1, [0x7c, 0, 0, 0x70, 0x03]);
 table('Controller settings', 0x10, 1, [0x30, 0xff, 0xff, 0xfd, 0xff, 0xff, 0xff, 0xff,
   0xff, 0xff, 0x7f, 0, 0x7f, 0xff, 0x3f, 0x80]);

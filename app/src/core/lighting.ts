@@ -4,7 +4,7 @@ import { relinkEvents } from './logic';
 import { chainSettings } from './ports';
 import { FRAME } from './protocol';
 import { getBits, LED_COLOR_MODES, LED_EVENT_MAX, LED_EVENT_SIZE, LED_EVENT_TYPES, LED_EVENTS_AT, LED_MODES,
-  ledEvent, setBits, type LedEvent } from './schema';
+  ledEvent, ledEventAt, setBits, type LedEvent } from './schema';
 import { boundedIndex, choice, computed, flag, setting, type Setting } from './settings';
 
 export type RGB = [number, number, number];
@@ -52,21 +52,25 @@ const operands: Record<number, [string, number, number]> = {
   21: ['Detent set', 1, 5], 22: ['Detent state', 0, 8], 23: ['Trim axis', 1, 16],
 };
 
-function activate(b: Uint8Array, i: number, n: number) {
-  const at = eventAt(boundedIndex(i, ledCount(b)));
+function activate(b: Uint8Array, at: number, n: number) {
   if (!LED_EVENT_TYPES[n] || !Number.isInteger(n)) throw new Error('Unknown LED event.');
-  const type = ledEvent(b, i).type;
+  const type = ledEventAt(b, 0, at).type;
   setBits(b, at + 3, 0, 4, n & 15);
   setBits(b, at + 3, 5, 1, n >> 4);
   if (type !== n) b[at + 4] = (operands[n]?.[1] ?? 0) - +(n === 16);
 }
 export function eventSettings(b: Uint8Array, i: number) {
-  const at = eventAt(boundedIndex(i, ledCount(b))), type = ledEvent(b, i).type;
+  return eventSettingsAt(b, eventAt(boundedIndex(i, ledCount(b))), 16);
+}
+
+export function eventSettingsAt(b: Uint8Array, at: number, axes: 16 | 32) {
+  const type = ledEventAt(b, 0, at).type;
   const source: Setting[] = [
-    computed('Trigger', d => ledEvent(d, i).type, (d, n) => activate(d, i, n), { choices: LED_EVENT_TYPES }),
+    computed('Trigger', d => ledEventAt(d, 0, at).type, (d, n) => activate(d, at, n), { choices: LED_EVENT_TYPES }),
   ];
   if (operands[type]) {
-    const [name, min, max] = operands[type];
+    const [name, min, limit] = operands[type];
+    const max = type === 8 || type === 23 ? axes : limit;
     source.push(type === 2 ? choice(name, at + 4, 0, 8, ['SHIFT1', 'SHIFT2', 'No Shift']) :
       setting(name, at + 4, 0, type === 17 ? 4 : 8, { min, max, offset: +(type === 16) }));
     if (type === 17) source.push(setting('Switch position', at + 4, 5, 3, { offset: 1 }));
@@ -99,7 +103,7 @@ export function newEvent(b: Uint8Array, i: number, clone?: number) {
     const source = eventAt(boundedIndex(clone, ledCount(b)));
     b.copyWithin(at, source, source + LED_EVENT_SIZE);
   } else {
-    activate(b, i, 1);
+    activate(b, at, 1);
     setBits(b, at, 18, 3, 1);
     setRgb(b, at, 0, maskColor([3, 3, 3], channelMask(b, 0, 0)));
     setRgb(b, at, 9, maskColor([3, 3, 3], channelMask(b, 0, 1)));

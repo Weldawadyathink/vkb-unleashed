@@ -16,6 +16,7 @@ import { download, slug, usbLock } from '../session';
 import { readGeneration } from '../usbMetadata';
 import { SaveV20, V20Library } from './V20Library';
 import { V20Write, type V20Connection } from './V20Write';
+import { V20Lighting } from './V20Lighting';
 import { V20Generator } from './V20Generator';
 import { V20Device } from './V20Device';
 import { V20Encoder } from './V20Encoder';
@@ -163,14 +164,14 @@ function PairEditor({ pair, source, close, back }: { pair: Pair; source?: V20Con
   };
   const ed: Editable = {
     block, original,
-    edit(mutate, _confidence, key) {
+    edit(mutate, _confidence, key, onCommit) {
       try {
         const next = block.slice();
         mutate(next); checkPair(next);
         const time = performance.now();
         const merge = !!key && key === group.current.key && time - group.current.time < 600;
         update(h => push(h, { block: next }, merge));
-        group.current = { key: key ?? '', time }; warn('');
+        group.current = { key: key ?? '', time }; warn(''); onCommit?.();
       } catch (e) { warn(messageOf(e)); }
     },
   };
@@ -207,7 +208,7 @@ function PairEditor({ pair, source, close, back }: { pair: Pair; source?: V20Con
         saved={() => mark(block)}><Differences data={block} baseline={original}/></V20Write> :
         <Notice>Offline V20 draft. {pair.header ? 'Both .cfg checksums passed when opened.' : 'Raw records have no verified file checksum.'} Export keeps the {format} format. Experimental .cfg export replaces the first four controller bytes with a file checksum. Raw .bin export keeps those bytes as opened. Keep the original and match the NG firmware revision.</Notice>}
       {error && <Notice kind="warn">{error}</Notice>}
-      <Sections names={['Axes', 'Curves', 'Routing', 'Buttons', 'Units', 'Device', 'Compare']} label="V20 tools" selected={section}
+      <Sections names={['Axes', 'Curves', 'Routing', 'Buttons', 'Units', 'Device', 'Lighting', 'Compare']} label="V20 tools" selected={section}
         select={n => { startButtons(undefined); show(n); }}/>
       {section === 0 && <div className="cols">
         <section className="panel">
@@ -233,7 +234,8 @@ function PairEditor({ pair, source, close, back }: { pair: Pair; source?: V20Con
       {section === 3 && <Lines ed={ed} target={target}/>}
       {section === 4 && <V20Units ed={ed}/>}
       {section === 5 && <V20Device ed={ed} buttons={() => { startButtons(undefined); show(3); }}/>}
-      {section === 6 && <section className="panel">
+      {section === 6 && <V20Lighting ed={ed}/>}
+      {section === 7 && <section className="panel">
         <div className="spread"><h2>Compare with {compare?.name ?? 'the original'}</h2>
           <div className="row"><PairFile label="Compare file" load={p => { choose(p); warn(''); }} error={warn}/>
             <V20Library compare load={(p, entry) => { choose({ ...p, entry }); warn(''); }}/>
