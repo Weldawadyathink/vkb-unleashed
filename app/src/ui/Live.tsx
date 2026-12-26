@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
 import { Circle, Download, Pause, Play, RotateCcw } from 'lucide-react';
 import type { Editor } from '../App';
-import { axisInfo, CAPTURE_LIMIT, HAT, type LiveState } from '../core/input';
+import { axisInfo, CAPTURE_LIMIT, type LiveState } from '../core/input';
 import { download, type Session } from '../session';
+import { DescriptorDownload } from './HidView';
 import { Notice, range, SelectField } from './shared';
 import { useLive } from './useLive';
 import { DemoPad } from './DemoPad';
@@ -22,6 +23,7 @@ export function Live({ ed, session }: { ed: Editor; session: Session }) {
   const [snapshot, freeze] = useState<LiveState | null>(null);
   const live = paused ? snapshot : state;
   const monitor = live?.monitor;
+  const layout = monitor?.capture.length ? session.transport?.inputLayout : undefined;
   if (!session.transport?.onInput) return <Notice>Connect a controller or try the demo to test live inputs. Offline files contain settings only.</Notice>;
   return <>
     <DemoPad session={session}/>
@@ -46,7 +48,11 @@ export function Live({ ed, session }: { ed: Editor; session: Session }) {
       }}><Circle size={12} fill={monitor.recording ? 'currentColor' : 'none'}/>{monitor.recording ? 'Stop capture' : 'Capture input'}</button>
         {monitor.capture.length > 0 && <button className="btn" disabled={monitor.recording} onClick={() =>
           download('vkb-input.csv', new TextEncoder().encode(monitor.csv()), 'text/csv')}><Download/>CSV · {monitor.capture.length}</button>}
-      </div><small>Up to {CAPTURE_LIMIT.toLocaleString()} reports, including any keyboard inputs. Save before resetting, resuming or leaving.</small>
+        {layout && <DescriptorDownload device={layout} label="Descriptor JSON" disabled={monitor.recording}/>}
+      </div>
+      {layout &&
+        <small>Open the descriptor and CSV together in Replay to use this controller’s input ranges.</small>}
+      <small>Up to {CAPTURE_LIMIT.toLocaleString()} reports, including any keyboard inputs. Save before resetting, resuming or leaving.</small>
     </div>}
     {monitor && monitor.rejected > 0 && <Notice kind="warn">Ignored {monitor.rejected} incomplete or invalid reports.</Notice>}
     {!live ? <div className="panel empty"><h3>Waiting for input</h3><p>Move the controller or press a button to begin.</p></div> :
@@ -91,7 +97,7 @@ function Axes({ block, live }: { block: Uint8Array; live: LiveState }) {
     <div className="monitor-axes">
       <section className="panel"><h2>Axis output</h2>
         <AxisBars block={block} live={live}/>
-        <div className="hats">{live.hats.map((v, n) => <div key={n}><small>Hat {n + 1}</small><b>{HAT[v]}</b></div>)}</div>
+        <div className="hats">{live.hatLabels.map((v, n) => <div key={n}><small>Hat {n + 1}</small><b>{v}</b></div>)}</div>
       </section>
       <section className="panel plane">
         <div className="axis-pair">
@@ -172,7 +178,7 @@ function Events({ live, ed }: { live: LiveState; ed: Editor }) {
       <tbody>{events.slice(0, 80).map(e => <tr key={e.n}>
         <td className="num">{((e.time - live.monitor.firstTime) / 1000).toFixed(3)} s</td><td>{e.type}</td>
         <td>{e.control} {e.type === 'physical' && ed.controls.get(e.control)?.name}</td>
-        <td>{e.type === 'hat' ? HAT[e.value] : e.value ? 'Press' : 'Release'}</td></tr>)}</tbody></table></div>
+        <td>{e.type === 'hat' ? live.monitor.hatLabel(e.control - 1, e.value) : e.value ? 'Press' : 'Release'}</td></tr>)}</tbody></table></div>
     {!events.length && <p className="empty">No events yet. Press a button or move a hat.</p>}
   </section>;
 }

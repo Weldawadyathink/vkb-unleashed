@@ -6,10 +6,12 @@ import { describeInterface, saveDescriptor } from '../core/usbDescriptor';
 import { download } from '../session';
 import { hexId, messageOf, Notice } from './shared';
 
-export function DescriptorDownload({ device, label = 'Export descriptor' }: { device: HidLayout; label?: string }) {
+export function DescriptorDownload({ device, label = 'Export descriptor', disabled }: {
+  device: HidLayout; label?: string; disabled?: boolean;
+}) {
   const [error, warn] = useState('');
   return <>
-    <button className="btn" onClick={() => {
+    <button className="btn" disabled={disabled} onClick={() => {
       try {
         download('vkb-usb-' + hexId(device.productId) + '.json', saveDescriptor(device), 'application/json');
         warn('');

@@ -38,6 +38,8 @@ export interface Transport {
   sendLink?(frame: Uint8Array): Promise<void>;
   /** Z-Link / VKB-Link only. Always a separate, validated output report. */
   sendBus?(frame: Uint8Array): Promise<void>;
+  /** Layout of the authorized interface, if available for interpreting input fields. */
+  readonly inputLayout?: Pick<HIDDevice, 'vendorId' | 'productId' | 'collections'>;
   /** Live input reports (the data plane), if the transport can deliver them. Returns an unsubscribe. */
   onInput?(listener: (reportId: number, data: Uint8Array) => void): () => void;
 }

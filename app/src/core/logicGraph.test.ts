@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CLASSIC_SIZE } from './block';
-import { parseInput, ReportMonitor } from './input';
+import { ReportMonitor } from './input';
 import { eventSettings, newEvent } from './lighting';
 import { clearLogic, logicBase, logicExtension, logicFields, logicGroup, logicSignals, logicType, setLogicType } from './logic';
 import { logicGraph, logicWarnings, signalLevel, truthTable } from './logicGraph';
@@ -101,12 +101,16 @@ describe('Boolean connection checks', () => {
     const set = configure(b, 0, 1);
     const report = new Uint8Array(63), after = new Uint8Array(48), monitor = new ReportMonitor();
     report[46] = 0xa5; report[47] = 1; report[44] = 5; after[0] = 1; after[16] = 1; after[32] = 1;
+    const empty = monitor.snapshot();
+    monitor.accept(1, report, 0);
+    monitor.accept(12, after, 1);
+    const live = monitor.snapshot();
     for (const n of [0, 1, 2, 4, 5, 6]) {
       set('Input 1 layer', n); set('Input 1 number', 1);
       const pin = logicSignals(b, 0)[0];
-      expect(signalLevel(pin, monitor.snapshot())).toBeUndefined();
-      expect(signalLevel(pin, { ...parseInput(report, 1, after), monitor })).toBe(true);
-      expect(signalLevel({ ...pin, number: 2 }, { ...parseInput(report, 1, after), monitor })).toBe(false);
+      expect(signalLevel(pin, empty)).toBeUndefined();
+      expect(signalLevel(pin, live)).toBe(true);
+      expect(signalLevel({ ...pin, number: 2 }, live)).toBe(false);
     }
   });
 });

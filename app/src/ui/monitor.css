@@ -22,7 +22,7 @@
 .signal .meter::after { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: #849fbf96; }
 .hats { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 9px; margin-top: 18px; }
 .hats div { background: var(--bg); padding: 10px; text-align: center; border-radius: 7px; }
-.hats b { display: block; font-size: 13px; }
+.hats b { display: block; font-size: 13px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .plane { text-align: center; }
 .plane svg { display: block; width: 100%; height: 266px; margin: 10px 0; }
 .plane .scope { fill: var(--bg); stroke: var(--line-2); }

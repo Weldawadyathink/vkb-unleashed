@@ -44,6 +44,14 @@ Button, axis and hat names in the event log and plots include the report ID when
 
 A trace leaves a gap when a different joystick is still reporting and the selected axis has gone more than 160 ms without a sample. The meter keeps the last known value. An idle controller may send data only on changes.
 
+### High-resolution POV hats
+
+In the controller tester, look at **Controls** and **Event log**. In a controller workspace, use **Input monitor → Axes** and **Events**. Four-way and eight-way hats show compass directions. When a high-resolution hat declares a physical rotation, the first number is its angle in degrees. The number after the dot separator is the original USB value when different. For example, `90.16° · 9016` represents 9,016 hundredths of a degree. The control map uses the nearest of eight directions for its highlight.
+
+The app shows raw positions if the descriptor lacks a usable angle. **Centre** indicates a value outside the reported logical range. A missing sample is shown as a dash. The editor reads hat fields in the four two-byte NJoy32 slots at offsets 32, 34, 36 and 38 on report 1. Use the standalone USB tester for other layouts.
+
+The [WebHID report item](https://hid.spec.whatwg.org/#hidreportitem-dictionary) supplies the logical and physical ranges, unit system and exponent. The app converts pure rotation units in degrees or radians. The [USB HID Usage Tables, section 4.3](https://www.usb.org/sites/default/files/hut1_5.pdf#page=40) describe the general hat switch and null state. Interpretations have been tested with synthetic descriptors and recordings.
+
 ## Save plots and events
 
 In **Axis plots**, choose the time window and axes. **Pause** freezes a live test. In replay, pause at the end of the section you want to share.
@@ -74,7 +82,8 @@ Choose **Open recording** on the tester home screen or drop a recording onto the
 
 * Open a `.vkbtest` file by itself. For an older **Controller tester** USB CSV, select the CSV and its matching **Export descriptor** JSON together. A CSV alone opens as raw USB reports with timings.
 * Older Gamepad CSV files store levels and omit digital press flags. Replay treats levels of 50% or above as presses for these files only.
-* Open an **Input monitor** CSV from a configuration workspace to view joystick words, buttons, report bytes and service messages. This recording does not contain the profile’s axis resolution. The viewer shows the full 16-bit range. Input monitor logs may include virtual keyboard reports.
+* In a hardware workspace, choose **Input monitor → Capture input**. After **Stop capture**, save both **CSV** and **Descriptor JSON**. Open them together to restore the reported axis and hat ranges. Additional service reports appear in the replay’s **Input monitor** view.
+* An **Input monitor** CSV alone uses the full 16-bit axis range and assumes eight-direction hats. It still contains the original USB bytes. Input monitor logs may include virtual keyboard reports.
 
 Use **Next sample** and **Previous sample** to inspect individual reports, including several delivered at the same timestamp. The slider moves by sample. **Play** follows the original times at the selected speed. Going back reconstructs state and statistics from the start. The event log and **Timing** always use recorded times. The viewer does not drive a controller, virtual gamepad or keyboard.
 

@@ -2,8 +2,8 @@
 // sample only the plotted curves. Rendering may fall behind without losing short button taps.
 import { hex } from './bytes';
 import { HID_USAGES, logicalAxisBase } from './schema';
-
-export const HAT = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW', 'Centre'];
+import { fieldValue, HAT, hatDirection, hatName, type Field, type ReportFormat } from './hidFields';
+export { HAT } from './hidFields';
 export function axisInfo(b: Uint8Array, index: number) {
   const at = logicalAxisBase(index);
   return {
@@ -133,7 +133,30 @@ export class ReportMonitor {
   recording = false;
   readonly capture: Packet[] = [];
   private readonly prev = new Uint8Array(64);
-  private readonly hats = new Uint8Array(4).fill(8);
+  private readonly hats = new Int32Array(4).fill(8);
+  private missingHats = 0;
+  private readonly hatFields: (Field | undefined)[] = new Array(4);
+
+  constructor(formats?: ReportFormat[]) {
+    // The editor's NJoy32 report uses four two-byte slots. Leave arbitrary
+    // HID layouts to the standalone tester. Never read into the status tail.
+    const primary = formats?.filter(f => f.id === 1 && f.direction === 'Input');
+    if (primary?.length !== 1 || !primary[0].accessible) return;
+    for (const f of primary[0].fields) {
+      const slot = (f.offset - 256) / 16;
+      if (f.kind !== 'hat' || !Number.isInteger(slot) || slot < 0 || slot >= 4 || f.width > 16) continue;
+      const limit = 2 ** (f.width - (f.low < 0 ? 1 : 0));
+      if (f.low < -limit || f.high >= limit) continue;
+      this.hatFields[slot] = f;
+      this.hats[slot] = f.high + 1;
+    }
+  }
+
+  hatLabel(index: number, value: number) {
+    const f = this.hatFields[index];
+    return f ? hatName(value, f.low, f.high, f.angle) : HAT[value];
+  }
+
   private readonly joystick = neutral.slice();
   private after: Uint8Array | null = null;
   private rateAt = 0;
@@ -211,8 +234,16 @@ export class ReportMonitor {
       this.changes(data, 47, 16, 'physical', time);
       this.hasPhysical = true;
     }
-    for (let i = 0; i < 4 && 32 + 2 * i < data.length; i++) {
-      const next = Math.min(data[32 + 2 * i] & 15, 8);
+    this.missingHats = 0;
+    for (let i = 0; i < 4; i++) {
+      const field = this.hatFields[i];
+      if (!field && 32 + 2 * i >= data.length) continue;
+      let next = Math.min(data[32 + 2 * i] & 15, 8);
+      if (field) {
+        const raw = fieldValue(data, field);
+        if (raw === undefined) { this.missingHats |= 1 << i; continue; }
+        next = raw >= field.low && raw <= field.high ? raw : field.high + 1;
+      }
       if (this.hats[i] !== next) this.event(time, 'hat', i + 1, next);
       this.hats[i] = next;
     }
@@ -247,7 +278,15 @@ export class ReportMonitor {
       [(item.time - this.capture[0].time).toFixed(3), item.id, item.bytes.length, hex(item.bytes)].join(','))].join('\r\n');
   }
   snapshot() {
-    return { ...parseInput(this.joystick, this.reports, this.after), monitor: this };
+    const parsed = parseInput(this.joystick, this.reports, this.after);
+    const hatLabels = parsed.hats.map((value, i) => {
+      const f = this.hatFields[i];
+      if (!f) return HAT[value];
+      if (!this.joystickCount || this.missingHats & (1 << i)) { parsed.hats[i] = 8; return '—'; }
+      parsed.hats[i] = hatDirection(this.hats[i], f.low, f.high, f.angle);
+      return this.hatLabel(i, this.hats[i]);
+    });
+    return { ...parsed, hatLabels, monitor: this };
   }
 }
 export type LiveState = ReturnType<ReportMonitor['snapshot']>;

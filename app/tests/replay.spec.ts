@@ -198,3 +198,54 @@ for (const width of [1440, 390]) test('distinguish repeated button, axis and hat
   expect(events).toContain('Button 1 · 0x01,Release,115.000');
   expect(events).toContain('Button 1 · 0x02,Release,80.000');
 });
+
+for (const width of [1440, 390]) test('high-resolution hats use the full USB word in the editor, event log and a replay at ' + width, async ({ page }) => {
+  await page.setViewportSize({ width, height: 930 });
+  await virtualUsb(page);
+  await page.goto('/?tab=live');
+  await page.evaluate(async () => {
+    const [device] = await navigator.hid.getDevices();
+    const report = device.collections[0].inputReports![0];
+    Object.assign(report.items![2], {
+      unitSystem: 'english-rotation', unitFactorLengthExponent: 1, unitExponent: -2,
+      physicalMinimum: 0, physicalMaximum: 35999, logicalMinimum: 0, logicalMaximum: 35999,
+    });
+    (window as any).pov = 9000;
+    device.addEventListener('inputreport', e => {
+      if (e.reportId !== 1) return;
+      for (const at of [32, 34, 36, 38]) e.data.setUint16(at, at === 36 ? (window as any).pov : 65535, true);
+    });
+  });
+  await button(page, 'Connect controller').click();
+  const hat = page.locator('.hats > div').filter({ hasText: 'Hat 3' });
+  await expect(hat).toContainText('90° · 9000');
+  await button(page, 'Capture input').click();
+  await expect(button(page, 'Descriptor JSON')).toBeDisabled();
+  await page.evaluate(() => { (window as any).pov = 9016; });
+  await expect(hat).toContainText('90.16° · 9016');
+  await page.locator('.hats').screenshot({ path: 'test-results/hats-' + width + '.png' });
+  await button(page, 'Events').click();
+  await expect(page.getByText('90.16° · 9016', { exact: true })).toBeVisible();
+  await expect(page.getByText('90° · 9000', { exact: true })).toBeVisible();
+  await page.evaluate(() => { (window as any).pov = 65535; });
+  await expect(page.getByText('Centre', { exact: true }).first()).toBeVisible();
+  await button(page, 'Stop capture').click();
+  const save = async (action: RegExp) => {
+    const pending = page.waitForEvent('download');
+    await page.getByRole('button', { name: action }).click();
+    const saved = await pending;
+    return file(saved.suggestedFilename(), await readFile(await saved.path(), 'utf-8'));
+  };
+  const json = await save(/^Descriptor JSON$/), csv = await save(/^CSV ·/);
+  expect(json.buffer.toString()).toContain('english-rotation');
+  expect(json.buffer.toString()).not.toContain('Gladiator');
+  expect(await page.evaluate(() => document.body.scrollWidth)).toBeLessThanOrEqual(width);
+  await start(page);
+  await input(page).setInputFiles([json, csv]);
+  await expect(hat).toContainText('90° · 9000');
+  await button(page, 'Play').click();
+  await expect(hat).toContainText('Centre');
+  await button(page, 'Event log').click();
+  await expect(page.getByText('90.16° · 9016', { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => document.body.scrollWidth)).toBeLessThanOrEqual(width);
+});

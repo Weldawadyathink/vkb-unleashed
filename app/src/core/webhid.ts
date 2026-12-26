@@ -112,6 +112,10 @@ export class HidHandle {
 export class WebHidTransport extends HidHandle implements Transport {
   readonly pace = 5;
   readonly linkCapable: boolean;
+  get inputLayout() {
+    const { vendorId, productId, collections } = this.device;
+    return { vendorId, productId, collections };
+  }
 
   constructor(device: HIDDevice) {
     super(device, 'Controller');

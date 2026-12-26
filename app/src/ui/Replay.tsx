@@ -36,7 +36,7 @@ export function OpenReplay({ open, busy, wait, initial, consumed }: {
   return <section className="panel replay-open">
     <div>
       <h2>Replay a recording</h2>
-      <p>Open a .vkbtest file or a CSV from Controller tester or Input monitor. For a USB tester CSV, select its descriptor JSON at the same time to decode the controls.</p>
+      <p>Open a .vkbtest file or a CSV from Controller tester or Input monitor. Select the matching descriptor JSON with a USB CSV to use the controller’s exact input ranges.</p>
       {error && <Notice kind="warn">{error}</Notice>}
     </div>
     <input ref={input} type="file" hidden multiple accept=".vkbtest,.csv,.json" aria-label="Choose input recording"

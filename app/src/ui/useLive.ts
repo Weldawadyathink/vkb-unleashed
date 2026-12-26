@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { reportedSlot, ReportMonitor, sameEditorReport, type LiveState } from '../core/input';
+import { reportFormats } from '../core/hidFields';
 import type { Session } from '../session';
 
 export function useLive(session: Pick<Session, 'transport'> | null, reset = 0, mode: 'editor' | 'buttons' | 'detailed' | 'v20' = 'editor') {
@@ -8,7 +9,9 @@ export function useLive(session: Pick<Session, 'transport'> | null, reset = 0, m
   useEffect(() => {
     setState(null);
     if (!t?.onInput) return;
-    let monitor = new ReportMonitor();
+    const layout = t.inputLayout;
+    const formats = layout?.collections && reportFormats(layout.collections);
+    let monitor = new ReportMonitor(formats);
     const detailed = mode === 'detailed';
     let frame = 0, last = -Infinity;
     function draw(time: number) {
@@ -25,7 +28,7 @@ export function useLive(session: Pick<Session, 'transport'> | null, reset = 0, m
         // Do not carry a previous profile's contact edges or layer lights
         // past a running-slot change, even when both reports arrive in one frame.
         if (mode === 'v20' && id === 1 && prev && (reportedSlot(prev) !== reportedSlot(data) || prev[46] !== data[46]))
-          monitor = new ReportMonitor();
+          monitor = new ReportMonitor(formats);
       }
       monitor.accept(id, data);
       if (!frame && monitor.reports && (detailed || monitor.joystickCount)) frame = requestAnimationFrame(draw);

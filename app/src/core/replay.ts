@@ -26,9 +26,13 @@ function inputLayout(collections: HIDCollectionInfo[]) {
   return collections.map(({ usagePage, usage, inputReports }) => ({
     usagePage, usage, inputReports: inputReports?.map(({ reportId, items }) => ({
       reportId, items: items?.map(({ reportSize, reportCount, logicalMinimum, logicalMaximum, isArray,
-        isBufferedBytes, isConstant, isRange, usageMinimum, usageMaximum, usages }) =>
+        isBufferedBytes, isConstant, isRange, usageMinimum, usageMaximum, usages, physicalMinimum, physicalMaximum,
+        unitSystem, unitExponent, unitFactorLengthExponent, unitFactorMassExponent, unitFactorTimeExponent,
+        unitFactorCurrentExponent, unitFactorTemperatureExponent, unitFactorLuminousIntensityExponent }) =>
         ({ reportSize, reportCount, logicalMinimum, logicalMaximum, isArray, isBufferedBytes, isConstant,
-          isRange, usageMinimum, usageMaximum, usages })),
+          isRange, usageMinimum, usageMaximum, usages, physicalMinimum, physicalMaximum, unitSystem, unitExponent,
+          unitFactorLengthExponent, unitFactorMassExponent, unitFactorTimeExponent, unitFactorCurrentExponent,
+          unitFactorTemperatureExponent, unitFactorLuminousIntensityExponent })),
     })),
   }));
 }
@@ -61,7 +65,11 @@ function parseDescriptor(json: string, embedded: boolean) {
             (r.reportId ?? 0) > 255 || !Array.isArray(r.items ?? [])) throw badDescriptor();
         for (const item of r.items ?? []) {
           if (++items > 4096 || ![item.reportSize, item.reportCount, item.logicalMinimum, item.logicalMaximum,
-            item.usageMinimum, item.usageMaximum].every(n => n === undefined || Number.isSafeInteger(n)) ||
+            item.usageMinimum, item.usageMaximum, item.physicalMinimum, item.physicalMaximum, item.unitExponent,
+            item.unitFactorLengthExponent, item.unitFactorMassExponent, item.unitFactorTimeExponent,
+            item.unitFactorCurrentExponent, item.unitFactorTemperatureExponent, item.unitFactorLuminousIntensityExponent]
+            .every(n => n === undefined || Number.isSafeInteger(n)) ||
+            item.unitSystem !== undefined && typeof item.unitSystem !== 'string' ||
             item.usages !== undefined && (!Array.isArray(item.usages) || !item.usages.every(Number.isInteger)) ||
             ![item.isRange, item.isConstant, item.isArray, item.isBufferedBytes].every(b => b === undefined || typeof b === 'boolean'))
             throw badDescriptor();
@@ -155,13 +163,21 @@ export function parseCapture(text: string, descriptor?: string): Capture {
     }
   }
   if (!frames.length) throw new Error('The recording contains no input samples.');
+  let extraReports = false;
   if (formats) for (const [id, length] of lengths) {
     const matches = formats.filter(f => f.id === id);
+    // The editor may also record vendor service reports absent from an
+    // input-only layout. Never infer their HID fields from a joystick report.
+    if (workspace && lengths.has(1) && id !== 1 && !matches.length) {
+      extraReports = true;
+      continue;
+    }
     if (matches.length !== 1 || !matches[0].accessible || matches[0].bits > length * 8)
       throw new Error('The USB input descriptor does not match report ' + id + '. Choose the matching JSON file.');
   }
   const note = head === GAME ? 'Gamepad CSV stores levels only. Playback treats 50% or higher as a press.' :
-    formats ? undefined : workspace ? 'Input monitor recording. Axes use the full 16-bit word range. The profile’s resolution is unknown.' :
+    extraReports ? 'Additional reports missing from the USB descriptor are available in the input monitor.' :
+    formats ? undefined : workspace ? 'Input monitor recording. Axes use the full 16-bit word range. Hats assume eight directions. Add the matching descriptor JSON for other ranges.' :
     game ? undefined : 'Raw USB input. To decode the controls, select the CSV together with its exported USB descriptor JSON.';
   return { frames, workspace, formats: formats ?? Array.from(lengths, ([id, length]) => rawFormat(id, length, workspace)),
     source: game ? 'Gamepad' : 'USB', note };
@@ -202,7 +218,7 @@ export class ReplayCursor {
     const first = this.capture.frames[0];
     this.reader = new Tester(this.capture.source, this.capture.formats, 'axes' in first ?
       { axes: first.axes, buttons: this.buttons } : undefined);
-    if (this.capture.workspace) this.monitor = new ReportMonitor();
+    if (this.capture.workspace) this.monitor = new ReportMonitor(this.capture.formats);
   }
 
   /** Bounded batches keep a long seek interruptible even in a busy recording. */
