@@ -6,6 +6,7 @@ const { readFile } = require('node:fs/promises');
 const { execFile } = require('node:child_process');
 const { promisify } = require('node:util');
 const { HOME, VENDOR, LINKS, isUnleashed, assetPath, hidOptions, processNames, validRequest } = require('./policy.cjs');
+const { modifierInput } = require('./modifier-input.cjs');
 const { registerUpdates } = require('./update-service.cjs');
 const { readStrings } = require('./usb-strings.cjs');
 
@@ -123,6 +124,13 @@ function watchGames(event, id, names) {
   void tick();
 }
 
+let receiver, modifierMode = false;
+function stopModifierInput() {
+  modifierMode = false;
+  receiver?.close();
+  receiver = undefined;
+}
+
 let firmwareBlocker;
 function finishFirmware() {
   if (firmwareBlocker !== undefined) powerSaveBlocker.stop(firmwareBlocker);
@@ -139,11 +147,12 @@ function createWindow() {
   win.webContents.on('did-start-navigation', details => {
     if (details.isMainFrame && !details.isSameDocument) {
       stopWatching();
+      stopModifierInput();
       finishFirmware();
       win.webContents.setBackgroundThrottling(true);
     }
   });
-  win.webContents.on('render-process-gone', () => { stopWatching(); finishFirmware(); updates?.cancel(); });
+  win.webContents.on('render-process-gone', () => { stopWatching(); stopModifierInput(); finishFirmware(); updates?.cancel(); });
   win.webContents.on('will-navigate', event => event.preventDefault());
   win.webContents.on('will-attach-webview', event => event.preventDefault());
   win.webContents.setWindowOpenHandler(({ url }) => {
@@ -157,7 +166,7 @@ function createWindow() {
   });
   win.once('ready-to-show', () => win.show());
   win.on('close', event => { if (firmwareBlocker !== undefined) event.preventDefault(); });
-  win.on('closed', () => { finishFirmware(); stopWatching(); updates?.cancel(); mainWindow = undefined; });
+  win.on('closed', () => { finishFirmware(); stopWatching(); stopModifierInput(); updates?.cancel(); mainWindow = undefined; });
   void win.loadURL(HOME);
 }
 
@@ -178,14 +187,33 @@ app.whenReady().then(() => {
     if (!trusted(event.senderFrame) || !validRequest(names)) throw new Error('Invalid game request.');
     return running(names);
   });
-  ipcMain.handle('link:active', (event, active) => {
-    if (!trusted(event.senderFrame) || typeof active !== 'boolean') throw new Error('Invalid link request.');
-    // Only keep the USB heartbeat timer at full speed while virtual buttons are routed.
+  ipcMain.handle('link:active', (event, active, modifiers = false) => {
+    if (!trusted(event.senderFrame) || typeof active !== 'boolean' || typeof modifiers !== 'boolean' ||
+        (active && firmwareBlocker !== undefined)) throw new Error('Invalid link request.');
+    stopModifierInput();
+    modifierMode = active && modifiers;
     event.sender.setBackgroundThrottling(!active);
+  });
+  ipcMain.handle('link:input', async (event, id, port) => {
+    const frame = event.senderFrame;
+    if (!trusted(frame) || !modifierMode || receiver || !Number.isSafeInteger(id) || id < 1)
+      throw new Error('Start a modifier link before opening local input.');
+    const input = modifierInput(state => {
+      if (receiver !== input) return;
+      if (!trusted(frame)) { stopModifierInput(); return; }
+      frame.send('link:state', id, state);
+    });
+    receiver = input;
+    try { await input.start(port); }
+    catch (error) {
+      if (receiver === input) stopModifierInput();
+      throw error;
+    }
   });
   ipcMain.handle('firmware:active', (event, active) => {
     if (!trusted(event.senderFrame) || typeof active !== 'boolean') throw new Error('Invalid firmware request.');
     if (active) {
+      stopModifierInput();
       if (firmwareBlocker === undefined) firmwareBlocker = powerSaveBlocker.start('prevent-app-suspension');
     } else finishFirmware();
     event.sender.setBackgroundThrottling(!active);

@@ -5,6 +5,8 @@ import path from 'node:path';
 import { tmpdir } from 'node:os';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import net from 'node:net';
+import { once } from 'node:events';
 import { zipSync } from 'fflate';
 
 const data = await mkdtemp(path.join(tmpdir(), 'vkb-unleashed-smoke-'));
@@ -171,6 +173,48 @@ try {
   await win.getByRole('button', { name: /^STECS Standard/ }).click();
   await win.getByRole('button', { name: 'Read grip modules' }).click({ timeout: 6000 });
   await win.getByRole('button', { name: /^Edit line 42 BRK up/ }).waitFor({ timeout: 6000 });
+  // A real TCP connection on loopback, a simulated GNX and the packaged IPC bridge.
+  const host = '127.0.0.1';
+  const probe = net.createServer().listen({ host, port: 0 });
+  await once(probe, 'listening');
+  const { port } = probe.address();
+  await new Promise(resolve => probe.close(resolve));
+  await assert.rejects(win.evaluate(p => window.unleashed.modifierInput(p, () => {}), port), /Start a modifier link/);
+  await button('Close workspace').click();
+  await button('Choose a demo controller').click();
+  await win.getByRole('button', { name: /^GNX USB Controller/ }).click();
+  await button('Z-Link').click();
+  await button('Host modifiers').click();
+  const local = win.getByLabel('Accept VKB-Link modifiers from a local program');
+  assert.equal(await local.isChecked(), false);
+  await local.check();
+  await win.getByLabel('Local TCP port').fill(String(port));
+  await win.getByLabel('Local TCP port').blur();
+  await button('Start modifier link').click();
+  await win.getByText(host + ':' + port, { exact: true }).waitFor({ timeout: 6000 });
+  assert.equal(await throttled(), false);
+  const connect = async () => {
+    const socket = net.createConnection({ host, port });
+    socket.on('error', () => {});
+    await once(socket, 'connect');
+    return socket;
+  };
+  const client = await connect();
+  client.write(Buffer.from([0xa5, 0x0d, 0, 3, 2, 64]));
+  await win.getByRole('dialog').getByText('Client connected').waitFor({ timeout: 6000 });
+  await button('Sub 7').getByText('Held').waitFor({ timeout: 6000 });
+  await button('Shift 2').click();
+  client.destroy();
+  await button('Sub 7').getByText('Off').waitFor({ timeout: 6000 });
+  await button('Shift 2').getByText('Latched').waitFor({ timeout: 6000 });
+  const last = await connect();
+  last.write(Buffer.from([0xa5, 0x0d, 0, 3, 1, 0]));
+  await button('Shift 1').getByText('Held').waitFor({ timeout: 6000 });
+  await button('Stop modifier link').click();
+  await win.getByText(/All global modifiers released/).first().waitFor({ timeout: 6000 });
+  assert.equal(await throttled(), true);
+  assert.equal(await local.isChecked(), false);
+  await assert.rejects(connect());
   assert.deepEqual(errors, []);
   console.log('Desktop smoke test passed', process.platform, process.arch);
 } finally {

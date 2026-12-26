@@ -27,6 +27,24 @@ The browser stops a link when the page is hidden. For background use, keep the d
 
 The computer sends complete modifier states only when they change and at startup and shutdown. The app limits all states to the modifier groups enabled in the verified profile. The app does not need to write a profile to operate this link. Input handling has been exercised against a simulated USB device. Effects on physical firmware still require testing.
 
+## Local simulator input on desktop
+
+Under **Host modifiers**, select **Accept VKB-Link modifiers from a local program** for one session. Start the link, then connect the simulator to `127.0.0.1` on the displayed TCP port. The default is `23177`. You can choose a different port from 1024 to 65535. Only one client can connect. This option turns off when the link ends.
+
+**Only use this on a trusted computer.** The protocol has no authentication. Other programs on the same computer could change the active modifier layer while the listener is open. Check that changing layers will have the intended effect on your controls. No network interface other than IPv4 loopback is bound. The listener accepts no commands to read or write profiles.
+
+Send consecutive six-byte binary messages. For example, send `A5 0D 00 03 02 40` to hold Shift 2 and SubShift 7, and `A5 0D 00 03 00 00` to release them.
+
+| Byte | Contents |
+| --- | --- |
+| 0–1 | `A5 0D` |
+| 2 | Auxiliary byte, ignored. Send zero. |
+| 3 | `03` for two payload bytes |
+| 4 | Shift 1 and 2 in bits 0 and 1 |
+| 5 | SubShift 1–7 in bits 0–6 |
+
+Send the full state at least once every 15 seconds, up to 200 messages per second. A repeat keeps the connection alive without another USB report. Reserved bits must be zero. Invalid input, excessive traffic, silence or disconnect clears the client’s contribution. Latched switches and held keys continue to work independently. Press **Stop modifier link** to shut down the listener and release all modifiers. Normal stop, error handling and reconnects are covered by automated tests. Compatibility with individual simulator plugins needs testing.
+
 ## Interoperability details
 
 The example follows the NJoy32 2.19 guide, §12.6. The [developer’s software and documentation archive](https://alex-oz.strana.de/) supplies Z-Link2 0.7.2 and VKB-Link 0.8.2. The common path matches in both utilities. The entry points below refer to VKB-Link 0.8.2.
@@ -35,5 +53,4 @@ The example follows the NJoy32 2.19 guide, §12.6. The [developer’s software a
 * The special branch at `0x00408D56` for PID `5922` instead copies 16 bytes starting at data offset 8 of report 1. The rest of the outbound payload is zero here. This path is only available to an identified controller with a matching source and receiver configuration.
 * The return path uses joystick report 1 on the target with its status marker at data offset 46. Bits 0–1 at offset 44 are Shift 1 and 2. Bits 2–7 become the first six bits of the second modifier byte. Bit 7 of offset 45 becomes its seventh bit. `Timer2ms` at `0x00408B24` checks state changes and `SendData2Source` at `0x004061D8` submits `58 A5 0D Shift SubShift` padded with zeros. The app masks the return state to the source profile’s enabled modifiers.
 * Reports use independent ordered queues in each direction. The app stops on an invalid size, a lost device, an output error or queue overflow. UI counters update five times per second independently of USB input. A forwarded count indicates submitted reports. It does not prove that the receiver applied the input.
-
-* For host input, `Timer1Timer` at `0x0040736C` maps two key selectors to bits 0, 1 and 8–14. `SendData2Target` merges the on-screen and keyboard states into the same `58 A5 0D` layout. The desktop TCP listener is a separate function of the Windows utility.
+* For host input, `Timer1Timer` at `0x0040736C` maps two key selectors to bits 0, 1 and 8–14. `SendData2Target` merges the on-screen and keyboard states into the same `58 A5 0D` layout. `IdTCPServer1Execute` at `0x00409E38` reads a four-byte header and a payload of length minus one. `DecodeTCP_packet` at `0x0040A1AC` uses the first two data bytes of opcode `0D`. VKB Unleashed supports only that short form.

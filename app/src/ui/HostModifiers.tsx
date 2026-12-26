@@ -9,7 +9,7 @@ import type { Session } from '../session';
 import { modifierIssue, runModifiers, type ModifierRelay } from '../zlink';
 import type { DeviceActions } from './operations';
 import { Settings } from './Settings';
-import { messageOf, Notice, Toggle } from './shared';
+import { messageOf, Notice, NumberField, Toggle } from './shared';
 
 interface Props { ed: Editor; session: Session; actions: DeviceActions; changed: boolean }
 
@@ -17,18 +17,24 @@ export function HostModifiers({ ed, session, actions, changed }: Props) {
   const [bindings, bind] = useState<KeyBinding[]>([{ key: 'Off', index: 0 }, { key: 'Off', index: 1 }]);
   const [confirmed, confirm] = useState(false);
   const [keep, retain] = useState(false);
+  const [local, listen] = useState(false);
+  const [port, setPort] = useState(23177);
+  const localPort = local && window.unleashed?.modifierInput ? port : undefined;
   const mask = sourceMask(ed.block);
   const problem = modifierIssue(session);
   const enabled = (index: number) => !!(mask & shiftBit(index));
   const effective = bindings.map(b => b.index >= 0 && enabled(b.index) ? b : { ...b, index: modifiers.findIndex((_, i) => enabled(i)) });
   const change = (i: number, patch: Partial<KeyBinding>) => bind(effective.map((b, n) => i === n ? { ...b, ...patch } : b));
-  useEffect(() => { confirm(false); }, [session.original, session.transport, changed, bindings, keep]);
+  useEffect(() => { confirm(false); }, [session.original, session.transport, changed, bindings, keep, localPort]);
 
   function start() {
     actions.run((progress, _repick, interact) => runModifiers(session, progress, relay =>
       interact<string | undefined>('Host modifiers active', finish =>
-        <Active session={session} relay={relay} bindings={effective} keep={keep} finish={finish}/>)),
-    () => actions.notify('Modifier link stopped. All global modifiers released.'));
+        <Active session={session} relay={relay} bindings={effective} keep={keep} port={localPort} finish={finish}/>), localPort),
+    () => {
+      listen(false);
+      actions.notify('Modifier link stopped. All global modifiers released.');
+    }, () => listen(false));
   }
 
   return <>
@@ -65,6 +71,14 @@ export function HostModifiers({ ed, session, actions, changed }: Props) {
       <p>Starting checks the stored profile and sends a neutral state. This link never saves settings to the controller. Stop it before unplugging.</p>
       {window.unleashed ? <Toggle label="Keep on-screen switches active while using another window" checked={keep} set={retain}/> :
         <p className="dim">Keep this tab visible. Hiding it stops the link.</p>}
+      {window.unleashed?.modifierInput && <>
+        <Toggle label="Accept VKB-Link modifiers from a local program" checked={local} set={listen}/>
+        {local && <div className="host-port">
+          <NumberField label="Local TCP port" value={port} set={setPort} min={1024} max={65535}/>
+          <Notice kind="warn">Any program on this computer can set modifiers through 127.0.0.1 while this link runs. Use only with trusted software.
+            A client must send a valid frame at least every 15 seconds.</Notice>
+        </div>}
+      </>}
       {session.source === 'device' && !problem && !changed && <Toggle checked={confirmed} set={confirm} label="I have checked the controller’s shifted assignments."/>}
       <div className="actions">
         <button className="btn primary" disabled={changed || !!problem || (session.source === 'device' && !confirmed)} onClick={start}>
@@ -74,10 +88,16 @@ export function HostModifiers({ ed, session, actions, changed }: Props) {
   </>;
 }
 
-function Active({ session, relay, bindings, keep, finish }: {
-  session: Session; relay: ModifierRelay; bindings: KeyBinding[]; keep: boolean; finish: (reason?: string) => void;
+const statusText = {
+  waiting: 'Waiting for a client', connected: 'Client connected', invalid: 'Invalid input, client disconnected',
+  timeout: 'Client timed out', error: 'Listener stopped',
+};
+
+function Active({ session, relay, bindings, keep, port, finish }: {
+  session: Session; relay: ModifierRelay; bindings: KeyBinding[]; keep: boolean; port?: number; finish: (reason?: string) => void;
 }) {
   const finished = useRef(false);
+  const [local, setLocal] = useState(relay.local);
   const [, sync] = useReducer((n: number) => n + 1, 0);
   const stop = (reason?: string) => {
     if (finished.current) return;
@@ -108,6 +128,7 @@ function Active({ session, relay, bindings, keep, finish }: {
     const pagehide = () => { stop(); void relay.close().catch(() => {}); };
     const failed = () => stop(messageOf(relay.signal.reason));
     const check = () => {
+      if (port !== undefined) setLocal(relay.local);
       const t = session.transport;
       if (t instanceof WebHidTransport && !t.connected) stop(session.name + ' disconnected.');
     };
@@ -129,7 +150,7 @@ function Active({ session, relay, bindings, keep, finish }: {
       document.removeEventListener('visibilitychange', hidden);
       relay.signal.removeEventListener('abort', failed);
     };
-  }, [relay, session, bindings, keep]);
+  }, [relay, session, bindings, keep, port]);
   const active = bindings.filter(b => b.key !== 'Off');
   return <>
     <div className="row bus-path"><b>{session.source === 'demo' ? 'Simulator' : 'Computer'}</b><ArrowRight size={17}/><b>{session.name}</b></div>
@@ -145,8 +166,12 @@ function Active({ session, relay, bindings, keep, finish }: {
     })}</div>
     {active.length > 0 && <div className="row">{active.map(({ key, index }, n) =>
       <span key={n} className="pill">{key} → {modifiers[index]}</span>)}</div>}
-    <p className="dim">{keep ? 'Only keyboard inputs release when this window loses focus.' : 'Switches and keys release when this window loses focus.'}
-      {' '}Press Escape to stop.</p>
+    {port !== undefined && <div className="row host-port" role="status">
+      <code>127.0.0.1:{port}</code>
+      <span className={'pill' + (local?.state === 'connected' ? ' ok' : '')}>{statusText[local?.state ?? 'waiting']}</span>
+    </div>}
+    <p className="dim">{keep ? 'Keyboard inputs release when this window loses focus.' : 'Switches and keys release when this window loses focus.'}
+      {port !== undefined && ' Local input can continue in the background.'} Press Escape to stop.</p>
     <div className="actions">
       <button className="btn" disabled={!relay.state('switches')} onClick={() => { relay.update('switches', 0); sync(); }}>Clear switches</button>
       <button className="btn primary" onClick={() => stop()}><Unlink/>Stop modifier link</button>

@@ -163,6 +163,7 @@ export class ModifierRelay {
   private closed?: Promise<void>;
   private started = false;
   private inputs = { switches: 0, keyboard: 0, external: 0 };
+  local?: DesktopModifierState;
   shifts = 0;
 
   constructor(private target: Endpoint, readonly mask: number) {
@@ -204,13 +205,24 @@ export class ModifierRelay {
 }
 
 export function runModifiers(target: Session, progress: Progress,
-  active: (relay: ModifierRelay) => Promise<string | undefined>) {
+  active: (relay: ModifierRelay) => Promise<string | undefined>, port?: number) {
   return exclusive(target, async () => {
     const issue = modifierIssue(target);
     if (issue) throw new Error(issue);
     progress('Checking the controller profile…');
     await preflight(target);
-    return openRelay(new ModifierRelay(endpoint(target), sourceMask(target.original)), progress, active);
+    return openRelay(new ModifierRelay(endpoint(target), sourceMask(target.original)), progress, async relay => {
+      if (port === undefined) return active(relay);
+      const input = typeof window !== 'undefined' && window.unleashed?.modifierInput;
+      if (!input) throw new Error('Local modifier input requires the desktop app.');
+      progress('Opening local modifier input…');
+      const unsubscribe = await input(port, state => {
+        relay.local = state;
+        relay.update('external', state.word);
+      });
+      try { return await active(relay); }
+      finally { unsubscribe(); }
+    });
   });
 }
 
@@ -218,7 +230,7 @@ async function openRelay<T extends ModifierRelay | BusRelay>(relay: T, progress:
   active: (relay: T) => Promise<string | undefined>) {
   const background = typeof window !== 'undefined' && window.unleashed?.linkActive;
   try {
-    if (background) await background(true);
+    if (background) await background(true, relay instanceof ModifierRelay);
     relay.start();
     const reason = await active(relay);
     if (reason) throw new Error(reason);

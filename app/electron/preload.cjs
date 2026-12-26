@@ -26,7 +26,16 @@ contextBridge.exposeInMainWorld('unleashed', {
   },
   reportPdf: () => ipcRenderer.invoke('report:pdf'),
   usbStrings: (product, mode) => ipcRenderer.invoke('device:strings', product, mode),
-  linkActive: active => ipcRenderer.invoke('link:active', active),
+  linkActive: (active, modifiers = false) => ipcRenderer.invoke('link:active', active, modifiers),
+  async modifierInput(port, callback) {
+    const id = ++nextWatch;
+    const receive = (_event, request, state) => { if (request === id) callback(state); };
+    ipcRenderer.on('link:state', receive);
+    const stop = () => { ipcRenderer.removeListener('link:state', receive); };
+    try { await ipcRenderer.invoke('link:input', id, port); }
+    catch (e) { stop(); throw e; }
+    return stop;
+  },
   firmwareActive: active => ipcRenderer.invoke('firmware:active', active),
   running: names => ipcRenderer.invoke('games:running', names),
   watch: (names, callback) => {
