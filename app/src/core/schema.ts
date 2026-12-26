@@ -5,6 +5,8 @@
 // the name predicts (docs/BLOCK-AXES.md records each observation). 'static' is a reading of
 // the vendor tool's code only. The UI asks before the first change to a static field.
 
+import { hasButtonExtension } from './block';
+
 export type Confidence = 'verified' | 'static';
 
 export interface FieldDef {
@@ -129,6 +131,18 @@ export const LINES = 128;
 export const physicalEntry = (line: number) => 0x10c + 2 * line;
 export const logicalEntry = (line: number) => 0x20c + 2 * line;
 
+export const auxiliary = ['Swap', 'Remap', 'Switch', 'Invert', 'Switch zero', 'Split reverse', 'Switch off', 'Attenuator'];
+export const auxiliarySource = (data: number, ext: number) => 1 + ((data >> 3) & 7) + ((ext & 128) ? 8 : 0);
+export const auxiliaryTarget = (data: number, ext: number) => 1 + (data & 7) + ((ext & 64) ? 8 : 0);
+export function auxiliaryAction(code: number, data: number, ext: number) {
+  const base = code & 3;
+  if (data & 128) {
+    if (base === 2) return auxiliarySource(data, ext) === auxiliaryTarget(data, ext) ? 6 : 4;
+    if (base === 3) return 5;
+  }
+  return (ext & 1) && base === 0 && !(data & 128) ? 7 : base;
+}
+
 export const inlineOperators = ['AND', 'OR', 'XOR', 'RS', 'RT', 'CMP', 'JMP'];
 export const inlineOperation = (flags: number) => ((flags >> 5) & 3) | ((flags >> 2) & 4);
 const PHYS_TYPES: Record<number, string> = { 2: 'Fix axes', 4: 'Boolean', 6: 'Trimmer', 13: 'Curves v2' };
@@ -153,7 +167,13 @@ export function physicalFunction(block: Uint8Array, line: number): PhysicalFn {
   const type = b0 >> 3, sub = b0 & 7;
   const to = (b1 & 0x7f) + 1;                                  // most functions name another line as "line − 1"
   let kind = PHYS_TYPES[type] ?? `Type ${type}`, detail = '';
-  if (type === 0) { kind = 'AUX axes'; detail = `axis ${((b1 >> 3) & 7) + 1} → axis ${(b1 & 7) + 1}`; }
+  if (type === 0) {
+    const ext = hasButtonExtension(block) ? block[0x800 + 2 * line] : 0;
+    const action = auxiliaryAction(b0, b1, ext);
+    kind = 'AUX axes';
+    detail = auxiliary[action] + ' · axis ' + auxiliarySource(b1, ext);
+    if (![3, 5, 6].includes(action)) detail += ' → axis ' + auxiliaryTarget(b1, ext);
+  }
   else if (type === 1) { kind = 'Generator'; detail = `${GENERATORS[sub]}, value ${((b1 + 1) & (sub === 4 || sub === 5 ? 0x3f : 0x7f))}`; }
   else if (type === 3) { kind = 'Cyclic switch'; detail = `${sub + 1} positions from line ${((b1 + 1) & 0x7f)}`; }
   else if (type === 4) detail = line === 127 ? 'Incomplete' : inlineOperators[inlineOperation(block[at + 3])] ?? 'Unknown operation';

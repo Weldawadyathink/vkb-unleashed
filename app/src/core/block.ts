@@ -44,6 +44,7 @@ export function looksLikeBlock(b: Uint8Array) {
 }
 export const typeId = (block: Uint8Array) => block[2];
 export const firmwareWord = (block: Uint8Array) => block[8] | (block[9] << 8);
+export const hasButtonExtension = (b: Uint8Array) => b.length === BLOCK_SIZE && firmwareWord(b) >= 0x2130;
 export function firmwareText(block: Uint8Array): string {
   return formatFirmware(firmwareWord(block));
 }

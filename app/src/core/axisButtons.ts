@@ -1,4 +1,5 @@
 import { firmwareWord } from './block';
+import { auxiliary, auxiliaryAction, auxiliarySource, auxiliaryTarget } from './schema';
 import { choice, computed, flag, setting, type Setting } from './settings';
 
 export function axisMask(data: number, ext: number, extended: boolean) {
@@ -48,7 +49,7 @@ const layout = (mode: number) => [0, 7, 9].includes(mode) ? 'mask' : mode < 5 ? 
 export function trimFields(b: Uint8Array, at: number, ext: number, extended: boolean) {
   const data = at + 1;
   const off = extended && firmwareWord(b) > 0x219d;
-  const incremental = extended && firmwareWord(b) >= 0x2170;
+  const incremental = extended && firmwareWord(b) >= 0x2176;
   const read = (d: Uint8Array) => {
     const sub = d[at] & 7;
     if (extended && (d[ext + 1] & 128)) {
@@ -85,6 +86,75 @@ export function trimFields(b: Uint8Array, at: number, ext: number, extended: boo
       if (incremental) fields.push(flag('Incremental', ext + 1, 6));
       break;
     case 'mask': fields.push(...axisMask(data, ext, extended));
+  }
+  return fields;
+}
+
+export function auxiliaryFields(b: Uint8Array, at: number, ext: number, extended: boolean) {
+  const data = at + 1, max = extended ? 16 : 8, fw = firmwareWord(b);
+  const attenuation = extended && fw >= 0x2209;
+  const driven = attenuation && fw >= 0x2225;
+  const source = (d: Uint8Array) => auxiliarySource(d[data], extended ? d[ext] : 0);
+  const target = (d: Uint8Array) => auxiliaryTarget(d[data], extended ? d[ext] : 0);
+  const setTarget = (d: Uint8Array, n: number) => {
+    d[data] = (d[data] & 0xf8) | ((n - 1) & 7);
+    if (extended) d[ext] = (d[ext] & ~64) | (n > 8 ? 64 : 0);
+  };
+  const action = (d: Uint8Array) => auxiliaryAction(d[at], d[data], extended ? d[ext] : 0);
+  const mode = action(b);
+  const fields: Setting[] = [computed('AUX action', action, (d, value) => {
+    const old = action(d);
+    if (value === old) return;
+    d[at] = (d[at] & 0xfc) | [0, 1, 2, 3, 2, 3, 2, 0][value];
+    d[data] = (d[data] & 127) | (value >= 4 && value <= 6 ? 128 : 0);
+    if (value === 5 || value === 7) d[data] &= ~64;
+    if (extended) {
+      d[ext] &= ~1;
+      if (value === 7 || old === 7) {
+        // The attenuation byte and the free second pair share storage.
+        d[ext] &= ~0x12;
+        d[ext + 1] = 0;
+      }
+      if (value === 7) d[ext] |= 1;
+    }
+    if (value === 6) {
+      setTarget(d, source(d));
+      if (extended && (d[ext] & 16) && (d[data] & 64)) d[ext + 1] = (d[ext + 1] >> 4) * 17;
+    }
+    if (value === 4 && target(d) === source(d)) setTarget(d, (source(d) % max) + 1);
+  }, { choices: attenuation ? auxiliary : auxiliary.slice(0, 7),
+    hint: mode === 4 ? 'Using the same source and target selects Switch off.' :
+      mode === 6 ? 'Source and target stay linked.' :
+        mode === 7 ? 'Changing the action clears attenuation and independent pair settings.' : undefined }),
+  flag('Alternate action', at, 2),
+  computed('Source axis', source, (d, n) => {
+    d[data] = (d[data] & 0xc7) | (((n - 1) & 7) << 3);
+    if (extended) d[ext] = (d[ext] & 127) | (n > 8 ? 128 : 0);
+    if (mode === 6) setTarget(d, n);
+  }, { min: 1, max })];
+  const hasTarget = mode !== 3 && mode !== 5 && mode !== 6;
+  if (hasTarget) fields.push(computed('Target axis', target, setTarget, { min: 1, max }));
+  if (mode !== 5 && mode !== 7) fields.push(setting('Axis count', data, 6, 1, { offset: 1 }));
+  if (extended) fields.push(flag('Synchronize', ext, 5));
+  if (mode === 7 && attenuation) {
+    if (driven) fields.push(computed('Attenuation mode', d => (d[ext] >> 1) & 1, (d, value) => {
+      if (value !== ((d[ext] >> 1) & 1)) d[ext + 1] &= 128;
+      d[ext] = (d[ext] & ~2) | (value << 1);
+    }, { choices: ['Static', 'By logical axis'] }));
+    if (driven && (b[ext] & 2)) fields.push(setting('Controlling logical axis', ext + 1, 0, 4, { offset: 1 }));
+    else fields.push(setting('Attenuation (%)', ext + 1, 0, driven ? 7 : 8, { max: 100 }));
+    if (driven) fields.push(flag('Centre attenuation', ext + 1, 7));
+  } else if (extended && mode !== 7 && mode !== 5 && fw >= 0x2170 && (b[data] & 64)) {
+    fields.push(computed('Independent second pair', d => (d[ext] >> 4) & 1, (d, value) => {
+      d[ext] = (d[ext] & ~16) | (value << 4);
+      if (mode === 6 && value) d[ext + 1] = (d[ext + 1] >> 4) * 17;
+    }, { toggle: true }));
+    if (b[ext] & 16) {
+      if (mode === 6) fields.push(computed('Source axis 2', d => (d[ext + 1] >> 4) + 1,
+        (d, n) => { d[ext + 1] = (n - 1) * 17; }, { min: 1, max: 16 }));
+      else fields.push(setting('Source axis 2', ext + 1, 4, 4, { offset: 1 }));
+      if (hasTarget) fields.push(setting('Target axis 2', ext + 1, 0, 4, { offset: 1 }));
+    }
   }
   return fields;
 }

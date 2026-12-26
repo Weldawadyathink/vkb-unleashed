@@ -227,6 +227,23 @@ Questions earlier revisions left open, now settled:
   are those same two lines, which is why their logical entries are Buttons 23
   and 24.
 
+#### Auxiliary axis variants
+
+The first two bits of b0 choose swap, remap, switch or invert in that order.
+With b1 bit 7 set, switch becomes Switch zero (Switch off when the two axis
+numbers match), and invert becomes Split reverse. The 0.93.89 writer at
+0x0045A2F4 and reader at 0x0045556C agree on these cases. Attenuation uses
+swap with b1 bit 7 clear and e0 bit 0 set. In VKBDevCfg 0.94.52 the writer
+at 0x00460208 and reader at 0x0045B104 use e0 bit 1 to select control by a
+logical axis. In that mode the low four bits of e1 are the controller axis
+minus one. For static attenuation the low seven bits are a percentage.
+Bit 7 of e1 is the centre flag. See [the feature history](https://www.njoy32.vkb-sim.pro/home/whats-new)
+for the 2.20.9 and 2.22.5 availability thresholds.
+
+On XT2 from 2.22.3 the G8 generator uses b1 + 1 for the repeat period
+and e0 bits 0–6 for the first repeat delay, in units of 10 ms.
+See `GEN_Set` (0x00461858) and the version gate in the 0.94.52 reader.
+
 #### Trimmer and relative axis extensions
 
 On XT2 firmware 2.13 or later the first extension byte e0 has several uses.
@@ -234,7 +251,7 @@ For Trimmer actions 1–4, multiplier index zero selects a free multiplier of
 e0 + 1. In actions 5 and 6 the high bit of e0 selects axes 9–16. In action 5
 with e1 bit 7 set, **Set 2** replaces that layout. The low nibble of b1 is
 the zero-based axis. The entire e0 byte is a signed percentage in the range
-−100 to +100. From 2.17, e1 bit 6 selects incremental behavior. For subcode 0
+−100 to +100. From 2.17.6, e1 bit 6 selects incremental behavior. For subcode 0
 on firmware newer than 2.19.D, e1 bit 7 selects **Disable trimming**.
 
 Relative axes use code `0x2D` with e1 bit 7 for two independent positions.

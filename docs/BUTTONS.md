@@ -6,11 +6,23 @@ Select a control on the map or choose **Select what I press**. A controller must
 
 ## Control an axis with a button
 
-Select **Trimmer** as the physical function. **Trim** and **Auto** apply a step to a selected axis. On newer XT2 firmware, choose **Custom** for a multiplier from 1 to 256. **Set +** and **Set −** use positions in 5% steps. **Set 2** stores one signed position from −100% to +100%. Firmware 2.17 and later also offers **Incremental** for that position. **Reset**, **Return** and **Disable trimming** use a check list of axes. The last option requires firmware newer than 2.19.D.
+Select **Trimmer** as the physical function. **Trim** and **Auto** apply a step to a selected axis. On newer XT2 firmware, choose **Custom** for a multiplier from 1 to 256. **Set +** and **Set −** use positions in 5% steps. **Set 2** stores one signed position from −100% to +100%. Firmware 2.17.6 and later also offers **Incremental** for that position. **Reset**, **Return** and **Disable trimming** use a check list of axes. The last option requires firmware newer than 2.19.D.
 
 For a relative axis choose **Relative axes**. Reset and FA3 use a check list of axes. On supported XT2 profiles **Set values** can set two positions. The first target is required. Set **Second axis** to 0 to disable the second target.
 
 These modes share storage. Switching between a mask and a position clears the previous targets. Review the new values before writing. The firmware-specific actions have been tested with constructed profiles only. See [the byte layout](BLOCK-BUTTONS.md#trimmer-and-relative-axis-extensions).
+
+### Auxiliary axes
+
+Choose **AUX axes**. **Swap** exchanges the source and target. **Remap** duplicates an axis. **Switch** reroutes it while holding the original position. **Switch zero** uses zero instead. If both numbers are the same, the stored function becomes **Switch off**. With **Invert** or **Split reverse**, only the source is required. Check both axes of a two-axis assignment and enable **Independent second pair** if the second pair does not follow the first.
+
+**Attenuator** (XT2 firmware 2.20.9 and later) applies a percentage to the target. From 2.22.5 choose **By logical axis** to control it with another channel. A static percentage, a controlling channel and the independent pair share storage. Changing modes resets the previous parameters. See [AUX functions](https://www.njoy32.vkb-sim.pro/home/input-functions/aux-axes) and [the physical records](BLOCK-BUTTONS.md#auxiliary-axis-variants).
+
+### Firmware-specific choices
+
+- **Pulse generator → G8** repeats while pressed. From XT2 2.22.3 the editor exposes **Repeat period** and **First repeat delay** in milliseconds. Both advance in steps of 10 ms. The delay is the pause after the first pulse. Earlier firmware uses the original generator field. See [Generator](https://www.njoy32.vkb-sim.pro/home/input-functions/generator).
+- **Manual filter** requires XT2 2.20.B or later. Use **Disable deadzone** for a deadzone switch. [Parametric controls](https://www.njoy32.vkb-sim.pro/home/input-functions/parametric) describes both.
+- On 2.17 and later use the Boolean counter for a cyclic switch. On 2.20 and later use the mini-stick switch for POV-only mapping. Retired assignments remain in the file until replaced. See the [firmware history](https://www.njoy32.vkb-sim.pro/home/whats-new).
 
 ## Boolean logic
 

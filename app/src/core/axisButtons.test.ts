@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { demoBlock } from './mock';
 import { assignPhysical, extensionEntry, physicalSettings } from './physical';
-import { physicalEntry } from './schema';
+import { physicalEntry, physicalFunction } from './schema';
 import { checkValues, field } from './testFields';
 
 const n = 121, at = physicalEntry(n), ext = extensionEntry(n);
-function setup(kind: 'relative' | 'trim', size = 4096, version = 0x220c) {
+function setup(kind: 'relative' | 'trim' | 'aux' | 'generator', size = 4096, version = 0x220c) {
   const b = demoBlock().slice(0, size);
   b.set([version & 255, version >> 8], 8);
   assignPhysical(b, n, kind);
@@ -57,10 +57,10 @@ describe('Trimmer and relative axis button settings', () => {
     expect(bytes()).toEqual([0x30, 1, 128, 0x85]);
     set('Trimmer action', 7);
     expect(bytes()).toEqual([0x37, 1, 128, 5]);
-    const early = setup('trim', 4096, 0x216f);
+    const early = setup('trim', 4096, 0x2175);
     early.set('Trimmer action', 8);
     expect(() => early.get('Incremental')).toThrow();
-    for (const fw of [0x2170, 0x219d, 0x219e]) {
+    for (const fw of [0x2176, 0x219d, 0x219e]) {
       const { set, get } = setup('trim', 4096, fw);
       set('Trimmer action', 8);
       expect(get('Incremental')).toBeDefined();
@@ -91,5 +91,74 @@ describe('Trimmer and relative axis button settings', () => {
     expect(() => set('Trim axis', 9)).toThrow();
     expect(() => set('Trimmer action', 8)).toThrow();
     expect(() => setup('relative', size, version).set('Relative action', 2)).toThrow();
+  });
+});
+
+describe('AUX actions and generator versions', () => {
+  it('distinguishes inversion, Split Reverse, Switch zero and Switch off, including the high bank', () => {
+    const { b, bytes, get, set } = setup('aux');
+    set('Source axis', 11);
+    set('Target axis', 1);
+    set('Alternate action', 1);
+    set('AUX action', 3);
+    expect(bytes()).toEqual([7, 16, 128, 0]);
+    expect(physicalFunction(b, n).detail).toBe('Invert · axis 11');
+    expect(() => get('Target axis')).toThrow();
+    set('AUX action', 5);
+    expect(bytes()).toEqual([7, 144, 128, 0]);
+    expect(() => get('Axis count')).toThrow();
+    set('AUX action', 4);
+    expect(physicalFunction(b, n).detail).toBe('Switch zero · axis 11 → axis 1');
+    set('AUX action', 6); set('Source axis', 16);
+    expect(bytes()).toEqual([6, 191, 192, 0]);
+    expect(physicalFunction(b, n).detail).toBe('Switch off · axis 16');
+    set('Axis count', 2); set('Independent second pair', 1); set('Source axis 2', 12);
+    expect(bytes()).toEqual([6, 255, 208, 187]);
+    set('AUX action', 4);
+    expect(get('Target axis').read(b)).toBe(1);
+    set('Target axis', 16);
+    expect(get('AUX action').read(b)).toBe(6);
+  });
+  it('separates static attenuation, axis control and a free second pair', () => {
+    expect(() => setup('aux', 4096, 0x2208).set('AUX action', 7)).toThrow();
+    for (const fw of [0x2209, 0x2224]) {
+      const { set, bytes, get } = setup('aux', 4096, fw);
+      set('AUX action', 7); set('Attenuation (%)', 54);
+      expect(bytes()).toEqual([0, 8, 1, 54]);
+      expect(() => get('Attenuation mode')).toThrow();
+      expect(() => get('Centre attenuation')).toThrow();
+    }
+    const { set, bytes, fields, b } = setup('aux', 4096, 0x2225);
+    set('Axis count', 2); set('Independent second pair', 1); set('Target axis 2', 16);
+    set('AUX action', 7);
+    expect(bytes()).toEqual([0, 8, 1, 0]);
+    set('Attenuation (%)', 80); set('Centre attenuation', 1);
+    expect(bytes()).toEqual([0, 8, 1, 208]);
+    set('Attenuation mode', 1); set('Controlling logical axis', 16);
+    expect(bytes()).toEqual([0, 8, 3, 143]);
+    checkValues(b, fields());
+    set('AUX action', 1);
+    expect(bytes()).toEqual([1, 8, 0, 0]);
+  });
+  it('uses G8 timing from 2.22.3 and retains the high bit of the extension', () => {
+    expect(() => setup('generator', 4096, 0x2222).get('Repeat period (ms)')).toThrow();
+    const { b, set, get, bytes, fields } = setup('generator', 4096, 0x2223);
+    b[ext] = 128;
+    set('Repeat period (ms)', 120); set('First repeat delay (ms)', 630);
+    expect(bytes()).toEqual([9, 11, 191, 0]);
+    expect(() => set('Repeat period (ms)', 15)).toThrow();
+    expect(() => set('First repeat delay (ms)', 1280)).toThrow();
+    checkValues(b, fields());
+    set('Generator type', 3);
+    expect(() => get('First repeat delay (ms)')).toThrow();
+  });
+  it('preserves retired functions and does not create them on later firmware', () => {
+    for (const [kind, fw] of [['cyclic', 0x2170], ['miniHat', 0x2200], ['param2', 0x220a]] as const) {
+      const b = demoBlock();
+      b.set([fw & 255, fw >> 8], 8);
+      const copy = b.slice();
+      expect(() => assignPhysical(b, n, kind)).toThrow();
+      expect(b).toEqual(copy);
+    }
   });
 });

@@ -135,3 +135,51 @@ for (const width of [1440, 390]) test('set a signed trimmer and two independent 
   expect([...saved.slice(0x10c + 242, 0x10c + 246)]).toEqual([0x35, 14, 0x2d, 0x4f]);
   expect([...saved.slice(0x800 + 242, 0x800 + 246)]).toEqual([172, 192, 75, 153]);
 });
+
+for (const fw of [0x220c, 0x2225]) test('AUX routing, retired records and G8 version gates on ' + fw.toString(16), async ({ page }) => {
+  const modern = fw >= 0x2225;
+  const width = modern ? 390 : 1440;
+  await page.setViewportSize({ width, height: 900 });
+  const original = new Uint8Array(4096);
+  original.set([255, 255, 17, 255]);
+  original.set([fw & 255, fw >> 8], 8);
+  original.fill(255, 0x10c, 0x30c);
+  original.set([0x19, 2], 0x10c);
+  await page.goto('/?tab=buttons');
+  const field = (name: string) => page.getByLabel(name, { exact: true });
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  await field('Choose profile file').setInputFiles({ name: 'xt2.bin', mimeType: 'application/octet-stream', buffer: Buffer.from(withFixedCrc(original)) });
+  await expect(page.getByText(/Cyclic switches were retired/)).toBeVisible();
+  await field('Line number').fill('2');
+  const physical = field('Physical function');
+  await expect(physical.locator('option[value="cyclic"]')).toHaveCount(0);
+  await expect(physical.locator('option[value="miniHat"]')).toHaveCount(0);
+  await physical.selectOption('aux');
+  await field('AUX action').selectOption('3');
+  await expect(field('Target axis')).toHaveCount(0);
+  await field('AUX action').selectOption('7');
+  await field('Target axis').fill('13');
+  await field('Attenuation (%)').fill('52');
+  await expect(field('Attenuation mode')).toHaveCount(modern ? 1 : 0);
+  if (modern) {
+    await field('Attenuation mode').selectOption('1');
+    await field('Controlling logical axis').fill('10');
+    await field('Centre attenuation').check();
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  await field('Line number').fill('3');
+  await physical.selectOption('generator');
+  await expect(field('First repeat delay (ms)')).toHaveCount(modern ? 1 : 0);
+  if (modern) {
+    await field('Repeat period (ms)').fill('90');
+    await field('First repeat delay (ms)').fill('500');
+  } else await field('Generator value').fill('9');
+  await button('Save profile').click();
+  const ready = page.waitForEvent('download');
+  await button('Export .cfg').click();
+  const saved = cfgDecrypt(await readFile(await (await ready).path()));
+  const expected = original.slice();
+  expected.set([0, 12, 9, 8], 0x10e);
+  expected.set(modern ? [67, 137, 50, 0] : [65, 52, 0, 0], 0x802);
+  expect(saved).toEqual(withFixedCrc(expected));
+});

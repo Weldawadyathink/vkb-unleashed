@@ -6,7 +6,7 @@ import { hex } from '../core/bytes';
 import { type LiveState } from '../core/input';
 import { assignOutput, fieldsForOutput, keyboardShortcut, outputConfidence, outputLabels, outputName, outputOf, type Output } from '../core/outputs';
 import { assignPhysical, extensionEntry, functions, hasExtension, physicalOf, physicalSettings,
-  resetLine, type Physical } from '../core/physical';
+  resetLine, unavailableFunction, type Physical } from '../core/physical';
 import { logicalEntry, physicalEntry, physicalFunction } from '../core/schema';
 import { Settings } from './Settings';
 import { KeyboardCapture } from './KeyboardCapture';
@@ -112,6 +112,7 @@ function PhysicalPanel({ ed, n, select, owner, on }: { ed: Editor; n: number; se
     ed.edit(d => assignPhysical(d, n, id), ['button', 'hat', 'shift', 'none'].includes(id) ? 'verified' : 'static');
   };
   const classic = b.length === CLASSIC_SIZE;
+  const unsupported = unavailableFunction(b, kind);
   const fields = owner === n ? physicalSettings(b, n) : [];
   const record = hex(b.subarray(at, at + (fn.wide && owner === n ? 4 : 2)));
   return <section className="panel">
@@ -121,10 +122,11 @@ function PhysicalPanel({ ed, n, select, owner, on }: { ed: Editor; n: number; se
       <button className="btn" onClick={() => select(owner)}>Edit line {owner + 1}</button>
     </> : <>
       <select className="full" aria-label="Physical function" value={kind} onChange={e => set(e.target.value as Physical)}>
-        {(!Object.hasOwn(functions, kind) || (kind === 'inline' && !classic)) && <option value={kind}>{fn.kind} · preserved</option>}
-        {Object.entries(functions).map(([id, label]) => id === 'inline' && !classic ? null :
+        {(!Object.hasOwn(functions, kind) || unsupported) && <option value={kind}>{fn.kind} · preserved</option>}
+        {Object.entries(functions).map(([id, label]) => unavailableFunction(b, id) ? null :
           <option key={id} value={id} disabled={(id === 'encoder' && !!(n % 2)) || (id === 'inline' && n % 8 === 7)}>{label}</option>)}
       </select>
+      {unsupported && <Notice>{unsupported} The stored record is preserved until you replace it.</Notice>}
       {kind === 'encoder' && (n < 127 ? <p className="dim">Paired with line {n + 2}. Outputs are configured on their destination lines.</p> :
         <Notice kind="warn">An encoder cannot start on the last line. Choose a different function to repair this entry.</Notice>)}
       {kind === 'inline' && classic && (n % 8 === 7 ?

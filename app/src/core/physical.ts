@@ -1,6 +1,6 @@
-import { axisMask, relativeFields, trimFields } from './axisButtons';
+import { auxiliaryFields, axisMask, relativeFields, trimFields } from './axisButtons';
 import { zoneInfo } from './axes';
-import { BLOCK_SIZE, CLASSIC_SIZE, firmwareWord, hatCount } from './block';
+import { CLASSIC_SIZE, firmwareWord, hasButtonExtension as hasExtension, hatCount } from './block';
 import { gripLines } from './grip';
 import { inlineFields } from './inlineLogic';
 import { boundedIndex, choice, computed, flag, packed, setting, verified, type Setting } from './settings';
@@ -15,11 +15,11 @@ export const functions = {
   radio: 'Radio group', complement: 'Complementary switch', dependent: 'Dependent button', replica: 'Replica button',
   generator: 'Pulse generator', sync: 'Synchronize', trim: 'Trimmer', fix: 'Fix axes', aux: 'AUX axes',
   curves: 'Switch curves', curve2: 'Select numbered curves', relative: 'Relative axes',
-  param: 'Parametric switch', param2: 'Parametric filter', none: 'No function',
+  param: 'Disable deadzone', param2: 'Manual filter', none: 'No function',
 };
 export type Physical = keyof typeof functions;
 export const extensionEntry = (i: number) => 0x800 + boundedIndex(i, 128) * 2;
-export const hasExtension = (b: Uint8Array) => b.length === BLOCK_SIZE && firmwareWord(b) >= 0x2130;
+export { hasExtension };
 export function physicalOf(b: Uint8Array, i: number): Physical | 'unknown' | 'rotary' {
   const at = physicalEntry(boundedIndex(i, 128)), code = b[at], data = b[at + 1];
   if (code >= 128) return 'button';
@@ -73,14 +73,25 @@ export function physicalOwner(b: Uint8Array, i: number) {
   return i - ((i - start) & 1);
 }
 
+/** A stored record with an obsolete code may have a different meaning.
+ * Preserve it until the user explicitly replaces the entire function. */
+export function unavailableFunction(b: Uint8Array, kind: string) {
+  const fw = firmwareWord(b);
+  if (kind === 'inline' && b.length !== CLASSIC_SIZE) return 'Use the Boolean logic table on XT and XT2.';
+  if (kind === 'cyclic' && fw >= 0x2170) return 'Cyclic switches were retired in 2.17. Use a Boolean M counter for a new assignment.';
+  if (kind === 'miniHat' && fw >= 0x2200) return 'From 2.20, use the mini-stick switch for POV-only mode.';
+  if (kind === 'param2' && (!hasExtension(b) || fw < 0x220b)) return 'Manual filter requires XT2 firmware 2.20.B or later.';
+}
+
 export function assignPhysical(b: Uint8Array, i: number, kind: Physical, allowPair = false) {
   const at = physicalEntry(boundedIndex(i, 128));
   if (!Object.hasOwn(functions, kind)) throw new Error('Unknown physical function.');
   if (physicalOwner(b, i) !== i) throw new Error('Edit the preceding two-line record first.');
   if (physicalOf(b, i) === kind) return;
+  const problem = unavailableFunction(b, kind);
+  if (problem) throw new Error(problem);
   const oldWide = physicalFunction(b, i).wide;
   if (kind === 'inline' || kind === 'encoder') {
-    if (kind === 'inline' && b.length !== CLASSIC_SIZE) throw new Error('Use the Boolean logic table on XT and XT2.');
     if (kind === 'inline' && (i & 7) === 7) throw new Error('A Classic Boolean pair must fit in the same eight-line register.');
     if (kind === 'encoder' && (i % 2 || i >= 127)) throw new Error('Encoders need a pair beginning on an odd-numbered line.');
     if (physicalFunction(b, i + 1).wide && !oldWide) throw new Error('The next line already owns a two-line record.');
@@ -120,9 +131,9 @@ export function resetLine(b: Uint8Array, original: Uint8Array, i: number) {
 const multipliers = Array.from({ length: 14 }, (_, i) => '×' + (1 << i));
 function encoderFields(b: Uint8Array, at: number, ext: number, extended: boolean) {
   const fields = [choice('Encoder type', at, 0, 3, ['Virtual', 'Advanced', '1/4', '2/4', '4/4'])];
-  if (extended) fields.push(setting('Pulse length (ms)', ext + 1, 0, 4, { scale: 10, hint: '0 uses the global encoder pulse' }),
-    choice('Pulse mode', ext + 1, 4, 2, ['Standard', 'GT1', 'GT+']),
-    flag('Use multiplier table', ext, 7));
+  if (extended && firmwareWord(b) >= 0x217f) fields.push(setting('Pulse length (ms)', ext + 1, 0, 4, { scale: 10, hint: '0 uses the global encoder pulse' }),
+    choice('Pulse mode', ext + 1, 4, 2, ['Standard', 'GT1', 'GT+']));
+  if (extended) fields.push(flag('Use multiplier table', ext, 7));
   for (let n = 0; n < 3; n++) {
     const byte = at + n + 1, name = n === 0 ? 'Normal' : 'Modifier ' + n;
     if (n && extended) fields.push(choice(name, ext, (n - 1) * 2, 2, ['Off', 'SHIFT' + n, 'Modal switch 1', 'Modal switch 2']));
@@ -147,6 +158,7 @@ export function physicalSettings(b: Uint8Array, i: number): Setting[] {
   const fields: Setting[] = [];
   const line = (label: string) => setting(label, data, 0, 7, { offset: 1, ...verified });
   const kind = physicalOf(b, i);
+  if (unavailableFunction(b, kind)) return [];
   switch (kind) {
     case 'button': return [0, 1].map(n => computed('SHIFT' + (n + 1) + ' output line', d => {
       const v = d[at + n] & 127;
@@ -184,7 +196,7 @@ export function physicalSettings(b: Uint8Array, i: number): Setting[] {
       if (extended) fields.push(flag('Detent set', ext, 7));
       break;
     case 'tempo':
-      fields.push(choice('Tempo mode', at, 0, 3, ['1 · pulse on hold', '2 · held output', '3', '3S', '3A', '4']));
+      fields.push(choice('Tempo mode', at, 0, 3, ['1 · pulse on hold', '2 · held output', '3', '3S', '3A', '4'].slice(0, firmwareWord(b) >= 0x214a ? 6 : 5)));
       if (sub === 3) ['Short', 'Long', 'Double'].forEach((label, n) => fields.push(choice(label, data, 2 * n, 2, ['Off', 'S0', 'S1', 'S2'])));
       else fields.push(line('Long press line'));
       break;
@@ -204,12 +216,15 @@ export function physicalSettings(b: Uint8Array, i: number): Setting[] {
     case 'replica': return [line('Source line')];
     case 'generator': {
       const bits = sub === 4 || sub === 5 ? 6 : 7;
+      const timed = sub === 1 && extended && firmwareWord(b) >= 0x2223;
       fields.push(computed('Generator type', d => d[at] & 7, (d, n) => {
         setBits(d, at, 0, 3, n);
         const value = (d[data] + 1) & (n === 4 || n === 5 ? 63 : 127);
         d[data] = Math.max(1, value) - 1;
       }, { choices: ['G1', 'G8', 'GT', 'GT+', 'GTR', 'GTR2', 'GTE', 'GTE+'] }),
-      packed('Generator value', data, 0, bits, { min: 1, hint: sub > 1 ? 'Time in units of 10 ms' : 'Pulse count or period' }));
+      timed ? packed('Repeat period (ms)', data, 0, bits, { min: 10, scale: 10 }) :
+        packed('Generator value', data, 0, bits, { min: 1, hint: sub > 1 ? 'Time in units of 10 ms' : 'Pulse count or period' }));
+      if (timed) fields.push(setting('First repeat delay (ms)', ext, 0, 7, { scale: 10, hint: 'Pause after the first pulse' }));
       if (sub > 1) fields.push(packed('Multiplier', data, bits, 8 - bits, { choices: bits === 6 ? ['×1', '×10', '×100', '×1000'] : ['×1', '×10'] }));
       break;
     }
@@ -233,22 +248,7 @@ export function physicalSettings(b: Uint8Array, i: number): Setting[] {
       } else if (extended) fields.push(setting('Filter value', ext, 0, 8));
       break;
     case 'trim': return trimFields(b, at, ext, extended);
-    case 'aux': {
-      const axis = (label: string, shift: number, bank: number) => computed(label,
-        d => 1 + getBits(d, data, shift, 3) + (extended ? getBits(d, ext, bank, 1) * 8 : 0),
-        (d, n) => { setBits(d, data, shift, 3, n - 1 & 7); if (extended) setBits(d, ext, bank, 1, +(n > 8)); }, { min: 1, max: extended ? 16 : 8 });
-      fields.push(choice('AUX action', at, 0, 2, ['Swap', 'Remap', 'Switch', 'Split']), flag('Alternate action', at, 2),
-        axis('Source axis', 3, 7), axis('Target axis', 0, 6), setting('Axis count', data, 6, 1, { offset: 1 }), flag('Variant', data, 7));
-      if (extended) {
-        fields.push(flag('Synchronize', ext, 5), flag('Attenuator', ext, 0));
-        if (b[ext] & 1) fields.push(setting('Attenuation (%)', ext + 1, 0, 8, { max: 100 }));
-        else if ((b[data] & 64) && firmwareWord(b) >= 0x2170) {
-          fields.push(flag('Independent second pair', ext, 4));
-          if (b[ext] & 16) fields.push(setting('Source axis 2', ext + 1, 4, 4, { offset: 1 }), setting('Target axis 2', ext + 1, 0, 4, { offset: 1 }));
-        }
-      }
-      break;
-    }
+    case 'aux': return auxiliaryFields(b, at, ext, extended);
   }
   return fields;
 }
