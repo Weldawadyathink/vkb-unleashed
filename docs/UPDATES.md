@@ -4,7 +4,7 @@ Desktop 0.4 and later can find and verify a new app package. If you have an olde
 
 ## Mac compatibility
 
-Check **Apple menu → About This Mac** for your processor and OS version. Apple Silicon uses the ARM64 download. Intel uses x64. Both 0.20 apps specify macOS 13, but their USB helpers were built for macOS 15. On macOS 13 and 14, the editor might open while USB identification fails. The same issue can affect 0.21 and earlier downloads. Try the [web app](https://weldawadyathink.github.io/vkb-unleashed/) in a supported browser for file editing and USB diagnostics.
+Check **Apple menu → About This Mac** for your processor and OS version. Apple Silicon uses the ARM64 download. Intel uses x64. Both 0.20 apps specify macOS 13, but their USB helpers were built for macOS 15. On macOS 13 and 14, the editor might open while USB identification fails. The same issue can affect 0.21 and earlier downloads. In 0.22 the app and both USB helpers target macOS 13. We check this on each package. USB access on macOS 13 and 14 still needs testing with controllers. Try the [web app](https://weldawadyathink.github.io/vkb-unleashed/) in a supported browser for file editing and USB diagnostics.
 
 ## Check for a new desktop version
 

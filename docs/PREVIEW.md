@@ -1,19 +1,26 @@
 VKB Unleashed is an independent preview for VKB flight controllers. [Try it in your browser](https://weldawadyathink.github.io/vkb-unleashed/) or download a desktop build below. Both versions support profiles, the control map, assignments, curves, detents, macros, lighting, calibration, diagnostics, T-Link and testing. Desktop adds process-based game profiles and direct PDF export.
 
+### What’s new in 0.22
+
+* [Back up several libraries](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/PROFILES.md#back-up-several-libraries) in a single ZIP. Move saved profiles, macro banks, V20 copies and game binding sheets together. Preview each group and restore copies without overwriting local files.
+* [Switch between controllers](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/PROFILES.md#switch-controllers) with separate V20 drafts. On desktop, choose **Keep watching and go home** to monitor a game on one V20 controller while you work with another.
+* Desktop checks the primary and destination profiles again before an automatic XT2 or V20 slot change. On earlier builds, [stop detection before changing any stored profiles](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/PROFILES.md#start-game-detection-on-several-controllers) and review your rules again.
+* Both Mac downloads now build the USB helper for the same macOS 13 minimum as the app. Earlier helpers could require macOS 15. We have not tested physical USB access on macOS 13 or 14.
+
 ### Before editing an older profile
 
 If you edited **POV hats** on firmware 1.8x in desktop 0.20 or earlier, compare the type, axes and first button with an untouched backup. Those files can use a [different hat layout](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/DEVICE.md#earlier-hat-formats). The new editor leaves uncertain fields alone. It cannot reconstruct settings changed by an earlier edit.
 
 If you copied, moved, swapped or pasted physical lines before 0.20, [check both Shift destinations](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/BUTTONS.md#copy-between-workspaces). Some defaults could keep the old line number.
 
-### What’s new in 0.21
+### More changes since 0.20
 
 * [Check a profile](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/PROFILES.md#check-a-profile) from **Device report** or V20 **Report**. Examine the original or draft, filter to new conflicts, jump to unlisted values and export filtered results without including the file name or raw profile.
 * [Open several files at once](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/PROFILES.md#open-several-files-from-home). Select profiles, backups, macro banks or a profile ZIP on the home screen. Dropping a library or recovery ZIP opens its own preview. Check items before saving local copies.
 * [Review button ranges](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/DEVICE.md#button-lines-and-mouse-sources) for hats, check overlaps and open the corresponding button editor. Experimental XT2 **Buttons P** uses an inferred 2.21.3 cutoff. Later mouse outputs expose **Mouse source** from 2.22.5.
 * [Identify historical firmware](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/FIRMWARE.md#identify-an-older-package). The offline guide recognizes 73 older images and 51 ZIP or RAR packages. Installation and recovery refuse these files. USB product 0911 joins 0912 and 0913 as an identification-only bootloader.
 
-### Also available since 0.20
+### Highlights from 0.20
 
 * Check [joystick outputs 9–16](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/AXES.md#outputs-916) during setup, calibration and brake tests. V20 can [watch axis travel](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/V20.md#watch-axis-travel) against saved bindings.
 * [Classic macro banks](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/MACROS.md#check-the-timing-format) retain their timing format. Check the preview before converting it.
@@ -25,7 +32,7 @@ If you copied, moved, swapped or pasted physical lines before 0.20, [check both 
 
 ### Updating an existing desktop app
 
-In 0.4 through 0.20, choose **App updates → Include preview releases → Check for updates → Download and verify**. You can enable a daily check. [Install the archive manually](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/UPDATES.md) after finishing controller operations. Versions before 0.4 need a manual download. To switch from a Linux archive to the Debian package, download the matching `.deb` below.
+In 0.4 through 0.21, choose **App updates → Include preview releases → Check for updates → Download and verify**. You can enable a daily check. [Install the archive manually](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/UPDATES.md) after finishing controller operations. Versions before 0.4 need a manual download. To switch from a Linux archive to the Debian package, download the matching `.deb` below.
 
 ### Also included
 
