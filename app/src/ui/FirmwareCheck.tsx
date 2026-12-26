@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ExternalLink, FileCheck2, FileUp } from 'lucide-react';
-import { formatFirmware } from '../core/block';
 import { MODELS } from '../core/firmware';
 import { checkFirmware, firmwareIdentity, searchFirmware, type FileCheck, type Identity } from '../core/firmwareCheck';
 import { guidedModels } from '../core/firmwareGuide';
@@ -9,17 +8,19 @@ import { Sections } from './Settings';
 import { DOWNLOADS, messageOf, Modal, Notice } from './shared';
 import './firmwareCheck.css';
 
-const sources = ['All', 'Release', 'Release archive', 'Developer', 'V20 testing'] as const;
+const sources = ['All', 'Release', 'Release archive', 'Developer', 'V20 testing', 'Historical image', 'Historical package'] as const;
 const pageSize = 8;
 
 function FirmwareDetails({ model }: { model: Identity }) {
   return <div className="fw-detail">
-    <b>{model.title} · {formatFirmware(model.version)}</b>
+    <b>{model.title} · {model.version}</b>
     <small>{model.family} · {model.source} · {model.size.toLocaleString()} bytes</small>
-    {model.note && <p className={model.source === 'V20 testing' ? 'fw-warning' : undefined}>{model.note}</p>}
+    {model.note && <p className={model.source === 'V20 testing' || model.source.startsWith('Historical') ? 'fw-warning' : undefined}>{model.note}</p>}
     {model.source === 'Developer' && <p>Development build. Check compatibility with the exact hardware and configuration format.</p>}
     <code>{model.file}</code>
     <small>SHA-256</small><code>{model.digest}</code>
+    {model.packageName && <><small>Original package</small><code>{model.packageName}</code></>}
+    {model.members && <><small>Firmware files in this package</small>{model.members.map(name => <code key={name}>{name}</code>)}</>}
   </div>;
 }
 
@@ -28,7 +29,7 @@ function FileResult({ file, index }: { file: FileCheck; index: number }) {
   return <details className="fw-result" open={index === 0}>
     <summary><span>{index + 1} · <bdi>{name}</bdi></span>
       <span className={'pill ' + (match?.source.startsWith('Release') ? 'ok' : 'warn')}>{match ?
-        formatFirmware(match.version) + ' · ' + match.source : 'Unknown'}</span>
+        match.version + ' · ' + match.source : 'Unknown'}</span>
     </summary>
     {duplicate && <p>Same contents as file {duplicate}.</p>}
     {error && <><p>{error}</p>{digest && <code>SHA-256 {digest}</code>}</>}
@@ -87,9 +88,9 @@ export default function FirmwareCheck({ initial, close }: { initial?: File[]; cl
         <button className="link" onClick={() => { select(2); filter('Release'); search(''); show(pageSize); }}>Browse all release images</button>
       </>}
       {tab === 1 && <>
-        <p>Choose the original 2.20.C ZIP or individual .vkb files. The guide checks their contents locally against its built-in file catalog. A match identifies the file only.</p>
+        <p>Select .vkb files, the 2.20.C ZIP or historical ZIP and RAR packages. Checks run locally and never unpack archives. A match identifies the file only.</p>
         <div className="row">
-          <input hidden type="file" multiple ref={input} aria-label="Files to check" accept=".vkb,.zip" disabled={busy}
+          <input hidden type="file" multiple ref={input} aria-label="Files to check" accept=".vkb,.zip,.rar" disabled={busy}
             onChange={e => {
               const files = Array.from(e.currentTarget.files ?? []);
               e.currentTarget.value = '';
@@ -116,11 +117,11 @@ export default function FirmwareCheck({ initial, close }: { initial?: File[]; cl
           <label className="field">Find firmware<input type="search" maxLength={160} value={query} placeholder="Model, version or digest"
             onChange={e => { search(e.target.value); show(pageSize); }}/></label>
         </div>
-        <small role="status">{results.length} {results.length === 1 ? 'entry' : 'entries'} · 54 release images, a ZIP, 57 developer builds and 50 V20 test images</small>
+        <small role="status">{results.length} {results.length === 1 ? 'entry' : 'entries'} · 54 release images, the release ZIP, 57 developer builds, 50 V20 test images, 73 historical images and 51 historical packages</small>
         {!results.length && <p>No matching entry. Try a shorter name or select All.</p>}
       </>}
       {results.slice(0, limit).map(m => <details className="fw-result" key={m.digest} open={results.length === 1}>
-        <summary><span>{m.title}</span><span className={m.source.startsWith('Release') ? 'pill' : 'pill warn'}>{formatFirmware(m.version)} · {m.source}</span></summary>
+        <summary><span>{m.title}</span><span className={m.source.startsWith('Release') ? 'pill' : 'pill warn'}>{m.version} · {m.source}</span></summary>
         <FirmwareDetails model={m}/>
       </details>)}
       {limit < count && <button className="btn" onClick={() => show(n => n + pageSize)}>Show more · {count - limit} remaining</button>}

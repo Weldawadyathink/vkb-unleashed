@@ -9,18 +9,38 @@ describe('firmware identification without a controller', () => {
   it('identifies every catalog digest and version and keeps experimental V20 images separate', () => {
     const selectable = [...MODELS, ...DEVELOPER_MODELS];
     const old = searchFirmware('', 'V20 testing');
-    expect(new Set(knownFirmware.map(m => m.digest)).size).toBe(162);
+    expect(knownFirmware).toHaveLength(286);
+    expect(new Set(knownFirmware.map(m => m.digest)).size).toBe(knownFirmware.length);
     expect(searchFirmware('gladiator evo 2.20.C').map(m => m.title).sort()).toEqual(['Gladiator EVO', 'Gladiator EVO OTA']);
     expect(searchFirmware('STECS', 'Developer')).toHaveLength(2);
     expect(searchFirmware('_BlackBox_MK2_GF_MCG_ULT_v2_03_8 NG.vkb')).toHaveLength(1);
     expect(old).toHaveLength(50);
     const allowed = new Set(selectable.map(m => m.digest));
-    for (const item of old) expect(allowed.has(item.digest)).toBe(false);
+    const past = searchFirmware('', 'Historical image');
+    const packages = searchFirmware('', 'Historical package');
+    expect(past).toHaveLength(73);
+    expect(packages).toHaveLength(51);
+    for (const item of [...old, ...past, ...packages]) expect(allowed.has(item.digest)).toBe(false);
+    for (const item of past) {
+      const parent = packages.find(p => p.file === item.packageName);
+      expect(parent?.members).toContain(item.file);
+      expect(parent?.version).toBe(item.version);
+    }
     for (const m of knownFirmware) {
       expect(firmwareIdentity(m.digest.toUpperCase(), m.size)).toEqual(m);
       expect(firmwareIdentity(m.digest, m.size + 1)).toBeUndefined();
       expect(searchFirmware(m.digest.slice(0, 16))).toEqual([m]);
     }
+  });
+
+  it('preserves older printed version labels and distinguishes a package from one image', () => {
+    const search = (term: string) => searchFirmware(term, 'Historical image');
+    expect(search('KingCobra 0.92b')).toMatchObject([{ title: 'KingCobra(I)', version: '0.92b' }]);
+    expect(search('Gametrix ECS 1.11')).toMatchObject([{ file: 'v01_11.vkb', packageName: 'rud_v01_11.rar' }]);
+    expect(search('TinyBox 1.59f')).toMatchObject([{ file: 'TinyBox_v1_59f.vkb' }]);
+    expect(search('Gladiator 1.80.8')).toMatchObject([{ title: 'Gladiator VKB' }]);
+    expect(search('CobraM5')).toHaveLength(3);
+    expect(searchFirmware('BB_GF_MCG-U_v2_02_0.zip')[0].members).toHaveLength(4);
   });
 
   it('does not trust a matching filename, reports duplicates and continues past unreadable files', async () => {
@@ -50,6 +70,25 @@ describe('firmware identification without a controller', () => {
     cancel.abort();
     await expect(op).rejects.toMatchObject({ name: 'AbortError' });
     expect(read).toHaveBeenCalledOnce();
+  });
+
+  const history = process.env.VKB_FIRMWARE_HISTORY;
+  it.skipIf(!history)('recognizes all renamed historical packages and images and refuses recovery', async () => {
+    const files = (await readdir(history!)).filter(f => /\.(vkb|zip|rar)$/i.test(f));
+    expect(files).toHaveLength(124);
+    const visited = new Set<string>();
+    for (const file of files) {
+      const data = new Uint8Array(await readFile(join(history!, file)));
+      const input = new File([data], 'renamed.vkb');
+      const [info] = await check([input]);
+      expect(info.match?.source).toBe(file.endsWith('.vkb') ? 'Historical image' : 'Historical package');
+      expect(info.match?.file).toBe(file);
+      visited.add(info.digest);
+      await expect(openFirmware(input)).rejects.toThrow('historical firmware');
+      data[data.length - 1] ^= 1;
+      expect((await check([new File([data], file)]))[0].match).toBeUndefined();
+    }
+    expect(visited.size).toBe(124);
   });
 
   const folder = process.env.VKB_FIRMWARE_NG;

@@ -46,6 +46,20 @@ for (const width of [1440, 390, 320]) test('find firmware before connecting a co
   await page.getByLabel('Find firmware').fill('STECS COSMO');
   await expect(dialog).toContainText('_STECS_COSMO_R_v2_22_9.vkb');
   await fits();
+  await select('Collection').selectOption('Historical image');
+  await page.getByLabel('Find firmware').fill('KingCobra 0.92b');
+  await expect(dialog.locator('details')).toHaveCount(1);
+  await expect(dialog).toContainText('KingCobra(I)_v0_92b.vkb');
+  await expect(dialog).toContainText('Original package');
+  await expect(dialog).toContainText('Installation and recovery are unsupported');
+  await fits();
+  await select('Collection').selectOption('Historical package');
+  await page.getByLabel('Find firmware').fill('BlackBox 2.02.0');
+  await expect(dialog.locator('details')).toHaveCount(1);
+  await expect(dialog).toContainText('BB_GF_MCG-U_v2_02_0.zip');
+  await expect(dialog).toContainText('_BlackBox_MK2_GF_MCG_Ultimate_Twist_v2_02_0.vkb');
+  await expect(dialog).toContainText('No files were unpacked');
+  await fits();
   await button('Check files').click();
   await page.getByLabel('Files to check').setInputFiles([0, 1].map(n => ({
     name: 'unknown'.repeat(20) + n + '.vkb', mimeType: 'application/octet-stream', buffer: Buffer.from('test'),
@@ -104,6 +118,31 @@ test('archived images never authorize bootloader recovery', async ({ page }) => 
   await page.getByRole('button', { name: 'Firmware recovery' }).click();
   await page.getByLabel('Choose firmware file').setInputFiles(await ngInput());
   await expect(page.getByText(/archived V20 test firmware/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Choose bootloader for recovery' })).toHaveCount(0);
+  expect(await invoke(page, 'state')).toMatchObject({ open: false, prepared: false, pages: 0, commands: [] });
+});
+
+test('identifies old RAR, ZIP and image files by contents with no USB or recovery action', async ({ page }) => {
+  const folder = process.env.VKB_FIRMWARE_HISTORY;
+  test.skip(!folder);
+  await virtualUsb(page);
+  await page.setViewportSize({ width: 390, height: 890 });
+  await page.goto('/?firmware');
+  await page.getByRole('button', { name: 'Check files' }).click();
+  const dialog = page.getByRole('dialog');
+  const files = await Promise.all(['BB_GF_MCG-U_v2_02_0.zip', 'rud_v01_11.rar', 'KingCobra(I)_v0_92b.vkb'].map(async (file, i) =>
+    ({ name: 'renamed-' + i + '.vkb', mimeType: 'application/octet-stream', buffer: await readFile(join(folder!, file)) })));
+  await page.getByLabel('Files to check').setInputFiles(files);
+  await expect(dialog).toContainText('3 of 3 matched the catalog');
+  await expect(dialog).toContainText('No files were unpacked');
+  await expect(dialog).toContainText('1.11 · Historical package');
+  await expect(dialog).toContainText('0.92b · Historical image');
+  await expect(dialog.getByRole('button', { name: /bootloader|install|recovery/i })).toHaveCount(0);
+  await page.screenshot({ path: 'test-results/fw-history.png' });
+  await page.getByRole('button', { name: 'Close dialog' }).click();
+  await page.getByRole('button', { name: 'Firmware recovery' }).click();
+  await page.getByLabel('Choose firmware file').setInputFiles(files[2]);
+  await expect(page.getByText(/This is historical firmware/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Choose bootloader for recovery' })).toHaveCount(0);
   expect(await invoke(page, 'state')).toMatchObject({ open: false, prepared: false, pages: 0, commands: [] });
 });

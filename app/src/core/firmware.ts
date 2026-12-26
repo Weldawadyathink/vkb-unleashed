@@ -123,7 +123,9 @@ export type FirmwareChoice = { models: readonly FirmwareModel[]; select: (model:
 /** Only after authenticating the whole ZIP, inflate a single known member at its pinned offset. */
 export async function openFirmware(file: Blob): Promise<FirmwareChoice> {
   if (file.size !== PACK_SIZE && !images.some(m => m.size === file.size) &&
-      !(await import('./firmware-ng')).NG_ARCHIVE.some((entry) => file.size === entry[2]))
+      !(await import('./firmware-ng')).NG_ARCHIVE.some((entry) => file.size === entry[2]) &&
+      !(await import('./firmware-history')).HISTORY.some(([, size, , , files]) =>
+        file.size === size || files.some(([, length]) => file.size === length)))
     throw new Error('Choose the original VKB 2.20.C ZIP or an extracted .vkb image. Unexpected file size.');
   const buffer = new Uint8Array(await file.arrayBuffer());
   const digest = await sha256(buffer);
@@ -146,6 +148,9 @@ export async function openFirmware(file: Blob): Promise<FirmwareChoice> {
     const { NG_ARCHIVE } = await import('./firmware-ng');
     if (NG_ARCHIVE.some(([,,, expected]) => digest === expected))
       throw new Error('This is archived V20 test firmware. Installation is unsupported. Use Firmware guide to identify the file.');
+    const { HISTORY } = await import('./firmware-history');
+    if (HISTORY.some(([, , hash, , files]) => hash === digest || files.some(([, , h]) => h === digest)))
+      throw new Error('This is historical firmware. Installation and recovery are unsupported. Use Firmware guide to identify the file.');
     throw new Error('SHA-256 mismatch. Use the original 2.20.C ZIP or an unchanged 2.20.C or 2.22.9 image.');
   }
   return { models: [model], select: m => checked(m, buffer) };

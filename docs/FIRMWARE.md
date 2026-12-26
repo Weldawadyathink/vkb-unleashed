@@ -7,12 +7,18 @@
 Open [Firmware guide](https://weldawadyathink.github.io/vkb-unleashed/?firmware) from the home screen. It works without WebHID, does not open a USB connection, and never starts an update.
 
 - **Identify hardware** narrows the 2.20.C release by the physical features below. Compare the exact filename with the entry in the VKB archive. A shared base may have several images for different grips.
-- **Check files** compares SHA-256 digests calculated locally. Select the original 2.20.C ZIP or individual `.vkb` files. You can also drop firmware files on the home screen. Expand a result to see its catalog name, expected version, size and digest. A matching digest identifies the file, even after a rename. Check the actual hardware separately.
-- **Catalog** searches by title, filename, family, version or at least eight characters of a digest. The guide includes 54 release images, the complete ZIP, 57 developer builds and 50 archived V20 images. Unknown results include modified downloads and other versions.
+- **Check files** compares SHA-256 digests calculated locally. Select the original 2.20.C ZIP, individual `.vkb` files or historical ZIP and RAR packages. You can also drop `.vkb` files on the home screen. Expand a result to see its catalog name, expected version, size and digest. A matching digest identifies the file, even after a rename. Check the actual hardware separately.
+- **Catalog** searches by title, filename, family, version or at least eight characters of a digest. The guide includes 54 release images, the complete ZIP, 57 developer builds and 50 archived V20 images, plus 73 earlier firmware images and their 51 original packages. Unknown results include modified downloads and other versions.
 
-Select up to 192 files at once, totaling up to 32 MB. The checker reads one file at a time. It never opens the contents of a ZIP or sends files to a server. Duplicate numbers refer to the first identical file in the list.
+Select up to 192 files at once, totaling up to 32 MB. The checker reads one file at a time. It never opens the contents of an archive or sends files to a server. Duplicate numbers refer to the first identical file in the list.
 
 Archived **V20 testing** images come from the NG folder in the [NJoy32 developer’s firmware archive](https://alex-oz.strana.de/). The folder’s introductory note warns that configurations may differ across builds. The guide can identify 2.03.8, 2.06.0, 2.06.5 and 2.06.8 NG files. Neither normal updates nor recovery can install these experimental images.
+
+### Identify an older package
+
+In **Catalog**, choose **Historical image** or **Historical package**. Search by model or the version printed in a filename, such as `0.92b`, `1.59f` or `1.91.E`. The guide connects each image with its original package. A package match lists the firmware members from the catalog. The app never runs bundled utilities.
+
+These entries record 43 ZIPs and eight RARs from the `Firmware/` and `VKB_Cobra/Firmware/` directories of the VKB archive at `ftp.vkb-sim.pro`. They include early BlackBox, Gladiator, Mamba, KingCobra, Cobra M5 and Z, Gametrix, pedal and controller boards. The archive was served over HTTP. A matching hash identifies the particular archived bytes and cannot establish authenticity or suitability for a device. **Both the installer and recovery tool refuse historical files.** Preserve existing backups and consult the original instructions for the exact controller before attempting recovery.
 
 ## Supported files and controllers
 
@@ -113,6 +119,16 @@ Reproduce the inspection-only index using the complete NG directory. The additio
 export VKB_FIRMWARE_NG=/absolute/path/to/NG
 python3 scripts/firmware-catalog.py --ng "$VKB_FIRMWARE_NG"
 git diff --exit-code src/core/firmware-ng.ts
+npm test
+npm run test:e2e -- firmwareCheck.spec.ts
+```
+
+For the historical index, use a local copy of the 51 original packages under their original directory names. The [index](../app/src/core/firmware-history.ts) lists the paths. Regeneration uses Python with `libarchive-c` and a local libarchive with ZIP and RAR support. For tests, use a separate folder containing the 51 packages and 73 individual `.vkb` files, with their recorded filenames. The application itself has no RAR dependency.
+
+```sh
+python3 scripts/firmware-history.py /absolute/path/to/archive-root
+git diff --exit-code src/core/firmware-history.ts
+export VKB_FIRMWARE_HISTORY=/absolute/path/to/historical-test-files
 npm test
 npm run test:e2e -- firmwareCheck.spec.ts
 ```
