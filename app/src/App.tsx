@@ -185,7 +185,7 @@ export function App() {
   const manageGames = () => { switchController(false); show('games'); };
   const attention = entries.some(e => e.id !== current && (e.attention || e.gone));
   return <>
-    {entries.map(({ id, session, Workspace }) => <Workspace key={id} id={id} initial={session}
+    {entries.map(({ id, session, Workspace }) => <Workspace key={id} id={id} initial={session} workspaces={entries}
       visible={id === current} attention={attention} onStatus={report} pauseGames={!!(busy || modal || switcher || updatesOpen)}
       updates={showUpdates} hasUpdate={!!updateState?.available}
       switchController={() => switchController(true)}

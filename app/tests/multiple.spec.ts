@@ -86,7 +86,9 @@ test('two USB workspaces share no owner, including picker reuse, link setup and 
   await button(page, 'T-Link').click();
   await page.getByLabel('Brake source').selectOption('vkb');
   await button(page, 'Choose source device').click();
-  await expect(page.getByText(/already open/)).toBeVisible();
+  await expect(page.getByRole('button', { name: /Use #1 · Gladiator EVO R/ })).toBeDisabled();
+  await expect(page.locator('.link-start')).toContainText('Review or discard the source profile changes');
+  await expect(button(page, 'Start link')).toBeDisabled();
   expect(await invoke(page, 'state')).toMatchObject({ open: true, sourceOpen: true });
   await invoke(page, 'disconnect');
   await picker(page);

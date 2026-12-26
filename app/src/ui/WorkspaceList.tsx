@@ -5,6 +5,8 @@ import type { Session } from '../session';
 export interface WorkspaceStatus {
   session: Session;
   dirty?: boolean;
+  profileChanged?: boolean;
+  busy?: boolean;
   gone?: boolean;
   armed?: boolean;
   games?: GameControl;

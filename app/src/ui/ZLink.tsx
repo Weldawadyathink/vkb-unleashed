@@ -1,3 +1,5 @@
+import { LinkSources, useLinkSource } from './LinkSources';
+import type { OpenWorkspace } from './WorkspaceList';
 import { Background } from './Background';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Cable, Network, Radio, Unlink } from 'lucide-react';
@@ -24,18 +26,20 @@ const steps = ['Connect controllers', 'Source setup', 'Target setup', 'Host modi
 const identity = (s: Session) => s.name + (s.productId ? ' · ' + pidText(s.productId) : '');
 const offline = 'Open the target controller over USB to run a link. You can prepare either profile offline.';
 
-export function ZLink({ ed, session, actions, changed }: Props) {
+export function ZLink({ ed, session, actions, changed, workspaces }: Props & { workspaces: OpenWorkspace[] }) {
   const demo = session.source === 'demo';
   const [tab, pick] = useState(session.source === 'file' || session.productId === DEMOS.gnx.pid ? 1 : 0);
-  const [source, select] = useState<Session>();
+  const [owned, select] = useState<Session>();
+  const shared = useLinkSource(session, workspaces, true);
+  const source = shared.selected?.session ?? owned;
   const [size, format] = useState<number>(BLOCK_SIZE);
   const [confirmed, confirm] = useState(false);
   const [note, warn] = useState('');
   const current = receivers(session.original);
-  const issue = source ? pairIssue(session, source) : '';
-  useEffect(() => { confirm(false); }, [session.original, session.transport, source, tab, changed]);
+  const issue = shared.problem || (source ? pairIssue(session, source) : '');
+  useEffect(() => { confirm(false); }, [session.original, session.transport, source, tab, changed, issue]);
   useEffect(() => {
-    const t = source?.transport;
+    const t = owned?.transport;
     if (!t) return;
     const gone = (ev: HIDConnectionEvent) => {
       if (t instanceof WebHidTransport && ev.device === t.device) {
@@ -45,7 +49,7 @@ export function ZLink({ ed, session, actions, changed }: Props) {
     };
     navigator.hid?.addEventListener('disconnect', gone);
     return () => { navigator.hid?.removeEventListener('disconnect', gone); void t.close(); };
-  }, [source]);
+  }, [owned]);
 
   function choose() {
     warn('');
@@ -56,6 +60,7 @@ export function ZLink({ ed, session, actions, changed }: Props) {
       if (!device) return null;
       if (session.transport instanceof WebHidTransport && session.transport.device === device)
         throw new Error('Choose a different controller as the source.');
+      if (shared.open(device)) return null;
       progress('Reading the source controller…');
       const s = await connectDevice(device, size);
       if (s && s.unit === session.unit) {
@@ -92,15 +97,21 @@ export function ZLink({ ed, session, actions, changed }: Props) {
           {source ? <>
             <h3>{identity(source)}</h3>
             <p>Controller address <b>{showAddress(sourceAddress(source.original))}</b> · Virtual bus {virtualBus.read(source.original) ? 'on' : 'off'}</p>
-            <div className="row"><button className="btn" onClick={() => select(undefined)}><Unlink/>Disconnect source</button></div>
+            {shared.selected && <p className="dim">Workspace #{shared.selected.id} stays open when this link ends.</p>}
+            <div className="row"><button className="btn" onClick={() => {
+              if (shared.selected) shared.select(undefined);
+              else select(undefined);
+            }}><Unlink/>{shared.selected ? 'Release source' : 'Disconnect source'}</button></div>
           </> : <>
             <h3>Choose a second controller</h3>
-            <p className="dim">First open the sending controller in its own workspace, use Source setup and write its profile.</p>
+            <LinkSources source={shared} clear={() => warn('')}/>
+            <p className="dim">Check the sending controller’s stored profile in Source setup before linking.</p>
             {!demo && <label className="field"><span>Source format</span>
               <select value={size} onChange={e => format(+e.target.value)}>
                 {profileSizes.map(s => <option key={s} value={s}>{formatName(s)} · {s} bytes</option>)}
               </select></label>}
-            <div className="row"><button className="btn" disabled={!session.transport || (demo && session.productId === DEMOS.gnx.pid)} onClick={choose}>
+            <div className="row"><button className="btn" disabled={!session.transport || (demo &&
+              (session.productId === DEMOS.gnx.pid || shared.choices.some(row => row.session.productId === DEMOS.gnx.pid)))} onClick={choose}>
               <Cable/>{demo ? 'Connect GNX demo' : 'Choose source device'}</button></div>
           </>}
         </section>

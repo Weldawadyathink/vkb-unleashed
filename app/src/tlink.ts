@@ -4,8 +4,10 @@ import { exclusive, preflight, type Progress, type Session } from './session';
 
 type Active = (stream: LinkStream, signal: AbortSignal) => Promise<string | undefined>;
 
-export function runLink(session: Session, config: LinkConfig, progress: Progress, active: Active) {
-  return exclusive(session, () => withLinkSlots(session, undefined, async slots => {
+export function runLink(session: Session, config: LinkConfig, progress: Progress, active: Active, source?: Session) {
+  return exclusive(session, () => withLinkSlots(session, source, async slots => {
+    if (source && (source.unit === session.unit || source.transport === session.transport || session.source !== source.source))
+      throw new Error('Choose a different controller for the input.');
     const settings = validateLink(config);
     const refusal = linkUnsupported(session.original, session.transport, session.capability?.tLink);
     if (refusal) throw new Error(refusal);
@@ -39,5 +41,5 @@ export function runLink(session: Session, config: LinkConfig, progress: Progress
         if (background) await background(false);
       }
     }
-  }));
+  }), source);
 }

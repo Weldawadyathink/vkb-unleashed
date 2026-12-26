@@ -11,7 +11,7 @@ import { useLive } from './ui/useLive';
 import { loadNames } from './core/controlNames';
 import { chartFits } from './core/chart';
 import type { Confidence } from './core/schema';
-import type { WorkspaceStatus } from './ui/WorkspaceList';
+import type { OpenWorkspace, WorkspaceStatus } from './ui/WorkspaceList';
 import { Brand } from './ui/Home';
 import { Help, useHelpKey } from './ui/Help';
 import { workspaceHelp } from './core/helpTopics';
@@ -86,6 +86,7 @@ export interface Editor {
 interface WorkspaceProps {
   id: number;
   initial: Session;
+  workspaces: OpenWorkspace[];
   visible: boolean;
   attention: boolean;
   pauseGames: boolean;
@@ -96,7 +97,7 @@ interface WorkspaceProps {
   leave: () => void;
 }
 
-export function Workspace({ id, initial, visible, attention, pauseGames, updates, hasUpdate, onStatus, switchController, leave }: WorkspaceProps) {
+export function Workspace({ id, initial, workspaces, visible, attention, pauseGames, updates, hasUpdate, onStatus, switchController, leave }: WorkspaceProps) {
   const [session, setSession] = useState(initial);
   const refresh = useCallback(() => setSession(s => ({ ...s })), []);
   const { run, dialog, busy, active, attention: operationAlert } = useOperation(session, refresh, visible ? undefined : session.name + ' · #' + id);
@@ -230,9 +231,10 @@ export function Workspace({ id, initial, visible, attention, pauseGames, updates
     busy: !!(pauseGames || active.current || pending || open || dialog || nav || bank.dialog || bindings.dialog),
     load: (name, next) => { commit({ block: next, imported: name }); show('review'); },
   });
+  const profileChanged = count > 0;
   useEffect(() => {
-    onStatus(id, { session, dirty, gone, games: legacy ? undefined : games.control, armed: games.armed, gameStatus: games.summary, attention: games.attention || operationAlert });
-  }, [id, session, dirty, gone, legacy, games.control, games.armed, games.summary, games.attention, operationAlert, onStatus]);
+    onStatus(id, { session, dirty, gone, busy, profileChanged, games: legacy ? undefined : games.control, armed: games.armed, gameStatus: games.summary, attention: games.attention || operationAlert });
+  }, [id, session, dirty, gone, busy, profileChanged, legacy, games.control, games.armed, games.summary, games.attention, operationAlert, onStatus]);
   const disconnect = async () => {
     if (active.current) return;
     games.stop();
@@ -316,7 +318,7 @@ export function Workspace({ id, initial, visible, attention, pauseGames, updates
                 saveMacros={bank.dirty ? () => { go('macros'); bank.show('save'); } : undefined}/> :
               sheetPage ? <BindingSheets draft={bindings} session={session} ed={ed}/> :
               macroPage ? <Macros bank={bank} ed={ed} session={session} actions={actions}/> :
-              <PageView page={page} ed={ed} session={session} actions={actions} changed={!!count}/>}
+              <PageView page={page} workspaces={workspaces} ed={ed} session={session} actions={actions} changed={!!count}/>}
           </Suspense>
         </ToolBoundary>
       </main>
@@ -356,7 +358,8 @@ export function Workspace({ id, initial, visible, attention, pauseGames, updates
   </div>;
 }
 
-function PageView({ page, ed, session, actions, changed }: {
+function PageView({ page, ed, session, actions, changed, workspaces }: {
+  workspaces: OpenWorkspace[];
   page: Page; ed: Editor; session: Session; actions: DeviceActions; changed: boolean;
 }) {
   const live = useLive(['stick', 'axes', 'buttons', 'leds'].includes(page) ? session : null, 0, page === 'buttons' ? 'buttons' : 'editor');
@@ -371,8 +374,8 @@ function PageView({ page, ed, session, actions, changed }: {
     case 'device': return <Device ed={ed} session={session}/>;
     case 'live': return <Live ed={ed} session={session}/>;
     case 'report': return <DeviceReport ed={ed} session={session}/>;
-    case 'zlink': return <ZLink ed={ed} session={session} actions={actions} changed={changed}/>;
-    case 'link': return <TLink ed={ed} session={session} actions={actions} changed={changed}/>;
+    case 'zlink': return <ZLink workspaces={workspaces} ed={ed} session={session} actions={actions} changed={changed}/>;
+    case 'link': return <TLink workspaces={workspaces} ed={ed} session={session} actions={actions} changed={changed}/>;
     case 'diagnostics': return <Diagnostics session={session} actions={actions} ed={ed}/>;
     case 'block': return <BlockMap ed={ed}/>;
   }

@@ -8,7 +8,9 @@ import {
 } from '../core/link';
 import { physicalFunction } from '../core/schema';
 import { axisInfo } from '../core/input';
-import { requestStick, type WebHidTransport } from '../core/webhid';
+import { LinkSources, useLinkSource } from './LinkSources';
+import type { OpenWorkspace } from './WorkspaceList';
+import { openGranted, pickController, WebHidTransport } from '../core/webhid';
 import { canReadStrings, readMetadata } from '../usbMetadata';
 import { runLink } from '../tlink';
 import type { Session } from '../session';
@@ -26,11 +28,16 @@ function stored(s: Session) {
   catch { return linkDefaults(s.original); }
 }
 
-export function TLink({ ed, session, actions, changed }: { ed: Editor; session: Session; actions: DeviceActions; changed: boolean }) {
+export function TLink({ ed, session, actions, changed, workspaces }: {
+  ed: Editor; session: Session; actions: DeviceActions; changed: boolean; workspaces: OpenWorkspace[];
+}) {
   const [config, update] = useState(() => stored(session));
   const [confirmed, confirm] = useState(false), [error, warn] = useState('');
   const [pad, choose] = useState<PadRef>();
-  const [other, connect] = useState<WebHidTransport>();
+  const [owned, connect] = useState<WebHidTransport>();
+  const shared = useLinkSource(session, workspaces, false);
+  const borrowed = shared.selected?.session.transport;
+  const other = borrowed instanceof WebHidTransport ? borrowed : owned;
   const pads = useGamepads();
   const [picking, pending] = useState(false);
   const mounted = useRef(false);
@@ -40,7 +47,7 @@ export function TLink({ ed, session, actions, changed }: { ed: Editor; session: 
   const demo = session.source === 'demo';
   const advertised = session.capability?.tLink;
   const refusal = linkUnsupported(session.original, session.transport, advertised);
-  useEffect(() => { confirm(false); }, [config, session.transport, session.original, session.capability]);
+  useEffect(() => { confirm(false); }, [config, session.transport, session.original, session.capability, other, shared.problem]);
   let issue = '';
   try {
     validateLink(config);
@@ -48,20 +55,24 @@ export function TLink({ ed, session, actions, changed }: { ed: Editor; session: 
     else if (usePad && !selected) issue = 'Select the source gamepad.';
     else if (usePad && selected) padButtons(config, selected);
     if (useVkb && !other?.connected) issue = 'Choose a second VKB device.';
+    if (useVkb && shared.problem) issue = shared.problem;
   } catch (e) { issue = messageOf(e); }
   useEffect(() => {
     mounted.current = true;
     return () => { mounted.current = false; };
   }, []);
   useEffect(() => {
-    if (!other) return;
+    if (!owned) return;
     const disconnect = (e: HIDConnectionEvent) => {
-      if (e.device === other.device) { connect(undefined); warn('VKB source disconnected.'); }
+      if (e.device === owned.device) { connect(undefined); warn('VKB source disconnected.'); }
     };
     navigator.hid.addEventListener('disconnect', disconnect);
-    return () => { navigator.hid.removeEventListener('disconnect', disconnect); void other.close(); };
-  }, [other]);
-  useEffect(() => { if (other && !useVkb) connect(undefined); }, [other, useVkb]);
+    return () => { navigator.hid.removeEventListener('disconnect', disconnect); void owned.close(); };
+  }, [owned]);
+  const release = shared.select;
+  useEffect(() => {
+    if (!useVkb) { connect(undefined); release(undefined); }
+  }, [useVkb, release]);
 
   const set = (i: number, fields: Partial<LinkRoute>) => {
     const list: LinkConfig['routes'] = [...routes];
@@ -72,10 +83,14 @@ export function TLink({ ed, session, actions, changed }: { ed: Editor; session: 
   async function source() {
     warn(''); pending(true);
     try {
-      const t = await requestStick(session.transport);
-      if (t && session.transport === t) throw new Error('Choose a different controller for the input.');
-      if (t && !mounted.current) await t.close();
-      else if (t) connect(t);
+      const device = await pickController();
+      if (!device || !mounted.current) return;
+      if (session.transport instanceof WebHidTransport && session.transport.device === device)
+        throw new Error('Choose a different controller for the input.');
+      if (shared.open(device)) return;
+      const t = await openGranted(device);
+      if (!mounted.current) await t.close();
+      else connect(t);
     } catch (e) { warn(messageOf(e)); }
     finally { pending(false); }
   }
@@ -84,7 +99,7 @@ export function TLink({ ed, session, actions, changed }: { ed: Editor; session: 
     warn('');
     actions.run((progress, _repick, interact) => runLink(session, config, progress, (stream, signal) =>
       interact<string | undefined>('T-Link active', finish => <Active session={session} config={config} stream={stream} signal={signal}
-        pad={usePad ? selected : undefined} source={useVkb ? other : undefined} finish={finish}/>)),
+        pad={usePad ? selected : undefined} source={useVkb ? other : undefined} finish={finish}/>), useVkb ? shared.selected?.session : undefined),
     () => actions.notify('T-Link stopped. Sent a neutral button report.'), () => confirm(false));
   }
 
@@ -151,8 +166,12 @@ export function TLink({ ed, session, actions, changed }: { ed: Editor; session: 
     </section>}
     {useVkb && <section className="panel">
       <h3>VKB input device</h3>
-      {other ? <div className="spread"><b>{other.name}</b><button className="btn" onClick={() => connect(undefined)}>Disconnect source</button></div> :
-        <button className="btn" disabled={picking} onClick={source}><Cable/>Choose source device</button>}
+      {shared.selected ? <div className="spread"><b>#{shared.selected.id} · {shared.selected.session.name}</b>
+        <button className="btn" onClick={() => release(undefined)}>Release source</button></div> :
+        other ? <div className="spread"><b>{other.name}</b><button className="btn" onClick={() => connect(undefined)}>Disconnect source</button></div> : <>
+          <LinkSources source={shared} clear={() => warn('')} disabled={picking}/>
+          <button className="btn" disabled={picking} onClick={source}><Cable/>Choose source device</button>
+        </>}
       <p>Routes numbered joystick buttons from report 1. Keep the source connected while T-Link is active.</p>
     </section>}
     <section className="panel link-start">

@@ -9,10 +9,14 @@ Z-Link sends a VKB source controller’s virtual bus input to a second VKB contr
 Save a backup of each profile before changing any address, register or module. Setup edits the current draft. **Review** and verify every profile individually.
 
 1. Open the sending controller. In **Z-Link → Source setup**, note the USB product ID and its decimal address. For example, `2234` gives address `34.52`. Select the global modifiers you want from the receiving controller. **Apply to draft** sets the controller address and enables **Virtual bus over USB**.
-2. After writing, confirm the product ID is unchanged. Some module and product ID settings affect the ID after restart. Close the source workspace.
+2. After writing, confirm the product ID is unchanged. Some module and product ID settings affect the ID after restart. You can leave the source workspace open.
 3. Open the receiving controller. In **Z-Link → Target setup**, enter the source product ID. Choose an unused module slot, first register, button register count and axis count. Adding a receiver initializes a 16-byte Generic device record on the Virtual port at 8 ms. The assistant refuses overlaps with existing modules. Check button assignments on those lines, including any existing keyboard or mouse actions, before writing.
 4. Set the axis roles in **Device settings → Modules**. For the optional GNX trim example, eight source axes are available and axes 4, 7 and 8 trim target axes 7, 1 and 2. The two registers starting at 9 cover lines 65–80. Adapt the example to your hardware.
 5. Write and verify the target. In **Z-Link → Connect controllers**, select the source and check both stored profiles. Start the link before using a simulator. Both controllers must remain connected. The app identifies both units and re-reads their profiles every time the link starts.
+
+### Reuse an open controller
+
+Under **Connect controllers**, choose **Use #…** to link a controller already open in another workspace. Its workspace number identifies it even if both controllers have the same name. Resolve any profile edits and stop game detection on the source first. Choose **Release source** to remove the pairing. This leaves the source workspace connected with its own history. **Disconnect source** closes a separate USB connection opened just for the link.
 
 Keep both controllers on slot 0. On XT2 firmware after 2.19.E the app watches for active slot reports from both units during startup and while linked. A report showing another slot stops the session, discards queued input and requests release of any modifiers sent. A report already submitted can still arrive. Check both units before starting again. The same rule applies to the receiving controller in **Host modifiers**. Changes without a valid slot report cannot be detected this way.
 
