@@ -1,17 +1,19 @@
 import { readFile } from 'node:fs/promises';
 import { unzipSync } from 'fflate';
 import { cfgEncrypt } from '../src/core/block';
+import { curveNumberAt } from '../src/core/schema';
 import { demoBlock } from '../src/core/mock';
 import { expect, test, type Page } from '@playwright/test';
 import { invoke, virtualUsb } from './usbFixture';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const card = (page: Page, hand: 'Left' | 'Right') => page.getByRole('region', { name: hand + ' Gladiator' });
-async function originals(page: Page) {
+async function pairedFiles(page: Page, drafts = false) {
   const saved = page.waitForEvent('download');
-  await button(page, 'Save originals (ZIP)').click();
+  await button(page, drafts ? 'Save drafts (ZIP)' : 'Save originals (ZIP)').click();
   const file = await saved;
   expect(file.suggestedFilename()).toMatch(/dual-gladiators-.*\.zip$/);
+  expect(file.suggestedFilename().includes('draft-')).toBe(drafts);
   const entries = unzipSync(new Uint8Array(await readFile(await file.path())));
   expect(Object.keys(entries)).toHaveLength(2);
   return entries;
@@ -70,11 +72,16 @@ for (const width of [1440, 768, 390]) test('paired upright demos show separate l
   await expect(left).toContainText('original profile');
   await expect(right).not.toContainText('original profile');
   await expect(page.getByRole('combobox', { name: /workspace/ })).toHaveCount(0);
-  const archive = await originals(page);
+  const archive = await pairedFiles(page);
   const b = demoBlock();
   expect(archive['demo-gladiator-right.cfg']).toEqual(cfgEncrypt(b));
   b[0x332] = 0x49;
   expect(archive['demo-gladiator-left.cfg']).toEqual(cfgEncrypt(b));
+  const edited = await pairedFiles(page, true);
+  expect(edited['demo-draft-gladiator-right.cfg']).toEqual(archive['demo-gladiator-right.cfg']);
+  b[curveNumberAt(0) + 1] = 55;
+  expect(edited['demo-draft-gladiator-left.cfg']).toEqual(cfgEncrypt(b));
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   await left.getByRole('button', { name: /Edit left axis 1 / }).click();
   await expect(field).toHaveValue('5.5');
   await home(page);
@@ -103,7 +110,7 @@ for (const mirrored of [true, false]) test(mirrored ? 'two USB grips with the sa
   const left = card(page, 'Left'), right = card(page, 'Right');
   await expect(left).toContainText('Normal');
   await expect(right).toContainText('Normal');
-  const exported = await originals(page);
+  const exported = await pairedFiles(page);
   expect(exported['gladiator-right.cfg']).toEqual(cfgEncrypt(demoBlock()));
   await invoke(page, 'tap', 10);
   await expect(right.locator('.dual-readings')).toContainText('Trigger 1');
@@ -147,9 +154,9 @@ test('files are paired by grip even with misleading names, a disabled first modu
   await expect(page.getByLabel('Left workspace')).toHaveValue('1');
   await expect(button(page, 'Reset readings')).toHaveCount(0);
   await expect(page.locator('.dual-readings')).toHaveCount(0);
-  expect((await originals(page))['gladiator-left.cfg']).toEqual(cfgEncrypt(left));
+  expect((await pairedFiles(page))['gladiator-left.cfg']).toEqual(cfgEncrypt(left));
   await page.getByLabel('Left workspace').selectOption('3');
-  expect((await originals(page))['gladiator-left.cfg']).toEqual(cfgEncrypt(other));
+  expect((await pairedFiles(page))['gladiator-left.cfg']).toEqual(cfgEncrypt(other));
   await button(page, 'Workspaces').click();
   await button(page, 'Choose a demo controller').click();
   await page.getByRole('dialog').getByRole('button', { name: /Dual Gladiators/ }).click();
@@ -187,7 +194,7 @@ for (const width of [1440, 390]) test('open a backup ZIP directly as two offline
   await expect(page.getByLabel('Controller source')).toHaveValue('file');
   await expect(card(page, 'Left')).toContainText('demo-gladiator-left');
   await expect(card(page, 'Right')).toContainText('demo-gladiator-right');
-  const saved = await originals(page);
+  const saved = await pairedFiles(page);
   expect(saved['gladiator-left.cfg']).toEqual(profiles['demo-gladiator-left.cfg']);
   expect(saved['gladiator-right.cfg']).toEqual(profiles['demo-gladiator-right.cfg']);
   await button(page, 'Workspaces').click();
@@ -282,4 +289,46 @@ test('a contact check follows each layout, captures both edges and resets its ba
   await trigger.click();
   await expect(first).toContainText('Off only');
   await expect(summary).toContainText('0 of ');
+});
+
+test('reopen two edited drafts as offline profiles and stop a draft ZIP if a grip changes hands', async ({ page }) => {
+  await page.goto('/?demo=dual');
+  const act = (name: string) => button(page, name).click();
+  const drafts = button(page, 'Save drafts (ZIP)');
+  await expect(drafts).toHaveCount(0);
+  for (const [hand, value] of [['Left', '3.8'], ['Right', '7.2']] as const) {
+    await card(page, hand).getByRole('button', { name: /Edit .* axis 1 / }).click();
+    await page.getByLabel('Anti-deadzone (%)', { exact: true }).fill(value);
+    await switcher(page);
+    await act('Dual Gladiators');
+  }
+  const pending = page.waitForEvent('download');
+  await drafts.click();
+  const zip = await pending;
+  await act('Workspaces');
+  await page.getByLabel('Choose profile file').setInputFiles({
+    name: zip.suggestedFilename(), mimeType: 'application/zip', buffer: await readFile(await zip.path()),
+  });
+  await act('Open in Dual Gladiators');
+  const saved = await pairedFiles(page);
+  for (const [hand, value] of [['left', 38], ['right', 72]] as const) {
+    const expected = demoBlock();
+    if (hand === 'left') expected[0x332] ^= 1;
+    expected[curveNumberAt(0) + 1] = value;
+    expect(saved['gladiator-' + hand + '.cfg']).toEqual(cfgEncrypt(expected));
+  }
+  await expect(drafts).toHaveCount(0);
+  await act('Edit right stick');
+  await act('Profile library');
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Choose profile file').setInputFiles({
+    name: 'left.cfg', mimeType: 'application/octet-stream', buffer: Buffer.from(saved['gladiator-left.cfg']),
+  });
+  await dialog.getByLabel('Modules and grips').check();
+  await act('Load into editor');
+  await switcher(page);
+  await act('Dual Gladiators');
+  await drafts.click();
+  await expect(page.getByRole('alert')).toContainText('Check the grip in the right draft');
+  expect((await pairedFiles(page))['gladiator-right.cfg']).toEqual(saved['gladiator-right.cfg']);
 });

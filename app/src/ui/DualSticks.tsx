@@ -6,6 +6,7 @@ import { activeRestriction } from '../core/activeSlot';
 import { bindingRows, layerAction, LAYERS, type BindingRow } from '../core/bindings';
 import { gladiatorChart, lineOf, type GroupDef } from '../core/chart';
 import { gripLabel, premium } from '../core/gladiator';
+import { pairedGrip } from '../core/gladiatorPair';
 import { MockStick } from '../core/mock';
 import { axisInfo } from '../core/input';
 import { deviceReport } from '../core/report';
@@ -48,15 +49,19 @@ export default function DualSticks({ entries, initial, resume, chosen, choose }:
     return { hand, options, entry };
   });
   const canExport = source && sticks.every(({ entry }) => entry && !entry.busy && !entry.session.unverifiedRead);
-  function save() {
+  const edited = source && sticks.some(s => s.entry?.profileChanged);
+  function save(drafts = false) {
     warn('');
     try {
       const files: Record<string, Uint8Array> = {};
-      const prefix = source === 'demo' ? 'demo-' : '';
+      const prefix = (source === 'demo' ? 'demo-' : '') + (drafts ? 'draft-' : '');
       for (const { entry, hand } of sticks) {
-        const { original, unverifiedRead } = entry.session;
-        if (unverifiedRead || !blockCrcOk(original)) throw new Error('Check the ' + hand + ' profile in its workspace before exporting.');
-        files[prefix + 'gladiator-' + hand + '.cfg'] = cfgEncrypt(original);
+        const { original, unverifiedRead, productId } = entry.session;
+        const block = drafts ? entry.gladiator!.diagram().block : original;
+        if (unverifiedRead || !blockCrcOk(block)) throw new Error('Check the ' + hand + ' profile in its workspace before exporting.');
+        if (drafts && pairedGrip(block, productId)?.hand !== hand)
+          throw new Error('Check the grip in the ' + hand + ' draft. Save it separately if you changed the modules.');
+        files[prefix + 'gladiator-' + hand + '.cfg'] = cfgEncrypt(block);
       }
       const date = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
       download(prefix + 'dual-gladiators-' + date + '.zip', zipSync(files, { level: 0 }), 'application/zip');
@@ -90,8 +95,10 @@ export default function DualSticks({ entries, initial, resume, chosen, choose }:
         {source && <button className="btn" disabled={sticks.some(s => s.entry.busy)}
           onClick={() => { display(sticks.map(s => s.entry)); window.scrollTo(0, 0); }}>
           <NotebookText/>Both binding sheets</button>}
-        {source && <button className="btn" onClick={save} disabled={!canExport}
+        {source && <button className="btn" onClick={() => save()} disabled={!canExport}
           title="Two original .cfg files, without draft edits, other slots or macros"><Download/>Save originals (ZIP)</button>}
+        {edited && <button className="btn" onClick={() => save(true)} disabled={!canExport}
+          title="Both current profiles with draft edits, without other slots or macros"><Download/>Save drafts (ZIP)</button>}
         {source && source !== 'file' && <button className="btn" onClick={() => setBackup(true)}
           disabled={!canExport || sticks.some(s => s.entry.gone)}><HardDriveDownload/>Back up both sticks</button>}
         {source && source !== 'file' && <button className="btn" onClick={() => setReset(n => n + 1)}><RotateCcw/>Reset readings</button>}
@@ -116,7 +123,8 @@ export default function DualSticks({ entries, initial, resume, chosen, choose }:
       </div>
       <p className="dim dual-foot">The profile in each workspace determines the hand. {source === 'file'
         ? 'Files do not identify the adapter. Drawings assume upright grips.'
-        : 'Readings are independent. Select a diagram label to trace its contacts, or an axis to open its editor.'} The ZIP holds the two original profiles from the last read or file open. It excludes draft changes, other slots and macro banks.</p>
+        : 'Readings are independent. Select a diagram label to trace its contacts, or an axis to open its editor.'} <b>Save originals</b> uses the last read or opened files.
+        {edited && ' Save drafts includes profile edits on either hand.'} Profile ZIPs leave out other slots, macro banks and game notes.</p>
     </>}
   </main>;
 }

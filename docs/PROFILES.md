@@ -59,13 +59,15 @@ A transfer can contain up to 4,096 entries and 24 MiB. Split larger collections 
 
 ## Open both Gladiator profiles
 
-On the start screen, select both profile files together or drop a **Save originals (ZIP)** backup. In the file preview choose **Open in Dual Gladiators**. The same shortcut works in **Profile library → Transfer library** when exactly two compatible profiles are selected. Deselect unrelated files first.
+On the start screen, select both profile files together or drop a ZIP from **Save originals** or **Save drafts**. In the file preview choose **Open in Dual Gladiators**. The same shortcut works in **Profile library → Transfer library** when exactly two compatible profiles are selected. Deselect unrelated files first.
 
 The app looks for opposite configured Space Combat grips, even if the filenames disagree. This opens two new offline workspaces. It keeps the original files, library, existing workspaces and connected controllers unchanged. Use **Save profile** in an editor to keep a copy. The [paired view](CONTROL-MAPS.md#dual-gladiators) remembers your workspace choices while the app stays open.
 
 ## Back up both Gladiators
 
-**Save originals (ZIP)** keeps a quick copy of the two profiles already open. For a fresh read of both connected controllers, use **Dual Gladiators → Back up both sticks**. You can rehearse this with the [paired demo](https://weldawadyathink.github.io/vkb-unleashed/?demo=dual). Demo backups contain synthetic profiles.
+**Save originals (ZIP)** keeps the two profiles as last read or opened. If either has been edited, **Save drafts (ZIP)** keeps the current settings of both profiles. Each ZIP has two `.cfg` files. Draft filenames include `draft`. If an edit changed the grip, review the modules or save the file on its own. These exports leave the workspaces open and preserve their undo histories. Neither includes macros or game notes.
+
+For a fresh read of both connected controllers, use **Dual Gladiators → Back up both sticks**. You can rehearse this with the [paired demo](https://weldawadyathink.github.io/vkb-unleashed/?demo=dual). Demo backups contain synthetic profiles.
 
 1. Close other controller utilities and check the selected left and right workspaces. Return both controllers to slot 0. Keep both connected until the read finishes.
 2. Choose **Read left inventory** and **Read right inventory** when available. Review the slot numbers for each hand. If a list is unavailable, you can explicitly limit that stick to its primary profile. You may need the desktop app to access USB strings.
