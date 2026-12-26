@@ -149,6 +149,9 @@ export class Tester {
   private samples = 0;
   private changes = 0;
   private start = 0;
+  /** Time in the caller's performance clock, shared by simultaneous readers. */
+  get firstSample() { return this.start; }
+  get eventCount() { return this.changes; }
   private lastRate?: number;
   private windowCount = 0;
   readonly recording: string[] = [];
@@ -190,7 +193,8 @@ export class Tester {
           const index = this.hats.push('—') - 1;
           readers.push({ field, write: (n, time) => {
             const value = hatName(n, field.low, field.high);
-            if (value !== this.hats[index]) this.event(time, 'Hat ' + (index + 1), value);
+            if (value !== this.hats[index] && (this.hats[index] !== '—' || value !== 'Centre'))
+              this.event(time, 'Hat ' + (index + 1), value);
             this.hats[index] = value;
           } });
         }
@@ -240,7 +244,11 @@ export class Tester {
     if (this.samples && time - this.times[(this.samples - 1) % SERIES] < 1000 / 60 - 0.1) return;
     const at = this.samples++ % SERIES;
     this.times[at] = time;
-    for (let i = 0; i < this.axes.length; i++) this.series[at * 32 + i] = this.axes[i].fraction();
+    for (let i = 0; i < this.axes.length; i++) {
+      const axis = this.axes[i];
+      // Other reports may arrive before the first value for this axis.
+      this.series[at * 32 + i] = axis.count ? axis.fraction() : NaN;
+    }
   }
   private record(time: number, id: string, payload: string) {
     this.recording.push([(time - this.start).toFixed(3), id, payload].join(','));
@@ -300,7 +308,9 @@ export class Tester {
   trace(ms: number, x: number, y: number, visit: (age: number, a: number, b: number) => void) {
     for (let n = Math.max(0, this.samples - SERIES); n < this.samples; n++) {
       const at = n % SERIES, age = this.last - this.times[at];
-      if (age <= ms) visit(age, this.series[at * 32 + x], this.series[at * 32 + y]);
+      if (age > ms) continue;
+      const a = this.series[at * 32 + x], b = this.series[at * 32 + y];
+      if (Number.isFinite(a) && Number.isFinite(b)) visit(age, a, b);
     }
   }
   csv() {

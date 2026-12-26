@@ -2,9 +2,12 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Circle, Download, Gamepad2, Pause, Play, RotateCcw, Usb, Volume2 } from 'lucide-react';
 import { hex } from '../core/bytes';
 import { saveReplay, type ReplayCursor } from '../core/replay';
-import { MAX_RECORDS, reportFormats, Tester, type ReportFormat } from '../core/tester';
-import { BOOT_PIDS, bounded, openHidDevice, VKB_VENDOR_ID, webHidAvailable } from '../core/webhid';
+import { MAX_RECORDS, Tester, type ReportFormat } from '../core/tester';
+import { bounded, webHidAvailable } from '../core/webhid';
 import { download } from '../session';
+import { eligible, gameLabel, gamepads, getPad, openTester, padTest, pickTestInterface, released,
+  type Active, type Game } from '../testerDevice';
+import { InputComparison } from './InputComparison';
 import { AxisMeters, number, palette } from './AxisMeters';
 import { Brand } from './Home';
 import { OpenReplay, Replay, type ReplayFile } from './Replay';
@@ -13,57 +16,6 @@ import { TimingPanel } from './InputTiming';
 import { Sections } from './Settings';
 import { hexId, messageOf, Modal, Notice, range, SelectField, Toggle } from './shared';
 import './tester.css';
-
-interface Active {
-  name: string;
-  reader: Tester;
-  formats: ReportFormat[];
-  device?: HIDDevice;
-  pad?: number;
-  paused: boolean;
-  gone: boolean;
-  off?: () => void;
-}
-interface Game { name: string; index: number; axes: number; buttons: number }
-const gamepads = () => Array.from(navigator.getGamepads?.() ?? []).filter((g): g is Gamepad => !!g?.connected);
-const eligible = (d: HIDDevice) => d.vendorId === VKB_VENDOR_ID && !BOOT_PIDS.includes(d.productId) &&
-  d.collections.some(c => c.usagePage === 2 || c.usagePage === 1 && [4, 5, 8].includes(c.usage ?? 0) || (c.usagePage ?? 0) >= 0xff00);
-const gameLabel = (g: Gamepad) => g.id || 'Game controller ' + (g.index + 1);
-
-function released(s?: Active) {
-  if (!s) return;
-  const off = s.off;
-  s.off = undefined;
-  off?.();
-  s.reader.capturing = false;
-  if (off && s.device?.opened) return bounded(s.device.close()).catch(() => {});
-}
-
-async function openTester(device: HIDDevice) {
-  await openHidDevice(device);
-  try { return usbTest(device); }
-  catch (e) {
-    await bounded(device.close()).catch(() => {});
-    throw e;
-  }
-}
-
-function usbTest(device: HIDDevice) {
-  const formats = reportFormats(device.collections);
-  const s: Active = { name: device.productName || 'VKB device', device, formats,
-    reader: new Tester('USB', formats), paused: false, gone: false };
-  const input = (e: HIDInputReportEvent) => {
-    if (s.gone || s.paused) return;
-    s.reader.usb(e.reportId, new Uint8Array(e.data.buffer, e.data.byteOffset, e.data.byteLength), performance.now());
-  };
-  device.addEventListener('inputreport', input);
-  s.off = () => device.removeEventListener('inputreport', input);
-  return s;
-}
-
-function padTest(g: Gamepad): Active {
-  return { name: gameLabel(g), pad: g.index, formats: [], reader: new Tester('Gamepad', [], g), paused: false, gone: false };
-}
 
 function useTesterFrames(current: Active | undefined, redraw: () => void) {
   useEffect(() => {
@@ -76,8 +28,7 @@ function useTesterFrames(current: Active | undefined, redraw: () => void) {
       if (current.gone) return;
       if (!current.paused && current.pad !== undefined) {
         try {
-          const pad = navigator.getGamepads()[current.pad];
-          if (!pad || !pad.connected || gameLabel(pad) !== current.name) throw new Error('Controller disconnected.');
+          const pad = getPad(navigator.getGamepads(), current.pad, current.name);
           current.reader.gamepad(pad, time);
         } catch { current.gone = true; released(current); redraw(); return; }
       }
@@ -100,6 +51,7 @@ function useTesterFrames(current: Active | undefined, redraw: () => void) {
 /** No feature requests, configuration handshakes or output packets. Keep the last state available after unplug. */
 export function TesterHome({ close, initial }: { close: () => void; initial?: File[] }) {
   const [dropped, setDropped] = useState(initial);
+  const [comparing, compare] = useState(false);
   const [pads, setPads] = useState<Game[]>([]);
   const [devices, setDevices] = useState<HIDDevice[]>([]);
   const [error, setError] = useState('');
@@ -156,7 +108,7 @@ export function TesterHome({ close, initial }: { close: () => void; initial?: Fi
       window.removeEventListener('gamepaddisconnected', unplug);
       released(test.current);
     };
-  }, [hasUsb, redraw, replay, dropped]);
+  }, [hasUsb, redraw, replay, dropped, comparing]);
 
   useTesterFrames(current, redraw);
 
@@ -170,10 +122,8 @@ export function TesterHome({ close, initial }: { close: () => void; initial?: Fi
     wait(true); setError('');
     try {
       if (!device) {
-        const chosen = await navigator.hid.requestDevice({ filters: [{ vendorId: VKB_VENDOR_ID }] });
-        if (!chosen.length || operation.current !== id) return;
-        const valid = chosen.filter(eligible);
-        device = valid.find(d => d.collections.some(c => c.usagePage === 1 && (c.usage === 4 || c.usage === 5))) ?? valid[0];
+        device = await pickTestInterface();
+        if (!device || operation.current !== id) return;
       }
       if (!device || !eligible(device)) throw new Error('Choose a VKB joystick or vendor interface.');
       const opened = await openTester(device);
@@ -186,6 +136,7 @@ export function TesterHome({ close, initial }: { close: () => void; initial?: Fi
     finally { if (operation.current === id) wait(false); }
   }
   const back = () => {
+    if (comparing) { compare(false); window.scrollTo(0, 0); return; }
     if (current?.reader.recording.length && !confirm('Leave and discard the capture? Save a CSV first to keep it.')) return;
     if (replay) { openReplay(undefined); window.scrollTo(0, 0); }
     else if (current) enter();
@@ -193,14 +144,15 @@ export function TesterHome({ close, initial }: { close: () => void; initial?: Fi
   };
   return <div className="home input-lab">
     <header className="home-nav"><div>
-      <Brand/><button type="button" className="btn subtle" onClick={back}><ArrowLeft/>{current || replay ? 'Controllers' : 'Home'}</button>
+      <Brand/><button type="button" className="btn subtle" onClick={back}><ArrowLeft/>{current || replay || comparing ? 'Controllers' : 'Home'}</button>
     </div></header>
     <main>
       <div className="spread">
-        <div><h1>Controller tester</h1><p className="dim">{current?.name ?? replay?.name ?? 'Check inputs without loading a profile.'}</p></div>
+        <div><h1>Controller tester</h1><p className="dim">{comparing ? 'Compare controllers on a shared timeline.' : current?.name ?? replay?.name ?? 'Check inputs without loading a profile.'}</p></div>
         <span className="pill ok">Read only</span>
       </div>
-      {current ? <Running session={current} redraw={redraw}/> : replay ?
+      {comparing ? <InputComparison pads={pads} devices={devices} usb={hasUsb}/> :
+        current ? <Running session={current} redraw={redraw}/> : replay ?
         <Replay file={replay}>{(player, playing) => <PlaybackViews player={player} playing={playing}/>}</Replay> : <>
         {error && <Notice kind="warn">{error}</Notice>}
         <div className="settings-grid">
@@ -209,9 +161,7 @@ export function TesterHome({ close, initial }: { close: () => void; initial?: Fi
             <p className="dim">Press a button on the controller while this page is focused. Test the axes and buttons your browser exposes to games.</p>
             {pads.length ? pads.map(g => <button className="tester-choice" disabled={busy} key={g.index} onClick={() => {
               try {
-                const pad = navigator.getGamepads()[g.index];
-                if (!pad?.connected || gameLabel(pad) !== g.name) throw new Error('The controller changed. Select it again.');
-                enter(padTest(pad));
+                enter(padTest(getPad(navigator.getGamepads(), g.index, g.name)));
               } catch (e) { setError(messageOf(e)); }
             }}>
               <span>{g.name}<small>Slot {g.index + 1} · {g.axes} axes · {g.buttons} buttons</small></span><ArrowRight/>
@@ -227,6 +177,12 @@ export function TesterHome({ close, initial }: { close: () => void; initial?: Fi
               <Usb/>{busy ? 'Opening…' : 'Choose USB device'}</button> :
               <Notice>For direct USB access use the desktop app or a desktop Chromium browser over HTTPS.</Notice>}
           </section>
+        </div>
+        <div className="spread compare-invitation">
+          <div><h2>Multiple controllers</h2><p className="dim">Overlay axes and see button events from several devices together.</p></div>
+          <button className="btn" disabled={busy} onClick={() => {
+            compare(true); setError(''); window.scrollTo(0, 0);
+          }}>Compare controllers</button>
         </div>
         <OpenReplay initial={dropped} consumed={() => setDropped(undefined)} busy={busy} wait={wait} open={file => { openReplay(file); setError(''); window.scrollTo(0, 0); }}/>
         <p className="dim">Game input sampling follows the display refresh rate. USB testing checks each incoming report, including taps that end between frames.</p>

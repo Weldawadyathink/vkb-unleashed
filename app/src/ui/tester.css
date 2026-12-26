@@ -82,3 +82,29 @@ dialog.wide:has(.device-test) { width: min(1190px, calc(100% - 24px)); }
   .device-test .panel { padding-inline: 10px; }
   .device-test .lab-run .signal { grid-template-columns: minmax(42px, auto) 1fr 54px 44px; gap: 6px; }
 }
+
+.compare-invitation { margin-block: 18px; padding: 18px 22px; border: 1px solid var(--line-2); border-radius: 12px; }
+.compare-invitation p { margin-top: 6px; font-size: 14px; }
+.comparison .compare-picker { margin-bottom: 18px; }
+.compare-picker > p, .compare-card > p, .compare-events > p { margin-top: 10px; }
+.compare-picker .settings-grid, .compare-cards, .compare-events, .compare-card > .field, .compare-card > details { margin-top: 16px; }
+.comparison .compare-card { overflow-wrap: anywhere; min-width: 0; }
+.compare-card > .spread { flex-wrap: nowrap; }
+.compare-card h3 { margin: 0; }
+.compare-card h3 span { font-variant-numeric: tabular-nums; margin-right: 6px; }
+.compare-card > .signal { grid-template-columns: minmax(50px,1fr) minmax(50px,auto) 60px; margin-top: 6px; }
+.compare-card .icon-btn { flex-shrink: 0; }
+.compare-card .held { color: var(--fg); font-size: 14px; margin-bottom: 4px; }
+.compare-card .axis-bars .signal { grid-template-columns: minmax(62px,20%) 1fr minmax(56px,auto) 52px; }
+.compare-events .table-scroll { max-height: 350px; }
+.compare-events .lines { white-space: nowrap; }
+.comparison .compare-events th { position: sticky; top: 0; background: var(--bg-2); }
+@media (max-width: 500px) {
+  .compare-card .axis-bars .signal { grid-template-columns: minmax(42px, 20%) 1fr 57px 44px; gap: 6px; }
+}
+
+.comparison .seg button { white-space: nowrap; }
+@media (max-width: 540px) {
+  .compare-events :is(th, td) { padding: 9px 6px; font-size: 12px; }
+  .compare-events td > span { display: none; }
+}

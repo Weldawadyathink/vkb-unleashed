@@ -19,6 +19,18 @@ One physical controller can expose several interfaces. If an interface lists onl
 4. Start **Capture**, reproduce a problem and stop. Save the CSV before resetting, leaving the tester or closing the window. Captures stay in memory and stop at 10,000 samples. USB files contain raw input bytes. Gamepad files contain sampled axes and button levels. The final state and capture remain available after unplugging.
 5. In **USB reports**, **Export descriptor** saves the product name, IDs and collections in JSON. It leaves out HID item strings and recorded data. Check what you share, especially raw reports.
 
+## Compare controllers
+
+Choose **Compare controllers** in the tester. Add a stick, throttle or pedals from the Gamepad and USB lists. Each source gets a number and color. Choose a second source to close the picker, then **Add controller** to add more. Up to eight sources can share the view. A single physical controller may appear in both lists, and the USB list can include several interfaces from the same controller.
+
+- Select **Trace** on each card. The graph aligns the selected axes using the computer’s clock. Each trace covers its own input range, with 0% at the bottom. A gap in delivery can leave a gap in the trace. The graph cannot measure the input latency of the controller itself.
+- Use **Pause all** to freeze the comparison. **Save traces CSV** exports the selected window with the same time origin as the event log. The axis number is the position in the source’s list. Travel is normalized to a percentage. These points are sampled for plotting at up to 60 Hz. Use the individual controller’s **Capture** tool when you need raw USB packets.
+- Inspect held buttons and hats, or expand **All axis readings**. The USB path reads each input report. Gamepad polls once per display frame while visible. Reset with the controls at rest to start a fresh set of measurements.
+- The event table shows the latest 256 transitions across the listed controllers. **Save events CSV** exports them in time order with a source number and type. The file contains button and hat activity. It omits product names and USB identifiers. Keep a note of which source number belongs to each device.
+- Disconnecting one device keeps its last measurements visible and leaves the others running. Remove that card before selecting its replacement. **Reset measurements** clears the log and removes disconnected sources. Save events before resetting, removing a controller or leaving this view.
+
+Choose **Controllers** to release all devices. For full input recordings and replay, select an individual controller from the main tester.
+
 ## Replay a recording
 
 In **Controller tester**, start **Capture**, move the controls, then **Stop capture → Save replay**. You can also save the last recording after disconnecting. A `.vkbtest` file keeps the timing, USB input layout and reports, or Gamepad axis values, levels and exact press flags. It leaves out USB serials, label strings, controller names and feature and output reports. Captures still reveal your inputs. Review the contents before sharing.

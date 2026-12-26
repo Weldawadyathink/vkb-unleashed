@@ -120,3 +120,28 @@ it('tracks bit changes across full reports with padding, repeated states and int
   expect(t.recent(5).map(e => e.label)).toEqual(['Button 4', 'Button 3', 'Hat 1', 'Button 2', 'Button 1']);
   expect(t.packets.get(1)?.bytes).toEqual(Uint8Array.of(4));
 });
+
+it('does not report a centre transition until a hat has moved', () => {
+  const t = new Tester('USB', reportFormats(collections));
+  t.usb(1, new Uint8Array([0, 0, 0, 0x9f, 0]), 1);
+  expect(t.hats).toEqual(['Centre']);
+  expect(t.recent()).toEqual([]);
+  t.usb(1, new Uint8Array([0, 0, 0, 0x27, 0]), 2);
+  t.usb(1, new Uint8Array([0, 0, 0, 0x9f, 0]), 3);
+  expect(t.recent().map(e => e.change)).toEqual(['Centre', 'NE']);
+});
+
+it('leaves an axis without a sample blank until its own report arrives', () => {
+  const t = new Tester('USB', reportFormats([{ usagePage: 1, usage: 4, inputReports: [1, 2].map(reportId => ({
+    reportId, items: [{ reportSize: 8, reportCount: 1, usages: [0x1002f + reportId], logicalMinimum: 0, logicalMaximum: 255 }],
+  })) }]));
+  t.usb(1, Uint8Array.of(64), 1);
+  t.usb(1, Uint8Array.of(80), 101);
+  t.usb(2, Uint8Array.of(255), 201);
+  const samples: number[] = [];
+  t.trace(500, 1, 1, (_, v) => samples.push(v));
+  expect(samples).toEqual([1]);
+  const first: number[] = [];
+  t.trace(500, 0, 0, (age) => first.push(age));
+  expect(first).toEqual([200, 100, 0]);
+});
