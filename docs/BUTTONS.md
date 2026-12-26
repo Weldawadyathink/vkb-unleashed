@@ -28,12 +28,18 @@ Choose **AUX axes**. **Swap** exchanges the source and target. **Remap** duplica
 
 **XT and XT2** have a **Boolean logic** tab for their separate table. Choose a function, its input layers and numbers, then the output layer and number. Review any affected virtual lines and logical outputs.
 
-For a chord, choose **AND · 2** and set the two **Physical** contact numbers. Select a **Virtual** output, then assign the destination under **Assignments**. A rule with **No output** can still feed another record or LED event. Select a **Color group** to mark records that work together. Timing is available from 2.17.3. The displayed total includes the multiplier. Delay mode needs 2.18.5.
+For a chord, choose **AND · 2** and set the two **Physical** contact numbers. Select a **Virtual** output, then assign the destination under **Assignments**. A rule with **No output** can still feed another record or LED event. On XT2, select a **Color group** to mark records that work together. Timing is available on XT2 from 2.17.3. The displayed total includes the multiplier. Delay mode needs 2.18.5.
 
 - A [jumper](https://www.njoy32.vkb-sim.pro/home/boolean/standard-logic) copies the selected signal. Check **Invert result** to reverse it. If you created a jumper in an earlier preview, recheck the input. The editor now uses the middle pin in the vendor diagram.
 - A [comparator](https://www.njoy32.vkb-sim.pro/home/boolean/comparators) monitors an axis relative to one or two thresholds. Use [Axis to buttons](https://www.njoy32.vkb-sim.pro/home/boolean/axis-2-buttons) to divide travel into zones. **Edge 1** uses two directions. **Edge 2** and **Zone** use a line per zone. The editor follows the configurator’s limit of 15 zones.
 - A [modal switch](https://www.njoy32.vkb-sim.pro/home/boolean/modal-switch) gives a position selector a number from 1 to 4. Choose the same number in a ButtonM assignment. Up to eight consecutive inputs define the positions. **Neutral position** leaves the first unmodified.
 - An [M counter](https://www.njoy32.vkb-sim.pro/home/boolean/m-counter) can drive a single wrap signal or multiple lines. **Separate count inputs** requires 2.19.C and gives you a count-down input and a count-up input. Enabling it changes auto reverse to no overload.
+
+**Connections** shows active input pins, available live state and any records or LED events that read this result. Follow a link to inspect its assignment. A live value describes the controller’s current profile. The draft may differ. **Truth table** lets you try the raw inputs of a jumper, AND, OR or XOR without a device. It accounts for inversion and uses odd parity for XOR. It excludes timing, extra outputs and edge detection.
+
+**Arrange** previews a copy, move or swap before changing the draft. Copy requires an inactive destination and leaves the original links in place. Move inserts a record and shifts intervening entries. Swap exchanges just two entries. During a move or swap, direct Boolean references and LED triggers follow their records. A move that would break a switch’s consecutive positions is refused. After rearranging records, check the order of evaluation and any external references. **Undo** reverses the entire operation.
+
+Overlapping outputs, thresholds, empty references and feedback loops appear alongside the record. Review highlights new issues. A feedback path can be intentional. These checks trace explicit Boolean and LED links. They cannot infer every indirect path through physical assignments or firmware state.
 
 These advanced records need device tests. See the [input and timing layout](BLOCK-BUTTONS.md#6-boolean-functions) for evidence and limits.
 

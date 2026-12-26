@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
-import { RotateCcw, Trash2 } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Copy, RotateCcw, Trash2 } from 'lucide-react';
 import type { Editor } from '../App';
 import { type LiveState } from '../core/input';
-import { clearLogic, hasPulse, logicBase, logicExtension, logicFields, logicGroup, logicOutputCount, logicTarget, logicType, LOGIC_COUNT, OPERATIONS, pulseDuration, setLogicType, unavailableLogic } from '../core/logic';
+import { clearLogic, hasPulse, logicBase, logicExtension, logicFields, logicGroup, logicOutputCount, logicTarget, LOGIC_COUNT, OPERATIONS, pulseDuration, setLogicType, unavailableLogic } from '../core/logic';
+import { logicGraph } from '../core/logicGraph';
+import { ArrangeLogic, LogicConnections } from './LogicConnections';
 import { hex } from '../core/bytes';
 import { Settings } from './Settings';
 import { Notice, range } from './shared';
@@ -23,8 +25,10 @@ const descriptions: Record<number, string> = {
   18: 'Choose the waveform and its enable input. Verify amplitude, bias and timing on the target controller.',
 };
 
-export function Logic({ ed, live }: { ed: Editor; live: LiveState | null }) {
-  const [index, select] = useState(0);
+export function Logic({ ed, live, index, select, line }: {
+  ed: Editor; live: LiveState | null; index: number; select: (i: number) => void; line: (i: number) => void;
+}) {
+  const [arrange, openArrange] = useState(false);
   const list = useRef<HTMLDivElement>(null);
   const b = ed.block, at = logicBase(index), ext = logicExtension(index);
   useEffect(() => {
@@ -33,7 +37,8 @@ export function Logic({ ed, live }: { ed: Editor; live: LiveState | null }) {
     const rect = el.getBoundingClientRect(), box = list.current.getBoundingClientRect();
     if (rect.top < box.top || rect.bottom > box.bottom) list.current.scrollTop += rect.top - box.top - (box.height - rect.height) / 2;
   }, [index]);
-  const op = logicType(b, index);
+  const nodes = useMemo(() => logicGraph(b), [b]);
+  const op = nodes[index].op;
   const { fields, output, pulse, group } = logicFields(b, index);
   const unavailable = unavailableLogic(b, op);
   const duration = pulseDuration(b, index), width = logicOutputCount(b, index);
@@ -46,16 +51,18 @@ export function Logic({ ed, live }: { ed: Editor; live: LiveState | null }) {
     <section className="panel line-browser">
       <h3>Boolean records</h3>
       <div className="line-list" ref={list}>{range(LOGIC_COUNT).map(i => {
-        const fn = logicType(b, i), color = logicGroup(b, i);
-        return <button key={i} aria-pressed={i === index} aria-label={'Record ' + (i + 1)} onClick={() => select(i)}
+        const fn = nodes[i].op, color = logicGroup(b, i);
+        return <button key={i} aria-pressed={i === index} aria-label={'Record ' + (i + 1)} title={nodes[i].issues.join(' ')} onClick={() => select(i)}
           className={(changed(i) ? 'edited ' : '') + (live?.booleans?.has(i + 1) ? 'held' : '')}>
-          <code>{i + 1}</code><span>{OPERATIONS[fn] ?? 'Stored ' + fn}{!!fn && <small>{color > 1 && <b className="logic-color" style={{ color: colors[color - 1] }}>G{color} · </b>}{logicTarget(b, i)}</small>}</span><i/>
+          <code>{i + 1}{nodes[i].issues.length > 0 && <b className="warn-text"> !</b>}</code><span>{OPERATIONS[fn] ?? 'Stored ' + fn}{!!fn && <small>{color > 1 && <b className="logic-color" style={{ color: colors[color - 1] }}>G{color} · </b>}{logicTarget(b, i)}</small>}</span><i/>
         </button>;
       })}</div>
     </section>
     <div className="line-detail">
       <div className="spread">
         <h2>Record {index + 1} {live?.booleans?.has(index + 1) && <span className="pill ok">Active</span>}</h2>
+        <div className="row">
+        {!!op && !!OPERATIONS[op] && <button className="btn" onClick={() => openArrange(true)}><Copy/>Arrange</button>}
         <select aria-label="Boolean function" value={op} onChange={e => {
           const n = +e.target.value;
           ed.edit(d => setLogicType(d, index, n), 'static');
@@ -63,7 +70,10 @@ export function Logic({ ed, live }: { ed: Editor; live: LiveState | null }) {
           {!OPERATIONS[op] && <option value={op}>Stored function {op}</option>}
           {OPERATIONS.map((s, n) => <option key={n} value={n} disabled={!!unavailableLogic(b, n)}>{s}</option>)}
         </select>
+        </div>
       </div>
+      {arrange && <ArrangeLogic ed={ed} index={index} select={select} close={() => openArrange(false)}/>}
+      <LogicConnections key={index + '/' + op} ed={ed} live={live} node={nodes[index]} index={index} select={select} line={line}/>
       {!op ? <section className="panel"><h3>Build a rule</h3>
         <p>Choose a function to combine button layers, shifts, axes and other records. Route the result to a spare line, or leave it available only to other rules.</p>
         <p className="dim">For a two-button chord, choose AND, select both physical contacts and route the output to a virtual line. Assign the result under Assignments.</p>

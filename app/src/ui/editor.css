@@ -331,3 +331,28 @@ dialog:has(.tune-rows) { scroll-padding-block: 72px; }
 .logic-groups button { flex: 1 1 28px; min-height: 34px; border-radius: 6px; font-size: 13px; font-weight: 650; border: 1px solid var(--line); }
 .logic-groups button:is(:hover,[aria-pressed=true]) { background: var(--bg-3); border-color: currentColor; }
 .logic-groups button[aria-pressed=true] { box-shadow: inset 0 -3px currentColor; }
+
+.logic-connections { margin-bottom: 16px; }
+.logic-connections .spread h3 { margin: 0; }
+.logic-connections .notice { margin-block: 10px; }
+.logic-flow { display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); gap: 14px; margin-top: 12px; align-items: center; }
+.logic-flow > svg { color: var(--fg-faint); }
+.logic-port { display: flex; align-items: baseline; gap: 5px 10px; flex-wrap: wrap; padding-block: 3px; font-size: 13px; }
+.logic-port > span { color: var(--fg-faint); }
+.logic-port .link { text-align: left; overflow-wrap: anywhere; }
+.logic-truth { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 12px; font-size: 13px; }
+.logic-truth summary { cursor: pointer; color: var(--fg-dim); }
+.logic-truth summary span { color: var(--accent); }
+.logic-truth p { color: var(--fg-faint); margin: 10px 0 8px; }
+.logic-truth-grid { display: grid; text-align: center; color: var(--fg-faint); row-gap: 3px; margin-bottom: 8px; }
+.logic-truth-grid button { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; border-radius: 6px; padding-block: 7px; }
+.logic-truth-grid button:hover { background-color: var(--bg-3); }
+.logic-truth-grid button[aria-pressed=true] { background: #14312f; box-shadow: inset 3px 0 0 var(--accent); }
+.logic-truth-grid b { font-weight: 500; }
+.logic-truth-grid b:last-child { font-weight: 700; }
+.signal-on { color: var(--accent); }
+@media(max-width: 720px) {
+  .logic-flow { grid-template-columns: 1fr; gap: 4px; }
+  .logic-flow > svg { transform: rotate(90deg); }
+}
+.line-list .warn-text { color: var(--warn); }

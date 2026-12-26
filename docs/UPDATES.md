@@ -1,6 +1,6 @@
 # Updating VKB Unleashed
 
-Desktop 0.4 and later can find and verify a new app archive. If you have an older version, [choose a download](https://weldawadyathink.github.io/vkb-unleashed/?downloads) for the first upgrade. The [web app](https://weldawadyathink.github.io/vkb-unleashed/) gets the current web build when you reload it. Save your work first.
+Desktop 0.4 and later can find and verify a new app archive. If you have an older version, [choose a download](https://weldawadyathink.github.io/vkb-unleashed/?downloads) for the first upgrade. The [web app](https://weldawadyathink.github.io/vkb-unleashed/) loads the current web build when you reload it. If you enabled [offline use](OFFLINE.md), save your work and close all tabs of the app to activate a downloaded update.
 
 ## Check for a new desktop version
 

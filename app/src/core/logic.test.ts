@@ -126,7 +126,11 @@ describe('Boolean element pin assignments', () => {
 describe('Boolean extensions', () => {
   it('limits timing to supported firmware, seeds a usable duration and respects the multiplier', () => {
     const { b, edit, fields, ext } = rule(3, 0x2173);
-    expect(hasPulse(b.slice(0, XT_SIZE))).toBe(true);
+    const xt = b.slice(0, XT_SIZE);
+    expect(hasPulse(xt)).toBe(false);
+    xt[ext] = 255;
+    clearLogic(xt, 29);
+    expect(xt[ext]).toBe(255);
     expect(hasPulse(b.slice(0, CLASSIC_SIZE))).toBe(false);
     expect(hasPulse(rule(3, 0x2172).b)).toBe(false);
     expect(fields().some(f => f.label === 'Timing mode')).toBe(false);

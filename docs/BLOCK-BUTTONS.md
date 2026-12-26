@@ -502,7 +502,7 @@ Additional layouts from static analysis of the configurator and its element disp
 | Axis to buttons | Axis and hysteresis as above. r1 is the zone count, not a percentage. The tested editor accepts 0–15. r4–r5 bits 6–8 choose Edge 1, Edge 2 or Zone. |
 | Function generator | r4 bits 0–2 waveform. The editor reads r0 and r1 plus one as amplitude and bias. The middle input enables the waveform. Verify the generator on hardware. |
 
-The extension at `0x6BA + 4k` holds timing from firmware 2.17.3.
+The extension at `0x6BA + 4k` holds timing on XT2 from firmware 2.17.3.
 Bit 3 of the first byte enables timing and bits 4–5 scale it (×1 to ×1000).
 Bits 6–12 store the low seven milliseconds bits and bit 15 stores the high bit.
 The second byte's bits 5–6 select pulse or delay from 2.18.5. The last byte's

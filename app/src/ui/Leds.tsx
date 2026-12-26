@@ -66,7 +66,7 @@ function Preview({ lamp, b }: { lamp: Lamp; b: Uint8Array }) {
 }
 
 function Rules({ ed, live, session, test }: View & { test: (e: LedEvent) => void }) {
-  const [index, select] = useState(0), [all, show] = useState(false), [filter, search] = useState('');
+  const [index, select] = useState(() => ed.index !== undefined && ed.index >= 0 && ed.index < ledCount(ed.block) ? ed.index : 0), [all, show] = useState(false), [filter, search] = useState('');
   const list = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const container = list.current, row = container?.querySelector('[aria-pressed=true]');

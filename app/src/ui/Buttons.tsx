@@ -17,6 +17,7 @@ import { Logic } from './Logic';
 
 export function Buttons({ ed, live }: { ed: Editor; live: LiveState | null }) {
   const [logic, showLogic] = useState(false);
+  const [record, selectRecord] = useState(0);
   const [group, editGroup] = useState(false);
   const [line, select] = useState(ed.index ?? 0);
   const [filter, setFilter] = useState(ed.index === undefined ? 'mapped' : 'all');
@@ -62,7 +63,8 @@ export function Buttons({ ed, live }: { ed: Editor; live: LiveState | null }) {
     </div>
     {group && <ButtonGroup ed={ed} live={live} line={line} close={() => editGroup(false)}
       select={n => { select(n); search(''); setFilter('changes'); }}/>}
-    {logic ? <Logic ed={ed} live={live}/> : <div className="mapping-layout">
+    {logic ? <Logic ed={ed} live={live} index={record} select={selectRecord}
+      line={n => { select(n); search(''); setFilter('all'); showLogic(false); }}/> : <div className="mapping-layout">
       <section className="panel line-browser">
         <div className="line-filters">
           <input aria-label="Find line" placeholder="Find a control or output" value={query} onChange={e => search(e.target.value)}/>

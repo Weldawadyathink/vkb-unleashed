@@ -1,4 +1,4 @@
-import { CLASSIC_SIZE, firmwareWord } from './block';
+import { BLOCK_SIZE, CLASSIC_SIZE, firmwareWord } from './block';
 import { getBits, setBits } from './schema';
 import { boundedIndex, choice, computed, flag, setting, type Setting } from './settings';
 
@@ -14,7 +14,7 @@ export const LOGIC_COUNT = 30;
 export const logicBase = (i: number) => 0x4f0 + boundedIndex(i, LOGIC_COUNT) * 8;
 export const logicExtension = (i: number) => 0x6ba + boundedIndex(i, LOGIC_COUNT) * 4;
 export const logicType = (b: Uint8Array, i: number) => getBits(b, logicBase(i) + 5, 6, 5);
-export const hasPulse = (b: Uint8Array) => b.length > CLASSIC_SIZE && firmwareWord(b) >= 0x2173;
+export const hasPulse = (b: Uint8Array) => b.length === BLOCK_SIZE && firmwareWord(b) >= 0x2173;
 export const logicGroup = (b: Uint8Array, i: number) => hasPulse(b) ? (b[logicExtension(i) + 3] >> 5) + 1 : 1;
 export const modalNumber = (b: Uint8Array, i: number) => getBits(b, logicBase(i) + 6, 3, 4) + 1;
 
