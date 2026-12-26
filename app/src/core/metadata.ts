@@ -35,7 +35,7 @@ export function capabilities({ values, version }: DeviceStrings): Capability {
   return {
     tLink: link ? /^T-Link(?:\s|$)/i.test(link) : undefined,
     version, platform: clean(values[8]), generation: clean(values[12]), multi,
-    multiDevice: /MD\+/i.test(mode) || (total && Number(total[1]) > 1) ? true : mode ? false : undefined,
+    multiDevice: /MD\+/i.test(mode) || (total && Number(total[1]) > 1) ? true : /(?:^|[^A-Z0-9])MD-(?![A-Z0-9])/i.test(mode) ? false : undefined,
     status: status.startsWith('*0') ? 'Default' : /^\*[12]/.test(status) ? 'Verified' : status,
     slots: mask ? parseInt(mask[2], 16) : undefined, available: mask ? parseInt(mask[1], 16) : undefined,
     profiles,

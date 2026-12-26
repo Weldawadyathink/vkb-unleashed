@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { slotStatus } from './activeSlot';
+import { maintenance } from '../maintenance';
 import { applyToStick, connectDemo, sameConfig } from '../session';
 import { blockCrcOk, withFixedCrc } from './block';
 import { requestSections, shortFrame } from './commands';
@@ -95,6 +97,21 @@ describe('write scope', () => {
     await expect(applyToStick(s, d, noop, undefined, { confirmGame: async () => true, mask: 12 })).rejects.toThrow(/mask/);
     expect(t.commands).toEqual([]);
     expect(t.writes).toBe(0);
+  });
+
+  it('does not start a transfer after the running profile changes during mask confirmation', async () => {
+    const s = await connectDemo(), t = s.transport as MockStick;
+    const receive = t.receive.bind(t);
+    t.receive = async () => {
+      const data = await receive();
+      if (t.sectionMask === 4) slotStatus(t).reported = 2;
+      return data;
+    };
+    await expect(applyToStick(s, edit(s.original, 0xbc), noop, undefined, { mask: 4 })).rejects.toThrow(/Slot 2/);
+    expect(t.writes).toBe(0);
+    expect(s.maskPending).toBe(true);
+    slotStatus(t).reported = 0;
+    await expect(maintenance(s, 'defaults', noop)).rejects.toThrow(/section mask/);
   });
 
   it('does not continue flashing when the controller fails to confirm a section mask', async () => {

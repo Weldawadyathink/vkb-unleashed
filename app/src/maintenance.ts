@@ -31,6 +31,7 @@ export async function maintenance(s: Session, task: Maintenance, progress: Progr
     }
     s.checked = { at: new Date(), how: 'check', ok: false };
     progress(task === 'discover' || task === 'scan' ? 'Detecting connected modules…' : 'Sending command…');
+    controller.assertCurrent();
     let found: ReturnType<typeof parseModuleScan> | undefined;
     if (task === 'scan') {
       await sendShort(stick.transport, token, 'units', 0x30);
@@ -60,9 +61,10 @@ export async function calibrate(s: Session, opts: CalibrateOptions, perform: () 
   if (!Number.isInteger(mask) || mask < 1 || mask > allSensors(s.original)) throw new Error('Select at least one axis.');
   if (!Number.isInteger(device) || device < 1 || device > 8) throw new Error('Invalid controller number.');
   return exclusive(s, async () => {
-    const { stick, token, unit } = await preflight(s);
+    const { stick, token, unit, assertCurrent } = await preflight(s);
     progress('Saving a recovery copy of the existing calibration…');
     await backUp(s, 'Before calibration');
+    assertCurrent();
     const t = stick.transport;
     s.checked = { at: new Date(), how: 'check', ok: false };
     const selection = calibrationSelection(s.original, token, mask);
@@ -71,6 +73,7 @@ export async function calibrate(s: Session, opts: CalibrateOptions, perform: () 
       await t.send(selection);
       if (t.pace) await sleep(30);
     }
+    assertCurrent();
     await sendShort(t, token, 'start');
     let action: CalibrationAction;
     try { action = await perform(); }
@@ -84,6 +87,7 @@ export async function calibrate(s: Session, opts: CalibrateOptions, perform: () 
     // session blocked and never send a second command to that handle.
     if (action === 'interrupted') throw new Error('USB disconnected during calibration. Power cycle the controller and reopen the workspace. Check against your backup before continuing.');
     progress(action === 'finish' ? 'Completing calibration…' : 'Cancelling calibration…');
+    assertCurrent();
     if (action === 'finish') await sendShort(t, token, 'finish');
     else await sendShort(t, token, 'cancel', device);
     const stored = action === 'finish' ? await afterRestart(s, unit, progress, repick) :

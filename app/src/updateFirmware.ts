@@ -87,6 +87,7 @@ export async function updateFirmware(session: Session, image: FirmwareImage | un
     await prepareRecovery(session, controller, 'Before firmware update', progress);
     try {
       progress('Starting the bootloader…');
+      controller.assertCurrent();
       session.checked = { how: 'check', ok: false, at: new Date() };
       await sendShort(t, token, 'enterBoot');
       if (t.pace) await sleep(10);

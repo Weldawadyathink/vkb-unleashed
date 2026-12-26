@@ -7,6 +7,7 @@ import {
   affectedRows, assignStep, columns, convertOldTimes, editGroup, emptyBank, enableBank, enabled, hasLegacyMarker,
   isUsed, macroOptions, macroProblems, sequence, setOptions, stepAt, stepFields, stepInfo, timing, timingFields, validateBank,
 } from './macros';
+import { slotStatus } from './activeSlot';
 import { demoBlock, MockStick } from './mock';
 import { outputLabels, shortcutAt, type Output } from './outputs';
 import { checkValues, field } from './testFields';
@@ -99,6 +100,16 @@ describe('VKB macro file', () => {
 });
 
 describe('macro device transactions', () => {
+  it('rechecks the active profile after reading the bank and before sending the first frame', async () => {
+    const s = await connectDemo(), t = s.transport as MockStick;
+    const before = await readMacros(s), next = before.slice();
+    enableBank(next, true);
+    await expect(writeMacros(s, before, next, text => {
+      if (text.startsWith('Writing')) slotStatus(t).reported = 2;
+    })).rejects.toThrow(/Slot 2 is active/);
+    expect(t.macroWrites).toBe(0);
+  });
+
   it('uses C6 and 87, verifies the exact bank and keeps a recoverable copy without writing the profile', async () => {
     const session = await connectDemo();
     session.source = 'device';

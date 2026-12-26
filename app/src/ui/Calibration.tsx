@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Crosshair, RotateCcw, Search, Settings2, Unplug } from 'lucide-react';
 import { calibrate, maintenance, type CalibrationAction, type Maintenance } from '../maintenance';
-import type { Session } from '../session';
+import { pendingOperation, type Session } from '../session';
 import { WebHidTransport } from '../core/webhid';
 import { allSensors } from '../core/commands';
 import { nxtModuleScan, storedMatches, type FoundModule } from '../core/moduleScan';
@@ -66,7 +66,7 @@ export function Calibration({ session, actions, changed, stopWatching, saveMacro
   const chooseReset = (bits?: number) => { setTyped(''); check(false); target(bits); };
   const open = (task: Job) => { chooseReset(); ask(task); };
   const real = session.source === 'device';
-  const disabled = (task: Job) => changed || !session.transport || session.calibrationPending || !!stopWatching ||
+  const disabled = (task: Job) => changed || !session.transport || !!pendingOperation(session) || !!stopWatching ||
     (task === 'defaults' && !!saveMacros);
   const submit = () => {
     if (!job || disabled(job)) return;
@@ -96,7 +96,7 @@ export function Calibration({ session, actions, changed, stopWatching, saveMacro
   };
   return <>
     {session.source === 'file' ? <Notice>Connect a controller to calibrate, restart or restore factory settings.</Notice> :
-      session.calibrationPending ? <Notice kind="warn">Calibration was interrupted. Power cycle the controller and reopen the workspace before sending commands.</Notice> :
+      pendingOperation(session) ? <Notice kind="warn">{pendingOperation(session)}</Notice> :
       stopWatching ? <Notice kind="warn">Stop game detection before maintenance. A game rule could replace a new calibration.
         {' '}<button className="link" onClick={stopWatching}>Stop watching</button></Notice> :
       changed ? <Notice kind="warn">Write or discard current edits before changing settings on the device.</Notice> :

@@ -4,7 +4,7 @@ import { activeRestriction, observeSlot } from './core/activeSlot';
 import { BLOCK_SIZE, CLASSIC_SIZE, firmwareWord, firmwareText, formatName, withFixedCrc } from './core/block';
 import { changesByArea, draft, push, type Snapshot } from './core/draft';
 import { type Control, wiring } from './core/wiring';
-import { download, slug, type Session, sameConfig } from './session';
+import { download, pendingOperation, slug, type Session, sameConfig } from './session';
 import { LateWrite } from './ui/Overview';
 import { Changes } from './ui/Changes';
 import { useLive } from './ui/useLive';
@@ -292,10 +292,11 @@ export function Workspace({ id, initial, visible, attention, pauseGames, updates
         {session.unverifiedRead && <Notice kind="warn">Unverified legacy read. This offline copy has a recalculated checksum. Verify settings independently before using an export.{' '}
           <button className="link" onClick={() => download(slug(session.name) + '-unverified-read.bin', session.unverifiedRead!)}>Save original read</button>
         </Notice>}
-        {gone && <Notice kind="warn">USB disconnected. You can still save edits. <button className="link" onClick={() => show('review')}>Reconnect</button></Notice>}
+        {session.calibrationPending && !busy && page !== 'calibrate' && <Notice kind="warn">{pendingOperation(session)}</Notice>}
+        {gone && !session.calibrationPending && <Notice kind="warn">USB disconnected. You can still save edits. <button className="link" onClick={() => show('review')}>Reconnect</button></Notice>}
         {legacy && page === 'stick' && <Notice>{formatName(block.length)} · {block.length} bytes. Support for this generation is experimental. Keep a copy of your original profile.</Notice>}
         <LateWrite session={session}/>
-        {session.checked?.ok === false && !gone && <Notice kind="warn">The controller settings need verification. <button className="link" onClick={() => show('review')}>Check now</button></Notice>}
+        {session.checked?.ok === false && !gone && !session.calibrationPending && <Notice kind="warn">The controller settings need verification. <button className="link" onClick={() => show('review')}>Check now</button></Notice>}
         {slotWarning && <Notice kind="warn">{slotWarning} {page !== 'diagnostics' &&
           <button className="link" onClick={() => go('diagnostics')}>Open Diagnostics</button>}</Notice>}
         {session.maskPending && <Notice kind="warn">The firmware section mask is unconfirmed. Save your draft, restart the controller and reconnect before writing.</Notice>}

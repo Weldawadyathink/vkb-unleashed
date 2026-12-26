@@ -7,7 +7,7 @@ import { foreignSigns } from '../core/identity';
 import { throttleFamily } from '../core/detents';
 import { reviewIssues } from '../core/review';
 import { changedSections, composeSections, DEVICE_SECTIONS, firmwareMask, FULL_SELECTION, SECTION_NAMES } from '../core/sections';
-import { applyToStick, checkStick, download, pickAgain, profileName, sameConfig, type Session } from '../session';
+import { applyToStick, checkStick, download, pendingOperation, pickAgain, profileName, sameConfig, type Session } from '../session';
 import { hexId, Issues, Modal, Notice, Toggle } from './shared';
 import { Diff } from './Diff';
 import type { DeviceActions } from './operations';
@@ -32,7 +32,7 @@ export function Changes({ session, ed, snapshot, actions, close, discard, count 
     (!session.capability?.generation || session.capability.generation.startsWith('XT2'));
   const masked = useMask && canMask;
   const selectedCount = partial ? changesByArea(before, target).reduce((n, g) => n + g.offsets.length, 0) : count;
-  const refusal = session.maskPending ? 'Restart and reconnect before the next write.' : transferRefusal(before, target);
+  const refusal = pendingOperation(session) || transferRefusal(before, target);
   const file = session.source === 'file';
   const device = session.source === 'device';
   const signs = device && selectedCount ? foreignSigns(before, target) : [];
@@ -89,7 +89,8 @@ export function Changes({ session, ed, snapshot, actions, close, discard, count 
             'Written and verified after restart.', partial))}><CheckCheck/>{device ? 'Write to controller' : 'Write to demo'}</button>}
       </div>
     </>}
-    {!file && <>
+    {!file && session.calibrationPending && !count && <Notice kind="warn">{pendingOperation(session)}</Notice>}
+    {!file && !session.calibrationPending && <>
       <h3>Check stored settings</h3>
       <p className="dim">Compare what’s on the device now with the last read. Edits stay in the workspace.</p>
       {drift ? <>

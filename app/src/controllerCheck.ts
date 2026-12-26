@@ -67,7 +67,7 @@ export function checkController(session: Session, options: { ram: boolean; macro
         entry.maxBytes = Math.max(entry.maxBytes, data.length);
       }
     });
-    let last: Awaited<ReturnType<typeof preflight>> | undefined;
+    let last: Awaited<ReturnType<typeof readDevice>> | undefined;
     let stopped = false;
     try {
       for (const step of steps) {

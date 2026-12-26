@@ -180,25 +180,39 @@ export function openFile(name: string, data: Uint8Array): Session {
 export const sameConfig = (a: Uint8Array, b: Uint8Array) =>
   a.length === b.length && a.every((x, i) => (i >= 4 && i < 8) || x === b[i]);
 
+export function pendingOperation(session: Session) {
+  if (session.calibrationPending) return 'Calibration was interrupted. Power cycle the controller and reopen the workspace before sending commands.';
+  if (session.maskPending) return 'A previous section mask is unconfirmed. Restart and reconnect before writing.';
+  if (session.slotPending) return 'The primary profile needs verification. Restart the controller and use Check device.';
+  return '';
+}
+
 /** Never recover from a failed preflight by writing to another interface with the same product name. */
 export async function preflight(session: Session) {
   if (!session.transport || session.source === 'file') throw new Error('No controller connected.');
   if (session.source === 'device' && !session.unit) throw new Error('Reconnect to identify this controller.');
-  const restriction = activeRestriction(session.transport);
-  if (restriction) throw new Error(restriction);
-  if (session.calibrationPending) throw new Error('Calibration was interrupted. Power cycle the controller and reopen the workspace before sending commands.');
-  if (session.slotPending) throw new Error('The primary profile needs verification. Restart the controller and use Check device.');
-  const size = session.original.length;
+  const pending = pendingOperation(session);
+  if (pending) throw new Error(pending);
+  const { transport, unit, original } = session;
+  // A physical switch can activate another profile while the app holds the
+  // USB lock, e.g. during backup or user input. Check again before committing.
+  const assertCurrent = () => {
+    if (session.transport !== transport || session.unit !== unit || session.original !== original)
+      throw new Error('The controller changed during the check. No settings were written.');
+    const restriction = activeRestriction(transport);
+    if (restriction) throw new Error(restriction);
+  };
+  assertCurrent();
+  const size = original.length;
   const reported = descriptorSize(session.capability?.generation ?? '');
   if (reported && reported !== size) throw new Error('The USB generation and profile size disagree. Reconnect with the correct format.');
-  const read = await readDevice(session.transport, session.unit, { size });
-  const active = activeRestriction(session.transport);
-  if (active) throw new Error(active);
-  if (!sameConfig(read.block, session.original)) {
+  const read = await readDevice(transport, unit, { size });
+  assertCurrent();
+  if (!sameConfig(read.block, original)) {
     session.checked = { at: new Date(), how: 'check', ok: false };
     throw new Error('The configuration changed since it was read. Check the controller and review the new settings before writing.');
   }
-  return read;
+  return { ...read, assertCurrent };
 }
 
 export async function backUp(session: Session, reason: string) {
@@ -224,8 +238,7 @@ export async function applyToStick(session: Session, next: Uint8Array, progress:
   }
   return exclusive(session, async () => {
     progress('Checking the controller and current settings…');
-    const { original, unit: expectedUnit } = session;
-    const { stick, token, unit } = await preflight(session);
+    const { stick, token, unit, assertCurrent } = await preflight(session);
     progress('Saving a recovery copy…');
     if (confirmGame && session.source === 'device') await saveBackup(session, session.original, 'Before game switch');
     else await backUp(session, 'Before write');
@@ -233,10 +246,7 @@ export async function applyToStick(session: Session, next: Uint8Array, progress:
       progress('Confirming the game is still matched…');
       if (!await confirmGame()) throw new Error('The game changed during the check. No settings were written.');
     }
-    if (session.transport !== stick.transport || session.unit !== expectedUnit || session.original !== original)
-      throw new Error('The controller changed during the check. No settings were written.');
-    const restriction = activeRestriction(stick.transport);
-    if (restriction) throw new Error(restriction);
+    assertCurrent();
     session.checked = { at: new Date(), how: 'write', ok: false };
     if (mask !== DEVICE_SECTIONS) {
       progress('Confirming the section mask…');
@@ -244,6 +254,7 @@ export async function applyToStick(session: Session, next: Uint8Array, progress:
       await requestSections(stick.transport, token, mask);
     }
     progress('Writing settings…');
+    assertCurrent();
     if (session.source === 'device') noteUnchecked({ wanted, at: Date.now() }, unit);
     const status = await stick.writeBlock(token, wanted);
     if (status !== STATUS_OK) {

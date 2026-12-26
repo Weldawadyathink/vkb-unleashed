@@ -11,9 +11,9 @@ export async function readMacroBank(stick: Stick, token: Uint8Array) {
 
 async function check(session: Session) {
   if (!macroSupport(session.original)) throw new Error('This firmware uses earlier macro timings. Use the offline editor for conversion.');
-  const { stick, token } = await preflight(session);
+  const { stick, token, assertCurrent } = await preflight(session);
   const read = await readMacroBank(stick, token);
-  return { stick, token, read };
+  return { stick, token, read, assertCurrent };
 }
 
 export function readMacros(session: Session) {
@@ -28,13 +28,14 @@ export async function writeMacros(session: Session, original: Uint8Array, draft:
   if (errors.length) throw new Error(errors[0]);
   return exclusive(session, async () => {
     progress('Checking controller identity, profile and macro bank…');
-    const { stick, token, read } = await check(session);
+    const { stick, token, read, assertCurrent } = await check(session);
     if (!sameBank(read, before)) throw new Error('Macros changed on the controller. Read the bank again before writing.');
     if (session.source === 'device') {
       progress('Saving and verifying a macro backup…');
       await saveBank(session, read, 'Before macro write · ' + new Date().toLocaleString(), true);
     }
     progress('Writing macro bank…');
+    assertCurrent();
     try {
       const t = stick.transport;
       for (const frame of longWriteFrames(7, 0, rc4(next, token.subarray(0, 15)))) {

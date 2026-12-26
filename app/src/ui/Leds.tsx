@@ -10,7 +10,7 @@ import {
   rgbValue, setRgb, type Lamp,
 } from '../core/lighting';
 import { LED_COLOR_MODES, LED_MODES } from '../core/schema';
-import { exclusive, type Session } from '../session';
+import { exclusive, pendingOperation, type Session } from '../session';
 import type { DeviceActions } from './operations';
 import { ChannelGrid, LedRules, Preview } from './LedRules';
 import { RecordClipboard } from './RecordClipboard';
@@ -47,6 +47,8 @@ export function Leds(props: View) {
 
 function send({ session, actions }: Testing, lights: Lamp[], done?: () => void) {
   actions.run(progress => exclusive(session, async () => {
+    const issue = pendingOperation(session);
+    if (issue) throw new Error(issue);
     progress('Sending LED test…');
     await session.transport!.send(ledFrame(lights, firmwareWord(session.original)));
   }), () => {
