@@ -1,6 +1,15 @@
 VKB Unleashed is an independent preview for VKB flight controllers. [Try it in your browser](https://weldawadyathink.github.io/vkb-unleashed/) or download a desktop build below. Both versions support profiles, the control map, assignments, curves, detents, macros, lighting, calibration, diagnostics, T-Link and testing. Desktop adds process-based game profiles and direct PDF export.
 
-### What’s new in 0.25
+### What’s new in 0.26
+
+* Check [return to centre on both Gladiators](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/CONTROL-MAPS.md#check-return-to-centre) with two three-second samples. Compare each axis with its own resting position and export the readings. [Try the paired demo](https://weldawadyathink.github.io/vkb-unleashed/?demo=dual).
+* Follow [calibration for the selected hand and sensors](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/AXES.md#guided-calibration). Recognized Space Combat profiles identify the stick axes, base wheel, grip twist and A1 mini-stick. Calibration remains experimental.
+* Review [V20 raw bytes](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/V20.md#inspect-the-raw-bytes) and see which records a restore affects. Keep the original binary backup. V20 file exchange still has known compatibility problems.
+* Compare [XT2 profile writes](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/FORMATS.md#xt2-profile-writes-in-the-simulator) and [macro transfers](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/MACROS.md#windows-utility-interoperability) with VKBDevCfg 0.94.52. These tests use simulated USB controllers.
+
+**Check assignments entered in older versions.** Typing an unsupported number could leave a partial value. For example, typing 128 into a joystick button field could select 12. Confirm a new button number or macro time with Enter or Tab. Use **Auto** on line 128 for joystick button 128.
+
+### Changes in 0.25
 
 * [Connect two Gladiators](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/CONTROL-MAPS.md#dual-gladiators) from Home in either order. [Try both upright EVOs](https://weldawadyathink.github.io/vkb-unleashed/?demo=dual) and check the extra rapid-fire triggers, spring-loaded switches and rotary encoders. [Check axis travel](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/CONTROL-MAPS.md#check-travel-on-both-sticks) and save a snapshot of both input checks.
 * [Compare button assignments by contact](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/CONTROL-MAPS.md#compare-controls) across Shift layers. [Compare axes](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/CONTROL-MAPS.md#compare-the-axes) and copy selected directions, deadzones, independent curves or ordinary button numbers into the other draft. Review and undo changes together. Each stick keeps its own calibration.
