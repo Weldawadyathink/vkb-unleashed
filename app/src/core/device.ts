@@ -75,6 +75,21 @@ const trimming = (ng: boolean) => [
 export const trimSettings = trimming(false);
 export const ngTrimSettings = trimming(true);
 
+/** Control 0x25 has a different meaning in each forced-limit mode.
+ * Show the active interpretation without resetting the stored nibble. */
+export function trimFields(b: Uint8Array) {
+  const ng = b.length === NG_PAIR;
+  const at = ng ? 0x10 : 0xe, mode = (b[at] >> 4) & 3;
+  const fields = ng ? ngTrimSettings : trimSettings;
+  if (mode === 1) return [...fields, setting('Forced limit speed', at, 0, 4, {
+    hint: '0 acts like Static. Higher settings require faster movement.',
+  })];
+  if (mode === 2) return [...fields, setting('Double tap time', at, 0, 4, {
+    hint: 'Controller timing value, shared with Dynamic mode. The time unit is unconfirmed.',
+  })];
+  return fields;
+}
+
 const faTransitions = Array.from({ length: 4 }, (_, i) => choice('FA' + i + ' transition', 0x18, 4 + 3 * i, 3, transition));
 const rateSettings = [
   choice('Dual rate', 0x13, 2, 3, ['1:2', '1:3', '1:4', '2:3', '3:4']),

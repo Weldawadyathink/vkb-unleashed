@@ -38,6 +38,16 @@ Match each reported module to a stored slot by type and address. On SEM, THQ and
 * **Axis to buttons** assigns groups of virtual button lines to ranges of travel. Keep each group within the 128-line table and check it against the other groups.
 * **Trigger & brake** configures supported MCG functions. Test the resulting lines in the input monitor.
 
+## Forced limits on relative axes
+
+In **Device → Timing & trim**, select the forced limit mode for relative axes that use this function.
+
+* **Static** ignores how quickly you move the control.
+* **Dynamic** uses a speed setting from 0 to 15. At 0 it behaves like Static. Raise it to require a faster movement to reach the limit.
+* **Double tap** uses two movements and a timing setting from 0 to 15. The time unit is unconfirmed.
+
+Speed and time share one stored value. Check it after changing modes. To try a different mode without changing your controller, edit a copy and compare the changed settings.
+
 ## Reference
 
 The NJoy32 2.19 manual, section 3.3, describes the centre flag and low and high deadzones. Wizzo 1.00 updates the low and high bytes in `RefreshParam` (0x00405408), changes both ends together for fixed non-centred controls and caps its quick adjustments at 250 tenths (0x00407404 and 0x00407464). VKB Unleashed follows the profile’s centre flags, supports both banks where present and protects circular axis links. See [axis fields](BLOCK-AXES.md) and [profile sizes](FORMATS.md).

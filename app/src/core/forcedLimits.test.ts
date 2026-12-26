@@ -1,0 +1,36 @@
+import { expect, it } from 'vitest';
+import { ngExample } from '../../tests/v20Peer';
+import { profileSizes, NG_PAIR } from './block';
+import { trimFields } from './device';
+import { profileDifferences } from './profileDifferences';
+import { field } from './testFields';
+import { ngNamedChanges } from './v20Differences';
+import { ngWritePlan } from './v20Areas';
+
+it.each([...profileSizes, NG_PAIR])('the forced limit setting follows mode at size %i', size => {
+  const ng = size === NG_PAIR, at = ng ? 16 : 14;
+  const b = ng ? ngExample() : new Uint8Array(size);
+  b[at] = 0xc3;
+  const before = b.slice();
+  const mode = field(trimFields(b), 'Forced limit mode');
+  expect(trimFields(b).some(f => f.label === 'Double tap time')).toBe(false);
+  mode.write(b, 1);
+  const speed = field(trimFields(b), 'Forced limit speed');
+  expect(speed.read(b)).toBe(3);
+  speed.write(b, 15);
+  expect(b[at]).toBe(0xdf);
+  expect(() => speed.write(b, 16)).toThrow();
+  const other = b.slice();
+  mode.write(b, 2);
+  const time = field(trimFields(b), 'Double tap time');
+  expect(time.read(b)).toBe(15);
+  time.write(b, 7);
+  expect(b[at]).toBe(0xe7);
+  const changes = ng ? ngNamedChanges(other, b) : profileDifferences(other, b);
+  expect(changes.map(row => row.label).sort()).toEqual(['Double tap time', 'Forced limit mode', 'Forced limit speed']);
+  if (ng) expect(ngWritePlan(before, b)).toEqual({ global: 1, profile: 0 });
+  mode.write(b, 0);
+  expect(b[at]).toBe(0xc7);
+  b[at] = before[at];
+  expect(b).toEqual(before);
+});

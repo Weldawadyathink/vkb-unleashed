@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { Editor } from '../App';
-import { keyboardMode, ngFixSettings, ngKeySettings, ngMouseSettings, ngPulseSettings, ngTrimSettings, usbSettings } from '../core/device';
+import { keyboardMode, ngFixSettings, ngKeySettings, ngMouseSettings, ngPulseSettings, trimFields, usbSettings } from '../core/device';
 import { outputAt } from '../core/outputs';
 import { Modules, Ports } from './Modules';
 import { ngOutput } from '../core/v20';
@@ -34,7 +34,7 @@ export function V20Device({ ed, buttons, contact }: { ed: Editable; buttons: () 
     </div>}
     {section === 1 && <div className="settings-grid">
       <SettingGroup title="Buttons & encoders" ed={ed} fields={ngPulseSettings}/>
-      <SettingGroup title="Trimming & limits" ed={ed} fields={ngTrimSettings}/>
+      <SettingGroup title="Trimming & limits" ed={ed} fields={trimFields(b)}/>
       <SettingGroup title="Fixed axes" ed={ed} fields={ngFixSettings}/>
     </div>}
     {section === 2 && <Hats ed={ed} select={select} buttons={buttons}/>}

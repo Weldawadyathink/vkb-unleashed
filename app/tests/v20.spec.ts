@@ -410,6 +410,9 @@ for (const width of [1370, 390]) test('V20 device settings and independent 32-ax
   await field('FA1 transition').selectOption('5');
   await field('Trim time').selectOption('1');
   await field('Forced limit mode').selectOption('1');
+  await field('Forced limit speed').fill('11');
+  await field('Forced limit mode').selectOption('2');
+  await expect(field('Double tap time')).toHaveValue('11');
   await click('POV hats');
   await click('Hat 4');
   await field('POV type').selectOption('2');
@@ -474,7 +477,7 @@ for (const width of [1370, 390]) test('V20 device settings and independent 32-ax
   const expected = Buffer.from(source.buffer);
   expected[11] = 4;
   expected[0xe] = 0x50;
-  expected.set([16, 121, 250, 65], 0x10);
+  expected.set([43, 121, 250, 65], 0x10);
   expected.set([244, 142, 2, 48, 0, 8, 128, 4], 0x17);
   expected.set([247, 78], 0x20);
   expected.set([3, 1], 0x24);

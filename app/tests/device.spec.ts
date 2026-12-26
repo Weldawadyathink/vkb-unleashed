@@ -58,6 +58,12 @@ for (const width of [1360, 390]) test('USB settings, mouse points, hats and modu
   await expect(page.getByText(/SPI2 output and USART1/)).toBeVisible();
   await click('Timing & trim');
   await field('FA1 transition').selectOption('4');
+  await field('Forced limit mode').selectOption('1');
+  await field('Forced limit speed').fill('12');
+  await field('Forced limit mode').selectOption('2');
+  await expect(field('Double tap time')).toHaveValue('12');
+  await field('Forced limit mode').selectOption('0');
+  await expect(field('Double tap time')).toHaveCount(0);
   await checkWidth();
   await click('USB & keys');
   await expect(field('Virtual keyboard')).toHaveValue('1');

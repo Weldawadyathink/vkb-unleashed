@@ -4,7 +4,7 @@ import type { Editor } from '../App';
 import type { Session } from '../session';
 import {
   fixedAxes, idSettings, keyboardMode, keySettings, mouseSettings, pointFields, pulseSettings,
-  SCREEN_POINTS, screenSettings, trimSettings, usbSettings,
+  SCREEN_POINTS, screenSettings, trimFields, usbSettings,
 } from '../core/device';
 import { CLASSIC_SIZE } from '../core/block';
 import { outputOf } from '../core/outputs';
@@ -27,7 +27,7 @@ export function Device({ ed, session }: { ed: Editor; session: Session }) {
     {tab === 0 && <USB ed={ed}/>}
     {tab === 1 && <div className="settings-grid">
       <SettingGroup title="Buttons & encoders" ed={ed} fields={pulseSettings}/>
-      <SettingGroup title="Trimming & limits" ed={ed} fields={trimSettings}/>
+      <SettingGroup title="Trimming & limits" ed={ed} fields={trimFields(ed.block)}/>
       <SettingGroup title="Fixed axes" ed={ed} fields={fixedAxes(ed.block)}/>
     </div>}
     {tab === 2 && <Hats ed={ed} select={select} buttons={() => ed.go('buttons')}/>}

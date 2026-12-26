@@ -3,7 +3,7 @@ import { axisCount, BLOCK_SIZE, CLASSIC_SIZE, hatCount, isProfileSize } from './
 import { curveChoice, curveMode } from './curve';
 import { detentAddresses, detentControls, ENABLED, extended, NEW_DETENTS, tecsControls, type Throttle } from './detents';
 import { fixedAxes, idSettings, keySettings, mouseSettings, pointFields, povBase, povSettings,
-  pulseSettings, SCREEN_POINTS, screenSettings, trimSettings, usbSettings } from './device';
+  pulseSettings, SCREEN_POINTS, screenSettings, trimFields, usbSettings } from './device';
 import { fieldDifferences, type FieldDifference } from './fieldDifferences';
 import { gripControls } from './grip';
 import { channelMask, eventAt, eventSettings, gaugeAt, gaugeSettings, ledCount, lightingSettings, rgbValue } from './lighting';
@@ -35,7 +35,8 @@ export function profileDifferences(before: Uint8Array, after: Uint8Array, family
   if (changed(10, 0x2a) || changed(0x327) || changed(0x5e0)) {
     fields('USB', usbSettings(before), usbSettings(after));
     fields('USB', [...idSettings, ...keySettings]);
-    fields('Timing and trim', [...pulseSettings, ...trimSettings, ...fixedAxes(before)]);
+    const timing = (b: Uint8Array) => [...pulseSettings, ...trimFields(b), ...fixedAxes(b)];
+    fields('Timing and trim', timing(before), timing(after));
     fields('Mouse', [...mouseSettings, ...screenSettings]);
     fields('Button matrix', matrixSettings);
     fields('Serial peripherals', spiSettings(before), spiSettings(after));

@@ -1,5 +1,5 @@
 import { NG_PAIR, NG_RECORD } from './block';
-import { ngFixSettings, ngKeySettings, ngMouseSettings, ngPulseSettings, ngTrimSettings, povSettings, usbSettings } from './device';
+import { ngFixSettings, ngKeySettings, ngMouseSettings, ngPulseSettings, povSettings, trimFields, usbSettings } from './device';
 import { fieldDifferences, type FieldDifference } from './fieldDifferences';
 import { channelAt, channelFlags } from './lighting';
 import { LOGIC_COUNT, logicBase, logicFields, logicType, OPERATIONS } from './logic';
@@ -46,7 +46,8 @@ export function ngNamedChanges(before: Uint8Array, after: Uint8Array) {
   if (changed(0xb, 0x35)) {
     fields('Controller · USB', usbSettings(before), usbSettings(after));
     fields('Controller · Keyboard', ngKeySettings);
-    fields('Controller · Timing and trim', [...ngPulseSettings, ...ngTrimSettings, ...ngFixSettings]);
+    const timing = (b: Uint8Array) => [...ngPulseSettings, ...trimFields(b), ...ngFixSettings];
+    fields('Controller · Timing and trim', timing(before), timing(after));
     fields('Controller · Mouse', ngMouseSettings);
     fields('Controller · Peripherals', spiSettings(before), spiSettings(after));
     fields('Controller · LED chain', chainSettings(true));

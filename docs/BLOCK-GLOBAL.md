@@ -124,7 +124,7 @@ Real-block values are decoded in the subsection after the table.
 | `0x00B` | 7 | unknown | Never written by the dispatcher. | — | – |
 | `0x00C` | bitmask | per-axis "calibrated" flag | Bit *i* = axis *i*. Set and cleared with `1 << idx` in the axis dialogs. `0xFF` in the real block. Determined in the axes decode, see [`BLOCK-AXES.md`](BLOCK-AXES.md) §7. | high | references at `0x0061E899`, `0x006128EE`, `0x005F1AA9` |
 | `0x00D` | bitmask | per-curve "99 % mode" | Bit-per-curve mask; no absolute references. See [`BLOCK-AXES.md`](BLOCK-AXES.md) §5, which rates the bit position high. | medium | – |
-| `0x00E` | 0–3 | spin 0–15 | `CreateSpinEditBox` with maximum 15; stored as `(block[0x00E] & 0xF0) \| (v & 0xF)`. Label unresolved; the VKB manual's glossary has `AClTime` (auto-calibration time, with an "Always" value), which the analysis noted but did not tie to this field. | medium (field) / low (name) | `ctl 0x25` (case at `0x00553CD0`) |
+| `0x00E` | 0–3 | **Forced limit speed or time** | 0–15. Hidden in Static mode. Dynamic selects speed. Double tap selects time. The setting retains its value when switching modes. | high (static analysis) | `ctl 0x25` at `0x00553CD0`. `SheetOption0Activate` assigns this field to control pointer `+0x449C`. `cmb_FL_ModeChange` at `0x0043A560` relabels it. |
 | `0x00E` | 4–5 | **FL Mode** | Combo; hint "Forced limit Mode for related axis". | high | `ctl 0x3D` (case at `0x0055E63A`) |
 | `0x00E` | 6–7 | mode select (caption not found) | Combo, stored as `(v & 3) << 6`. `btnReadParamClick` sets the global at `0x00F08998` to `(block[0x00E] & 0xC0) != 0`. | medium | `ctl 0x3E1` (case at `0x0056C56D`); `btnReadParamClick` |
 | `0x00F` | 0–1 | **MIN FPS** | Combo (firmware above `0x219D`); items printed as 12 / 2 / 1/2 / 0. For firmware below `0x2181` (when the flags at `0x00F081A4` and `0x00F081D4` are set) the same `ctl 0x3E0` is a checkbox "W10S / WIN10 v20H Sleep if inactive" that writes the same two bits. | medium | `ctl 0x3E0` (case at `0x0056BDBA`); `SheetOption0Activate` `0x00505140` |
@@ -198,7 +198,7 @@ this whole range except for the CRC word.
 | `0x00B` | `59` | Cal = 1, Hide = 0, virtual keyboard off, Map = 1, Eco = 1, mixing curve 0, DF = 1 |
 | `0x00C` | `FF` | all eight axes flagged calibrated |
 | `0x00D` | `00` | no curve in 99 % mode |
-| `0x00E`–`0x013` | `00` | spin at `0x00E` = 0 (label unresolved), FL Mode 0, MIN FPS index 0, MPL 0, Product-ID mode 0, bias 0, SPI1 and SPI2 off, no registers, no Fix Axes, D.Rate index 0 |
+| `0x00E`–`0x013` | `00` | forced limit speed/time = 0, FL Mode 0, MIN FPS index 0, MPL 0, Product-ID mode 0, bias 0, SPI1 and SPI2 off, no registers, no Fix Axes, D.Rate index 0 |
 | `0x014`–`0x016` | `32 32 32` | T_Tgl, T_Enc, T_Gen = 50 ms each |
 | `0x017` | `00` | no system or multimedia keys, no key matrix |
 | `0x018`–`0x019` | `02 00` | basic virtual register 2; FA0–FA3 index 0 (FA0 = 30 ms) |
@@ -693,7 +693,7 @@ that is a plausibility check, not a test of behaviour.
 
 - The meaning of `block[0x000]` and `block[0x001]`; the exact meaning of
   `0x003`, `0x00A` (`ctl 0x4`), `0x00B` bit 7, the writers of
-  `0x013` bits 0 and 5, `0x025`–`0x029`, the label of `0x00E` bits 0–3 and the
+  `0x013` bits 0 and 5, `0x025`–`0x029` and the
   control for `0x00E` bits 6–7.
 - The per-port bit layout of the three USART bytes at `0x022`–`0x024` (only
   `(b & 7) == 2` is known), and the 12-bit fields at `0x608`–`0x619` and
