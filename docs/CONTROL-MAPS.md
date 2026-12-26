@@ -24,6 +24,18 @@ Use the arrow next to **Try the demo** or one of these links. Demo controllers a
 
 The examples use synthetic settings, identities, inputs and calibration. Keep their files off real hardware. The simulator illustrates button and Shift routes, input displays and device transactions. Timed actions, complex firmware logic and pedal response are approximations.
 
+## Give controls local names
+
+Choose **Control names** in the control map, button editor or device report. The editor follows physical line numbers. Open it from a selected button to start on that line, or enable **Select by pressing a control** if the controller reports physical contacts. Choose the line manually if the device only reports logical outputs.
+
+1. Enter a local name of up to 48 characters. Press Enter to advance. Search for a line number, device label, original control or local name.
+2. Choose **Save names** to store the list locally for the connected controller. A demo has its own list. **Use default name** removes one override. **Clear all** stages removal of every override and asks for confirmation.
+3. Use **Export names** to keep a JSON file with line numbers and names. **Import names** previews a merge. **Replace the whole list** also removes names missing from the file. Review the line numbers, apply to the draft, then save.
+
+Local names appear in the button editor, maps, simulated inputs and reports. The button search still finds the original name. Local names take precedence over USB labels. They follow the line even after changing modules or switching profiles, so check them again after moving a switch or replacing a grip.
+
+The browser and desktop app keep separate local lists. An offline profile has no verified controller identity. For an offline file, **Apply names** lasts until you close the workspace. Export names separately to keep them. Neither the controller nor its profile file receives the names. A library ZIP does not include them. The names file omits controller identifiers, but anything you type can appear in a report or export.
+
 ## Names and module positions
 
 * **Diagnostics → Read button labels** retrieves optional USB names. They override the app's inferred names until the next restart or disconnect. Review the physical contacts before changing assignments.

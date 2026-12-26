@@ -59,6 +59,7 @@ export function Buttons({ ed, live }: { ed: Editor; live: LiveState | null }) {
       </div>
       {!logic && <div className="row">
         {live && <Toggle label="Select what I press" checked={follow} set={setFollow}/>}
+        <button className="btn" onClick={() => ed.rename(line + 1)}>Control names</button>
         <button className="btn" onClick={() => editGroup(true)}><Copy/>Edit range</button>
       </div>}
     </div>
@@ -86,7 +87,7 @@ export function Buttons({ ed, live }: { ed: Editor; live: LiveState | null }) {
       <section className="line-detail">
         <div className="spread">
           <div><h2>{row.wired?.name ?? 'Line ' + (line + 1)} {row.changed && <span className="pill ok">Edited</span>}</h2>
-            <small>{row.wired?.owner ?? 'Controller'} · {row.job} → {row.output}</small></div>
+            <small>{row.wired?.owner ?? 'Controller'}{row.wired?.detected && ' · ' + row.wired.detected} · {row.job} → {row.output}</small></div>
           <div className="row record-pick">
             <button className="icon-btn" aria-label="Previous line" disabled={!line} onClick={() => select(line - 1)}><ChevronLeft/></button>
             <Numeric label="Line number" min={1} max={128} value={line + 1} set={v => select(v - 1)}/>

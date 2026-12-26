@@ -105,7 +105,7 @@ const isGladiator = (productId: number) =>
   (productId >= 0x0200 && productId <= 0x21ff) || (productId >= 0x3200 && productId <= 0x41ff);
 
 /** `key` is a stable handle for a control ("a3.up", "trigger.1"), whichever line it turns out to be on. */
-export interface Control { key: string; name: string; owner: string }
+export interface Control { key: string; name: string; owner: string; detected?: string; custom?: boolean }
 
 const keyOf = (name: string) => name.replace(/\s*\(.*?\)/g, '').trim().toLowerCase().replace(/\s+/g, '.');
 
@@ -116,7 +116,8 @@ export function extRegisters(block: Uint8Array, index: number): { type: number; 
 }
 
 /** Control names by 1-based line, for the lines this configuration's hardware is known to use. */
-export function wiring(block: Uint8Array, productId?: number, labels?: Map<number, string>, hints?: LayoutHints): Map<number, Control> {
+export function wiring(block: Uint8Array, productId?: number, labels?: Map<number, string>, hints?: LayoutHints,
+  names?: ReadonlyMap<number, string>): Map<number, Control> {
   const out = stecsControls(productId, hints?.inserts);
   let registerOneFree = true, gripOnTwo = false;
   for (let k = 0; k < 8; k++) {
@@ -145,6 +146,11 @@ export function wiring(block: Uint8Array, productId?: number, labels?: Map<numbe
   if (labels) for (const [n, name] of labels) {
     const known = out.get(n);
     out.set(n, { key: known?.key ?? 'usb.' + n, owner: known?.owner ?? 'USB label', name });
+  }
+  if (names) for (const [line, name] of names) {
+    const known = out.get(line);
+    out.set(line, { key: known?.key ?? 'local.' + line, owner: known?.owner ?? 'Local name', name,
+      custom: true, detected: known?.name });
   }
   return out;
 }

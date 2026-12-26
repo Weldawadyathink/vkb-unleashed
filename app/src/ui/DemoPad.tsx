@@ -33,8 +33,8 @@ function Pad({ stick, expanded, session }: { stick: MockStick; expanded: boolean
     }, 33);
     return () => { clearInterval(loop); clear(); };
   }, [sweep, show, stick]);
-  const controls = useMemo(() => wiring(stick.flash, session.productId, session.labels, session.layout),
-    [stick.flash, session.productId, session.labels, session.layout]);
+  const controls = useMemo(() => wiring(stick.flash, session.productId, session.labels, session.layout, session.names),
+    [stick.flash, session.productId, session.labels, session.layout, session.names]);
   const toggle = (line: number) => {
     if (stick.held.has(line)) stick.held.delete(line); else stick.held.add(line);
     emit();

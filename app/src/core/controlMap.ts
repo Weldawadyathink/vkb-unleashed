@@ -37,7 +37,7 @@ export function mapGroups(block: Uint8Array, original: Uint8Array, controls: Map
     const slot = claimed !== undefined && claimed >= 0 ? claimed : undefined;
     const module = slot !== undefined ? modules[slot] : undefined;
     const id = claimed === -1 ? 'Overlapping modules' : module ? 'slot-' + slot : row.wired?.owner ?? 'Other lines';
-    const title = module ? (row.wired && row.wired.owner !== 'USB label' ? row.wired.owner : module.name) : id;
+    const title = module ? (row.wired && row.wired.owner !== 'USB label' && row.wired.owner !== 'Local name' ? row.wired.owner : module.name) : id;
     if (!groups.has(id)) groups.set(id, { id, name: title, slot, sem: module?.type === 13, lines: [] });
     const send = rowSends(block, line, layer);
     const name = row.wired?.name ?? (row.job === 'Button' ? 'Line ' + line : row.job);

@@ -75,8 +75,9 @@ export function ControlMap({ ed, session, live, actions, diagram }: Props) {
   return <div className="map-view">
     <div className="spread map-heading">
       <div><h2>{session.name}</h2>
-        <p className="dim">Select an axis or contact to edit its assignment. Names follow the configured modules and any USB labels.</p></div>
+        <p className="dim">Select an axis or contact to edit its assignment. Names follow local edits, USB labels and detected modules.</p></div>
       <div className="row">
+        <button className="btn" onClick={() => ed.rename(last ?? 1)}>Control names</button>
         {diagram && <button className="btn" onClick={diagram}>Stick diagram</button>}
         {session.transport && <button className="btn" onClick={() => ed.go('live')}><Activity/>Input monitor</button>}
         <button className="btn" onClick={() => ed.go('device', 6)}>Overview<ArrowRight/></button>

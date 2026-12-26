@@ -113,6 +113,7 @@ export function Chart({ session, ed, live }: { session: Session; ed: Editor; liv
           <button className={list ? 'on' : ''} aria-pressed={list} onClick={() => { setSel(null); showList(true); }}>List</button>
         </div>}
         <button className="btn" onClick={() => ed.go('stick', 1)}>All controls</button>
+        <button className="btn" onClick={() => ed.rename(sel?.kind === 'row' ? line(sel.key) ?? 1 : 1)}>Control names</button>
         <span className="seg">
           {LAYERS.map((name, i) => (
             <button key={name} className={layer === i ? 'on' : ''} disabled={(i === 1 && !shifts.shift1) || (i === 2 && !shifts.shift2)}
@@ -133,9 +134,10 @@ export function Chart({ session, ed, live }: { session: Session; ed: Editor; liv
                 const l = line(row.key)!;
                 const sends = rowSends(ed.block, l, layer);
                 const name = stickWay(group, row) ? miniStickWay(row.label, mode, sends.text) : sends.text;
+                const caption = ed.controls.get(l)?.custom ? ed.controls.get(l)!.name : row.label;
                 return <button key={row.key} onClick={() => setSel({ kind: 'row', key: row.key })}
-                  className={lit(row.key) ? 'pressed' : ''} aria-label={group.title + ' ' + row.label + ', ' + name}>
-                  <span>{row.label}{changed(l) ? ' •' : ''}</span><b>{name}</b>
+                  className={lit(row.key) ? 'pressed' : ''} aria-label={group.title + ' ' + caption + ', ' + name}>
+                  <span>{caption}{changed(l) ? ' •' : ''}</span><b>{name}</b>
                 </button>;
               })}
             </section>)}
@@ -220,13 +222,19 @@ export function Chart({ session, ed, live }: { session: Session; ed: Editor; liv
     if (l === null) return null;
     const sends = rowSends(ed.block, l, layer);
     const text = stickWay(group, row) ? miniStickWay(row.label, mode, sends.text) : sends.text;
+    const custom = ed.controls.get(l)?.custom ? ed.controls.get(l)!.name : '';
+    const display = custom ? custom + ' · ' + text : text;
+    const brief = Array.from(custom);
+    const caption = custom ? (brief.length > 16 ? brief.slice(0, 15).join('') + '…' : custom) + ' · ' + text : text;
     const same = layer !== 0 && sends.via === l && roleOf(ed.block, l) === 'button';
     const cls = `row ${lit(row.key) ? 'live' : ''} ${sel?.kind === 'row' && sel.key === row.key ? 'sel' : ''} ${same ? 'same' : ''}`;
     return (
       <g key={row.key} className={cls} onClick={() => setSel({ kind: 'row', key: row.key })}>
         <rect x={x} y={y} width={COL.w} height={COL.row - 2} />
         <Glyph kind={row.glyph} x={x + 17} y={y + 10} />
-        <text className="name" x={x + 40} y={y + 14.5}>{text}</text>
+        {custom && <title>{display}</title>}
+        <text className="name" x={x + 40} y={y + 14.5}
+          textLength={custom && Array.from(caption).length > 29 ? COL.w - 62 : undefined} lengthAdjust="spacingAndGlyphs">{caption}</text>
         {changed(l) && <circle className="dirty" cx={x + COL.w - 12} cy={y + 10} r={3.5} />}
       </g>
     );
@@ -246,6 +254,7 @@ export function Chart({ session, ed, live }: { session: Session; ed: Editor; liv
       <>
         <h3>{picked.group.title} <span>{row.label}</span>
           {!way && <em className={`pill ${live?.lines.has(l) ? 'ok' : ''}`}>{live?.lines.has(l) ? 'pressed' : `line ${l}`}</em>}</h3>
+        {ed.controls.get(l)?.custom && <p className="local-control">{ed.controls.get(l)?.name}</p>}
         {row.key === MINI_CLICK && mode === null && <p className="dim">This profile uses a custom assignment or multiple switches. Use Buttons to check each POV and its switching mode.</p>}
         {mini && layer === 0 && (
           <label className="ifield"><span>The mini-stick is</span>

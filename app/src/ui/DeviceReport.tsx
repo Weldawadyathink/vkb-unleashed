@@ -25,8 +25,8 @@ export function DeviceReport({ ed, session }: { ed: Editor; session: Session }) 
   const draft = dirty && !stored;
   const scope = requested === 'edited' && !draft ? 'used' : requested;
   const block = draft ? ed.block : ed.original;
-  const controls = useMemo(() => draft || !dirty ? ed.controls : wiring(ed.original, session.productId, session.labels, session.layout),
-    [session.productId, session.labels, session.layout, draft, dirty, ed.controls, ed.original]);
+  const controls = useMemo(() => draft || !dirty ? ed.controls : wiring(ed.original, session.productId, session.labels, session.layout, session.names),
+    [session.productId, session.labels, session.layout, session.names, draft, dirty, ed.controls, ed.original]);
   const report = useMemo(() => deviceReport(session.name, block, ed.original, controls), [session.name, block, ed.original, controls]);
   const data = useMemo(() => filterReport(report, scope, query, included), [report, scope, query, included]);
   const total = data.buttons.length + data.axes.length + data.logic.length;
@@ -53,6 +53,7 @@ export function DeviceReport({ ed, session }: { ed: Editor; session: Session }) 
         <p className="dim">Firmware {data.firmware} · {session.source === 'demo' && 'Demo · '}
           {draft ? 'Editor draft' : session.source === 'file' ? 'Opened profile' : 'Last device read'} · {total} records</p></div>
       <div className="row report-actions">
+        <button className="btn" disabled={busy} onClick={() => ed.rename(1)}>Control names</button>
         <button className="btn" disabled={!total || busy} onClick={() => exportText('csv')}><Download/>Export CSV</button>
         <button className="btn" disabled={!total || busy} onClick={() => exportText('json')}><Download/>JSON</button>
         {pdf ? <button className="btn primary" disabled={!total || busy} onClick={exportPdf}><FileDown/>{busy ? 'Creating PDF…' : 'Save PDF'}</button> :

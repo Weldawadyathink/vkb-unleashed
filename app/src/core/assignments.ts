@@ -18,6 +18,6 @@ export function assignments(block: Uint8Array, original: Uint8Array, controls: M
     const active = !!wired || changed || paired || used.has(i + 1) || block[at] !== 255 ||
       block[at + 1] !== 255 || outputOf(block, i) !== 'auto';
     return { i, wired, active, output, job, changed, owner: owner[i],
-      text: [i + 1, wired?.name ?? '', wired?.owner ?? '', job, output].join(' ').toLowerCase() };
+      text: [i + 1, wired?.name ?? '', wired?.detected ?? '', wired?.owner ?? '', job, output].join(' ').toLowerCase() };
   });
 }

@@ -8,6 +8,7 @@ import { type Session, sameConfig } from './session';
 import { LateWrite } from './ui/Overview';
 import { Changes } from './ui/Changes';
 import { useLive } from './ui/useLive';
+import { loadNames } from './core/controlNames';
 import { chartFits } from './core/chart';
 import type { Confidence } from './core/schema';
 import type { WorkspaceStatus } from './ui/WorkspaceList';
@@ -40,6 +41,7 @@ const Leds = lazy(() => import('./ui/Leds').then(m => ({ default: m.Leds })));
 const Live = lazy(() => import('./ui/Live').then(m => ({ default: m.Live })));
 const BlockMap = lazy(() => import('./ui/BlockMap').then(m => ({ default: m.BlockMap })));
 const Diagnostics = lazy(() => import('./ui/Diagnostics').then(m => ({ default: m.Diagnostics })));
+const ControlNames = lazy(() => import('./ui/ControlNames').then(m => ({ default: m.ControlNames })));
 const DeviceReport = lazy(() => import('./ui/DeviceReport').then(m => ({ default: m.DeviceReport })));
 
 const PAGES = [
@@ -61,13 +63,14 @@ const PAGES = [
   { id: 'games', name: 'Game profiles', icon: ListRestart },
 ] as const;
 export type Page = (typeof PAGES)[number]['id'];
-type Dialog = 'review' | 'library' | 'save' | 'help' | 'leave';
+type Dialog = 'review' | 'library' | 'save' | 'help' | 'leave' | 'names';
 
 export interface Editor {
   block: Uint8Array;
   original: Uint8Array;
   edit: (mutate: (b: Uint8Array) => void, conf?: Confidence, group?: string, onCommit?: () => void) => void;
   controls: Map<number, Control>;
+  rename: (line: number) => void;
   orientSEM: (slot: number, reverse: boolean) => void;
   go: (page: Page, index?: number) => void;
   index?: number;
@@ -93,8 +96,21 @@ export function Workspace({ id, initial, visible, attention, pauseGames, updates
   const [history, setHistory] = useState(() => draft(initial.original));
   const { present } = history;
   const { block } = present;
-  const controls = useMemo(() => wiring(block, session.productId, session.labels, session.layout),
-    [block, session.productId, session.labels, session.layout]);
+  const namesKey = initial.unit && initial.source + ':' + initial.unit;
+  const [nameLine, selectName] = useState(1);
+  const [namesState, setNamesState] = useState(namesKey ? 'loading' : 'temporary');
+  useEffect(() => {
+    if (!namesKey) return;
+    let current = true;
+    loadNames(namesKey).then(names => {
+      if (!current) return;
+      if (names.size) setSession(s => ({ ...s, names }));
+      setNamesState('loaded');
+    }).catch(() => { if (current) setNamesState('failed'); });
+    return () => { current = false; };
+  }, [namesKey]);
+  const controls = useMemo(() => wiring(block, session.productId, session.labels, session.layout, session.names),
+    [block, session.productId, session.labels, session.layout, session.names]);
   const legacy = block.length !== BLOCK_SIZE;
   const available = (id: Page) => {
     switch (id) {
@@ -166,6 +182,7 @@ export function Workspace({ id, initial, visible, attention, pauseGames, updates
   };
   const ed: Editor = {
     block, original: session.original, controls, index, go,
+    rename(line) { selectName(line); show('names'); },
     orientSEM(slot, reverse) {
       const verticalSEM = (session.layout?.verticalSEM ?? []).filter(n => n !== slot);
       if (reverse) verticalSEM.push(slot);
@@ -284,6 +301,17 @@ export function Workspace({ id, initial, visible, attention, pauseGames, updates
     </div>
     {notice && <div className="toast" role="status"><Check/>{notice}<button className="icon-btn" aria-label="Dismiss notification" onClick={() => notify('')}><X/></button></div>}
     {open === 'help' && <Help close={close}/>}
+    {open === 'names' && <ToolBoundary close={close}>
+      <Suspense fallback={<Modal title="Control names" onClose={close}><p>Opening names…</p></Modal>}>
+        {namesState === 'loading' ? <Modal title="Control names" onClose={close}><p>Reading saved names…</p></Modal> :
+          <ControlNames session={session} block={block} line={nameLine}
+            storageKey={namesState === 'loaded' ? namesKey : undefined} storageFailed={namesState === 'failed'}
+            close={close} apply={names => {
+              setSession(s => ({ ...s, names })); close();
+              notify(namesState === 'loaded' ? 'Control names saved locally.' : 'Control names applied to this workspace.');
+            }}/>}
+      </Suspense>
+    </ToolBoundary>}
     {open === 'library' && <Library session={session} block={block} onClose={close} load={actions.importProfile}/>}
     {open === 'save' && <SaveProfile session={session} block={block} onClose={close} onSaved={msg => { markSaved(block); notify(msg); close(); }}/>}
     {open === 'review' && <Changes session={session} ed={ed} snapshot={present} actions={actions} count={count} close={close}

@@ -21,6 +21,8 @@ export interface Session {
   productId?: number;
   capability?: Capability;
   labels?: Map<number, string>;
+  /** Local contact names are separate from USB labels and profile bytes. */
+  names?: ReadonlyMap<number, string>;
   layout?: LayoutHints;
   /** A slot command may have left the device addressing an alternate configuration. */
   slotPending?: boolean;
