@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, ArrowRightLeft, FolderOpen, Gamepad2, Pause, Pencil, Play, Plus, ScanSearch, Trash2 } from 'lucide-react';
-import { firstGame, forGame, matcher, MAX_RULES, needsReview, ruleName, validGameName, validateRules, type GameRule, type SlotRule } from '../core/games';
+import { ArrowDown, ArrowUp, ArrowRightLeft, Gamepad2, Pause, Pencil, Play, Plus, Trash2 } from 'lucide-react';
+import { firstGame, forGame, matcher, MAX_RULES, needsReview, ruleName, validateRules, type GameRule, type SlotRule } from '../core/games';
 import { activeRestriction } from '../core/activeSlot';
 import type { GameControl } from '../gameDetection';
 import { checkGameSlots, reviewGameSlot, type SlotReview, type VerifiedSlots } from '../gameSlots';
@@ -8,6 +8,8 @@ import { switchRefusal } from '../slots';
 import { canReadStrings, readMetadata } from '../usbMetadata';
 import { getProfile, listProfiles, loadRules, storeRules, type Profile } from '../core/library';
 import { applyToStick, sameConfig, type Session } from '../session';
+import { queueGameAction } from '../gameQueue';
+import { GameCheck, GameName } from './GameName';
 import { Diff } from './Diff';
 import { messageOf, Modal, Notice, range, Toggle } from './shared';
 import type { DeviceActions } from './operations';
@@ -19,10 +21,6 @@ type Options = {
   load: (name: string, next: Uint8Array) => void;
 };
 type Offer = { name: string; next: Uint8Array; reason: string };
-
-// One controller at a time. A restart may need the shared USB picker, and serial
-// execution lets a pending match expire before any write to the next device.
-let gameQueue = Promise.resolve();
 
 export function useGames(options: Options) {
   const { session, busy, changed, load } = options;
@@ -162,12 +160,12 @@ export function useGames(options: Options) {
       serial++;
       if (!event.rule) { setOffer(undefined); setStatus('Waiting for a matching game.'); return; }
       const { rule } = event, cycle = serial;
-      gameQueue = gameQueue.then(async () => {
+      queueGameAction(async () => {
         if (cancelled || cycle !== serial) return;
         await match(rule, cycle);
         // Give React a chance to remove the previous progress dialog.
         await new Promise(resolve => setTimeout(resolve, 0));
-      }).catch(e => { if (!cancelled) fail(messageOf(e)); });
+      }, e => { if (!cancelled) fail(messageOf(e)); });
     });
     return () => { cancelled = true; unsubscribe(); };
   }, [armed, rules, unit]);
@@ -281,58 +279,6 @@ export function GameProfiles({ session, games }: { session: Session; games: Game
         <button className="btn risky" disabled={blocked} onClick={() => { setConfirm(false); games.start(); }}>Enable for this session</button></div>
     </Modal>}
   </>;
-}
-
-/** Read a single snapshot without entering the watcher, requesting a slot or touching USB. */
-function GameCheck({ names, single = false, disabled }: { names: string[]; single?: boolean; disabled: boolean }) {
-  const [busy, setBusy] = useState(false);
-  const [result, show] = useState('');
-  const check = window.unleashed?.running;
-  if (!check) return null;
-  const test = async () => {
-    setBusy(true);
-    show('');
-    try {
-      const found = await check(names);
-      const matches = names.filter(name => found.includes(name));
-      if (!matches.length) show(single ? 'No match. Start the game and check its executable name.' : 'No enabled game matches right now.');
-      else if (single) show('Running now · ' + matches[0]);
-      else show('First match · ' + matches[0] + (matches.length > 1 ? ' · Also running · ' + matches.slice(1).join(', ') : ''));
-    } catch { show('Couldn’t check running games. Check system permissions and try again.'); }
-    finally { setBusy(false); }
-  };
-  return <div className="row game-check">
-    <button className="btn" disabled={busy || disabled} onClick={() => void test()}><ScanSearch/>{busy ? 'Checking…' : single ? 'Test match' : 'Test rules'}</button>
-    <small role="status">{result || 'Checks once without switching profiles.'}</small>
-  </div>;
-}
-
-function GameName({ game, set }: { game: string; set: (game: string) => void }) {
-  const [picking, lock] = useState(false);
-  const [error, warn] = useState('');
-  const pick = window.unleashed?.chooseGame;
-  const choose = async () => {
-    lock(true);
-    warn('');
-    try {
-      const next = await pick?.();
-      if (next && validGameName(next)) set(next);
-      else if (next !== undefined) warn('Choose a game executable or enter its name.');
-    } catch (e) { warn(messageOf(e)); }
-    finally { lock(false); }
-  };
-  const name = game.trim();
-  return <div className="stack">
-    <label className="stack">Executable name<input autoFocus value={game} disabled={picking}
-      onChange={e => { set(e.target.value); warn(''); }} maxLength={128}
-      placeholder={window.unleashed?.platform === 'win32' ? 'DCS.exe' : 'X-Plane'}/></label>
-    {pick && <div className="row">
-      <button className="btn" disabled={picking} onClick={() => void choose()}><FolderOpen/>Choose game</button>
-      <small>Only the executable name is saved.</small>
-    </div>}
-    {error && <Notice kind="warn">{error}</Notice>}
-    <GameCheck key={name} names={[name]} single disabled={picking || !name || !validGameName(name)}/>
-  </div>;
 }
 
 function RuleEditor({ games, profiles, session, close, original }: {

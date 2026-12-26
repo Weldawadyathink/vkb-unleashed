@@ -1,0 +1,89 @@
+import { expect, test, type Page } from '@playwright/test';
+import { invoke, virtualUsb } from './usbFixture';
+
+const btn = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+const emit = (page: Page, detail: string[]) => page.evaluate(data =>
+  window.dispatchEvent(new CustomEvent('games', { detail: data })), detail);
+async function open(page: Page) {
+  await virtualUsb(page);
+  await page.addInitScript(() => {
+    let current: string[] = [];
+    Object.assign(window, { unleashed: {
+      running: async (names: string[]) => current.filter(n => names.includes(n)),
+      platform: 'darwin',
+      usbStrings: async () => ({ version: 0x220c, values: { 8: 'NJoy32', 12: 'V20 Test', 15: 'MD-', 19: '#0105', 22: '00000190Glide' } }),
+      chooseGame: async () => 'Simulator',
+      watch: (_names: string[], notify: (names: string[]) => void) => {
+        const update = (e: Event) => notify(current = (e as CustomEvent).detail);
+        window.addEventListener('games', update);
+        return () => window.removeEventListener('games', update);
+      },
+    } });
+  });
+  await page.goto('/');
+  await invoke(page, 'v20');
+  await invoke(page, 'v20GameProfile', 43);
+  await page.getByRole('button', { name: /USB format/ }).click();
+  await page.getByRole('button', { name: /V20/ }).click();
+  await btn(page, 'Choose controller').click();
+  await btn(page, 'Check generation').click();
+  await btn(page, 'Read V20 records').click();
+  await btn(page, 'Game profiles').click();
+  await expect(btn(page, 'Add rule')).toBeEnabled();
+}
+async function add(page: Page, slot: number) {
+  await btn(page, 'Add rule').click();
+  if (slot) await btn(page, 'Choose game').click();
+  else await page.getByLabel('When all matched games close').check();
+  await page.getByRole('combobox', { name: 'Stored profile', exact: true }).selectOption(String(slot));
+  await expect(btn(page, 'Save rule')).toBeDisabled();
+  if (slot) await expect(page.getByRole('dialog').getByText(/Anti-deadzone/).first()).toBeVisible();
+  await page.getByLabel('I reviewed slot ' + slot + ' for automatic switching.').check();
+  await btn(page, 'Save rule').click();
+  await expect(btn(page, 'Add rule')).toBeEnabled();
+}
+
+test('V20 desktop detection switches into a verified profile and back with no flash transfers', async ({ page }) => {
+  test.setTimeout(45000);
+  await page.setViewportSize({ width: 1320, height: 850 });
+  await open(page);
+  await add(page, 2);
+  await add(page, 0);
+  await btn(page, 'Done').click();
+  await btn(page, 'Game profiles').click();
+  await expect(page.getByRole('dialog')).toContainText('Glide');
+  await btn(page, 'Start watching').click();
+  await btn(page, 'Enable for this session').click();
+  await expect(page.getByText('Watching', { exact: true })).toBeVisible({ timeout: 9000 });
+  await emit(page, ['Simulator']);
+  expect((await invoke(page, 'v20Status')).activations).toEqual([]);
+  await emit(page, ['Simulator']);
+  await expect(page.getByText('Simulator · Active slot 2')).toBeVisible();
+  await expect(btn(page, 'Add rule')).toBeDisabled();
+  await page.getByRole('dialog').screenshot({ path: 'test-results/v20-games.png' });
+  await emit(page, []); await emit(page, []);
+  await expect(page.getByText('When games close · Active slot 0')).toBeVisible();
+  await btn(page, 'Stop watching').click();
+  await btn(page, 'Done').click();
+  expect(await invoke(page, 'v20Status')).toMatchObject({ activations: [82, 80], transfers: [], open: false });
+});
+
+test('V20 rules require a fresh review after drift and desktop detection stays off', async ({ page }) => {
+  test.setTimeout(32000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page);
+  await add(page, 2);
+  await invoke(page, 'v20GameProfile', 54);
+  await btn(page, 'Start watching').click();
+  await btn(page, 'Enable for this session').click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('or the primary changed', { timeout: 9000 });
+  await expect(btn(page, 'Start watching')).toBeEnabled();
+  expect(await dialog.evaluate(e => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(1);
+  await btn(page, 'Remove Simulator').click();
+  await expect(btn(page, 'Start watching')).toBeDisabled();
+  await btn(page, 'Done').click();
+  await page.getByLabel('Anti-deadzone (%)').fill('3.7');
+  await expect(btn(page, 'Game profiles')).toBeDisabled();
+  expect(await invoke(page, 'v20Status')).toMatchObject({ activations: [], transfers: [], open: false });
+});

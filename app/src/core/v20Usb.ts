@@ -1,6 +1,7 @@
 import { descriptorSize, firmwareWord, NG_RECORD } from './block';
 import { concat, hex } from './bytes';
 import { waitForSlot } from './activeSlot';
+import { reportedSlot } from './input';
 import { parseUnits, sendShort, type Unit } from './commands';
 import type { Capability } from './metadata';
 import { CMD_READ_CPUID, CMD_READ_FLASH, CMD_WRITE_FLASH, FRAME, longWriteFrames, receiveFrame, sleep,
@@ -132,6 +133,14 @@ export class NgRead {
   get original() { return this.#baseline.slice(); }
   get slots() { return ngSlots(this.#info); }
 
+  /** Use a separate local namespace for game rules. Keep the raw USB value
+   * in memory only, independent of the slot and of later profile edits. */
+  async gameKey() {
+    if (this.switchRefusal) throw new Error(this.switchRefusal);
+    const tag = concat(new TextEncoder().encode('VKB Unleashed V20 games 1'), this.#unit);
+    return 'v20:' + hex(new Uint8Array(await crypto.subtle.digest('SHA-256', tag.slice())), '');
+  }
+
   // A per-copy checksum ties a local backup to its contents, controller,
   // firmware and slot. Do not persist the raw unit ID or a global device key.
   async localMark(data: Uint8Array, slot = this.slot) {
@@ -222,11 +231,13 @@ export class NgRead {
   /** VKB-Link uses the normal identity-checked short command for activation.
    * A bare V20 0x17 selector only chooses which stored record to transfer.
    * Keep confirmation separate from the draft's slot and from write state. */
-  async runningProfile(t: Transport, current: Capability, progress: Progress, request?: NgActivation) {
+  async runningProfile(t: Transport, current: Capability, progress: Progress, request?: NgActivation,
+    stillWanted?: () => Promise<boolean>) {
     this.#checkDevice(current);
     if (request && this.switchRefusal) throw new Error(this.switchRefusal);
     const action = request && { ...request };
     if (action) {
+      if (stillWanted && action.mode !== 'temporary') throw new Error('Automatic activation requires an on-the-fly switch.');
       if (!this.slots.includes(action.slot)) throw new Error('Choose an occupied profile.');
       if (action.mode !== 'temporary' && action.mode !== 'active') throw new Error('Unknown switching mode.');
       if (this.running === undefined || this.running !== action.from) throw new Error('Check the active slot before switching.');
@@ -245,6 +256,18 @@ export class NgRead {
       const token = await stick.readToken();
       if (t.pace) await sleep(1000);
       if (await this.#reported(t) !== before) throw new Error('The active profile changed. No switch was sent.');
+      if (stillWanted) {
+        // The final process lookup is asynchronous. Watch for a controller
+        // button choosing a different profile during that last check.
+        const off = t.onInput?.((id, data) => {
+          const current = id === 1 ? reportedSlot(data) : undefined;
+          if (current !== undefined && current !== before) this.#uncertain = true;
+        });
+        try {
+          if (!await stillWanted()) throw new Error('The game changed before the slot command. No switch was sent.');
+          if (this.#uncertain) throw new Error('The active profile changed. No switch was sent.');
+        } finally { off?.(); }
+      }
       progress('Waiting for live confirmation of slot ' + slot + '…');
       this.#uncertain = true;
       await sendShort(t, token, 'profile', (mode === 'temporary' ? 0x50 : 0xa0) | slot);
@@ -254,13 +277,16 @@ export class NgRead {
 
   /** Take a stable snapshot without changing the draft, writing to storage
    * on the controller, or consuming the device read needed for editing. */
-  async backupAll(t: Transport, current: Capability, progress: Progress) {
+  async backupAll(t: Transport, current: Capability, progress: Progress, purpose: 'archive' | 'games' = 'archive') {
     this.#checkDevice(current);
+    if (purpose === 'games' && this.switchRefusal) throw new Error(this.switchRefusal);
     this.#busy = true;
     try {
       const stick = new Stick(t);
+      if (purpose === 'games') await this.#requirePrimary(t, progress);
       const copies = await this.#capture(stick, true, progress);
       await this.#recheck(stick, copies, progress, true);
+      if (purpose === 'games') await this.#requirePrimary(t, progress);
       return copies;
     } finally { this.#busy = false; }
   }

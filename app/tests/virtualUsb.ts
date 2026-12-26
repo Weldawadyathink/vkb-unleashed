@@ -131,6 +131,11 @@ Object.assign(window, { usbTest: {
     pair!.inventory.set([3, 3, 2], 77);
     pair!.corruptInventory = invalid;
   },
+  v20GameProfile: (value: number) => {
+    const stored = pair!.records.get(9216)!;
+    stored[11] = 0;
+    stored[419] = value;
+  },
   v20Active: (slot: number) => { pair!.running = stick.activeSlot = slot; stick.report(); },
   v20Swap: () => { pair!.unit[0]++; },
   v20Drift: () => { pair!.records.get(0)![0x15]++; },

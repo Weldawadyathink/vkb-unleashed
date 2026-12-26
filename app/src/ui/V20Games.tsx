@@ -1,0 +1,159 @@
+import { useEffect, useRef, useState } from 'react';
+import { ArrowDown, ArrowUp, Pause, Pencil, Play, Plus, Trash2 } from 'lucide-react';
+import { MAX_RULES, ruleName, validGameName, type SlotRule } from '../core/games';
+import { loadRules, storeRules } from '../core/library';
+import type { NgRead } from '../core/v20Usb';
+import { gameSlotIssue, reviewV20Games, slotRules, watchV20Games, type V20GameReview, type V20GameRun } from '../v20Games';
+import { GameCheck, GameName } from './GameName';
+import { Differences } from './V20Compare';
+import { messageOf, Modal, Notice, Toggle } from './shared';
+
+export function V20Games({ read, run, lost, progress, close }: {
+  read: NgRead; run: V20GameRun; lost: boolean; progress: string; close: () => void;
+}) {
+  const [unit, identify] = useState('');
+  const [rules, list] = useState<SlotRule[]>([]);
+  const [error, warn] = useState('');
+  const [status, report] = useState('');
+  const [working, lock] = useState(false);
+  const [review, verify] = useState<V20GameReview>();
+  const [index, edit] = useState<number>();
+  const [confirm, ask] = useState(false);
+  const [armed, watch] = useState(false);
+  const watcher = useRef<AbortController>();
+  const mounted = useRef(true);
+  const stop = () => {
+    watcher.current?.abort(); watcher.current = undefined;
+    watch(false); report('');
+  };
+  const fail = (e: unknown) => { stop(); warn(messageOf(e)); };
+  useEffect(() => {
+    mounted.current = true;
+    let current = true;
+    void read.gameKey().then(async key => {
+      const saved = slotRules(await loadRules(key));
+      if (current) { identify(key); list(saved); }
+    }).catch(e => { if (current) warn(messageOf(e)); });
+    return () => { current = false; mounted.current = false; watcher.current?.abort(); };
+  }, [read]);
+  useEffect(() => { if (lost) stop(); }, [lost]);
+  const busy = !!progress || working;
+  const blocked = !unit || busy || lost || armed;
+  const names = rules.filter(r => r.enabled && r.game).map(r => r.game);
+  const title = (slot: number) => 'Slot ' + slot + ' · ' + read.profileName(slot);
+  const save = async (next: SlotRule[]) => {
+    if (blocked) return;
+    warn(''); lock(true);
+    try {
+      await storeRules(unit, next, rules);
+      list(next); edit(undefined);
+    } catch (e) { fail(e); }
+    finally { lock(false); }
+  };
+  const move = (i: number, j: number) => {
+    const next = rules.slice();
+    [next[i], next[j]] = [next[j], next[i]];
+    void save(next);
+  };
+  const inspect = async (i: number) => {
+    if (blocked) return;
+    warn(''); lock(true); verify(undefined);
+    try {
+      const fresh = await reviewV20Games(read, run);
+      verify(fresh); edit(i);
+    } catch (e) { fail(e); }
+    finally { lock(false); }
+  };
+  const start = async () => {
+    if (blocked || !window.unleashed || !names.length) return;
+    const controller = watcher.current = new AbortController();
+    warn(''); lock(true); ask(false);
+    try {
+      await watchV20Games(read, run, window.unleashed, rules, controller.signal, report, fail);
+      if (mounted.current && !controller.signal.aborted) watch(true);
+    } catch (e) { fail(e); }
+    finally { lock(false); }
+  };
+  function dismiss() {
+    if (busy) return;
+    if (index !== undefined) { edit(undefined); warn(''); return; }
+    if (confirm) { ask(false); return; }
+    stop(); close();
+  }
+  return <Modal title="V20 game profiles" wide locked={busy} onClose={dismiss}>
+    {lost && <Notice kind="warn">USB disconnected. Reopen the controller to start a new session.</Notice>}
+    {error && <Notice kind="warn">{error}</Notice>}
+    {progress && <p role="status">{progress}</p>}
+    {index !== undefined && review ? <Editor review={review} original={rules[index]} title={title}
+      disabled={blocked} cancel={dismiss} save={rule => {
+        const next = rules.slice(); next[index] = rule; void save(next);
+      }}/> : confirm ? <>
+      <Notice kind="warn">Experimental. The controller can change axes, buttons, keyboard and mouse output while you play. Verify each profile before starting. The app will check the stored profiles again.</Notice>
+      <p>Only on-the-fly switches are allowed. Game detection stays on while this dialog is open, including when the app is minimized. Closing the dialog leaves the last slot active.</p>
+      <div className="actions"><button className="btn" onClick={dismiss}>Cancel</button>
+        <button className="btn primary" disabled={blocked} onClick={start}>Enable for this session</button></div>
+    </> : <>
+      <div className="spread">
+        <h2>Game detection <span className={'pill' + (armed ? ' ok' : '')}>{armed ? 'Watching' : 'Paused'}</span></h2>
+        {armed ? <button className="btn" onClick={stop}><Pause/>Stop watching</button> :
+          <button className="btn primary" disabled={blocked || !names.length} onClick={() => ask(true)}><Play/>Start watching</button>}
+      </div>
+      <p className="dim">The first matching game after two checks wins. Keep this dialog open while playing. The app switches stored profiles without uploading a draft.</p>
+      {armed && <p role="status">{status || 'Waiting for a matching game.'}</p>}
+      {!armed && names.length > 0 && <GameCheck key={JSON.stringify(names)} names={names} disabled={blocked}/>}
+      <section className="game-rules">
+        <div className="spread"><h3>Switching rules</h3>
+          <button className="btn" disabled={blocked || rules.length >= MAX_RULES} onClick={() => inspect(rules.length)}><Plus/>Add rule</button>
+        </div>
+        {!rules.length && <p className="dim">Add a game by executable name. Each rule needs a review of the stored slot against the primary.</p>}
+        {rules.map((r, i) => <div className="profile-item" key={r.game}>
+          <Toggle label={<span><b>{ruleName(r)}</b><small>{title(r.slot)}</small></span>} checked={r.enabled}
+            disabled={blocked} set={enabled => void save(rules.map(row => row === r ? { ...row, enabled } : row))}/>
+          <div className="row">
+            <button className="icon-btn" disabled={blocked} aria-label={'Edit rule for ' + ruleName(r)} onClick={() => inspect(i)}><Pencil/></button>
+            <button className="icon-btn" disabled={blocked || !i} aria-label={'Raise priority of ' + ruleName(r)} onClick={() => move(i, i - 1)}><ArrowUp/></button>
+            <button className="icon-btn" disabled={blocked || i === rules.length - 1} aria-label={'Lower priority of ' + ruleName(r)} onClick={() => move(i, i + 1)}><ArrowDown/></button>
+            <button className="icon-btn" disabled={blocked} aria-label={'Remove ' + ruleName(r)} onClick={() => save(rules.filter(row => row !== r))}><Trash2/></button>
+          </div>
+        </div>)}
+      </section>
+      <div className="actions"><button className="btn" disabled={busy} onClick={dismiss}>Done</button></div>
+    </>}
+  </Modal>;
+}
+
+function Editor({ review, original, title, disabled, cancel, save }: {
+  review: V20GameReview; original?: SlotRule; title: (slot: number) => string; disabled: boolean;
+  cancel: () => void; save: (rule: SlotRule) => void;
+}) {
+  const [game, type] = useState(original?.game ?? '');
+  const [exit, whenClosed] = useState(original?.game === '');
+  const [slot, choose] = useState(original?.slot ?? 0);
+  const [checked, accept] = useState(false);
+  const record = review.find(r => r.slot === slot);
+  const key = exit ? '' : game.trim();
+  const previous = original && gameSlotIssue(review, original);
+  return <>
+    <h2>{original ? 'Review game rule' : 'Add game rule'}</h2>
+    {previous && <Notice kind="warn">{previous}</Notice>}
+    <Toggle label="When all matched games close" checked={exit} set={on => { whenClosed(on); accept(false); }}/>
+    {!exit && <GameName game={game} set={v => { type(v); accept(false); }}/>}
+    <label className="field">Stored profile<select value={slot} onChange={e => { choose(+e.target.value); accept(false); }}>
+      {!record && <option disabled value={slot}>Slot {slot} · Missing</option>}
+      {review.map(r => <option key={r.slot} value={r.slot}>{title(r.slot)}</option>)}
+    </select></label>
+    {record && <>
+      {record.issue && <Notice kind="warn">{record.issue}</Notice>}
+      {slot === 0 ? <p>The primary profile must still match this review when detection starts.</p> : <>
+        <h3>Changes from the primary profile</h3>
+        <Differences data={record.data} baseline={record.primary}/>
+      </>}
+      <Toggle disabled={!!record.issue} label={'I reviewed slot ' + slot + ' for automatic switching.'} checked={checked} set={accept}/>
+    </>}
+    <div className="actions">
+      <button className="btn" onClick={cancel}>Cancel</button>
+      <button className="btn primary" disabled={disabled || !record || !!record.issue || !checked || !validGameName(key) || (!exit && !key)}
+        onClick={() => record && save({ game: key, slot, enabled: original?.enabled ?? true, automatic: true, fingerprint: record.fingerprint })}>Save rule</button>
+    </div>
+  </>;
+}
