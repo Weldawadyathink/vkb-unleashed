@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { changesByArea, draft, importSettings, push, redo, undo } from './draft';
+import { changesByArea, draft, importSettings, push, redo, undo, type ImportMode } from './draft';
 import { demoBlock } from './mock';
 import { blockCrcOk, withFixedCrc } from './block';
 import { physicalAxisBase } from './schema';
@@ -45,7 +45,7 @@ describe('edit history', () => {
     const mixed = importSettings(mine, other, ['buttons', 'axes']);
     expect(blockCrcOk(mixed)).toBe(true);
     expect(mixed[0x10c]).toBe(other[0x10c]);
-    expect(mixed[0x900]).toBe(other[0x900]);
+    expect(mixed[0x900]).toBe(mine[0x900]);
     expect(mixed[0x6ce]).toBe(mine[0x6ce]);
     expect(mixed[0x6ba]).toBe(0xf8);
     expect(mixed[0x6bb]).toBe(0xff);
@@ -64,5 +64,50 @@ describe('edit history', () => {
     expect(changesByArea(mine, withFixedCrc(mixed)).every(g => g.start > 0)).toBe(true);
     other[2] = 22;
     expect(() => importSettings(mine, other, ['buttons'])).toThrow(/model/);
+  });
+});
+
+describe('import boundaries', () => {
+  it('only restores undocumented tables and the USB product ID with an explicit full restore', () => {
+    const current = demoBlock(), source = current.slice();
+    const opaque = [0x732, 0x78f, 0x900, 0x9ff, 0xa00, 0xaff, 0xdb2, 0xfff];
+    for (const n of [...opaque, 0xf, 0x327, 0x5f0, 0x5f1, 0x8ff]) source[n] ^= 255;
+    const file = withFixedCrc(source);
+    const modes: ImportMode[] = ['preserve', ['buttons', 'options']];
+    for (const mode of modes) {
+      const copy = importSettings(current, file, mode);
+      expect(opaque.map(n => copy[n])).toEqual(opaque.map(n => current[n]));
+      expect(copy[0xf] ^ current[0xf]).toBe(0x1f);
+      expect(copy[0x327]).toBe(source[0x327]);
+      expect(copy[0x8ff]).toBe(source[0x8ff]);
+      expect(blockCrcOk(copy)).toBe(true);
+    }
+    const options = importSettings(current, file, ['options']);
+    expect(options[0x5f0]).toBe(source[0x5f0]);
+    expect(options[0x5f1] ^ current[0x5f1]).toBe(15);
+    expect(importSettings(current, file, 'full')).toEqual(file);
+  });
+
+  it.each([0x2130, 0x220c])('keeps trigger calibration, only imports grip fields with modules on firmware %i', fw => {
+    const b = demoBlock();
+    b.set([fw, fw >> 8], 8);
+    const current = withFixedCrc(b), source = current.slice();
+    source.fill(0xff, 0x31c, 0x330);
+    const options = importSettings(current, source, ['options']);
+    const ext = importSettings(current, source, ['ext']);
+    expect(options[0x327]).toBe(255);
+    expect(ext[0x327]).toBe(current[0x327]);
+    expect(options.subarray(0x31c, 0x327)).toEqual(current.subarray(0x31c, 0x327));
+    expect(ext.slice(0x31c, 0x324)).toEqual(Uint8Array.of(fw < 0x219f ? 255 : 224, 255, 0, 0, 0, 128, 255, 3));
+    expect(ext.slice(0x328, 0x32b)).toEqual(Uint8Array.of(255, fw < 0x219f ? 255 : 63, fw < 0x219f ? 31 : 0));
+    expect(importSettings(current, source, 'preserve').slice(0x31e, 0x322)).toEqual(Uint8Array.of(0, 0, 0, 128));
+  });
+
+  it('leaves extension areas alone when the firmware predates button extensions', () => {
+    const b = demoBlock();
+    b.set([0x10, 0x21], 8);
+    const current = withFixedCrc(b), source = current.slice();
+    for (const at of [0x5f2, 0x5ff, 0x800, 0x8ff, 0x6bf]) source[at] ^= 23;
+    expect(importSettings(current, source, ['buttons', 'options'])).toEqual(current);
   });
 });

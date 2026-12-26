@@ -185,7 +185,7 @@ export function Compare({ session, current, incoming, load, cancel }: {
             (key !== 'detents' || current.length === BLOCK_SIZE) && (key !== 'leds' || current.length !== CLASSIC_SIZE)).map(key =>
             <Toggle key={key} label={PROFILE_PARTS[key]} checked={mode.includes(key)} set={on => setMode(on ? [...mode, key] : mode.filter(v => v !== key))}/>)}
         </div>}
-        <p>{mode === 'full' ? 'Includes the saved calibration and module settings.' : 'Keeps sensor calibration, controller address, serial number and interface visibility.'} Review the differences before loading.</p>
+        <p>{mode === 'full' ? 'Includes saved calibration, module settings and undecoded tables.' : 'Keeps sensor calibration, controller address, USB identity, interface visibility and undecoded tables.'} Review the differences before loading.</p>
         {signs.map(s => <Notice kind="warn" key={s}>{s}</Notice>)}
         {merged && changes?.length ? <Diff session={session} before={current} after={merged}/> :
           <Notice>No differences in the selected settings.</Notice>}

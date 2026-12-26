@@ -44,6 +44,15 @@ describe('onboard game rules', () => {
     expect(t.writes).toBe(0);
     expect(t.startupSlot).toBe(0);
   });
+  it('refuses automatic activation if a slot changes the undocumented mapping layer', async () => {
+    const { s, t } = await setup();
+    const other = t.slots.get(2)!.slice(); other[0xa00] ^= 1;
+    t.slots.set(2, withFixedCrc(other));
+    await expect(reviewGameSlot(s, 2)).rejects.toThrow(/unknown settings/);
+    expect(t.activeSlot).toBe(0);
+    expect(t.writes).toBe(0);
+  });
+
   it('rejects changed slots, ignored selections and different hardware bindings', async () => {
     const { s, t, rule } = await setup();
     const other = t.slots.get(2)!.slice(); other[0x20c] ^= 8;

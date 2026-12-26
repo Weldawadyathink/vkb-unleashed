@@ -1,6 +1,7 @@
 import { loadBlockFile, writeRefusal } from './block';
 import { changesByArea, importSettings } from './draft';
 import { foreignSigns } from './identity';
+import { REGIONS } from './schema';
 import type { Profile } from './library';
 import type { Session } from '../session';
 
@@ -79,9 +80,11 @@ export function forGame(session: Session, profile: Profile, rule: GameRule) {
   return next;
 }
 
+const manualOnly = new Set(REGIONS.filter(r =>
+  r.group === 'options' || r.group === 'ext' || r.group === 'unknown' || r.group === 'unused').map(r => r.start));
+
 export function unsafeAutomatic(current: Uint8Array, next: Uint8Array) {
-  return !!foreignSigns(current, next).length || changesByArea(current, next).some(r =>
-    [0x00a, 0x31c, 0x330, 0x5e0, 0x732, 0xdb2].includes(r.start));
+  return !!foreignSigns(current, next).length || changesByArea(current, next).some(r => manualOnly.has(r.start));
 }
 
 export type SwitchGuard = { busy: boolean; changed: boolean; disconnected: boolean; checked: boolean; lastAttempt: number };

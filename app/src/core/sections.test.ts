@@ -52,6 +52,14 @@ describe('write scope', () => {
       expect(sameConfig(composeSections(b, next, 1 << i), edit(b, at))).toBe(true);
   });
 
+  it('keeps unknown virtual layers out of the button group and the firmware mask', () => {
+    const b = demoBlock(), extra = edit(b, 0x900, 0x9ff, 0xa00, 0xaff);
+    const button = edit(b, 0x10c, 0x8ff), both = edit(extra, 0x10c, 0x8ff);
+    expect(composeSections(b, both, 8)).toEqual(button);
+    expect(composeSections(b, both, 1 << 9)).toEqual(extra);
+    expect(firmwareMask(b, extra)).toBe(1 << 9);
+  });
+
   it('a curve change keeps the enable bit without taking the anti-deadzone or calibration', () => {
     const b = demoBlock(), draft = b.slice();
     const physical = physicalAxisBase(0);

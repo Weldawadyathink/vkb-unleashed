@@ -1,4 +1,4 @@
-import { axisCount, withFixedCrc, writeRefusal } from './block';
+import { axisCount, CLASSIC_SIZE, firmwareWord, hasButtonExtension, withFixedCrc, writeRefusal } from './block';
 import { copyLogicExtension, LOGIC_COUNT } from './logic';
 import { physicalAxisBase, REGIONS } from './schema';
 
@@ -50,6 +50,11 @@ function keepCalibration(from: Uint8Array, to: Uint8Array) {
   const copy = (offset: number, mask: number) => { to[offset] = (from[offset] & mask) | (to[offset] & ~mask); };
   copy(0xb, 3);
   copy(0xc, 0xff);
+  copy(0xf, 0xe0); // Preserve the USB product ID mode and bias.
+  // The old folding trigger has its own gain, bias and base. Firmware 2.14+
+  // hides the fields. The high bit of 0x321 still enables the trigger.
+  to.set(from.subarray(0x31e, 0x321), 0x31e);
+  copy(0x321, 0x7f);
   // System address and user-defined serial stay with the receiving controller.
   // Explicit full restore is still available for a backup of that device.
   to.set(from.subarray(0x32c, 0x330), 0x32c);
@@ -67,29 +72,57 @@ export function importSettings(current: Uint8Array, incoming: Uint8Array, mode: 
   const refusal = writeRefusal(current, incoming);
   if (refusal) throw new Error(refusal);
   if (mode === 'full') return incoming.slice();
-  const copy = mode === 'preserve' ? incoming.slice() : current.slice();
-  if (Array.isArray(mode)) {
-    for (const r of REGIONS) {
-      if (r.start >= copy.length) continue;
-      if (mode.some(p => p === r.group) || (r.start === 0x900 && mode.includes('buttons'))) {
-        // Keep unknown bits in each four-byte Boolean extension local.
-        if (r.start === 0x6ba) {
-          for (let i = 0; i < LOGIC_COUNT; i++) copyLogicExtension(copy, i, incoming);
-          continue;
-        }
-        copy.set(incoming.subarray(r.start, r.end + 1), r.start);
+  // Preserve mode selects all supported sections. Only a full restore
+  // brings across undocumented tables, unused tails and USB identity.
+  const parts = mode === 'preserve' ? Object.keys(PROFILE_PARTS) : mode;
+  const copy = current.slice();
+  for (const r of REGIONS) {
+    if (r.start >= copy.length) continue;
+    if (r.start === 0x800 && !hasButtonExtension(current)) continue;
+    if (r.group === 'leds' && current.length === CLASSIC_SIZE) continue;
+    if (parts.some(p => p === r.group)) {
+      // Only key delay, encoder reporting and trim timing are global here.
+      // Grip-specific fields are handled below.
+      if (r.start === 0x31c) { copy[0x327] = incoming[0x327]; continue; }
+      // Keep unknown bits in each four-byte Boolean extension local.
+      if (r.start === 0x6ba) {
+        for (let i = 0; i < LOGIC_COUNT; i++) copyLogicExtension(copy, i, incoming);
+        continue;
       }
+      copy.set(incoming.subarray(r.start, r.end + 1), r.start);
     }
-    // Some settings live outside their main table. Select the fields individually
-    // so a lighting import cannot change FA0 timing (and vice versa).
-    const shared = (part: Part, at: number, mask: number) => {
-      if (at >= copy.length) return;
-      const source = mode.includes(part) ? incoming : current;
-      copy[at] = (copy[at] & ~mask) | (source[at] & mask);
-    };
+  }
+  // Some settings live outside their main table. Select the fields individually
+  // so a lighting import cannot change FA0 timing (and vice versa).
+  const shared = (part: Part, at: number, mask: number) => {
+    if (at >= copy.length) return;
+    const source = parts.includes(part) ? incoming : current;
+    copy[at] = (copy[at] & ~mask) | (source[at] & mask);
+  };
+  const fw = firmwareWord(current);
+  if (fw >= 0x1900) {
+    shared('ext', 0x31c, fw >= 0x219f ? 0xe0 : 0xff);
+    shared('ext', 0x31d, 0xff);
+    shared('ext', 0x321, 0x80);
+    shared('ext', 0x322, 0xff);
+    shared('ext', 0x323, 3);
+  }
+  if (fw >= 0x1940) {
+    shared('ext', 0x328, 0xff);
+    shared('ext', 0x329, fw >= 0x219f ? 0x3f : 0xff);
+    if (fw < 0x219f) shared('ext', 0x32a, 0x1f);
+  }
+  if (current.length !== CLASSIC_SIZE) {
     shared('leds', 0x5e0, 0x78);
     shared('leds', 0x10, 0x38);
-    shared('axes', 0xd, 0xff);
+  }
+  shared('axes', 0xd, 0xff);
+  if (parts.includes('options') && current.length > 0x600) {
+    for (let at = 0x5f0; at < 0x600; at += 2) {
+      if (!hasButtonExtension(current)) copy[at] = current[at];
+      const mask = hasButtonExtension(current) ? 0x0f : 0;
+      copy[at + 1] = (current[at + 1] & ~mask) | (incoming[at + 1] & mask);
+    }
   }
   keepCalibration(current, copy);
   return withFixedCrc(copy);

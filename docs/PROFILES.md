@@ -5,7 +5,7 @@
 Choose [the correct USB format](FORMATS.md) for older controllers. The library shows the format of each saved profile.
 
 - **Save** keeps a named profile in this browser or desktop app. **Export .cfg** saves a portable file. The library lives in local site data and can be cleared. Keep your own copy of the original before making changes.
-- Open **Profile library** to compare a profile, backup or file with your current draft. **Keep calibration** retains the local sensor calibration, controller address, serial and interface visibility. **Select sections** lets you copy a subset. **Entire profile** includes module and calibration settings.
+- Open **Profile library** to compare a profile, backup or file with your current draft. **Keep calibration** retains local sensor and folding-trigger calibration, controller address, USB product ID and serial, interface visibility and undocumented tables. **Select sections** lets you copy a subset. **Entire profile** includes module and calibration settings.
 - Loading settings updates the draft. Review the changes before writing. On a device write, VKB Unleashed checks the same physical unit, verifies the last configuration, saves a recovery file locally and compares the settings after restart. Firmware, controller type and interface checks still apply to imported files.
 - The library retains up to 20 recent automatic configuration backups per unit. [Desktop game rules](../app/README.md#desktop-game-profiles) can use the desktop library or switch between onboard slots. [Macro banks](MACROS.md) are separate files and have their own read, save and write actions.
 
@@ -71,6 +71,10 @@ On the web, select the same device in the separate WebUSB picker. The browser or
 The reader requests [T-Link support](LINK.md) (7), platform (8), configuration status (10), generation (12), multi-device information (13 and 15), inventory (19) and profile descriptions (20–27), or physical button labels (100–199). It never requests the serial, email or product registration strings. The lower byte of a four-digit hex inventory prefixed with `#` is the occupied mask. The other byte is kept separately. `B#nn` in a label identifies the physical line, even when there are gaps. USB info is optional and depends on firmware. A reported status of **Verified** describes the device's configuration flag. It does not confirm any app feature was tested on that hardware.
 
 ## Compare and import
+
+**Keep calibration** selects all available sections and keeps their protected fields. With **Select sections**, trigger and brake settings belong to **Modules and grips**. The encoder multiplier table belongs to **Global settings, hats and mouse**. If you only import button assignments, check their multiplier slots against your current table.
+
+Use **Entire profile** only for a backup you trust. It includes calibration, USB identity and data outside the decoded tables. The extra virtual mapping area at `0x900–0xAFF` appears under **Additional profile data** in write review. Selecting only **Buttons and logic** leaves it untouched. Automatic onboard switching rejects differences in that area.
 
 **Review** shows setting names and previous and proposed values. On a profile import, these are your current draft and the result of the selected import mode. Before a write, these are the saved settings and the selected changes. Calibration, alternate slots, RAM and game profile previews use the same comparison.
 
