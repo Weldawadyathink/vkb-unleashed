@@ -97,7 +97,7 @@ function readiness(info: Capability, unit: Uint8Array) {
 
 function sameDevice(before: Capability, now: Capability) {
   const keys = ['generation', 'version', 'platform', 'slots', 'available', 'multi', 'multiDevice'] as const;
-  return keys.every(key => before[key] === now[key]) && before.profiles.every((p, i) => p === now.profiles[i]);
+  return keys.every(key => before[key] === now[key]) && before.profiles.every((p, i) => p === now.profiles[i] && before.profileIds[i] === now.profileIds[i]);
 }
 
 async function checkStatus(t: Transport, global: boolean) {
@@ -195,7 +195,7 @@ export class NgRead {
 
   private constructor(readonly slot: number, info: Capability, unit: Uint8Array, data: Uint8Array,
     readonly inventory?: readonly Unit[]) {
-    this.#info = { ...info, profiles: [...info.profiles] };
+    this.#info = { ...info, profiles: [...info.profiles], profileIds: [...info.profileIds] };
     this.#unit = unit;
     this.#baseline = data;
     this.refusal = readiness(info, unit);

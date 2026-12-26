@@ -1,3 +1,4 @@
+import { useSlotLabel } from './useProfileNames';
 import { useMemo, useState } from 'react';
 import { Check, Download, Search } from 'lucide-react';
 import type { Editor } from '../App';
@@ -71,6 +72,7 @@ function SlotReview({ session, target, wanted, done }: {
 
 function Metadata({ session, actions, ed, select }: Props & { select: (n: number) => void }) {
   const info = session.capability;
+  const label = useSlotLabel(info);
   const labels = session.labels;
   const read = (group: 'labels' | 'info') => actions.run(async progress => {
     progress(group === 'labels' ? 'Reading button labels…' : 'Reading device information…');
@@ -97,7 +99,7 @@ function Metadata({ session, actions, ed, select }: Props & { select: (n: number
       {info.slots !== undefined ? <div className="summary-row"><span>Stored slots</span>
         <b>{range(8).filter(n => info.slots! & (1 << n)).join(', ') || 'None reported'}</b></div> :
         <p className="dim">No onboard slot inventory reported.</p>}
-      {info.profiles[0] && <div className="summary-row"><span>Slot 0 · primary</span><b>{info.profiles[0]}</b></div>}
+      {label(0) && <div className="summary-row"><span>Slot 0 · primary</span><b>{label(0)}</b></div>}
     </>}
     {labels && (labels.size ? <details><summary>{labels.size} button labels · open a line in Buttons</summary>
       <div className="row">{[...labels].sort(([a], [b]) => a - b).map(([n, name]) =>
@@ -114,6 +116,7 @@ export function Diagnostics({ session, actions, ed }: Props) {
   const [profile, setProfile] = useState(1);
   const [loading, showLoad] = useState(false);
   const info = session.capability;
+  const label = useSlotLabel(info);
   const occupied = (n: number) => info?.slots === undefined || !!(info.slots & (1 << n));
   const b = session.original;
   const t = session.transport;
@@ -152,7 +155,7 @@ export function Diagnostics({ session, actions, ed }: Props) {
             <label className="field onboard-slot">Slot
               <select value={profile} onChange={e => setProfile(+e.target.value)}>
                 {range(7).map(i => <option key={i} value={i + 1}>{i + 1} · {occupied(i + 1)
-                  ? info?.profiles[i + 1] || (info?.slots !== undefined ? 'Stored' : 'Unknown') : 'Empty'}</option>)}
+                  ? label(i + 1) || (info?.slots !== undefined ? 'Stored' : 'Unknown') : 'Empty'}</option>)}
               </select>
             </label>
             <button className="btn" disabled={!occupied(profile) || !!activeRestriction(t)} onClick={() => actions.run(() => readSlot(session, profile), data => setCompare({ name: 'Slot ' + profile, data }))}>Read slot</button>

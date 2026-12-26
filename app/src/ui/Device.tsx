@@ -10,6 +10,7 @@ import { CLASSIC_SIZE } from '../core/block';
 import { outputOf } from '../core/outputs';
 import { flag } from '../core/settings';
 import { EncoderTable } from './EncoderTable';
+import { ProfileLabel } from './ProfileNames';
 import { Hats } from './Hats';
 import { Sections, SettingGroup, SettingRow, Settings } from './Settings';
 import { Modules, Ports } from './Modules';
@@ -50,6 +51,7 @@ function USB({ ed }: { ed: Editor }) {
     <section className="panel">
       <h3><Usb size={18}/> Controller interface</h3>
       <p className="dim">These settings affect what your operating system and games see after restart.</p>
+      <ProfileLabel ed={ed}/>
       <Settings ed={ed} fields={usbSettings(b)}/>
       <details>
         <summary>USB identity</summary>

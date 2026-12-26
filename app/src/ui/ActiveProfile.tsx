@@ -1,3 +1,4 @@
+import { useSlotLabel } from './useProfileNames';
 import { useState } from 'react';
 import { Repeat } from 'lucide-react';
 import { slotStatus } from '../core/activeSlot';
@@ -14,7 +15,8 @@ export function ActiveProfile({ session, actions }: { session: Session; actions:
   const status = slotStatus(session.transport);
   const active = status.uncertain ? undefined : status.reported;
   const problem = switchRefusal(session, desired ?? 0);
-  const name = (n: number) => 'Slot ' + n + ' · ' + (info?.profiles[n] || (n ? 'Stored' : 'Primary'));
+  const label = useSlotLabel(info);
+  const name = (n: number) => 'Slot ' + n + ' · ' + (label(n) || (n ? 'Stored' : 'Primary'));
   const slots = range(8).filter(n => (info?.slots ?? 0) & (1 << n));
   function review(n: number) { select('temporary'); confirm(false); choose(n); }
   function run(slot: number) {

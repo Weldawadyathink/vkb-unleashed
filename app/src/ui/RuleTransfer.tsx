@@ -1,3 +1,4 @@
+import { useSlotLabel } from './useProfileNames';
 import { useState } from 'react';
 import type { SlotReview } from '../gameSlots';
 import { sameConfig, type Session } from '../session';
@@ -9,10 +10,11 @@ import { RuleFiles } from './RuleFiles';
 export function RuleTransfer({ games, session, close }: {
   games: Games; session: Session; close: (message?: string) => void;
 }) {
+  const label = useSlotLabel(session.capability);
   const [reviews, review] = useState(new Map<number, SlotReview>());
   return <RuleFiles games={games} session={session} close={close} reviews={reviews} reset={() => review(new Map())}
     refusal={n => switchRefusal(session, n)}
-    title={n => 'Slot ' + n + (session.capability?.profiles[n] ? ' · ' + session.capability.profiles[n] : '')}
+    title={n => 'Slot ' + n + (label(n) ? ' · ' + label(n) : '')}
     checks={(slots, busy) => slots.map(n => {
       const checked = reviews.get(n);
       return <div key={n}>

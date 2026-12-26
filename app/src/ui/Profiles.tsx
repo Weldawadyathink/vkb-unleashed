@@ -6,6 +6,7 @@ import { foreignSigns } from '../core/identity';
 import type { ControllerBackup } from '../core/backup';
 import { deleteProfile, importRecovery, listProfiles, saveProfile, updateProfile, type Profile } from '../core/library';
 import { download, profileName, slug, type Session } from '../session';
+import { useProfileNames } from './useProfileNames';
 import { Diff } from './Diff';
 import { messageOf, Modal, Notice, ProfileFile, Toggle } from './shared';
 
@@ -17,6 +18,7 @@ export type LoadProfile = (name: string, block: Uint8Array) => void;
 export function SaveProfile({ session, block, onClose, onSaved }: {
   session: Session; block: Uint8Array; onClose: () => void; onSaved: (msg: string) => void;
 }) {
+  const local = useProfileNames().names.get(block[0x1b]);
   const [name, setName] = useState(session.name.replace(/\.(cfg|bin)$/i, ''));
   const [notes, setNotes] = useState(session.unverifiedRead ? 'From an unverified legacy USB read. Check the original settings before use.' : '');
   const [error, setError] = useState('');
@@ -33,6 +35,7 @@ export function SaveProfile({ session, block, onClose, onSaved }: {
       finally { setBusy(false); }
     }}>
       <label className="stack">Profile name<input autoFocus value={name} maxLength={120} required onChange={e => setName(e.target.value)}/></label>
+      {local && <button type="button" className="link" onClick={() => setName(local)}>Use ID {block[0x1b]} name · {local}</button>}
       <label className="stack">Notes<textarea rows={3} maxLength={2000} value={notes} placeholder="Game, aircraft or setup details" onChange={e => setNotes(e.target.value)}/></label>
       <p className="dim">Includes the current edits, even if you haven’t written them. The local library stays in this {window.unleashed ? 'app' : 'browser'}. Export a .cfg for use elsewhere.</p>
       {session.unverifiedRead && <Notice kind="warn">A new file checksum does not verify the original device data. Keep the unmodified read for reference.</Notice>}

@@ -102,7 +102,7 @@ describe('V20 EEPROM transfers', () => {
   it('refuses a missing identity, uncertain USB capabilities and a changed profile inventory', async () => {
     const { t, read, draft } = await setup();
     for (const delta of [{ generation: 'XT2' }, { slots: 1 }, { version: 0x220d }, { platform: 'Changed' },
-      { multiDevice: true }, { profiles: ['New'] }])
+      { multiDevice: true }, { profiles: ['New'] }, { profileIds: [7] }])
       await expect(read.write(t, { ...info, ...delta }, draft, ok, ignore)).rejects.toThrow(/USB details/);
     for (const delta of [{ slots: undefined }, { version: 0 }, { generation: 'V200' }, { multiDevice: true }]) {
       const disabled = await NgRead.read(t, { ...info, ...delta }, 0, ignore);

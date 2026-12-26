@@ -55,6 +55,8 @@ Starting with desktop 0.16, game detection, T-Link, Z-Link and the modifier link
 * Choose **Stop All Game Detection** to pause new switches across workspaces. Let any USB transfer already in progress finish. The current slot stays active. **Stop Controller Link** uses the same release sequence as the link's own Stop button. If USB has disconnected, confirm the controls are at rest before resuming.
 * Focused keys and momentary on-screen controls release when you leave the window. The [modifier link](ZLINK.md#send-modifiers-from-the-computer) can keep explicitly latched switches. Gamepad availability varies in the background. The app does not start on login or restart these sessions automatically.
 
+The labels for stored slots can also come from a [local profile ID table](DEVICE.md#profile-names-and-ids). Slot checks still use the actual stored settings and controller identity.
+
 ## Transfer game rules
 
 Desktop **Game profiles → Transfer rules** moves the assignments for one controller. The separate JSON file lists game executable names, profile names and file checksums or onboard slot numbers. Keep it private. It contains no profile contents, USB identities, device verification results or instructions to enable automatic writes.

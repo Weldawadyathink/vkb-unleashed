@@ -491,3 +491,14 @@ dialog:has(.name-actions) { scroll-padding-block: 74px; }
 .rebuild-group .toggle:has(:checked) { background: var(--bg-3); }
 .rebuild-group .toggle small { display: block; }
 .rebuild-skips ul { padding-left: 18px; color: var(--fg-dim); font-size: 13px; }
+
+.profile-name-summary { margin: 12px 0; font-size: 13px; }
+.profile-name-summary span { min-width: 0; overflow-wrap: anywhere; }
+.profile-name-list { display: grid; max-height: 240px; overflow: auto; border: 1px solid var(--line-2); border-radius: 10px; }
+.profile-name-list > :is(button, div) { display: grid; grid-template-columns: 68px minmax(0, 1fr); align-items: baseline; text-align: left; gap: 8px; padding: 10px 12px; background: var(--bg-3); color: var(--fg); border: 0; font-size: 13px; }
+.profile-name-list > :is(button, div) + * { border-top: 1px solid var(--line-2); }
+.profile-name-list > button:hover, .profile-name-list > button[aria-pressed=true] { color: var(--accent); background: var(--bg-2); }
+.profile-name-list > button:focus-visible { outline-offset: -3px; }
+.profile-name-list small { display: block; margin-top: 3px; color: var(--fg-dim); }
+.profile-name-list span { overflow-wrap: anywhere; }
+.profile-name-list p { padding: 10px 12px; }

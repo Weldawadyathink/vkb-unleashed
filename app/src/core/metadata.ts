@@ -13,6 +13,8 @@ export interface Capability {
   slots?: number;
   available?: number;
   profiles: string[];
+  /** High byte of each eight-digit USB profile attribute. Zero uses the supplied label. */
+  profileIds: number[];
 }
 export const infoIndices = [7, 8, 10, 12, 13, 15, 19, 20, 21, 22, 23, 24, 25, 26, 27] as const;
 const clean = (s: string | undefined) => (s ?? '').slice(0, 127)
@@ -21,8 +23,10 @@ const clean = (s: string | undefined) => (s ?? '').slice(0, 127)
 /** Indexed string 19 holds two hex bytes. The lower byte is the mask used by TForm20. */
 export function capabilities({ values, version }: DeviceStrings): Capability {
   const mask = /^#([a-f\d]{2})([a-f\d]{2})$/i.exec(clean(values[19]));
+  const profileIds: number[] = [];
   const profiles = Array.from({ length: 8 }, (_, i) => {
     const entry = clean(values[20 + i]);
+    profileIds.push(/^[\da-f]{8}/i.test(entry) ? parseInt(entry.slice(0, 2), 16) : 0);
     if (!entry) return '';
     // An 8-digit hex attribute word precedes the descriptive string. Retain unrecognized text.
     return entry.replace(/^[\da-f]{8}\s*/i, '').trim();
@@ -38,7 +42,7 @@ export function capabilities({ values, version }: DeviceStrings): Capability {
     multiDevice: /MD\+/i.test(mode) || (total && Number(total[1]) > 1) ? true : /(?:^|[^A-Z0-9])MD-(?![A-Z0-9])/i.test(mode) ? false : undefined,
     status: status.startsWith('*0') ? 'Default' : /^\*[12]/.test(status) ? 'Verified' : status,
     slots: mask ? parseInt(mask[2], 16) : undefined, available: mask ? parseInt(mask[1], 16) : undefined,
-    profiles,
+    profiles, profileIds,
   };
 }
 

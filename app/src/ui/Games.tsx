@@ -1,3 +1,4 @@
+import { useSlotLabel } from './useProfileNames';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, ArrowRightLeft, Gamepad2, Pause, Pencil, Play, Plus, Trash2 } from 'lucide-react';
 import { Background } from './Background';
@@ -191,6 +192,7 @@ export type Games = ReturnType<typeof useGames>;
 export function GameProfiles({ session, games }: { session: Session; games: Games }) {
   const { rules, armed, working, save } = games;
   const [profiles, setProfiles] = useState<Profile[]>([]);
+  const label = useSlotLabel(session.capability);
   const [error, setError] = useState('');
   const [editor, edit] = useState<{ rule?: GameRule }>();
   const [transfer, showTransfer] = useState(false);
@@ -211,7 +213,7 @@ export function GameProfiles({ session, games }: { session: Session; games: Game
   const hasWrite = rules.some(r => r.enabled && r.automatic && r.slot === undefined);
   const hasSlots = rules.some(r => r.enabled && r.slot !== undefined);
   const info = session.capability;
-  const slotTitle = (n: number) => 'Slot ' + n + (info?.profiles[n] ? ' · ' + info.profiles[n] : '');
+  const slotTitle = (n: number) => 'Slot ' + n + (label(n) ? ' · ' + label(n) : '');
   const unavailable = rules.find(r => r.enabled && r.slot !== undefined && switchRefusal(session, r.slot));
   const names = rules.filter(r => r.enabled && r.game).map(r => r.game);
   const configured = names.length > 0;
@@ -288,6 +290,7 @@ export function GameProfiles({ session, games }: { session: Session; games: Game
 function RuleEditor({ games, profiles, session, close, original }: {
   games: Games; profiles: Profile[]; session: Session; close: () => void; original?: GameRule;
 }) {
+  const label = useSlotLabel(session.capability);
   const [game, setGame] = useState(original?.game ?? '');
   const [exit, setExit] = useState(original?.game === '');
   const [automatic, setAutomatic] = useState(!!original && original.slot === undefined && original.automatic &&
@@ -324,7 +327,7 @@ function RuleEditor({ games, profiles, session, close, original }: {
         {!!profiles.length && <optgroup label="Profile library">{profiles.map(p =>
           <option key={p.id} value={p.id}>{p.name} · {p.device}</option>)}</optgroup>}
         {!!slots.length && <optgroup label="Onboard profiles">{slots.map(n =>
-          <option key={n} value={'slot:' + n}>Slot {n} · {session.capability?.profiles[n] || (n ? 'Stored' : 'Primary')}</option>)}</optgroup>}
+          <option key={n} value={'slot:' + n}>Slot {n} · {label(n) || (n ? 'Stored' : 'Primary')}</option>)}</optgroup>}
       </select></label>
       {slot === undefined ? <>
         <Toggle label="Write to the controller automatically" checked={automatic} set={setAutomatic}/>

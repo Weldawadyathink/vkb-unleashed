@@ -33,6 +33,7 @@ describe('optional controller strings', () => {
     } });
     expect(info).toMatchObject({ version: 0x220c, platform: 'Black Box', generation: 'XT2', status: 'Default',
       slots: 161, available: 3, profiles: ['Main', '', '', '', '', 'Ось', '', 'Spare'] });
+    expect(info.profileIds).toEqual([0, 0, 0, 0, 0, 178, 0, 0]);
     for (const bad of ['0302', '#000', '#010101', '#x001', '#FF 2'])
       expect(capabilities({ version: 0, values: { 19: bad } }).slots).toBeUndefined();
   });

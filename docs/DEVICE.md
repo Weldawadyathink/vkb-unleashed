@@ -10,6 +10,20 @@ Set the actual key or media action on a logical output in [Buttons](BUTTONS.md).
 
 Changing the USB identity can invalidate game bindings and require a new permission grant. Keep the original product ID unless you know the hardware and firmware support the intended setting. A hidden vendor interface can prevent configuration access.
 
+### Profile names and IDs
+
+Open **Device settings → USB & keys → Profile names** on a Classic, XT or XT2 profile. The **User profile ID** is a number from 0 to 255 stored in the configuration. It is independent of the USB product ID and the controller’s onboard slot number. The local name table is shared by all controllers in this browser or desktop app.
+
+1. Choose an ID and type a label. **Save name** stores the text locally. **Remove name** deletes only that entry. Neither action edits the draft.
+2. To use a different ID, choose **Use ID … in draft**. Undo reverses this change. Save or export the profile to keep the number. In **Save profile**, you can also use its local name for the library copy.
+3. In **Diagnostics**, use **Read device info**. Onboard slots that advertise a nonzero ID show that number, its local name if present, and the controller’s own description. The same labels appear when switching slots or assigning desktop game rules. Verify the slot before using it. Several profiles can share one ID.
+
+**Open names INI** reads `Profile N=Name` entries from `[ProfileNames]` in `VKB-ProfileID.ini`, `[User]` in `zconfig.ini`, or `[Profiles]` in `zconfig_GNX_profiles.ini`. Other settings stay out of the app. Check the preview and choose a Windows encoding if necessary. Conflicting local names are kept unless you select **Replace conflicting local names**. Unrelated entries remain intact.
+
+**Export VKB-ProfileID.ini** saves all local names as a Unicode INI file. This is separate from a profile or library export. Keep a backup of an existing INI before replacing it. Test non-English text with your utility version. The original software may use the Windows system code page.
+
+The [NJoy32 guide, section 2.4.8](https://cdn.shopify.com/s/files/1/0808/7827/2731/files/Njoy32_2_19_En.pdf?v=1769327192#page=26) describes the older User section. VKBDevCfg-C 0.93.89 and 0.94.52 read name tables at `0x0040F24C` and `0x0040F72C`. VKB-Link 0.8.2 loads the ProfileNames section at `0x004039B8` and reads the high byte of each slot’s eight-digit USB attribute at `0x00406877`. ID zero leaves the original slot text in place. The standard editor stores the ID at [byte 0x1B](BLOCK-GLOBAL.md). This mapping has file and simulated USB tests.
+
 ## Timing and trim
 
 Open **Timing & trim** to review shared button timing, encoder settings, trim behavior and fixed axes. Check the [encoder assignment](BUTTONS.md#set-up-an-encoder) before changing a shared value. Several controls may use the same setting.
