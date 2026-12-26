@@ -2,6 +2,7 @@ VKB Unleashed is an independent preview for VKB flight controllers. [Try it in y
 
 ### What’s new in 0.14
 
+* **Throttle safeguard** — USB product IDs `013D`, `013E` and `013F` appear in configurators with incompatible detent formats. This build preserves the original table and set names when writing other settings. [Check the layout notes](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/BLOCK-GLOBAL.md#54-detents-0xb000xdb1) before editing a file from those devices. In previous previews avoid writing detent changes on these three IDs.
 * [Try the V20 example](https://weldawadyathink.github.io/vkb-unleashed/?demo=v20) and follow the two-button chord from the contacts to its Boolean rule and light. [Print or export assignments](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/V20.md#print-or-export-assignments) with separate physical, virtual and logical layers.
 * Keep [game binding sheets](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/BINDINGS.md) for 32 axes and three layers of 128 contacts. Notes on extra axes survive a move to a smaller profile. Sheets with actions on axes 17–32 require version 0.14 or later.
 * [Watch live V20 buttons](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/V20.md#watch-button-layers) to find controls and check reported inputs against the draft lighting conditions. Automatic selection and lighting highlights pause when the running profile changes. An invalid inverted trigger no longer appears active.

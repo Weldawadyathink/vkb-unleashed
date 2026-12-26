@@ -599,6 +599,10 @@ Confidence: layout **medium**, names **low**.
 
 ### 5.4 Detents, `0xB00`–`0xDB1`
 
+**Compatibility warning.** VKBDevCfg-C 0.94.52 uses a second TECS format. Its device selection routine (`0x00415EF0`) selects the eight-byte reader for USB product IDs `013D` through `013F`. The first ID also satisfies its STECS test. `Get_Detent` (`0x0041BBE0`) steps by six bytes for STECS. `Get_DetentXT` (`0x0041BC08`) steps by eight at the same starting address, `0xB10`. The new TECS layout has five records per set. Its database export (`0x004D0588`) replaces a 40-byte set and copies its 16-byte name to `0x740 + 16 × set`. The selector at `0x004D0130` considers five sets.
+
+The USB product ID alone cannot establish which layout the firmware accepts. Starting in VKB Unleashed 0.14, the live editor keeps the detent table and set names unchanged on these three IDs. The same check protects section imports, game-triggered writes and alternate slots. When creating a slot it compares the new settings with the primary. When replacing a slot it compares them with that slot. You can still edit other settings. On older releases, avoid writing detent changes to these IDs. Use the six-byte offline editor only with files known to use the following layout.
+
 VKBDevCfg 0.93.89 builds the STECS and TECS controls in
 `TabSheetDetendsActivate` (`0x004F8EB4`). The encoders at `0x00655800`
 and `0x00643920` and readback at `0x0063FF70` identify the following

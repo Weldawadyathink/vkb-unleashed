@@ -115,6 +115,7 @@ Object.defineProperty(navigator, 'hid', { configurable: true, value: Object.assi
 }) });
 Object.assign(window, { usbTest: {
   features: () => features,
+  throttle: (pid: number) => { normal.productId = pid; normal.productName = 'STECS'; },
   v20: (single?: boolean) => {
     pairMask = single ? 1 : 5;
     pair = new V20Peer();

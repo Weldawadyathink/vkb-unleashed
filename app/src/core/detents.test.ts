@@ -1,6 +1,7 @@
+import { detentWriteRefusal } from './detentGuard';
 import { describe, expect, it } from 'vitest';
 import {
-  activeSet, clearDetent, copySet, detentAddresses, detentControls, detentPool, detentWarnings, ENABLED,
+  activeSet, clearDetent, copySet, detentAddresses, detentControls, detentLayout, detentPool, detentWarnings, ENABLED,
   eventLines, makeActive, measureDetent, NEW_DETENTS, readDetent, resizeSet, setType, tecsControls, throttleFamily, throttleTenths,
 } from './detents';
 import { demoBlock } from './mock';
@@ -13,6 +14,20 @@ const variable = () => {
 };
 
 describe('STECS and TECS detents', () => {
+  it('protects both TECS layouts including names while allowing adjacent changes', () => {
+    const original = demoBlock();
+    for (const pid of [0x13d, 0x13e, 0x13f]) {
+      expect(detentLayout(pid, 'STECS')).toBe('unconfirmed');
+      for (const at of [0x740, 0x78f, 0xb00, 0xb0b, 0xb10, 0xbd7, 0xc00, 0xd80, 0xdb1]) {
+        const next = original.slice(); next[at] ^= 1;
+        expect(detentWriteRefusal(pid, original, next)).toMatch(/detent format/);
+        expect(detentWriteRefusal(0x13c, original, next)).toBeNull();
+      }
+      const next = original.slice();
+      for (const at of [0x73f, 0x790, 0xaff, 0xdb2]) next[at] ^= 1;
+      expect(detentWriteRefusal(pid, original, next)).toBeNull();
+    }
+  });
   it('resolves hardware variants and all ten fixed-stride sets without touching adjacent records', () => {
     expect(throttleFamily(0x12b)).toBe('stecs');
     expect(throttleFamily(0x13e)).toBe('tecs');

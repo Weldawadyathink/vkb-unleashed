@@ -1,10 +1,11 @@
+import { detentWriteRefusal } from '../core/detentGuard';
 import { useMemo, useState } from 'react';
 import { CheckCheck, Download, RotateCcw, Usb } from 'lucide-react';
 import type { Editor } from '../App';
 import { BLOCK_SIZE, cfgEncrypt, transferRefusal } from '../core/block';
 import { changesByArea, type Snapshot } from '../core/draft';
 import { foreignSigns } from '../core/identity';
-import { throttleFamily } from '../core/detents';
+import { detentLayout } from '../core/detents';
 import { reviewIssues } from '../core/review';
 import { changedSections, composeSections, DEVICE_SECTIONS, firmwareMask, FULL_SELECTION, SECTION_NAMES } from '../core/sections';
 import { applyToStick, checkStick, download, pendingOperation, pickAgain, profileName, sameConfig, type Session } from '../session';
@@ -32,11 +33,11 @@ export function Changes({ session, ed, snapshot, actions, close, discard, count 
     (!session.capability?.generation || session.capability.generation.startsWith('XT2'));
   const masked = useMask && canMask;
   const selectedCount = partial ? changesByArea(before, target).reduce((n, g) => n + g.offsets.length, 0) : count;
-  const refusal = pendingOperation(session) || transferRefusal(before, target);
+  const refusal = pendingOperation(session) || transferRefusal(before, target) || detentWriteRefusal(session.productId, before, target);
   const file = session.source === 'file';
   const device = session.source === 'device';
   const signs = device && selectedCount ? foreignSigns(before, target) : [];
-  const issues = selectedCount ? reviewIssues(before, target, throttleFamily(session.productId, session.name)) : [];
+  const issues = selectedCount ? reviewIssues(before, target, detentLayout(session.productId, session.name)) : [];
   const requiresAck = device && (before.length !== BLOCK_SIZE || partial || masked || signs.length > 0 || issues.length > 0 || snapshot.experimental || snapshot.imported);
   const canWrite = !!selectedCount && !file && !refusal && !drift && (!requiresAck || confirmed);
   const choose = (bits: number) => {

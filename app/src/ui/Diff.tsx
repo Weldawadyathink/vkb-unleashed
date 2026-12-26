@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
-import { throttleFamily } from '../core/detents';
+import { detentLayout } from '../core/detents';
 import { changesByArea } from '../core/draft';
 import { profileDifferences } from '../core/profileDifferences';
 import { changedAssignments } from '../core/review';
@@ -23,7 +23,7 @@ function ByteGroup({ before, after, group }: Props & { group: Bytes }) {
 }
 
 export function Diff({ before, after, session }: Props) {
-  const family = throttleFamily(session?.productId, session?.name);
+  const family = detentLayout(session?.productId, session?.name);
   const groups = useMemo(() => changesByArea(before, after), [before, after]);
   const rows = useMemo(() => [
     ...changedAssignments(before, after).map(({ n, from, to }) => ({ area: 'Line ' + n, label: 'Button assignment', from, to })),

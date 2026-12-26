@@ -2,7 +2,7 @@ import { axisCount, hatCount } from './block';
 import { axisWarnings } from './axes';
 import { fieldsForOutput, outputName, outputOf } from './outputs';
 import { povWarnings } from './device';
-import { detentReview, type Throttle } from './detents';
+import { detentReview, type DetentLayout } from './detents';
 import { multiplierWarnings } from './encoderTable';
 import { gripWarnings } from './grip';
 import { moduleWarnings, portWarnings } from './modules';
@@ -14,7 +14,7 @@ import { fieldDifferences } from './fieldDifferences';
 
 /** Only surface conflicts introduced by this draft. Informational warnings for an imported
  * profile already on the device must not obscure the current edit. */
-function conflicts(b: Uint8Array, throttle?: Throttle) {
+function conflicts(b: Uint8Array, throttle?: DetentLayout) {
   const issues = [...multiplierWarnings(b), ...moduleWarnings(b), ...portWarnings(b), ...axisWarnings(b), ...gripWarnings(b), ...logicWarnings(b), ...miniSwitchWarnings(b), ...detentReview(b, throttle)];
   for (let i = 0; i < hatCount(b); i++) for (const warning of povWarnings(b, i)) issues.push('Hat ' + (i + 1) + ' · ' + warning);
   let keyboard = false, media = false, system = false, mouse = false, extended = false;
@@ -36,7 +36,7 @@ function conflicts(b: Uint8Array, throttle?: Throttle) {
   return issues;
 }
 
-export function reviewIssues(original: Uint8Array, block: Uint8Array, throttle?: Throttle) {
+export function reviewIssues(original: Uint8Array, block: Uint8Array, throttle?: DetentLayout) {
   const old = new Set(conflicts(original, throttle));
   const issues = conflicts(block, throttle).filter(s => !old.has(s));
   if ((block[0x2a] & 3) && (block[0x2a] & 4) && original[0x2a] !== block[0x2a])

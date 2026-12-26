@@ -41,6 +41,28 @@ describe('alternate profile transactions', () => {
     expect(t.writes).toBe(0);
   });
 
+  it('preserves ambiguous detents in full, partial, automatic and alternate writes', async () => {
+    const { s, t, wanted } = await setup();
+    s.productId = 0x13d;
+    const changed = wanted.slice();
+    changed[0xb17] ^= 1;
+    const confirmGame = vi.fn(yes);
+    await expect(applyToStick(s, changed, noop)).rejects.toThrow(/detent format/);
+    await expect(applyToStick(s, changed, noop, undefined, { mask: 1 })).rejects.toThrow(/detent format/);
+    await expect(applyToStick(s, changed, noop, undefined, { confirmGame })).rejects.toThrow(/detent format/);
+    expect(confirmGame).not.toHaveBeenCalled();
+    await expect(writeSlot(s, 1, changed, yes, noop)).rejects.toThrow(/detent format/);
+    const old = t.slots.get(2)!.slice();
+    old[0x78f] ^= 1;
+    t.slots.set(2, withFixedCrc(old));
+    const approve = vi.fn(yes);
+    await expect(writeSlot(s, 2, wanted, approve, noop)).rejects.toThrow(/detent format/);
+    expect(approve).not.toHaveBeenCalled();
+    expect(t.slot).toBe(0);
+    expect(t.writes).toBe(0);
+    await applyToStick(s, wanted, noop);
+    expect(t.writes).toBe(1);
+  });
   it('restores the primary before asking, without releasing the USB lock or mutating a cancelled slot', async () => {
     const { s, t, wanted } = await setup();
     const previous = t.slots.get(2)!.slice();

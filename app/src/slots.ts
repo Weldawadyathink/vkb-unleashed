@@ -1,5 +1,6 @@
 import { activeRestriction, slotStatus, waitForSlot } from './core/activeSlot';
 import { BLOCK_SIZE, blockCrcOk, firmwareWord, transferRefusal, withFixedCrc, writeRefusal } from './core/block';
+import { detentWriteRefusal } from './core/detentGuard';
 import { sendShort } from './core/commands';
 import { saveBackup } from './core/library';
 import { sleep, STATUS_OK, WRITE_STATUS } from './core/protocol';
@@ -27,7 +28,8 @@ export function slotWriteRefusal(s: Session, slot: number, draft: Uint8Array) {
   if (pending) return pending;
   if (!s.unit || !s.transport)
     return 'Verify the primary profile on the connected controller first.';
-  return activeRestriction(s.transport) || transferRefusal(s.original, draft);
+  return activeRestriction(s.transport) || transferRefusal(s.original, draft) ||
+    (!(s.capability.slots! & (1 << slot)) ? detentWriteRefusal(s.productId, s.original, draft) : null);
 }
 
 async function select({ token, stick }: CheckedController, slot: number, wait = 50) {
@@ -102,6 +104,8 @@ export async function writeSlot(s: Session, slot: number, draft: Uint8Array, app
     const before = await inspect(s, await preflight(s), slot, empty);
     if (sameConfig(s.original, before.data))
       throw new Error('The slot returned the primary profile. The device may have ignored selection. Writing is disabled.');
+    const unsafe = detentWriteRefusal(s.productId, before.blank ? s.original : before.data, wanted);
+    if (unsafe) throw new Error(unsafe);
     if (sameConfig(wanted, before.data)) throw new Error('This slot already contains the requested settings.');
     if (!await approve({ ...before, data: before.data.slice() }, wanted.slice())) return;
     progress('Saving and verifying recovery profiles…');

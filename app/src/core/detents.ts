@@ -1,3 +1,4 @@
+import { ambiguousDetents } from './detentGuard';
 import { BLOCK_SIZE } from './block';
 import { getBits, setBits } from './schema';
 import { boundedIndex, choice, flag, setting } from './settings';
@@ -23,6 +24,11 @@ export function throttleFamily(pid?: number, name = ''): Throttle | undefined {
   if (/\bstecs\b/i.test(name)) return 'stecs';
 }
 
+export type DetentLayout = Throttle | 'unconfirmed';
+export function detentLayout(pid?: number, name = ''): DetentLayout | undefined {
+  return ambiguousDetents(pid) ? 'unconfirmed' : throttleFamily(pid, name);
+}
+
 export const tecsControls = [
   flag('Clutch', HEADER + 3, 5),
   setting('Static hysteresis (%)', HEADER + 2, 3, 5, { scale: 0.1, max: 3 }),
@@ -39,7 +45,8 @@ export function makeActive(b: Uint8Array, set: number, family: Throttle) {
   setBits(b, HEADER + 11, 0, 4, boundedIndex(set, extended(b, family) ? 16 : 10));
 }
 
-export function detentReview(b: Uint8Array, family?: Throttle) {
+export function detentReview(b: Uint8Array, family?: DetentLayout) {
+  if (family === 'unconfirmed') return [];
   if (b.length !== BLOCK_SIZE || !ENABLED.read(b)) return [];
   const layout = family ?? (NEW_DETENTS.read(b) ? 'tecs' : 'stecs');
   const sets = extended(b, layout) ? 16 : 10;

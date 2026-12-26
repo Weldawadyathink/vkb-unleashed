@@ -4,7 +4,7 @@ import type { Editor } from '../App';
 import { BLOCK_SIZE, blockCrcOk, cfgEncrypt, firmwareText, firmwareWord, typeId } from '../core/block';
 import { hex } from '../core/bytes';
 import { reportSummary, unitTypes, type Unit } from '../core/commands';
-import { throttleFamily } from '../core/detents';
+import { detentLayout } from '../core/detents';
 import { foreignSigns } from '../core/identity';
 import { reviewIssues } from '../core/review';
 import { Bus } from './BusStatistics';
@@ -48,7 +48,7 @@ function SlotReview({ session, target, wanted, done }: {
 }) {
   const [confirmed, confirm] = useState(false);
   const before = target.blank ? session.original : target.data;
-  const issues = reviewIssues(session.original, wanted, throttleFamily(session.productId, session.name));
+  const issues = reviewIssues(session.original, wanted, detentLayout(session.productId, session.name));
   const duplicate = sameConfig(session.original, wanted);
   return <>
     <p>{session.name} · Slot {target.slot} {target.blank ? 'appears empty. Comparing the draft with slot 0.' :

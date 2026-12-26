@@ -1,4 +1,5 @@
 import { BLOCK_SIZE, CLASSIC_SIZE, XT_SIZE, blockCrcOk, cfgEncrypt, descriptorSize, DiffRun, diffBlocks, firmwareWord, isProfileSize, loadBlockFile, looksLikeBlock, NG_RECORD, withFixedCrc, transferRefusal } from './core/block';
+import { detentWriteRefusal } from './core/detentGuard';
 import { activeRestriction } from './core/activeSlot';
 import { fromHex, hex } from './core/bytes';
 import { saveBackup } from './core/library';
@@ -223,7 +224,7 @@ export async function backUp(session: Session, reason: string) {
 
 export async function applyToStick(session: Session, next: Uint8Array, progress: Progress, repick?: Repick,
   { confirmGame, mask = DEVICE_SECTIONS }: { confirmGame?: () => Promise<boolean>; mask?: number } = {}): Promise<Uint8Array> {
-  const refusal = transferRefusal(session.original, next);
+  const refusal = transferRefusal(session.original, next) || detentWriteRefusal(session.productId, session.original, next);
   if (refusal) throw new Error(refusal);
   if (confirmGame && session.original.length !== BLOCK_SIZE) throw new Error('Automatic switching requires an XT2 profile.');
   if (session.maskPending) throw new Error('A previous section mask is unconfirmed. Restart and reconnect before writing.');

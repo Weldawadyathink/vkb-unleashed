@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { invoke, virtualUsb } from './usbFixture';
 
 for (const width of [1440, 390]) test('STECS lever measurement and detent event editing at ' + width, async ({ page }) => {
   await page.setViewportSize({ width, height: 935 });
@@ -82,4 +83,20 @@ test('extended detent table handles empty sets, insertion, deletion and undo', a
   await button('Set 10').click();
   await button('Detent 4').click();
   await expect(field('Detent type')).toHaveValue('4');
+});
+
+for (const pid of [0x12e, 0x13d, 0x13e, 0x13f]) test('live detent format guard for ' + pid.toString(16), async ({ page }) => {
+  await virtualUsb(page);
+  await page.goto('/?tab=detents');
+  await invoke(page, 'throttle', pid);
+  await page.getByRole('button', { name: 'Connect controller', exact: true }).click();
+  const editor = page.getByLabel('Enable detents', { exact: true });
+  if (pid === 0x12e) await expect(editor).toBeVisible();
+  else {
+    await expect(page.getByText(/Unconfirmed detent format/)).toBeVisible();
+    await expect(editor).toHaveCount(0);
+    await page.getByRole('navigation', { name: 'Controller tools' }).getByRole('button', { name: 'Axes', exact: true }).click();
+    await expect(page.getByLabel('Deadzone, centre / low (%)', { exact: true })).toBeVisible();
+  }
+  expect(await invoke(page, 'state')).toMatchObject({ writes: 0 });
 });

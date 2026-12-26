@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { ArrowRight, Check, Copy, Crosshair, Plus, Trash2 } from 'lucide-react';
 import type { Editor } from '../App';
 import {
-  activeSet, clearDetent, copySet, detentAddresses, detentControls, detentPool, detentWarnings,
+  activeSet, clearDetent, copySet, detentAddresses, detentControls, detentLayout, detentPool, detentWarnings,
   ENABLED, eventLines, extended, makeActive, measureDetent, NEW_DETENTS, readDetent, resizeSet,
   setType, tecsControls, throttleFamily, throttleTenths, typeLabels, type Throttle,
 } from '../core/detents';
@@ -167,6 +167,10 @@ export function Detents({ ed, session }: { ed: Editor; session: Session }) {
   const index = Math.max(0, Math.min(row, rows.length - 1)), current = rows[index];
   if (session.source === 'device' && !detected) return <Notice>Detent editing needs a STECS or TECS controller. You can inspect stored detents in an offline profile.</Notice>;
 
+  if (session.source === 'device' && detentLayout(session.productId) === 'unconfirmed')
+    return <Notice kind="warn">Unconfirmed detent format. This USB product ID is associated with different record sizes in VKB utilities.
+      The app preserves the original detents and set names. You can still edit other settings or save an untouched copy for offline inspection.</Notice>;
+
   return <>
     <div className="spread">
       <div><h2>Throttle detents</h2><small>Active set {activeSet(b) + 1} · {family.toUpperCase()}{variable && ' · ' + remaining + ' records free'}</small></div>
@@ -178,6 +182,8 @@ export function Detents({ ed, session }: { ed: Editor; session: Session }) {
       </div>
     </div>
     {session.source !== 'device' && <p className="dim">The layout selector chooses how to interpret the profile. It does not change the controller model.</p>}
+    {session.source !== 'device' && <p className="dim">This editor uses six-byte records. TECS uses the layout in VKBDevCfg 0.93.89.
+      Keep a separate copy of the file. The eight-byte TECS layout in 0.94.52 is incompatible.</p>}
     <section className="panel detent-sets">
       <div className="spread">
         <h3>Detent sets</h3>

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { firmwareText } from '../core/block';
-import { throttleFamily } from '../core/detents';
+import { detentLayout } from '../core/detents';
 import { planRebuild, rebuildRefusal } from '../core/rebuild';
 import { reviewIssues } from '../core/review';
 import type { Session } from '../session';
@@ -36,7 +36,7 @@ function Rebuild({ session, current, incoming, load, cancel }: Props) {
     title={<>{firmwareText(incoming.block)} <ArrowRight size={15}/> {firmwareText(current)}</>}
     apply={next => load('Rebuilt from ' + incoming.name, next)}
     compare={next => <>
-      <Issues list={reviewIssues(current, next, throttleFamily(session.productId, session.name))}/>
+      <Issues list={reviewIssues(current, next, detentLayout(session.productId, session.name))}/>
       <Diff session={session} before={current} after={next}/>
     </>}/>;
 }

@@ -1,7 +1,7 @@
 import { outputSettings, sensorSettings, zoneBase, zoneSettings } from './axes';
 import { axisCount, BLOCK_SIZE, CLASSIC_SIZE, hasButtonExtension, hatCount, isProfileSize } from './block';
 import { curveChoice, curveMode } from './curve';
-import { detentAddresses, detentControls, ENABLED, extended, NEW_DETENTS, tecsControls, type Throttle } from './detents';
+import { detentAddresses, detentControls, ENABLED, extended, NEW_DETENTS, tecsControls, type DetentLayout } from './detents';
 import { fixedAxes, idSettings, keySettings, mouseSettings, pointFields, povBase, povSettings,
   pulseSettings, SCREEN_POINTS, screenSettings, trimFields, usbSettings } from './device';
 import { encoderMultipliers, multiplierBase } from './encoder';
@@ -18,7 +18,7 @@ export type ProfileDifference = FieldDifference & { area: string };
 
 /** Named changes supplement the complete byte comparison. Limit decoding to
  * changed regions, particularly for interactive section and range previews. */
-export function profileDifferences(before: Uint8Array, after: Uint8Array, family?: Throttle) {
+export function profileDifferences(before: Uint8Array, after: Uint8Array, family?: DetentLayout) {
   const rows: ProfileDifference[] = [];
   if (before.length !== after.length || !isProfileSize(before.length)) return rows;
   const classic = before.length === CLASSIC_SIZE;
@@ -107,7 +107,7 @@ export function profileDifferences(before: Uint8Array, after: Uint8Array, family
     ['Downward', 'Center', 'Upward', 'Over limit'].forEach((name, j) =>
       compare(area, name + ' RGB', b => rgbValue(b, gaugeAt(i), 5 + 9 * j).join(' / ')));
   }
-  if (before.length === BLOCK_SIZE && changed(0xb00, 0x2b2)) {
+  if (family !== 'unconfirmed' && before.length === BLOCK_SIZE && changed(0xb00, 0x2b2)) {
     fields('Detents', [ENABLED, NEW_DETENTS, setting('Active set', 0xb0b, 0, 4, { offset: 1 })]);
     if (family === 'tecs') fields('TECS', tecsControls);
     // The same type number can mean different stops on different throttles.
