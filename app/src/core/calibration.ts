@@ -56,6 +56,19 @@ export function calibrationPlan(b: Uint8Array, pid?: number) {
   return { rows, groups, stecs: !!stecsLayout(pid) };
 }
 
+/** V20 uses different axis bindings. Reuse hardware-specific movement
+ * guidance without applying the standard sensor or calibration masks. */
+export function ngCalibrationSteps(data: Uint8Array) {
+  const all = { before: general.before, during: 'Move every fitted axis slowly to both limits, including twist, any base throttle, levers and mini-sticks.' };
+  const steps = [{ name: 'Base and other controls', ...all }];
+  for (let i = 0; i < 8; i++) {
+    const m = moduleSummary(data, i);
+    if (!m.type || m.type === 31 || m.bus === 'Virtual' || !m.axes || m.axes > 8) continue;
+    steps.push({ name: m.name + ' · module ' + (i + 1), ...(hintsFor(m.type) ?? all) });
+  }
+  return steps;
+}
+
 export function selectedSteps(plan: ReturnType<typeof calibrationPlan>, mask: number) {
   return plan.groups.filter(g => g.mask & mask).map(g => ({ ...g, mask: g.mask & mask }));
 }

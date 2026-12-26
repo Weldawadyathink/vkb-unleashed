@@ -5,6 +5,7 @@ import { saveReplay, type ReplayCursor } from '../core/replay';
 import { MAX_RECORDS, reportFormats, Tester, type ReportFormat } from '../core/tester';
 import { BOOT_PIDS, bounded, openHidDevice, VKB_VENDOR_ID, webHidAvailable } from '../core/webhid';
 import { download } from '../session';
+import { AxisMeters, number, palette } from './AxisMeters';
 import { Brand } from './Home';
 import { OpenReplay, Replay, type ReplayFile } from './Replay';
 import { Reports } from './Reports';
@@ -320,8 +321,6 @@ function Running({ session: s, redraw }: { session: Active; redraw: () => void }
   </div>;
 }
 
-const number = (value: number, raw: boolean) => Number.isFinite(value) ? raw ? String(value) : value.toFixed(4) : '—';
-const palette = ['#5de3cb', '#89bdff', '#ffbc82', '#dc9dff', '#d0e577', '#ff9097', '#85e1ff', '#edeceb'];
 
 function Controls({ test: t, reports }: { test: Tester; reports: () => void }) {
   const [index, select] = useState(0);
@@ -334,20 +333,7 @@ function Controls({ test: t, reports }: { test: Tester; reports: () => void }) {
   return <div className={'test-controls' + (button && (t.axes.length || t.hats.length) ? ' two-panes' : '')}>
     {(!!t.axes.length || !!t.hats.length) && <section className="panel">
       <div className="spread"><h2>Axis travel</h2><small>Shaded bands show the observed range.</small></div>
-      <div className="axis-bars">{t.axes.map((a, i) => {
-        const colour = palette[i % palette.length];
-        return <div className="signal" key={i}>
-          <span title={a.name}><i style={{ background: colour }}/>{a.name}</span>
-          <span className="meter" role="meter" aria-label={a.name} aria-valuemin={a.low} aria-valuemax={a.high} aria-valuenow={a.value}>
-            {!!a.count && <>
-              <i style={{ left: a.fraction(a.min) * 100 + '%', width: (a.fraction(a.max) - a.fraction(a.min)) * 100 + '%', background: colour }}/>
-              <b style={{ width: a.fraction() * 100 + '%', background: colour }}/>
-            </>}
-          </span>
-          <code>{a.count ? number(a.value, t.source === 'USB') : '—'}</code>
-          <small>{a.count ? (a.fraction() * 100).toFixed(1) + '%' : '—'}</small>
-        </div>;
-      })}</div>
+      <AxisMeters t={t}/>
       {!!t.hats.length && <div className="hats">{t.hats.map((value, i) => <div key={i}><small>Hat {i + 1}</small><b>{value}</b></div>)}</div>}
     </section>}
     {!!button && <section className="panel">

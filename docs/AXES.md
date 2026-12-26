@@ -2,6 +2,8 @@
 
 Start with a saved profile and a working calibration. A physical sensor produces a signal. Logical outputs assign that signal to axes such as X, Y and throttle. An output can be hidden from the PC and still participate in the controller’s logic. The live bars always show what the controller currently sends. An edit takes effect on hardware after writing the draft and restarting.
 
+For a V20 controller, use the separate [full calibration guide](V20.md#calibrate-axes).
+
 ## Quick setup
 
 Open **Quick setup** in a Classic, XT or XT2 workspace, or [try it with a simulated Gladiator](https://weldawadyathink.github.io/vkb-unleashed/?demo&tab=setup).

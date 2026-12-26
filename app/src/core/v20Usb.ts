@@ -4,6 +4,8 @@ import { parseUnits, type Unit } from './commands';
 import type { Capability } from './metadata';
 import { CMD_READ_CPUID, CMD_READ_FLASH, CMD_WRITE_FLASH, FRAME, longWriteFrames, receiveFrame, sleep,
   STATUS_OK, Stick, WRITE_STATUS, type Transport } from './protocol';
+import { stecsLayout } from './stecs';
+import { moduleSummary } from './modules';
 import { checkPair } from './v20';
 import { ngWritePlan } from './v20Areas';
 
@@ -14,13 +16,15 @@ export function ngSlots(info: Capability) {
   return Array.from({ length: 8 }, (_, i) => i).filter(n => ((info.slots ?? 1) & (1 << n)) !== 0);
 }
 
-function command(code: 0 | 0x17 | 0x19, argument = 0) {
+function command(code: 0 | 2 | 3 | 4 | 0x17 | 0x19, argument = 0) {
   const frame = new Uint8Array(FRAME);
   frame.set([0xa5, 0x5a, code, argument]);
   return frame;
 }
 
 type Progress = (message: string) => void;
+type CalibrationDevice = { productId: number; name: string };
+export type CalibrationChoice = 'finish' | 'cancel' | 'interrupted';
 export type SavedPair = { slot: number; data: Uint8Array };
 export type NgBackup = (copies: SavedPair[]) => Promise<void>;
 const same = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.every((v, i) => b[i] === v);
@@ -101,7 +105,9 @@ export class NgRead {
   #sent = false;
   #restartSent = false;
   #expected?: SavedPair[];
-  get canRestart() { return !this.writeRefusal && !this.#restartSent && (!this.#sent || !!this.#expected); }
+  #calibration?: 'pending' | 'finished';
+  get calibration() { return this.#calibration; }
+  get canRestart() { return !this.writeRefusal && !this.#calibration && !this.#restartSent && (!this.#sent || !!this.#expected); }
   get canCompare() { return !!this.#expected; }
   get writeRefusal() {
     return this.refusal || (firmwareWord(this.#baseline) !== this.#info.version
@@ -193,6 +199,60 @@ export class NgRead {
       const copies = await this.#capture(stick, true, progress);
       await this.#recheck(stick, copies, progress, true);
       return copies;
+    } finally { this.#busy = false; }
+  }
+
+  calibrationRefusal({ productId, name }: CalibrationDevice) {
+    if (this.writeRefusal) return this.writeRefusal;
+    if (!Number.isInteger(productId) || productId < 1 || productId > 0xffff)
+      return 'Could not identify the V20 model for calibration.';
+    if (stecsLayout(productId) || /stecs/i.test(name + ' ' + this.#info.platform) ||
+      Array.from({ length: 8 }, (_, i) => moduleSummary(this.#baseline, i)).some(m => m.type >= 19 && m.type <= 22))
+      return 'This throttle needs a separate calibration wizard.';
+    if (this.#info.multiDevice !== false || this.#info.slots !== 1 || this.#info.available !== 1 || this.slot !== 0)
+      return 'Full calibration requires single-device mode and only the primary profile in USB inventory.';
+    return '';
+  }
+
+  /** The V20 partial-selection branch is skipped. Full calibration has no
+   * axis mask. Keep the same live transport for both commands and use the
+   * high byte of string 19 (one on the supported setup) to cancel. */
+  async calibrate(t: Transport & CalibrationDevice & { connected: boolean }, current: Capability, backup: NgBackup,
+    perform: () => Promise<CalibrationChoice>, progress: Progress) {
+    this.#checkDevice(current);
+    const reason = this.calibrationRefusal(t);
+    if (reason) throw new Error(reason);
+    this.#busy = true;
+    try {
+      const stick = new Stick(t);
+      const copies = await this.#capture(stick, true, progress);
+      progress('Saving the original settings…');
+      await backup(copies.map(({ slot, data }) => ({ slot, data: data.slice() })));
+      await this.#recheck(stick, copies, progress, true);
+      progress('Starting full calibration…');
+      if (!t.connected) throw new Error('The controller disconnected before calibration.');
+      this.#expected = copies;
+      this.#calibration = 'pending';
+      this.#sent = true;
+      await t.send(command(2));
+      if (!t.connected) throw new Error('The controller disconnected while starting.');
+      const action = await perform();
+      if (!t.connected || (action !== 'finish' && action !== 'cancel'))
+        throw new Error('Calibration was interrupted.');
+      if (action === 'finish') {
+        progress('Asking the controller to store its calibration…');
+        await t.send(command(3));
+        this.#calibration = 'finished';
+      } else {
+        progress('Cancelling and checking the original records…');
+        await t.send(command(4, 1));
+        if (t.pace) await sleep(60);
+        await this.#recheck(stick, copies, progress, true);
+        this.#calibration = undefined;
+        this.#expected = undefined;
+        this.#sent = false;
+      }
+      return action;
     } finally { this.#busy = false; }
   }
 

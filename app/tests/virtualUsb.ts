@@ -21,7 +21,7 @@ function reportVersion(firmware: number) {
   stick.flash.set([firmware & 255, firmware >> 8], 8);
   stick.flash = withFixedCrc(stick.flash);
 }
-let pair: V20Peer | undefined, features = 0;
+let pair: V20Peer | undefined, features = 0, pairMask = 5;
 const report = (reportId: number, reportCount: number) => ({ reportId, items: [{ reportSize: 8, reportCount }] });
 const inputs = [{ reportId: 1, items: [
   { reportSize: 16, reportCount: 8, usages: Array.from({ length: 8 }, (_, i) => 0x10030 + i), logicalMinimum: 0, logicalMaximum: 4095 },
@@ -114,7 +114,8 @@ Object.defineProperty(navigator, 'hid', { configurable: true, value: Object.assi
 }) });
 Object.assign(window, { usbTest: {
   features: () => features,
-  v20: () => {
+  v20: (single?: boolean) => {
+    pairMask = single ? 1 : 5;
     pair = new V20Peer();
     pair.onRestart = () => {
       disconnect(normal);
@@ -122,7 +123,7 @@ Object.assign(window, { usbTest: {
     };
   },
   v20Status: () => ({ open: normal.opened, connected: connected.includes(normal), writes: stick.writes, reads: pair?.reads, selectors: pair?.selected, unitReads: pair?.inventoryReads,
-    commands: stick.commands, restarts: pair?.restarts, sent: pair?.sentFrames, transfers: pair?.writes }),
+    commands: stick.commands, restarts: pair?.restarts, calibration: pair?.calibration, sent: pair?.sentFrames, transfers: pair?.writes }),
   v20Inventory: (invalid: boolean) => {
     pair!.inventory.set([0xfe, 0xff, 0xff], 0); // prefix only
     pair!.inventory.set([2, 0x43, 0], 8);
@@ -200,7 +201,7 @@ const descriptors = {
     reads.push(n);
     if (stringMode === 'fail') throw new Error('USB string read interrupted');
     if (!n) return { status: 'ok', data: view(Uint8Array.of(4, 3, 9, 4)) };
-    let mask = pair ? 5 : 1;
+    let mask = pair ? pairMask : 1;
     for (const slot of stick.slots.keys()) mask |= 1 << slot;
     const values: Record<number, string> = { 7: stringMode === 'unlinked' ? 'Other' : 'T-Link', 8: 'NJoy32', 10: '*2', 12: pair ? 'V20 Test' : stick.flash.length === 4096 ? 'XT2' : stick.flash.length === 2048 ? 'XT' : 'Classic', 15: stringMode === 'multi' ? 'MD+' : 'MD-', 19: '#01' + mask.toString(16).padStart(2, '0'), 20: '00000190Cruise',
       101: 'B#10 Fire missiles', 104: 'B#57 Engine start', 105: 'Unknown', 106: 'B#128 ' + 'X'.repeat(90) };

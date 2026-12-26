@@ -9,6 +9,7 @@ import { type NgRead } from '../core/v20Usb';
 import { grantedSticks, openGranted, requestStick, type WebHidTransport } from '../core/webhid';
 import { download, slug } from '../session';
 import { withGeneration } from '../usbMetadata';
+import { V20Calibration } from './V20Calibration';
 import { V20Return } from './V20Return';
 import { ToolBoundary } from './ToolBoundary';
 import { Issues, messageOf, Modal, Notice, Toggle } from './shared';
@@ -26,6 +27,8 @@ export function V20Write({ source, draft, original, changed, dirty, saved, reope
   const [review, show] = useState<Review>();
   const [testing, test] = useState(false);
   const [backup, offer] = useState<WebHidTransport>();
+  const [calibration, calibrate] = useState<WebHidTransport>();
+  const [cancelled, reportCancel] = useState(false);
   const [restart, promptRestart] = useState<WebHidTransport>();
   const [returned, inspect] = useState<WebHidTransport>();
   const [requested, sent] = useState(false);
@@ -40,6 +43,7 @@ export function V20Write({ source, draft, original, changed, dirty, saved, reope
   const mounted = useRef(true);
   const busy = useRef(false);
   const handle = useRef<WebHidTransport>();
+  const calibrationReason = read.calibrationRefusal({ productId: device.productId, name: device.productName });
   const phrase = review?.global ? 'WRITE SHARED' : 'WRITE ' + read.slot;
 
   useEffect(() => {
@@ -61,7 +65,7 @@ export function V20Write({ source, draft, original, changed, dirty, saved, reope
   async function release() {
     await handle.current?.close();
     handle.current = undefined;
-    show(undefined); offer(undefined); promptRestart(undefined); inspect(undefined);
+    show(undefined); offer(undefined); promptRestart(undefined); inspect(undefined); calibrate(undefined);
   }
 
   async function cancel() {
@@ -71,10 +75,11 @@ export function V20Write({ source, draft, original, changed, dirty, saved, reope
     finally { busy.current = false; }
   }
 
-  async function prepare(action: 'backup' | 'write' | 'restart') {
+  async function prepare(action: 'backup' | 'write' | 'restart' | 'calibrate') {
+    if (action === 'calibrate' && (changed || calibrationReason)) return;
     if (busy.current || lost || (action === 'restart' ? !read.canRestart : read.attempted)) return;
     busy.current = true;
-    warn(''); status('Checking USB access…'); type(''); accept(false);
+    warn(''); reportCancel(false); status('Checking USB access…'); type(''); accept(false);
     try {
       const target = draft.slice();
       const plan = action !== 'write' ? undefined : { ...ngWritePlan(original, target), issues: ngReviewIssues(original, target) };
@@ -84,6 +89,7 @@ export function V20Write({ source, draft, original, changed, dirty, saved, reope
       if (!mounted.current) await release();
       else if (plan) show({ hid, target, ...plan });
       else if (action === 'restart') promptRestart(hid);
+      else if (action === 'calibrate') calibrate(hid);
       else offer(hid);
     } catch (e) { warn(messageOf(e)); }
     finally { status(''); busy.current = false; }
@@ -174,6 +180,9 @@ export function V20Write({ source, draft, original, changed, dirty, saved, reope
         {!lost && <button className="btn" disabled={!!progress} onClick={() => test(true)}>Test inputs</button>}
         {!read.refusal && !lost && !read.attempted && <button className="btn" disabled={!!progress}
           onClick={() => prepare('backup')}>Back up all slots</button>}
+        {!calibrationReason && !lost && !read.attempted && <button className="btn" disabled={!!progress || changed}
+          title={changed ? 'Begin with the original read before making edits.' : undefined}
+          onClick={() => prepare('calibrate')}>Calibrate axes</button>}
         {read.canRestart && !lost && <button className="btn" disabled={!!progress} onClick={() => prepare('restart')}>Restart controller</button>}
         {read.canCompare && lost && <button className="btn primary" disabled={!!progress} onClick={reconnect}>Check after restart</button>}
         {!read.writeRefusal && !lost && !read.attempted && <button className="btn primary"
@@ -188,10 +197,15 @@ export function V20Write({ source, draft, original, changed, dirty, saved, reope
         <Download/>Save V20 backup ZIP</button>
       <small>Original slots {read.slots.join(', ')} · Keep this copy private.</small>
     </div>}
+    {!read.writeRefusal && !lost && !read.attempted && calibrationReason && <p className="dim">{calibrationReason}</p>}
+    {cancelled && <Notice kind="ok">Calibration cancelled. Both records match the original read.</Notice>}
+    {read.calibration === 'finished' && !calibration && <Notice>The finish request was sent. Wait for the controller to return, then check the stored records and test axis travel. If it stays connected, follow your model’s restart instructions before checking.</Notice>}
     {verified && <Notice kind="ok">Both records matched the draft immediately after writing. Check again after restarting to confirm persistence. The app did not activate another slot.</Notice>}
     {error && <Notice kind="warn">{error}</Notice>}
     {!!copies.length && !progress && <p className="dim">Original records saved to the V20 library for {copies.length === 1 ? 'slot' : 'slots'} {copies.map(c => c.slot).join(', ')}.</p>}
-    {returned ? <V20Return source={source} hid={returned} close={cancel} reopen={reopen} dirty={dirty}/> :
+    {calibration ? <V20Calibration source={source} hid={calibration} close={cancel} done={(entries, problem, wasCancelled) => {
+      keep(entries); warn(problem); reportCancel(wasCancelled); void cancel();
+    }}/> : returned ? <V20Return source={source} hid={returned} close={cancel} reopen={reopen} dirty={dirty}/> :
       restart ? <Modal title="Restart V20 controller" locked={!!progress} onClose={cancel}>
         {progress ? <p role="status">{progress}</p> : <>
           <h3>{device.productName} · {formatFirmware(version)}</h3>

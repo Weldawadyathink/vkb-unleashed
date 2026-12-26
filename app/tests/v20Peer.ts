@@ -18,6 +18,11 @@ export function ngExample() {
 export class V20Peer implements Transport {
   pace = 0;
   slot = 0;
+  productId = 0x200;
+  name = 'Gladiator EVO';
+  connected = true;
+  readonly calibration: number[] = [];
+  private calibrating = false;
   restarts = 0;
   onRestart?: () => void;
   corrupt = false;
@@ -74,6 +79,18 @@ export class V20Peer implements Transport {
     if (this.incoming) return this.accept(data);
     if (data[0] !== 0xa5) throw new Error('Wrong V20 frame.');
     if (data[1] === 0x5a) {
+      if (data[2] >= 2 && data[2] <= 4 && this.slot === 0 && !data.subarray(4).some(Boolean)) {
+        if (data[3] !== +(data[2] === 4) || (data[2] === 2) === this.calibrating)
+          throw new Error('Unexpected V20 calibration command');
+        this.calibration.push(data[2] | data[3] << 8);
+        this.calibrating = data[2] === 2;
+        if (data[2] === 3) {
+          // Synthetic change in an otherwise opaque part of the controller record.
+          this.records.get(0)![0x346]++;
+          this.onRestart?.();
+        }
+        return;
+      }
       if (!data.subarray(2).some(Boolean) && this.slot === 0) {
         this.restarts++;
         this.onRestart?.();

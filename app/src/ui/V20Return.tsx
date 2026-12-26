@@ -50,7 +50,8 @@ export function V20Return({ source, hid, dirty, close, reopen }: {
     <h3>{hid.name} · Slot {source.read.slot} · {formatFirmware(source.version)}</h3>
     {progress ? <p role="status">{progress}</p> : <>
       {report ? <>
-        {matches ? <Notice kind="ok">All checked records match after reconnecting. Slots {report.comparisons.map(c => c.slot).join(', ')}.</Notice> :
+        {source.read.calibration ? <Notice>These are the stored records after reconnecting. {matches ? 'No bytes changed.' : 'Review changes from before calibration.'} Test physical travel and centring before use. A readback alone cannot verify calibration.</Notice> :
+          matches ? <Notice kind="ok">All checked records match after reconnecting. Slots {report.comparisons.map(c => c.slot).join(', ')}.</Notice> :
           <Notice kind="warn">Stored settings differ after reconnecting. Compare expected and returned bytes before making changes. Keep your original backup.</Notice>}
         {report.comparisons.filter(c => !c.match).map(c => <details key={c.slot} open={c.slot === source.read.slot}>
           <summary>Slot {c.slot} · Expected → returned</summary>
