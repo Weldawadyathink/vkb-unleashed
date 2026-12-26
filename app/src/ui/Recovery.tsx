@@ -18,10 +18,13 @@ export function Inventory({ session, actions, onChange }: Props & { onChange?: (
     <p className="dim">{legacy ? 'The backup includes the primary profile. Check USB information to confirm the controller generation before an update.' : mask === undefined ?
       'Backup includes the primary profile only unless you read the onboard inventory. Save any other profiles separately if the inventory is unavailable.' :
       'Profile slots to back up · ' + slotNumbers(mask).join(', ') + '. Refresh if onboard settings have changed.'}</p>
-    {canReadStrings(session) && <button className="link" onClick={() => actions.run(async progress => {
-      progress(legacy ? 'Checking USB device information…' : 'Reading the profile inventory…');
-      await readMetadata(session, 'info');
-    }, () => onChange?.())}>{legacy ? 'Read device info' : mask === undefined ? 'Read onboard inventory' : 'Refresh onboard inventory'}</button>}
+    {canReadStrings(session) && <button className="link" onClick={() => {
+      onChange?.();
+      actions.run(async progress => {
+        progress(legacy ? 'Checking USB device information…' : 'Reading the profile inventory…');
+        await readMetadata(session, 'info');
+      }, () => {});
+    }}>{legacy ? 'Read device info' : mask === undefined ? 'Read onboard inventory' : 'Refresh onboard inventory'}</button>}
   </div>;
 }
 

@@ -32,6 +32,15 @@ for (const width of [1440, 390, 320]) test('find firmware before connecting a co
   await select('Box and boot button').selectOption('1');
   await dialog.getByRole('button', { name: /Show more/ }).click();
   await expect(dialog.locator('details')).toHaveCount(13);
+  await select('Device family').selectOption({ label: 'First-generation controllers' });
+  await select('Original controller or board').selectOption({ label: 'Vintage Mamba' });
+  await expect(dialog.locator('details')).toHaveCount(2);
+  await expect(dialog).toContainText('__MambaVintage_MCG_Pro_v2_20_C.vkb');
+  await select('Original controller or board').selectOption({ label: 'NJoy32 board' });
+  await expect(dialog.locator('details')).toHaveCount(1);
+  await expect(dialog).toContainText('The platform name alone cannot identify this board');
+  await expect(dialog).toContainText('__NJoy32_v2_20_C.vkb');
+  await fits();
   await button('Catalog').click();
   await select('Collection').selectOption('Developer');
   await page.getByLabel('Find firmware').fill('STECS COSMO');

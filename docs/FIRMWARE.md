@@ -28,7 +28,9 @@ The updater checks the connected name, product ID and any available USB generati
 
 ### Identify by hardware
 
-When you open the original ZIP, choose **Hardware family → Identify by hardware**. This filter is available both on the Firmware screen and in home-screen recovery. It leaves the final choice blank even if one image matches. Changing an answer clears your selection and risk confirmation. The filter cannot override a connected controller’s family check.
+When you open the original ZIP, choose **Hardware family → Identify by hardware**. This filter is available both on the Firmware screen and in home-screen recovery. It leaves the final choice blank even if one image matches. Changing an answer clears the filtered selection and risk confirmation.
+
+The guide opens by default for a connected XT2 with an unrecognized name and product ID, and for names that span multiple boards such as a Gunfighter with no BlackBox revision. In those cases, a standalone file or a choice from **All families** still requires matching physical details. Changing an answer keeps that file visible but clears approval. Conflicting controller and platform names stop the normal update. The guide cannot override the family check or enable updates on an unknown Classic or XT device.
 
 | Hardware | Distinguishing feature |
 | --- | --- |
@@ -37,8 +39,9 @@ When you open the original ZIP, choose **Hardware family → Identify by hardwar
 | BlackBox | [VKB Europe’s revision guide](https://flightsimcontrols.com/product/vkb-main-controller-blackbox-stand-alone/) identifies Mk.I by the orange metal case, Mk.II by the black case with a grey button and Mk.III by the black case with a red button. Verify the attached grip, pedals, twist option and mode separately. |
 | GNX | A panel attached to a Gladiator follows the base firmware. A separate GNX USB controller has its own image, with a Mod Start variant for startup problems. |
 | Gladiator-K and Mk.II | Select the exact base and grip. The K series has a separate left SCG file. |
+| First-generation controllers | Match the original board or model. Black, Fat and Vintage Mamba each have separate MCG Pro files. King Cobra and Fat King Cobra also have different files. Verify MKXXI, ThrottleBox, TinyBox and original NJoy32 board labels directly. |
 
-These distinctions follow the included 2.20.C guides. Use **All families** to browse all images, including the first-generation models. If a label is ambiguous or the hardware has been modified, check with the manufacturer before flashing.
+The guide covers all 54 images in the 2.20.C ZIP. First-generation choices follow the archive’s model names. A generic NJoy32 platform string alone does not identify the original NJoy32 board. If a label is ambiguous or the hardware has been modified, check with the manufacturer before flashing.
 
 ## Updating a Classic or XT controller
 

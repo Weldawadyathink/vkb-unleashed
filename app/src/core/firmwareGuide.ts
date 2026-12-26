@@ -1,4 +1,4 @@
-import type { FirmwareModel } from './firmware';
+import { modelCandidates, type FirmwareModel } from './firmware';
 
 interface Option {
   name: string;
@@ -6,6 +6,8 @@ interface Option {
   titles?: string[];
   family?: string;
 }
+
+export interface HardwareAnswers { family: number; variant: number; mount: number }
 
 export interface Guide {
   name: string;
@@ -51,6 +53,19 @@ export const firmwareGuides: Guide[] = [
       { name: 'Gladiator Mk.II with KG12', titles: ['Gladiator-MK2 KG12'], note: 'Check the base model and KG12 grip.' },
     ],
   },
+  {
+    name: 'First-generation controllers', question: 'Original controller or board', options: [
+      { name: 'Black Mamba', titles: ['BlackMamba', 'BlackMamba MCG Pro'], note: 'Check whether an MCG Pro grip is fitted.' },
+      { name: 'Fat Mamba', titles: ['MambaFat', 'MambaFat MCG Pro'], note: 'Check whether an MCG Pro grip is fitted.' },
+      { name: 'Vintage Mamba', titles: ['MambaVintage', 'MambaVintage MCG Pro'], note: 'Check whether an MCG Pro grip is fitted.' },
+      { name: 'King Cobra', titles: ['KingCobra'], note: 'Check the model label for the standard King Cobra.' },
+      { name: 'Fat King Cobra', titles: ['KingCobra Fat'], note: 'Use only for the Fat variant of King Cobra.' },
+      { name: 'MKXXI', titles: ['MKXXI'], note: 'Confirm the board is marked MKXXI.' },
+      { name: 'NJoy32 board', titles: ['NJoy32'], note: 'Many products report NJoy32. The platform name alone cannot identify this board.' },
+      { name: 'ThrottleBox', titles: ['ThrottleBox'], note: 'Verify the original ThrottleBox controller.' },
+      { name: 'TinyBox', titles: ['TinyBox'], note: 'Verify the TinyBox controller and attached hardware.' },
+    ],
+  },
 ];
 
 export const mounts = ['Straight grip connection', 'Omni Throttle adapter'];
@@ -62,8 +77,34 @@ export function guidedModels(models: readonly FirmwareModel[], family: number, v
     family === 0 ? m.title === option.titles?.[mount] : option.titles?.includes(m.title));
 }
 
+/** A device name may identify a stick or grip without identifying the installed electronics. */
+export function firmwareMatch(name: string, product?: number, version?: number, platform = '') {
+  const candidates = modelCandidates(name, product, version, platform);
+  // NJoy32 and NXT are generic platform strings also used by related devices.
+  // An explicit second family or box revision, on the other hand, must agree.
+  const explicit = /black[ _-]?box|\bbb(?:[ _.-]|[123]|$)|stecs|gladiator|mamba|king[ _-]?cobra|tiny[ _-]?box|throttle[ _-]?box/i;
+  if (explicit.test(platform)) {
+    const named = modelCandidates(name, undefined, version);
+    const reported = modelCandidates(platform, undefined, version);
+    if (named.length && reported.length && !named.some(m => reported.includes(m) ||
+        (m.title.startsWith('Gladiator EVO') && reported.some(p => p.title.startsWith('Gladiator EVO')))))
+      return { candidates: [], conflict: true, needsGuide: false };
+  }
+  const first = candidates[0];
+  // Different BlackBox revisions share several product names. Also distinguish
+  // ambiguous Gladiator bases and Mamba models within the same catalog family.
+  const needsGuide = !first || candidates.some(m => m.family !== first.family) ||
+    (first.family === 'First generation' && candidates.some(m => m.title.split(' ')[0] !== first.title.split(' ')[0]));
+  return { candidates, conflict: false, needsGuide };
+}
+
 export function hardwareNote(model: FirmwareModel) {
   const { family, title } = model;
+  if (family === 'First generation') return (title.includes('Mamba') ?
+    (title.endsWith('MCG Pro') ? 'For the MCG Pro grip. ' : 'Check for a separate MCG Pro image before choosing this file. ') : '') +
+    'Confirm the exact board and bootloader. Older bootloaders may require the original VKB tools.';
+  if (family === 'Gladiator K & MK2') return title.startsWith('Gladiator-MK2') ? 'Verify the Mk.II base and KG12 grip.' :
+    'Verify the Gladiator-K base and grip. Left and right SCG grips use different files.';
   if (family === 'STECS') return (title === 'STECS COSMO R' ? 'For the right-hand Space grip.' :
     'For Modern grips and the left-hand Space grip.') + ' Review the default configuration and connected modules after updating.';
   if (title.startsWith('Gladiator EVO') || title.startsWith('Gladiator NXT')) {

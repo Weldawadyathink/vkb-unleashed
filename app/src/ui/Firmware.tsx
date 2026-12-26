@@ -2,19 +2,19 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Check, ExternalLink, FileUp, HardDriveDownload, RotateCcw, Usb } from 'lucide-react';
 import { BLOCK_SIZE, firmwareText, firmwareWord, formatFirmware, formatName, profileSizes, type ProfileSize } from '../core/block';
 import { requestBootloader } from '../core/bootHid';
-import { DEVELOPER_VERSION, modelCandidates, openFirmware, type FirmwareChoice, type FirmwareImage, type FirmwareModel } from '../core/firmware';
+import { DEVELOPER_VERSION, openFirmware, type FirmwareChoice, type FirmwareImage, type FirmwareModel } from '../core/firmware';
 import { guidedModels, hardwareNote } from '../core/firmwareGuide';
 import { FirmwareQuestions, emptyGuide } from './FirmwareQuestions';
 import { requestStick, webHidAvailable, type WebHidTransport } from '../core/webhid';
 import { readDevice, usbLock, type Session } from '../session';
 import { readRestartGeneration } from '../usbMetadata';
-import { recoverFirmware, restartSize, updateFirmware, updateRefusal, type BootPort } from '../updateFirmware';
+import { connectedFirmware, recoverFirmware, restartSize, updateFirmware, updateRefusal, type BootPort } from '../updateFirmware';
 import { useOperation, type DeviceActions, type Interact } from './operations';
 import { Inventory } from './Recovery';
 import { DOWNLOADS, messageOf, Modal, Notice, Toggle } from './shared';
 
 function Picker({ session, selected, choose, disabled }: {
-  session?: Session; selected?: FirmwareImage; choose: (v?: FirmwareImage) => void; disabled?: boolean;
+  session?: Session; selected?: FirmwareImage; choose: (v?: FirmwareImage, hardware?: typeof emptyGuide) => void; disabled?: boolean;
 }) {
   const [file, show] = useState(''), [error, warn] = useState('');
   const [choice, open] = useState<FirmwareChoice>();
@@ -23,7 +23,10 @@ function Picker({ session, selected, choose, disabled }: {
   const note = selected && hardwareNote(selected.model);
   const [busy, reading] = useState(false);
   const input = useRef<HTMLInputElement>(null);
-  const candidates = session ? modelCandidates(session.name, session.productId, undefined, session.capability?.platform) : [];
+  const match = session && connectedFirmware(session, selected?.version);
+  const candidates = match?.candidates ?? [];
+  const needsGuide = session?.source === 'device' && match?.needsGuide &&
+    (session.original.length === BLOCK_SIZE || candidates.length > 0);
   const families = [...new Set(choice?.models.map(m => m.family))];
   const models = family === 'guide' && choice
     ? guidedModels(choice.models, guide.family, guide.variant, guide.mount)
@@ -38,7 +41,8 @@ function Picker({ session, selected, choose, disabled }: {
     try {
       const found = await openFirmware(file);
       show(file.name); open(found);
-      filter(candidates.length && found.models.length > 1 ? 'match' : '');
+      const suggested = needsGuide ? 'guide' : candidates.length ? 'match' : '';
+      filter(found.models.length > 1 ? suggested : '');
       if (found.models.length === 1) choose(await found.select(found.models[0]));
     } catch (e) { warn(messageOf(e)); }
     finally { reading(false); }
@@ -48,7 +52,7 @@ function Picker({ session, selected, choose, disabled }: {
     choose(); warn('');
     if (!model || !choice) return;
     reading(true);
-    try { choose(await choice.select(model)); }
+    try { choose(await choice.select(model), family === 'guide' ? guide : undefined); }
     catch (e) { warn(messageOf(e)); }
     finally { reading(false); }
   }
@@ -71,7 +75,9 @@ function Picker({ session, selected, choose, disabled }: {
     {choice && choice.models.length > 1 && <>
       <label className="field"><span>Hardware family</span>
         <select value={family} disabled={busy || disabled} onChange={e => { changeGuide(); filter(e.target.value); }}>
-          {candidates.length > 0 && <option value="match">Suggested for this controller</option>}
+          {(candidates.length > 0 || family === 'match') && <option value="match" disabled={!candidates.length}>
+            {candidates.length ? 'Suggested for this controller' : 'No matching family'}
+          </option>}
           <option value="guide">Identify by hardware</option>
           <option value="">All families</option>
           {families.map(v => <option key={v}>{v}</option>)}
@@ -91,7 +97,11 @@ function Picker({ session, selected, choose, disabled }: {
         Developer firmware. Confirm that this build supports your hardware and profile format before installing.
         {selected.model.title.endsWith('Unified MD') && ' This is the Unified MD variant. Check your intended BlackBox operating mode.'}
       </Notice>}
-      {session?.source === 'device' && !candidates.length && <Notice kind="warn">This controller has no automatic family match. Check the exact hardware and model before proceeding.</Notice>}
+      {needsGuide && family !== 'guide' && <>
+        <p>USB information does not uniquely identify the hardware. Check the labels on the controller.</p>
+        <FirmwareQuestions guide={guide} disabled={busy || !!disabled}
+          changeGuide={next => { identify(next); choose(selected, next); }}/>
+      </>}
       <details><summary>Image details</summary><p>{selected.model.file}</p><code>SHA-256 {selected.model.digest}</code></details>
     </div>}
     {error && <Notice kind="warn">{error}</Notice>}
@@ -188,14 +198,15 @@ export function Firmware({ session, changed, actions, after, calibrate }: {
 }) {
   const [image, choose] = useState<FirmwareImage>();
   const [accepted, accept] = useState(false);
+  const [hardware, identify] = useState<typeof emptyGuide>();
   const [done, completed] = useState('');
   const demo = session.source === 'demo';
-  const refusal = updateRefusal(session, image);
+  const refusal = updateRefusal(session, image, hardware);
   const start = () => {
     completed(''); accept(false);
     actions.run((progress, repick, interact) => updateFirmware(session, image, progress, repick,
       () => interact<BootPort | undefined>('Reconnect in bootloader mode', resolve => <BootPicker resolve={resolve}/>),
-      confirmUpdate(interact, false, demo), afterUpdate(interact)), ({ stored, install }) => {
+      confirmUpdate(interact, false, demo), afterUpdate(interact), hardware), ({ stored, install }) => {
       const message = install ? demo && !image ? 'Rehearsal passed. The simulator verified all 64 records and restarted.' :
         demo ? 'Rehearsal passed. The simulator verified the image. Its installed version is unchanged.' : 'Firmware ' + firmwareText(stored) + ' verified after restart.' :
         'Restarted without changing firmware.';
@@ -212,7 +223,7 @@ export function Firmware({ session, changed, actions, after, calibrate }: {
     {done && <Notice kind="ok">{done} Verify your inputs and calibration before flying. <button className="link" onClick={calibrate}>Open calibration <ArrowRight size={14}/></button></Notice>}
     {demo && <Notice>Rehearse an update with synthetic records, or open a verified image to simulate its transfer. Nothing is sent to USB.</Notice>}
     <div className="settings-grid firmware-grid">
-      <Picker selected={image} session={session} choose={v => { choose(v); accept(false); completed(''); }}/>
+      <Picker selected={image} session={session} choose={(v, guide) => { choose(v); identify(guide); accept(false); completed(''); }}/>
       <section className="panel">
         <h3>Update process</h3>
         <ol>

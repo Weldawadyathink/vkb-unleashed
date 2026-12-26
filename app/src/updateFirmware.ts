@@ -2,7 +2,8 @@ import { BLOCK_SIZE, descriptorSize, firmwareWord, isProfileSize } from './core/
 import type { requestBootloader } from './core/bootHid';
 import { Bootloader } from './core/bootloader';
 import { sendShort } from './core/commands';
-import { firmwareData, modelCandidates, type FirmwareImage } from './core/firmware';
+import { firmwareData, type FirmwareImage } from './core/firmware';
+import { firmwareMatch, guidedModels, type HardwareAnswers } from './core/firmwareGuide';
 import { MockStick } from './core/mock';
 import type { Capability } from './core/metadata';
 import { sleep } from './core/protocol';
@@ -26,7 +27,12 @@ export function restartSize(info: Capability, version?: number) {
   return size;
 }
 
-export function updateRefusal(session: Session, image?: FirmwareImage) {
+export function connectedFirmware(session: Session, version?: number) {
+  return firmwareMatch(session.name, session.original.length === BLOCK_SIZE ? session.productId : undefined,
+    version, session.capability?.platform);
+}
+
+export function updateRefusal(session: Session, image?: FirmwareImage, guide?: HardwareAnswers) {
   if (session.source === 'file') return 'Connect a controller to update its firmware.';
   if (session.source === 'demo') return session.transport instanceof MockStick ? '' : 'No simulator attached.';
   if (!(session.transport instanceof WebHidTransport) || !session.transport.connected || !session.unit ||
@@ -40,12 +46,15 @@ export function updateRefusal(session: Session, image?: FirmwareImage) {
     return 'Read device info first. Classic and XT updates require a matching USB generation and firmware version.';
   if (!image) return 'Open firmware for your controller.';
   if (firmwareWord(session.original) > image.version) return 'This controller already has newer firmware. Downgrades are unavailable.';
-  const candidates = modelCandidates(session.name, legacy ? undefined : session.productId, image.version, session.capability?.platform);
+  const { candidates, conflict, needsGuide } = connectedFirmware(session, image.version);
+  if (conflict) return 'The controller name and USB platform indicate different hardware. Check both before updating.';
   if (legacy && !candidates.length) return 'This legacy controller has no matching firmware family. Check the device name and platform.';
   // Fitting or removing an Omni adapter changes the appropriate firmware within the same base family.
   const evoVariant = candidates.some(m => m.title.startsWith('Gladiator EVO')) && image.model.title.startsWith('Gladiator EVO');
   if (candidates.length && !candidates.includes(image.model) && !evoVariant)
     return 'This firmware does not match the connected controller family.';
+  if (needsGuide && (!guide || !guidedModels([image.model], guide.family, guide.variant, guide.mount).length))
+    return 'Identify the hardware using the guide and choose a matching firmware image.';
   return '';
 }
 
@@ -75,8 +84,8 @@ function recoveryError(e: unknown) {
 
 /** Check and back up the original unit while still in normal mode. Hold a single USB lock throughout. */
 export async function updateFirmware(session: Session, image: FirmwareImage | undefined, progress: Progress, repick: Repick,
-  ask: AskLoader, decide: Decide, chooseFormat?: ChooseRestartFormat) {
-  const refusal = updateRefusal(session, image);
+  ask: AskLoader, decide: Decide, chooseFormat?: ChooseRestartFormat, guide?: HardwareAnswers) {
+  const refusal = updateRefusal(session, image, guide);
   if (refusal) throw new Error(refusal);
   if (image) firmwareData(image);
   const legacy = session.source === 'device' && session.original.length !== BLOCK_SIZE;
@@ -84,13 +93,13 @@ export async function updateFirmware(session: Session, image: FirmwareImage | un
   return exclusive(session, async () => {
     progress('Checking controller identity and settings…');
     const controller = await preflight(session);
-    const recheck = updateRefusal(session, image);
+    const recheck = updateRefusal(session, image, guide);
     if (recheck) throw new Error(recheck);
     const { stick, token, unit } = controller;
     const t = stick.transport;
     const demo = session.source === 'demo';
     await prepareRecovery(session, controller, 'Before firmware update', progress);
-    const afterBackup = updateRefusal(session, image);
+    const afterBackup = updateRefusal(session, image, guide);
     if (afterBackup) throw new Error(afterBackup);
     try {
       progress('Starting the bootloader…');

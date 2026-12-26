@@ -9,7 +9,7 @@ import { crc32Stm32, fromHex } from './bytes';
 import { DEVELOPER_MODELS, DEVELOPER_VERSION, firmwareData, infoRecord, MODELS, modelCandidates, openFirmware,
   PACK_SIZE, PACK_VERSION, sha256, validateRecords, type FirmwareImage } from './firmware';
 import { CATALOG } from './firmware-catalog';
-import { firmwareGuides, guidedModels, hardwareNote, mounts } from './firmwareGuide';
+import { firmwareGuides, firmwareMatch, guidedModels, hardwareNote, mounts } from './firmwareGuide';
 import { rehearsalImage, VirtualLoader } from './virtualLoader';
 import { isController } from './webhid';
 import { restartSize } from '../updateFirmware';
@@ -60,12 +60,34 @@ describe('official firmware pack', () => {
     expect(suggested('GNX USB Controller')).toEqual(['GNX USB Controller Mod Start', 'GNX USB Controller']);
     expect(suggested('Gladiator-K')).toHaveLength(6);
     expect(suggested('VKBsim Black Mamba')).toEqual(['BlackMamba MCG Pro', 'BlackMamba']);
+    expect(suggested('Fat Mamba')).toEqual(['MambaFat MCG Pro', 'MambaFat']);
+    expect(suggested('Vintage Mamba')).toEqual(['MambaVintage MCG Pro', 'MambaVintage']);
+    expect(suggested('Mamba')).toHaveLength(6);
+    expect(suggested('Fat King Cobra')).toEqual(['KingCobra Fat']);
+    expect(suggested('King Cobra FAT')).toEqual(['KingCobra Fat']);
     expect(suggested('King Cobra')).toEqual(['KingCobra Fat', 'KingCobra']);
     expect(suggested('Gunfighter MK.III', 'BB_Mk2')).toHaveLength(13);
     expect(suggested('Gunfighter MK.III', '')).toHaveLength(28);
   });
 
-  it('covers each of the 42 guided images and requires a mount for both stick variants', () => {
+  it('asks for hardware details when the USB strings span different boards and rejects conflicts', () => {
+    for (const version of [PACK_VERSION, DEVELOPER_VERSION]) {
+      const match = (name: string, platform?: string) => firmwareMatch(name, 0x1234, version, platform);
+      for (const name of ['Custom', 'Gunfighter Mk.III', 'T-Rudder', 'Gladiator', 'Mamba', 'BlackBox']) {
+        expect(match(name)).toMatchObject({ conflict: false, needsGuide: true });
+      }
+      for (const [name, platform] of [
+        ['Gladiator EVO R', 'STECS'], ['STECS', 'BlackBox Mk2'], ['BlackBox Mk.II', 'BB Mk.III'],
+        ['Fat Mamba', 'Black Mamba'], ['GNX USB Controller', 'Gladiator-K'],
+      ]) expect(match(name, platform)).toEqual({ candidates: [], conflict: true, needsGuide: false });
+      for (const [name, platform] of [
+        ['Gladiator NXT EVO', 'NJoy32 NXT'], ['Gunfighter Mk.III', 'BlackBox Mk2'],
+        ['Gladiator EVO OTA', 'Gladiator EVO'], ['Gladiator NXT + GNX', 'NJoy32 NXT'], ['Fat Mamba', 'NJoy32'],
+      ]) expect(match(name, platform)).toMatchObject({ conflict: false, needsGuide: false });
+    }
+  });
+
+  it('covers each of the 54 guided images and requires a mount for both stick variants', () => {
     const paths = new Set<string>();
     expect(guidedModels(MODELS, -1, -1, -1)).toEqual([]);
     firmwareGuides.forEach((step, family) => {
@@ -78,13 +100,18 @@ describe('official firmware pack', () => {
           if (option.titles) expect(results.map(m => m.title).sort()).toEqual(family === 0 ?
             [option.titles[mount]] : [...option.titles].sort());
           for (const model of results) {
-            if (model.family !== 'Gladiator K & MK2') expect(hardwareNote(model)).toBeTruthy();
+            expect(hardwareNote(model)).toBeTruthy();
             paths.add(model.digest);
           }
         }
       });
     });
-    expect(paths.size).toBe(42);
+    expect(paths.size).toBe(54);
+    for (const m of DEVELOPER_MODELS) {
+      const fits = firmwareGuides.some((step, family) => step.options.some((_, index) =>
+        mounts.some((_, mount) => guidedModels([m], family, index, mount).length === 1)));
+      expect(fits, m.title).toBe(true);
+    }
   });
 
   it('checks first page, count, page ranges and duplicates before touching hardware', () => {

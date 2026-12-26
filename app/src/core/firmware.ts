@@ -44,8 +44,11 @@ export function modelCandidates(name: string, product?: number, version: number 
   if (/gladiator[ -]?k\b/.test(s)) return models.filter(m => m.title.startsWith('Gladiator-K'));
   if (/gladiator[ -]?mk[ .-]?(2|ii)\b/.test(s)) return models.filter(m => m.title.startsWith('Gladiator-MK2'));
   if (/mamba|king[ -]?cobra|mkxxi|throttle[ -]?box|tiny[ -]?box/.test(s)) {
-    const key = s.replace(/[^a-z0-9]/g, '');
-    return models.filter(m => m.family === 'First generation' && m.title !== 'NJoy32' && key.includes(m.title.split(' ')[0].toLowerCase()));
+    const key = s.replace(/[^a-z0-9]/g, '').replace(/(fat|vintage)mamba/, 'mamba$1');
+    const first = models.filter(m => m.family === 'First generation');
+    if (key.includes('fatkingcobra') || key.includes('kingcobrafat')) return first.filter(m => m.title === 'KingCobra Fat');
+    if (key.includes('mamba') && !/blackmamba|mambafat|mambavintage/.test(key)) return first.filter(m => m.title.includes('Mamba'));
+    return first.filter(m => m.title !== 'NJoy32' && key.includes(m.title.split(' ')[0].toLowerCase()));
   }
   // GNX panels can be attached to a stick. Conversely a standalone USB
   // controller can report the generic NXT platform.
