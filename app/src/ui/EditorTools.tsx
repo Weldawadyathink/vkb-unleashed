@@ -1,10 +1,10 @@
 import { useEffect, useRef } from 'react';
 import { Redo2, Undo2 } from 'lucide-react';
-import { redo, undo, type History } from '../core/draft';
+import { redo, undo, type Timeline } from '../core/draft';
 
-export type Step = (action: (h: History) => History) => void;
+export type Step = (action: typeof undo) => void;
 
-export function HistoryButtons({ history, step }: { history: History; step: Step }) {
+export function HistoryButtons({ history, step }: { history: Timeline<unknown>; step: Step }) {
   return <div className="history">
     <button className="icon-btn" title="Undo (Ctrl/⌘ Z)" aria-label="Undo" disabled={!history.past.length} onClick={() => step(undo)}><Undo2/></button>
     <button className="icon-btn" title="Redo (Ctrl/⌘ Shift Z)" aria-label="Redo" disabled={!history.future.length} onClick={() => step(redo)}><Redo2/></button>

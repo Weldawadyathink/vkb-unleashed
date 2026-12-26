@@ -5,22 +5,10 @@ import { controlNameFile, loadNames, MAX_CONTROL_NAME, NAME_FILE_LIMIT, nameChan
 import { wiring } from '../core/wiring';
 import { download, type Session } from '../session';
 import { messageOf, Modal, Notice, Numeric, range, Toggle } from './shared';
-import { useLive } from './useLive';
+import { Follow } from './useLive';
 
 const allLines = range(128).map(i => i + 1);
 const empty: Names = new Map();
-
-function Follow({ session, select }: { session: Session; select: (line: number) => void }) {
-  const live = useLive(session, 0, 'buttons');
-  const event = live?.monitor.lastPress;
-  const last = useRef(0);
-  useEffect(() => {
-    if (!event || last.current === event.n) return;
-    last.current = event.n;
-    select(event.control);
-  }, [event, select]);
-  return null;
-}
 
 export function ControlNames({ session, block, line, storageKey, storageFailed, close, apply }: {
   session: Session; block: Uint8Array; line: number; storageKey?: string; storageFailed: boolean;

@@ -8,23 +8,28 @@ export interface Snapshot {
   experimental?: boolean;
 }
 
-export interface History {
-  past: Snapshot[];
-  present: Snapshot;
-  future: Snapshot[];
+export interface Timeline<T> {
+  past: T[];
+  present: T;
+  future: T[];
 }
 
+export type History = Timeline<Snapshot>;
+
 export const draft = (block: Uint8Array): History => ({ past: [], present: { block: block.slice() }, future: [] });
-export const undo = ({ past, present, future }: History): History => past.length
+export const undo = <T>({ past, present, future }: Timeline<T>): Timeline<T> => past.length
   ? { past: past.slice(0, -1), present: past.at(-1)!, future: [present, ...future] }
   : { past, present, future };
-export const redo = ({ past, present, future }: History): History => future.length
+export const redo = <T>({ past, present, future }: Timeline<T>): Timeline<T> => future.length
   ? { past: [...past, present], present: future[0], future: future.slice(1) }
   : { past, present, future };
 
 export function push(history: History, next: Snapshot, coalesce = false): History {
-  const { past, present } = history;
-  if (present.block.every((v, i) => next.block[i] === v)) return history;
+  if (history.present.block.every((v, i) => next.block[i] === v)) return history;
+  return appendEdit(history, next, coalesce);
+}
+
+export function appendEdit<T>({ past, present }: Timeline<T>, next: T, coalesce = false): Timeline<T> {
   return { past: coalesce && past.length ? past : [...past.slice(-99), present], present: next, future: [] };
 }
 

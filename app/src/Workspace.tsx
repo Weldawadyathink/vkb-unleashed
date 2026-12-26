@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { Activity, ArrowLeft, Blocks, ChevronsUpDown, Cable, Check, CircleHelp, Cpu, FolderOpen, Gamepad2, Joystick, Lightbulb, ListRestart, Menu, Save, SlidersHorizontal, X } from 'lucide-react';
 import { activeRestriction, observeSlot } from './core/activeSlot';
 import { BLOCK_SIZE, CLASSIC_SIZE, firmwareWord, firmwareText, formatName, withFixedCrc } from './core/block';
-import { changesByArea, draft, push, type History, type Snapshot } from './core/draft';
+import { changesByArea, draft, push, type Snapshot } from './core/draft';
 import { type Control, wiring } from './core/wiring';
 import { type Session, sameConfig } from './session';
 import { LateWrite } from './ui/Overview';
@@ -20,11 +20,13 @@ import { useOperation, type DeviceActions } from './ui/operations';
 import { messageOf, Modal, Notice } from './ui/shared';
 import { WebHidTransport } from './core/webhid';
 import { GameProfiles, useGames } from './ui/Games';
-import { Crosshair, FileText, HardDriveDownload, Link2, Network, SlidersVertical, ListOrdered, Stethoscope } from 'lucide-react';
+import { Crosshair, NotebookText, FileText, HardDriveDownload, Link2, Network, SlidersVertical, ListOrdered, Stethoscope } from 'lucide-react';
 import { throttleFamily } from './core/detents';
-import { HistoryButtons, useEditorKeys } from './ui/EditorTools';
+import { HistoryButtons, useEditorKeys, type Step } from './ui/EditorTools';
 import { useMacroDraft } from './ui/useMacroDraft';
+import { useBindingDraft } from './ui/useBindingDraft';
 
+const BindingSheets = lazy(() => import('./ui/BindingSheets').then(m => ({ default: m.BindingSheets })));
 const Detents = lazy(() => import('./ui/Detents').then(m => ({ default: m.Detents })));
 const Firmware = lazy(() => import('./ui/Firmware').then(m => ({ default: m.Firmware })));
 const ZLink = lazy(() => import('./ui/ZLink').then(m => ({ default: m.ZLink })));
@@ -54,6 +56,7 @@ const PAGES = [
   { id: 'device', name: 'Device settings', icon: Cpu },
   { id: 'live', name: 'Input monitor', icon: Activity, group: 'Tools' },
   { id: 'report', name: 'Device report', icon: FileText },
+  { id: 'bindings', name: 'Binding sheets', icon: NotebookText },
   { id: 'link', name: 'T-Link', icon: Link2 },
   { id: 'zlink', name: 'Z-Link', icon: Network },
   { id: 'calibrate', name: 'Calibration', icon: Crosshair },
@@ -136,11 +139,13 @@ export function Workspace({ id, initial, visible, attention, pauseGames, updates
   const lastGroup = useRef({ key: '', at: 0 });
   const count = useMemo(() => changesByArea(session.original, block).reduce((n, g) => n + g.offsets.length, 0), [session.original, block]);
   const bank = useMacroDraft();
+  const bindings = useBindingDraft();
+  const sheetPage = page === 'bindings';
   const macroPage = page === 'macros';
   const profileDirty = count > 0 && !sameConfig(saved, block);
-  const dirty = profileDirty || bank.dirty;
-  const activeHistory = macroPage ? bank.history : history;
-  const saveCurrent = () => macroPage ? bank.show('save') : show('save');
+  const dirty = profileDirty || bank.dirty || bindings.dirty;
+  const activeHistory = sheetPage ? bindings.history : macroPage ? bank.history : history;
+  const saveCurrent = () => sheetPage ? bindings.show('save') : macroPage ? bank.show('save') : show('save');
   const current = PAGES.find(p => p.id === page)!;
   const close = () => show(null);
 
@@ -219,7 +224,7 @@ export function Workspace({ id, initial, visible, attention, pauseGames, updates
     },
   };
   const games = useGames({ session, actions, changed: !!count || bank.dirty, disconnected: gone,
-    busy: !!(pauseGames || active.current || pending || open || dialog || nav || bank.dialog),
+    busy: !!(pauseGames || active.current || pending || open || dialog || nav || bank.dialog || bindings.dialog),
     load: (name, next) => { commit({ block: next, imported: name }); show('review'); },
   });
   useEffect(() => {
@@ -233,7 +238,7 @@ export function Workspace({ id, initial, visible, attention, pauseGames, updates
   };
   const leaveLabel = session.source === 'device' ? 'Disconnect' : 'Close workspace';
   const status = gone ? 'Disconnected' : session.source === 'device' ? 'Connected' : session.source === 'demo' ? 'Demo' : 'Offline file';
-  const historyStep = (action: (h: History) => History) => { lastGroup.current.key = ''; (macroPage ? bank.step : setHistory)(action); };
+  const historyStep: Step = sheetPage ? bindings.step : action => { lastGroup.current.key = ''; (macroPage ? bank.step : setHistory)(action); };
 
   useEditorKeys({ guard: dirty || busy, save: saveCurrent, step: historyStep, busy: !visible || !!(open || pending || dialog),
     escape: () => showNav(false) });
@@ -253,6 +258,7 @@ export function Workspace({ id, initial, visible, attention, pauseGames, updates
         {PAGES.filter(p => available(p.id)).map(p => <div key={p.id}>
           {'group' in p && <h4>{p.group}</h4>}
           <button aria-current={page === p.id ? 'page' : undefined} onClick={() => go(p.id)}><p.icon/>{p.name}
+            {p.id === 'bindings' && bindings.dirty && <i className="unsaved-dot" aria-label="Unsaved bindings"/>}
             {p.id === 'macros' && bank.dirty && <i className="unsaved-dot" aria-label="Unsaved macros"/>}
             {p.id === 'games' && games.armed && <span className="pill ok">On</span>}</button>
         </div>)}
@@ -262,7 +268,7 @@ export function Workspace({ id, initial, visible, attention, pauseGames, updates
         {updates && <button onClick={() => { showNav(false); updates(); }}><HardDriveDownload/>App updates
           {hasUpdate && <span className="pill ok">New</span>}</button>}
         <button onClick={() => { showNav(false); show('help'); }}><CircleHelp/>Help</button>
-        <button onClick={() => dirty ? show('leave') : void disconnect()}><ArrowLeft/>{leaveLabel}</button>
+        <button onClick={() => { showNav(false); if (dirty) show('leave'); else void disconnect(); }}><ArrowLeft/>{leaveLabel}</button>
       </div>
     </aside>
     <div className="work-area">
@@ -270,8 +276,9 @@ export function Workspace({ id, initial, visible, attention, pauseGames, updates
         <button className="icon-btn menu" aria-label="Open navigation" onClick={() => showNav(true)}><Menu/></button>
         <h1>{current.name}</h1>
         <HistoryButtons history={activeHistory} step={historyStep}/>
-        <button className="btn" aria-label={macroPage ? 'Save bank' : 'Save profile'} onClick={saveCurrent}><Save/>Save<span className="optional">{macroPage ? ' bank' : ' profile'}</span></button>
-        {macroPage ? <button className={'btn ' + (bank.different && bank.device ? 'primary' : 'subtle')}
+        <button className="btn" aria-label={sheetPage ? 'Save sheet' : macroPage ? 'Save bank' : 'Save profile'} onClick={saveCurrent}><Save/>Save<span className="optional">{sheetPage ? ' sheet' : macroPage ? ' bank' : ' profile'}</span></button>
+        {sheetPage ? <button className="btn subtle" onClick={() => bindings.show('library')}><FolderOpen/>Sheets</button> :
+        macroPage ? <button className={'btn ' + (bank.different && bank.device ? 'primary' : 'subtle')}
           disabled={!session.transport || gone} onClick={() => bank.show(bank.device && bank.different ? 'write' : 'read')}>
           <Cable/>{bank.device && bank.different ? 'Review' : 'Read'}<span className="optional"> macros</span></button> :
         <button className={'btn ' + (count ? 'primary' : 'subtle')} onClick={() => show('review')} disabled={!count && session.source === 'file'}>
@@ -293,6 +300,7 @@ export function Workspace({ id, initial, visible, attention, pauseGames, updates
             {page === 'games' ? <GameProfiles games={games} session={session}/> :
               page === 'firmware' ? <Firmware session={session} changed={!!count || bank.dirty || games.armed}
                 actions={actions} after={bank.clearBaseline} calibrate={() => go('calibrate')}/> :
+              sheetPage ? <BindingSheets draft={bindings} session={session} ed={ed}/> :
               macroPage ? <Macros bank={bank} ed={ed} session={session} actions={actions}/> :
               <PageView page={page} ed={ed} session={session} actions={actions} changed={!!count}/>}
           </Suspense>
@@ -317,10 +325,11 @@ export function Workspace({ id, initial, visible, attention, pauseGames, updates
     {open === 'review' && <Changes session={session} ed={ed} snapshot={present} actions={actions} count={count} close={close}
       discard={() => { commit({ block: session.original.slice() }); close(); notify('Changes discarded. Undo to restore.'); }}/>}
     {open === 'leave' && <Modal title="Unsaved changes" onClose={close}>
-      <p>Closing the workspace will discard unsaved {profileDirty && bank.dirty ? 'profile and macro edits' : bank.dirty ? 'macro edits' : 'profile edits'}.</p>
+      <p>Closing the workspace will discard unsaved {[profileDirty && 'profile', bank.dirty && 'macro', bindings.dirty && 'binding sheet'].filter(Boolean).join(' and ')} edits.</p>
       <div className="actions"><button className="btn" onClick={close}>Keep editing</button>
         <button className="btn risky" onClick={disconnect}>Discard and close</button>
         {profileDirty && <button className="btn primary" onClick={() => show('save')}>Save profile</button>}
+        {bindings.dirty && <button className="btn primary" onClick={() => { close(); go('bindings'); bindings.show('save'); }}>Save sheet</button>}
         {bank.dirty && <button className="btn primary" onClick={() => { close(); go('macros'); bank.show('save'); }}>Save macros</button>}</div>
     </Modal>}
     {pending && <Modal title="Experimental setting" onClose={() => ask(null)}>

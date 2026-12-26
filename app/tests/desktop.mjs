@@ -139,6 +139,21 @@ try {
   assert.equal(pdf.header, '%PDF-');
   assert.ok(pdf.length > 10000);
 
+  await win.getByRole('button', { name: 'Record game actions' }).click();
+  await win.getByLabel('Sheet title').fill('Demo actions');
+  await win.getByLabel('Line 10 Normal action', { exact: true }).fill('Primary fire');
+  await win.getByRole('button', { name: 'Save sheet', exact: true }).click();
+  await win.getByRole('button', { name: 'Save locally', exact: true }).click();
+  await win.getByText('Saved “Demo actions” in Sheets.').waitFor({ timeout: 6000 });
+  await win.getByRole('button', { name: 'Stick diagram' }).click();
+  await win.locator('.binding-picture').getByText('Primary fire', { exact: true }).waitFor({ timeout: 6000 });
+  const diagram = await win.evaluate(async () => {
+    const data = await window.unleashed.reportPdf();
+    return { length: data.length, header: new TextDecoder().decode(data.slice(0, 5)) };
+  });
+  assert.equal(diagram.header, '%PDF-');
+  assert.ok(diagram.length > 20000);
+
   // Use a process we know is running on every platform to exercise the real desktop watcher.
   const button = name => win.getByRole('button', { name, exact: true });
   await button('Game profiles').click();

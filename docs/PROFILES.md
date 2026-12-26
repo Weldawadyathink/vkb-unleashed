@@ -109,6 +109,8 @@ In **Calibration → Restore defaults**, full reset can erase every profile and 
 
 ## Print or share assignments
 
+For game actions, notes and illustrated layouts, use [Binding sheets](BINDINGS.md). Each sheet is saved separately from the controller profile.
+
 Open **Device report** and choose **In use**, **All records** or **Edited records**. Search for a name, function or output. Selecting the number on a button or axis opens the corresponding editor. **Show original** switches back to the configuration you opened or last read. An asterisk marks a changed record. For a short reference sheet, turn off the sections you do not need.
 
 * The physical function describes the contact. The logical output belongs to that numbered line. **Normal**, **Shift 1** and **Shift 2** show how the contact is routed, including alternate destination lines. A dash in a Shift column repeats the normal action. Encoders can route to two consecutive buttons or adjust a trimmer.

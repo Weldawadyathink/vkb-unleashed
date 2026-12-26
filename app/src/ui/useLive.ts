@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ReportMonitor, sameEditorReport, type LiveState } from '../core/input';
 import type { Session } from '../session';
 
@@ -28,4 +28,16 @@ export function useLive(session: Session | null, reset = 0, mode: 'editor' | 'bu
     return () => { off(); cancelAnimationFrame(frame); };
   }, [t, reset, mode]);
   return state;
+}
+
+export function Follow({ session, select }: { session: Session; select: (line: number) => void }) {
+  const live = useLive(session, 0, 'buttons');
+  const event = live?.monitor.lastPress;
+  const last = useRef(0);
+  useEffect(() => {
+    if (!event || last.current === event.n) return;
+    last.current = event.n;
+    select(event.control);
+  }, [event, select]);
+  return null;
 }

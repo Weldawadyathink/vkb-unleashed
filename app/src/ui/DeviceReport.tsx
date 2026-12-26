@@ -53,6 +53,7 @@ export function DeviceReport({ ed, session }: { ed: Editor; session: Session }) 
         <p className="dim">Firmware {data.firmware} · {session.source === 'demo' && 'Demo · '}
           {draft ? 'Editor draft' : session.source === 'file' ? 'Opened profile' : 'Last device read'} · {total} records</p></div>
       <div className="row report-actions">
+        <button className="btn" disabled={busy} onClick={() => ed.go('bindings')}>Record game actions</button>
         <button className="btn" disabled={busy} onClick={() => ed.rename(1)}>Control names</button>
         <button className="btn" disabled={!total || busy} onClick={() => exportText('csv')}><Download/>Export CSV</button>
         <button className="btn" disabled={!total || busy} onClick={() => exportText('json')}><Download/>JSON</button>

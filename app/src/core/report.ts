@@ -84,7 +84,7 @@ export function filterReport(report: DeviceReport, scope: Scope, query: string, 
 }
 
 // USB strings and profile names can begin with spreadsheet formula characters.
-function cell(value: string | number) {
+export function csvCell(value: string | number) {
   const clean = String(value).replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ').trim();
   return '"' + (/^[=+\-@＝＋－＠]/.test(clean) ? "'" : '') + clean.replaceAll('"', '""') + '"';
 }
@@ -100,5 +100,5 @@ export function reportCsv(report: DeviceReport) {
     r.precision, r.deadzone, r.anti, r.curve, '', r.changed ? 'Yes' : '']);
   for (const r of report.logic) rows.push(['Boolean', r.number, '', r.input, r.operation, r.output,
     '', '', '', '', '', '', '', r.options, r.changed ? 'Yes' : '']);
-  return '\ufeff' + rows.map(r => r.map(cell).join(',')).join('\r\n') + '\r\n';
+  return '\ufeff' + rows.map(r => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
 }
