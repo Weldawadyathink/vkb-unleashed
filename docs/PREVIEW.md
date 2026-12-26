@@ -1,18 +1,18 @@
 VKB Unleashed is an independent preview for VKB flight controllers. [Try it in your browser](https://weldawadyathink.github.io/vkb-unleashed/) or download a desktop archive below. Both versions support profiles, the control map, assignments, curves, detents, macros, lighting, calibration, diagnostics, T-Link and testing. Desktop adds process-based game profiles and direct PDF export.
 
-### What’s new in 0.7
+### What’s new in 0.8
 
-* Give switches and contacts [local names](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/CONTROL-MAPS.md#give-controls-local-names) by pressing them. Review and transfer the names between computers without changing the controller profile.
-* [Trace Boolean connections](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/BUTTONS.md#boolean-logic), test truth tables and preview a copy, move or swap. Check the new warnings for loops, overlapping outputs and missing references. The editor also corrects several input positions, counter modes and timing options.
-* [Build longer keyboard macros](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/MACROS.md#build-a-keyboard-sequence) with measured pauses or manual shortcuts. The builder links rows, flags existing uses and previews the duration. **Undo** reverses the entire edit.
-* [Host modifiers](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/ZLINK.md#send-modifiers-from-the-computer) in Z-Link send Shift and SubShift to a single controller. Use on-screen switches and focused keys. Desktop adds optional [local simulator input](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/ZLINK.md#local-simulator-input-on-desktop) for one session. Any program on the same computer can send modifiers while this option is running.
-* [Mini-stick switches](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/BUTTONS.md#mini-stick-switching) adapt to the profile firmware. Hats have separate vertical and horizontal inversion. The control map better protects custom assignments, paired encoder contacts and lines used by LED events.
-* The experimental [V20 file editor](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/V20.md) adds paired encoders, generators, axis routing, zones, thresholds, more button functions, USB settings and four hats. V20 hardware access remains read-only.
-* On the web, [save a verified offline copy](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/OFFLINE.md) to use the editor without a network connection. Close the app’s tabs after saving your work to activate an available web update.
+* Make [binding sheets](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/BINDINGS.md) for your games. Save and print a table or export an annotated SCG control map as a PNG.
+* [Copy button assignments, Boolean records and LED rules](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/BUTTONS.md#copy-between-workspaces) between open profiles. Review the changes before pasting and undo the whole range together.
+* [Move a macro sequence between banks](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/MACROS.md#copy-a-sequence-between-banks) with internal calls and timing checks. Existing sequences keep their press and release timings.
+* [Scan NXT modules](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/AXES.md#scan-connected-nxt-modules), compare their addresses with stored settings and check the profile after restart. Auto-configuration remains a separate action.
+* Check [sensor and bus errors](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/TESTER.md#sensor-and-bus-errors) using one-time sensor samples or a live stream. The monitor now distinguishes missing sensor samples from zero errors and shows peak and average readings.
+* [Identify firmware by physical features](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/FIRMWARE.md#identify-by-hardware) and check the profile format again after restart. Experimental Classic and XT updates require matching USB metadata and a supported bootloader.
+* [Inspect an unverified legacy read](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/FORMATS.md#inspect-an-unverified-legacy-read) offline after two identical transfers. The device disconnects before opening this copy.
 
 ### Updating an existing desktop app
 
-In 0.4 through 0.6, choose **App updates → Include preview releases → Check for updates → Download and verify**. You can enable a daily check. [Install the archive manually](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/UPDATES.md) after finishing controller operations. Versions before 0.4 need a manual download.
+In 0.4 through 0.7, choose **App updates → Include preview releases → Check for updates → Download and verify**. You can enable a daily check. [Install the archive manually](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/UPDATES.md) after finishing controller operations. Versions before 0.4 need a manual download.
 
 ### Also included
 
