@@ -35,6 +35,7 @@ Use the arrow next to **Try the demo** or one of these links. Demo controllers a
 | [STECS Space](https://weldawadyathink.github.io/vkb-unleashed/?demo=space) | Find the pointer directions and the speed limiter. |
 | [GNX USB Controller](https://weldawadyathink.github.io/vkb-unleashed/?demo=gnx) | Compare the THQ, SEM and FSM-GA panels. Reverse the landing gear labels without editing the profile. |
 | [T-Rudder](https://weldawadyathink.github.io/vkb-unleashed/?demo=rudder) | Hold **Linked brake** and move yaw, or use [T-Link](LINK.md). |
+| [NJoy32 V20](https://weldawadyathink.github.io/vkb-unleashed/?demo=v20) | [Trace an offline button chord](V20.md#try-the-editor-without-hardware) from two inputs to a light. No live simulation. |
 
 The examples use synthetic settings, identities, inputs and calibration. Keep their files off real hardware. The simulator illustrates button and Shift routes, input displays and device transactions. Timed actions, complex firmware logic and pedal response are approximations.
 

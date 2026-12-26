@@ -8,6 +8,7 @@ import { outputAt, outputFieldsAt, outputLabels, setOutputAt, type Output } from
 import { setting } from '../core/settings';
 import { checkPair, ngAdvanced, ngAxisFields, ngBinding, ngCurve, ngDifferences, ngLine, ngOutput,
   ngVirtualFields, openPair, type NgPair as Pair } from '../core/v20';
+import { ngDemo } from '../core/v20Demo';
 import { ngSlots, NgRead } from '../core/v20Usb';
 import { writeNgFile } from '../core/v20File';
 import { buttonRecord, ngButtonFields, ngFunction, ngFunctionNames, ngLabel, ngOptions, ngProtected,
@@ -135,7 +136,8 @@ export function V20({ initial, close }: { initial?: Pair; close: () => void }) {
           <h2>Open a V20 file</h2>
           <p>Choose a 6,208-byte .cfg or a raw 6,144-byte .bin with one controller record and one profile. Use a file from the same NG firmware revision.</p>
           <div className="row"><PairFile label="Open V20 file" load={open} error={warn} disabled={!!hid || !!progress}/>
-            <V20Library load={p => open(p)} disabled={!!hid || !!progress}/></div>
+            <V20Library load={p => open(p)} disabled={!!hid || !!progress}/>
+            <button className="btn" disabled={!!hid || !!progress} onClick={() => open(ngDemo())}>Try the V20 demo</button></div>
         </section>
       </div>
       {error && <Notice kind="warn">{error}</Notice>}
@@ -210,7 +212,11 @@ function PairEditor({ pair, source, close, back }: { pair: Pair; source?: V20Con
       </div>
       {source && firmwareWord(block) !== source.version &&
         <Notice kind="warn">The stored revision differs from the USB firmware. Check for a pending upgrade or reset before editing or writing.</Notice>}
-      {source ? <V20Write source={source} draft={block} original={original} changed={!!changes.length}
+      {pair.demo ? <Notice>
+        Offline example with invented values. Keep it off real hardware. Try the two-button chord in{' '}
+        <button className="link" onClick={() => { selectRecord(0); show(7); }}>Boolean record 1</button>, then follow its LED rule.
+        {' '}Axis 3 also drives four <button className="link" onClick={() => { chooseRoute(8); show(2); }}>button zones</button>.
+      </Notice> : source ? <V20Write source={source} draft={block} original={original} changed={!!changes.length}
         saved={() => mark(block)}><Differences data={block} baseline={original}/></V20Write> :
         <Notice>Offline V20 draft. {pair.header ? 'Both .cfg checksums passed when opened.' : 'Raw records have no verified file checksum.'} Export keeps the {format} format. Experimental .cfg export replaces the first four controller bytes with a file checksum. Raw .bin export keeps those bytes as opened. Keep the original and match the NG firmware revision.</Notice>}
       {error && <Notice kind="warn">{error}</Notice>}

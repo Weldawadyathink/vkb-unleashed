@@ -74,7 +74,7 @@ function Copies({ close, load, compare }: { close: () => void; load: (pair: NgPa
     warn('');
     try { fn(); } catch (e) { warn(messageOf(e)); }
   };
-  const matches = items?.filter(item => (item.name + (item.slot === undefined ? ' profile' : ' backup'))
+  const matches = items?.filter(item => (item.name + (item.demo ? ' demo' : item.slot === undefined ? ' profile' : ' backup'))
     .toLowerCase().includes(search.trim().toLowerCase()));
   return <Modal title="V20 library" wide onClose={close} locked={busy}>
     <p>These copies are local to this {window.unleashed ? 'app' : 'browser'}. Export important copies to disk before clearing local data.
@@ -84,7 +84,7 @@ function Copies({ close, load, compare }: { close: () => void; load: (pair: NgPa
     {error && <Notice kind="warn">{error}</Notice>}
     {!matches ? !error && <p>Reading copies…</p> : !matches.length ? <p>{search ? 'No matching copies.' : 'No V20 copies saved yet.'}</p>
       : matches.slice(0, limit).map(item => <article className="profile-item" key={item.id}>
-        <div><b>{item.name}</b><small>{item.slot === undefined ? 'Profile' : 'Backup · ' + formatFirmware(item.version!)}
+        <div><b>{item.name}</b><small>{item.demo ? 'Demo' : item.slot === undefined ? 'Profile' : 'Backup · ' + formatFirmware(item.version!)}
           {' · '}{ngExtension(item)} · {new Date(item.created).toLocaleString()}</small></div>
         <div className="row">
           <button className="icon-btn" title="Export" aria-label={'Export ' + item.name} disabled={busy}

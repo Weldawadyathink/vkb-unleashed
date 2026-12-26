@@ -6,7 +6,7 @@ An independent web and desktop configurator for VKB flight controllers. Edit a l
 
 ## Get started
 
-1. Choose **Try the demo** to explore a simulated Gladiator EVO, use its arrow to [choose another model](docs/CONTROL-MAPS.md), or **Open a profile** to work with a [Classic, XT or XT2](docs/FORMATS.md) `.cfg` or raw `.bin`. Two-record [V20 files](docs/V20.md) open in a separate experimental editor.
+1. Choose **Try the demo** to explore a simulated Gladiator EVO, use its arrow to [choose another model](docs/CONTROL-MAPS.md), or **Open a profile** to work with a [Classic, XT or XT2](docs/FORMATS.md) `.cfg` or raw `.bin`. Two-record [V20 files](docs/V20.md) open in a separate experimental editor with an [offline demo](https://weldawadyathink.github.io/vkb-unleashed/?demo=v20).
 2. To connect via USB, use the desktop app or a desktop browser with WebHID on HTTPS or localhost. Close other configuration tools first. For older controllers, choose **USB format** and match your existing backup size. On Linux, see [device permissions](app/README.md#linux-device-permissions).
 3. Save the original as a file before experimenting. Use the [profile library and onboard slots](docs/PROFILES.md) to keep named copies and compare settings. Browser and desktop libraries are separate. [Transfer selected profiles and macro banks](docs/PROFILES.md#transfer-a-library) with a local ZIP.
 4. Choose **Review** to see changed settings and a byte-level comparison. A standard write replaces the configuration and restarts the device. The [V20 writer](docs/V20.md#review-a-device-write) handles each changed record separately and leaves the restart to you. Pick the same controller again if asked. Wait for verification before unplugging.

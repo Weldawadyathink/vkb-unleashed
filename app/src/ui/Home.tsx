@@ -65,7 +65,7 @@ export interface HomeProps {
   file: (name: string, block: Uint8Array) => void;
   library: () => void;
   macros: (file?: File) => void;
-  v20: (file?: File) => void;
+  v20: (file?: File | 'demo') => void;
   help: () => void;
   tester: () => void;
   recovery: () => void;
@@ -185,11 +185,15 @@ export function Home({ children, updates, hasUpdate, connect, demo, file, librar
       <p className="dim">The app checks the size and checksum before opening the editor. Profiles opened from disk are detected automatically.</p>
     </Modal>}
     {choose && <Modal wide title="Choose a demo controller" onClose={() => showDemos(false)}>
-      <p className="dim">Explore the editor with simulated input. These examples use invented calibration values. Keep them off real hardware.</p>
+      <p className="dim">Explore the editor with sample profiles. The V20 example is offline. The other demos simulate input. Keep these examples off real hardware.</p>
       <div className="demo-choices">{demoKeys.map(key => <button key={key} className="tool-action"
         onClick={() => { showDemos(false); demo(key); }}>
         <span><b>{DEMOS[key].name}</b><small>{DEMOS[key].summary}</small></span><ChevronRight/>
-      </button>)}</div>
+      </button>)}
+        <button className="tool-action" onClick={() => { showDemos(false); v20('demo'); }}>
+          <span><b>NJoy32 V20</b><small>Offline · button chord, encoder and LED rules</small></span><ChevronRight/>
+        </button>
+      </div>
     </Modal>}
   </div>;
 }

@@ -108,12 +108,13 @@ export function App() {
     }));
   }
 
-  const v20 = async (file?: File) => {
+  const v20 = async (file?: File | 'demo') => {
     if (starting.current) return;
     starting.current = true;
     setError(''); setBusy('Opening V20 profiles…');
     try {
-      setPair(file ? await (await import('./core/v20')).openPair(file) : undefined);
+      setPair(file === 'demo' ? (await import('./core/v20Demo')).ngDemo() :
+        file ? await (await import('./core/v20')).openPair(file) : undefined);
       show('v20'); window.scrollTo(0, 0);
     } catch (err) { setError(messageOf(err)); }
     finally { setBusy(''); starting.current = false; }
@@ -133,7 +134,8 @@ export function App() {
   const file = (name: string, data: Uint8Array) => start(async () => data, (tools, bytes) => tools.openFile(name, bytes), 'Opening profile…');
   useEffect(() => {
     const model = new URLSearchParams(location.search).get('demo');
-    if (model !== null) void demo(demoKey(model));
+    if (model === 'v20') void v20('demo');
+    else if (model !== null) void demo(demoKey(model));
   }, []);
 
   useEffect(() => {

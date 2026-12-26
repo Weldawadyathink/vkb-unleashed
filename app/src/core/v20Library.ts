@@ -16,6 +16,7 @@ export interface NgEntry {
   file: Uint8Array;
   checksum: number;
   mark?: string;
+  demo?: boolean;
 }
 interface Library extends DBSchema {
   records: { key: string; value: NgEntry; indexes: { created: number } };
@@ -48,7 +49,7 @@ export function openNg(entry: NgEntry): NgPair {
     throw new Error('Damaged local V20 copy. Use an exported original.');
   const pair = file.length === NG_PAIR ? { data: file.slice() } : readNgFile(file);
   checkPair(pair.data);
-  return { name, ...pair };
+  return { name, ...pair, ...(entry.demo && { demo: true }) };
 }
 
 function entry(label: string, file: Uint8Array): NgEntry {
@@ -72,15 +73,16 @@ async function store(entries: NgEntry[]) {
 }
 
 export async function canRestoreNg(entry: NgEntry, source: NgRead) {
-  if (!entry.mark || source.refusal || source.attempted || entry.file.length !== NG_PAIR ||
+  if (entry.demo || !entry.mark || source.refusal || source.attempted || entry.file.length !== NG_PAIR ||
       entry.slot !== undefined && entry.slot !== source.slot) return false;
   return entry.mark === await source.localMark(openNg(entry).data);
 }
 
-export async function saveNg({ name, data, header }: NgPair, source?: NgRead) {
+export async function saveNg({ name, data, header, demo }: NgPair, source?: NgRead) {
   checkPair(data);
   const copy = entry(name, header ? writeNgFile(data, header) : data.slice());
-  if (source && !header) copy.mark = await source.localMark(copy.file);
+  if (demo) copy.demo = true;
+  else if (source && !header) copy.mark = await source.localMark(copy.file);
   await store([copy]);
   return copy;
 }

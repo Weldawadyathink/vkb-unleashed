@@ -25,7 +25,7 @@ export function checkPair(data: Uint8Array) {
   return data;
 }
 
-export type NgPair = { name: string; data: Uint8Array; header?: Uint8Array };
+export type NgPair = { name: string; data: Uint8Array; header?: Uint8Array; demo?: boolean };
 
 export async function openPair(file: File): Promise<NgPair> {
   if (!isPairFile(file))
