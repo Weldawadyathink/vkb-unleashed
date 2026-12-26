@@ -7,7 +7,7 @@ import type { LiveState } from '../core/input';
 import { channelFlags, channelMask, eventSettings, eventTitle, ledCount, maskColor, matchesInput, moveEvent, newEvent,
   setRgb, type Lamp, type RGB } from '../core/lighting';
 import { LED_COLOR_MODES, LED_MODES, ledCss, ledEvent, type LedEvent } from '../core/schema';
-import { createNgLight, ngLight, ngLights, ngLightSettings, type NgLightTable } from '../core/v20Lighting';
+import { createNgLight, moveNgLight, ngLight, ngLights, ngLightSettings, type NgLightTable } from '../core/v20Lighting';
 import { Color } from './Color';
 import { Settings } from './Settings';
 import { range } from './shared';
@@ -70,7 +70,8 @@ export function LedRules({ ed, live = null, test, clipboard, table, openLogic, o
     ed.edit(d => create(d, slot.index, clone), 'static', undefined, () => { search(''); select(slot.index); });
   };
   const move = (to: number) => {
-    ed.edit(d => moveEvent(d, index, to), 'static', undefined, () => select(to));
+    ed.edit(d => table ? moveNgLight(d, table, index, to) : moveEvent(d, index, to),
+      'static', undefined, () => { search(''); select(to); });
   };
   const bytes = b.subarray(at, at + 6);
   const changed = bytes.some((v, i) => v !== ed.original[at + i]);
@@ -99,8 +100,8 @@ export function LedRules({ ed, live = null, test, clipboard, table, openLogic, o
       <div className="spread">
         <h2>Rule {index + 1} {changed && <span className="pill ok">Edited</span>}</h2>
         <div className="row">
-          {!table && <><button className="icon-btn" aria-label="Move rule up" disabled={!index || e.empty} onClick={() => move(index - 1)}><ChevronUp/></button>
-          <button className="icon-btn" aria-label="Move rule down" disabled={index === events.length - 1 || e.empty} onClick={() => move(index + 1)}><ChevronDown/></button></>}
+          <button className="icon-btn" aria-label="Move rule up" disabled={!index || e.empty} onClick={() => move(index - 1)}><ChevronUp/></button>
+          <button className="icon-btn" aria-label="Move rule down" disabled={index === events.length - 1 || e.empty} onClick={() => move(index + 1)}><ChevronDown/></button>
           {clipboard?.(index, n => { search(''); show(true); select(n); })}
           <button className="btn" disabled={!slot || e.empty} onClick={() => add(index)}><Copy/>Duplicate</button>
           <button className="btn" disabled={e.empty} onClick={() => ed.edit(d => d.fill(0, at, at + 6), 'static')}><Trash2/>Clear</button>

@@ -38,7 +38,12 @@ for (const width of [1440, 390]) test('V20 shared rule 32 and profile rule 20 st
   await field('Light mode').selectOption('3');
   await field('Color mode').selectOption('2');
   await click('Color 1 preset Red'); await click('Color 2 preset Blue');
-  await expect(page.getByRole('button', { name: /Test this effect|Move rule up/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Test this effect' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Move rule down' })).toBeDisabled();
+  await click('Move rule up');
+  await expect(page.getByRole('heading', { name: /Rule 19 Edited/ })).toBeVisible();
+  await expect(field('Switch position')).toHaveValue('8');
+  await click('Move rule down');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   await page.screenshot({ path: 'test-results/lighting-ng-' + width + '.png', fullPage: true });
   await click('Duplicate');

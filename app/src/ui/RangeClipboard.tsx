@@ -7,7 +7,7 @@ export type ClipboardSlot<T> = { current?: { data: T; source: string; first: num
 type Preview = { details: ReactNode; next: Uint8Array };
 
 /** Shared between the open workspaces in this window. The OS clipboard never changes. */
-export function RangeClipboard<T>({ slot, label, entry, current, total, source, capture, preview, apply, options, pasteOptions, initial, onOpen }: {
+export function RangeClipboard<T>({ slot, label, entry, current, total, source, capture, preview, apply, options, pasteOptions, initial, onOpen, scopeNote }: {
   slot: ClipboardSlot<T>; label: string; entry: string; current: number; total: number; source: string;
   capture: (first: number, last: number) => { data: T; detail: string };
   preview: (data: T, destination: number) => Preview;
@@ -16,6 +16,7 @@ export function RangeClipboard<T>({ slot, label, entry, current, total, source, 
   pasteOptions?: ReactNode;
   initial?: [number, number];
   onOpen?: () => void;
+  scopeNote?: string;
 }) {
   const [open, show] = useState(false);
   const [paste, mode] = useState(false);
@@ -38,7 +39,8 @@ export function RangeClipboard<T>({ slot, label, entry, current, total, source, 
       {copied ? <div className="spread">
         <div><b>{copied.source} · {range(copied.first, copied.last)}</b><p>{copied.detail}</p></div>
         <button className="link" onClick={clear}>Clear clipboard</button>
-      </div> : <p>Copy a range, then open this clipboard here or in another workspace. Closing or reloading this window clears the copy.</p>}
+      </div> : !scopeNote && <p>Copy a range, then open this clipboard here or in another workspace. Closing or reloading this window clears the copy.</p>}
+      {scopeNote && <p className="dim">{scopeNote}</p>}
       {copied && <Sections names={['Copy', 'Paste']} selected={+paste} select={n => mode(n === 1)} label="Clipboard action"/>}
       {paste && copied ? <>
         <NumberField label={'Destination ' + entry.toLowerCase()} value={dest + 1} min={1} max={total} set={v => target(v - 1)}/>

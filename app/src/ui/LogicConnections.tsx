@@ -50,6 +50,7 @@ export function ArrangeLogic({ ed, index, select, close }: Selection & { close: 
 }
 
 export type LogicSelection = Omit<Selection, 'ed'> & {
+  clipboard?: React.ReactNode;
   ed: Editor | (Pick<Editor, 'block' | 'original' | 'edit'> & { openLight: (id: number) => void });
   live: LiveState | null; line: (n: number, layer: number) => void;
 };

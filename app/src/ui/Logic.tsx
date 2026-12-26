@@ -24,7 +24,7 @@ const descriptions: Record<number, string> = {
   18: 'Choose the waveform and its enable input. Verify amplitude, bias and timing on the target controller.',
 };
 
-export function Logic({ ed, live, index, select, line }: LogicSelection) {
+export function Logic({ ed, live, index, select, line, clipboard }: LogicSelection) {
   const ng = 'openLight' in ed;
   const [arrange, openArrange] = useState(false);
   const list = useRef<HTMLDivElement>(null);
@@ -60,7 +60,7 @@ export function Logic({ ed, live, index, select, line }: LogicSelection) {
       <div className="spread">
         <h2>Record {index + 1} {live?.booleans?.has(index + 1) && <span className="pill ok">Active</span>}</h2>
         <div className="row">
-        {!ng && <RecordClipboard area="logic" ed={ed} index={index} select={select}/>}
+        {ng ? clipboard : <RecordClipboard area="logic" ed={ed} index={index} select={select}/>}
         {!ng && !!op && !!OPERATIONS[op] && <button className="btn" onClick={() => openArrange(true)}><Copy/>Arrange</button>}
         <select aria-label="Boolean function" value={op} onChange={e => {
           const n = +e.target.value;

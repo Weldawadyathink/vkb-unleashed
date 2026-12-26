@@ -26,6 +26,7 @@ import { readGeneration } from '../usbMetadata';
 import { SaveV20, V20Library } from './V20Library';
 import { V20Write, type V20Connection } from './V20Write';
 import { useWatchedLines, V20Activity, V20Logic, type V20Watch } from './V20Watch';
+import { ngClipboards, V20Clipboard, type NgClipboards } from './V20Clipboard';
 import { V20Lighting } from './V20Lighting';
 import { V20Generator } from './V20Generator';
 import { V20Curves } from './V20Curves';
@@ -172,6 +173,7 @@ function PairEditor({ pair, source, close, back, reopen }: {
   pair: Pair; source?: V20Connection; close: () => void; back: () => void; reopen: (next: V20Connection) => void;
 }) {
   const [history, update] = useState(() => draft(checkPair(pair.data)));
+  const [clips] = useState(() => ngClipboards(pair.name, !!source));
   const [saved, mark] = useState(pair.data);
   const [section, show] = useState(0);
   const [watch, setWatch] = useState<WebHidTransport>();
@@ -296,7 +298,7 @@ function PairEditor({ pair, source, close, back, reopen }: {
       {section === 2 && <V20Routing ed={ed} selected={route} choose={chooseRoute}
         axis={n => { selectSensor(n); show(0); }} sensor={sensor}
         open={n => { startButtons({ index: n, tab: ngAdvanced.read(block) ? 2 : 0 }); show(3); }}/>}
-      {section === 3 && <Lines ed={ed} target={target} watch={watch} slot={source?.read.slot} macro={n => { bank.select(n); show(9); }}/>}
+      {section === 3 && <Lines ed={ed} clips={clips} target={target} watch={watch} slot={source?.read.slot} macro={n => { bank.select(n); show(9); }}/>}
       {macros && <ToolBoundary><Suspense fallback={<p>Opening macros…</p>}>
         <h2>{bank.name || (bank.device ? 'Controller macro bank' : 'Macro bank')}</h2>
         {message && <Notice kind="ok">{message} <button className="link" onClick={() => notify('')}>Dismiss</button></Notice>}
@@ -306,10 +308,11 @@ function PairEditor({ pair, source, close, back, reopen }: {
       {section === 4 && <V20Units ed={ed} inventory={source?.read.inventory}/>}
       {section === 5 && <V20Device ed={ed} buttons={() => { startButtons(undefined); show(3); }}
         contact={index => { startButtons({ index, tab: 1 }); show(3); }}/>}
-      {section === 6 && <V20Lighting ed={ed} initial={light} watch={watch} slot={source?.read.slot} editButton={editButton}
+      {section === 6 && <V20Lighting ed={ed} clips={clips} initial={light} watch={watch} slot={source?.read.slot} editButton={editButton}
         openLogic={n => { selectRecord(n); show(7); }}/>}
       {section === 7 && <V20Logic ed={{ ...ed, openLight: id => { selectLight(id); show(6); } }} watch={watch} slot={source?.read.slot}
         index={record} select={selectRecord}
+        clipboard={<V20Clipboard area="logic" scope={clips} ed={ed} index={record} select={selectRecord}/>}
         line={(index, layer) => { startButtons({ index, tab: [1, 2, 0][layer] }); show(3); }}/>}
       {section === 8 && <section className="panel">
         <div className="spread"><h2>Compare with {compare?.name ?? 'the original'}</h2>
@@ -336,7 +339,7 @@ function PairEditor({ pair, source, close, back, reopen }: {
   </>;
 }
 
-function Lines({ ed, target, macro, watch, slot }: V20Watch & { ed: Editable; macro: (index: number) => void; target?: { index: number; tab: number } }) {
+function Lines({ ed, clips, target, macro, watch, slot }: V20Watch & { ed: Editable; clips: NgClipboards; macro: (index: number) => void; target?: { index: number; tab: number } }) {
   const [line, select] = useState(target?.index ?? 0);
   const [tab, switchTab] = useState(target?.tab ?? 0);
   const live = useWatchedLines(watch);
@@ -420,6 +423,7 @@ function Lines({ ed, target, macro, watch, slot }: V20Watch & { ed: Editable; ma
             <button className="btn" onClick={() => macro(binding)}>Open macro {binding + 1}</button>}
         </>}
         <div className="row">
+          <V20Clipboard key={tab} area={table ?? 'output'} scope={clips} ed={ed} index={line} select={n => jump(n, tab)}/>
           {['Logical', 'Physical', 'Virtual'].map((name, i) => i === tab ? null :
             <button key={name} className="btn" onClick={() => go(i)}>{name} {line + 1}</button>)}
         </div>

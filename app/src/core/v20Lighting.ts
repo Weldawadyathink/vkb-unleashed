@@ -42,3 +42,13 @@ export function createNgLight(b: Uint8Array, table: NgLightTable, i: number, clo
   setRgb(b, rule.at, 0, [3, 3, 3]);
   setRgb(b, rule.at, 9, [3, 3, 3]);
 }
+
+/** Swap adjacent entries inside a single table. V20 LED inputs to Boolean
+ * records have no confirmed table offset. They keep their numeric references. */
+export function moveNgLight(b: Uint8Array, table: NgLightTable, from: number, to: number) {
+  const source = ngLight(b, table, from), target = ngLightAt(b, table, to);
+  if (source.empty || Math.abs(from - to) !== 1) throw new Error('Move a populated rule by one position.');
+  const saved = b.slice(source.at, source.at + LED_EVENT_SIZE);
+  b.copyWithin(source.at, target, target + LED_EVENT_SIZE);
+  b.set(saved, target);
+}

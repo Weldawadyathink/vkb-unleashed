@@ -2,10 +2,12 @@ import { useState } from 'react';
 import type { Editor } from '../App';
 import { ngLightLink, ngLights } from '../core/v20Lighting';
 import { ChannelGrid, LedRules } from './LedRules';
+import { V20Clipboard, type NgClipboards } from './V20Clipboard';
 import { Sections } from './Settings';
 import { useWatchedLines, V20Activity, type V20Watch } from './V20Watch';
 
-export function V20Lighting({ ed, initial, openLogic, watch, slot, editButton }: V20Watch & {
+export function V20Lighting({ ed, clips, initial, openLogic, watch, slot, editButton }: V20Watch & {
+  clips: NgClipboards;
   editButton: (index: number, tab: number) => void;
   ed: Pick<Editor, 'block' | 'original' | 'edit'>; initial: number; openLogic: (index: number) => void;
 }) {
@@ -25,11 +27,13 @@ export function V20Lighting({ ed, initial, openLogic, watch, slot, editButton }:
     </> : <>
       <p className="intro">{ngLights[table].count} rules · {section
         ? 'These rules belong to the selected slot.' : 'Changing these rules affects every profile on the controller.'}
-        {' '}Colors are a preview. Check the actual LED wiring and supported effects.</p>
+        {' '}The arrows swap adjacent rules. Boolean inputs keep their original rule numbers. Check the wiring and supported effects.</p>
       {watch && <p className="dim">{matching
         ? 'Highlights compare reported inputs with the draft conditions. The controller keeps its installed lighting.'
         : 'Rule highlights pause until the running profile matches this slot.'}</p>}
-      <LedRules key={table} live={matching ? live : null} openLine={editButton} ed={{ ...ed, index: link.table === table ? link.index : 0 }} table={table} openLogic={openLogic}/>
+      <LedRules key={table}
+        clipboard={(index, select) => <V20Clipboard area={table} scope={clips} ed={ed} index={index} select={select}/>}
+        live={matching ? live : null} openLine={editButton} ed={{ ...ed, index: link.table === table ? link.index : 0 }} table={table} openLogic={openLogic}/>
     </>}
   </>;
 }
