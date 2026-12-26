@@ -33,7 +33,7 @@ type Review = ReturnType<typeof ngWritePlan> & { hid: WebHidTransport; target: U
 export function V20Write({ source, lamp, closeLamp, bank, macros, watchHere, watch, setWatch, draft, original, changed, dirty, saved, reopen, children }: {
   lamp?: Lamp; closeLamp: () => void;
   bank: MacroDraft; macros: boolean;
-  watchHere: boolean; watch?: WebHidTransport; setWatch: (hid?: WebHidTransport) => void;
+  watchHere?: 'axes' | 'buttons'; watch?: WebHidTransport; setWatch: (hid?: WebHidTransport) => void;
   dirty: boolean; reopen: (next: V20Connection) => void;
   source: V20Connection; draft: Uint8Array; original: Uint8Array; changed: boolean; saved: () => void; children: ReactNode;
 }) {
@@ -300,7 +300,7 @@ export function V20Write({ source, lamp, closeLamp, bank, macros, watchHere, wat
   }
 
   if (watch) return <div className="spread ng-source">
-    <div><b>Watching buttons</b>
+    <div><b>Watching {watchHere ?? 'inputs'}</b>
       <p className="dim">Live values follow the running profile. Draft edits stay local. Stop watching to use other USB tools.</p>
     </div>
     <button className="btn" disabled={!!progress} onClick={stopWatch}>{progress || 'Stop watching'}</button>
@@ -319,7 +319,7 @@ export function V20Write({ source, lamp, closeLamp, bank, macros, watchHere, wat
           download(slug(device.productName) + '-v20-slot-' + read.slot + '-original.bin', original)}><Download/>Original .bin</button>
         {!lost && <button className="btn" disabled={!!progress} onClick={() => test(true)}>Test inputs</button>}
         {watchHere && !lost && !read.attempted &&
-          <button className="btn" disabled={!!progress} onClick={() => prepare('watch')}>Watch buttons</button>}
+          <button className="btn" disabled={!!progress} onClick={() => prepare('watch')}>Watch {watchHere}</button>}
         {!read.refusal && !lost && !read.attempted && <>
           <button className="btn" disabled={!!progress} onClick={() => showCheck(true)}>Controller check</button>
           <button className="btn" disabled={!!progress} onClick={() => prepare('backup')}>Back up all slots</button>

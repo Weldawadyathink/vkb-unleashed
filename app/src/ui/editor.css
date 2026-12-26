@@ -540,3 +540,10 @@ table.usb-layout td:nth-child(2) { text-transform: capitalize; }
   table.usb-layout code { display: block; }
   table.usb-layout td small { font-size: 10px; }
 }
+
+.ng-travel { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr)); }
+.ng-reading { min-width: 0; padding: 10px 14px; background: var(--bg-2); border: 1px solid var(--line); border-radius: 9px; font-variant-numeric: tabular-nums; }
+.ng-reading:has([aria-pressed=true]) { border-color: var(--accent); }
+.ng-reading .spread { gap: 5px 10px; margin: 0; }
+.ng-reading .link { font-weight: 650; }
+.ng-reading.stopped { opacity: .65; }

@@ -9,7 +9,9 @@ const simulation: Record<number, string> = {
   0xb5: 'Collective', 0xb6: 'Dive brake', 0xb7: 'Countermeasures', 0xb8: 'Elevator',
   0xb9: 'Elevator trim', 0xba: 'Rudder', 0xbb: 'Throttle', 0xbc: 'Flight communications',
   0xbd: 'Flare', 0xbe: 'Landing gear', 0xbf: 'Toe brake', 0xc0: 'Trigger', 0xc1: 'Weapons arm',
-  0xc2: 'Weapons select', 0xc3: 'Wing flaps', 0xc4: 'Accelerator', 0xc5: 'Brake', 0xc6: 'Clutch', 0xc8: 'Steering',
+  0xc2: 'Weapons select', 0xc3: 'Wing flaps', 0xc4: 'Accelerator', 0xc5: 'Brake', 0xc6: 'Clutch',
+  0xc7: 'Shifter', 0xc8: 'Steering', 0xc9: 'Turret direction', 0xca: 'Barrel elevation', 0xcb: 'Dive plane',
+  0xcc: 'Ballast', 0xcd: 'Bicycle crank', 0xce: 'Handle bars', 0xcf: 'Front brake', 0xd0: 'Rear brake',
 };
 export const isAxisUsage = (page: number, code: number) =>
   page === 1 && code >= 0x30 && code <= 0x38 || page === 2 && !!simulation[code];

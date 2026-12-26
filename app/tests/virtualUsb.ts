@@ -141,6 +141,14 @@ Object.assign(window, { usbTest: {
     stored[419] = value;
   },
   v20Active: (slot: number) => { pair!.running = stick.activeSlot = slot; stick.report(); },
+  v20Axes: () => {
+    const profile = pair!.records.get(3072)!;
+    pair!.records.get(0)![0x1e] = 8;
+    for (let i = 0; i < 32; i++) profile[416 + i * 4] = i;
+    profile.set([0x20, 1, 12, 0], 416);
+    profile.set([0x21, 0xff, 12, 0], 420);
+    profile.set([0x25, 42, 10, 0], 416 + 31 * 4);
+  },
   v20Lights: (enabled: boolean) => {
     // Override just the layer map. Slot and physical updates still arrive on report 1.
     const data = new Uint8Array(63);

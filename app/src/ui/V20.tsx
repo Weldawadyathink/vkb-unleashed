@@ -27,6 +27,7 @@ import { download, slug, usbLock } from '../session';
 import { readGeneration } from '../usbMetadata';
 import { SaveV20, V20Library } from './V20Library';
 import { V20Write, type V20Connection } from './V20Write';
+import { V20AxisWatch } from './V20AxisWatch';
 import { useWatchedLines, V20Activity, V20Logic, type V20Watch } from './V20Watch';
 import type { Lamp } from '../core/lighting';
 import { ngClipboards, V20Clipboard, type NgClipboards } from './V20Clipboard';
@@ -181,7 +182,10 @@ function PairEditor({ pair, source, close, back, reopen }: {
   const [clips] = useState(() => ngClipboards(pair.name, !!source));
   const [saved, mark] = useState(pair.data);
   const [section, show] = useState(0);
-  const [watch, setWatch] = useState<WebHidTransport>();
+  const [listener, observe] = useState<{ hid: WebHidTransport; axes: boolean }>();
+  const axisPage = section <= 2;
+  const watch = listener?.axes === false ? listener.hid : undefined;
+  const setWatch = (hid?: WebHidTransport) => observe(hid && { hid, axes: axisPage });
   const bank = useMacroDraft();
   const bindings = useBindingDraft();
   const sheetPage = section === 11;
@@ -267,7 +271,9 @@ function PairEditor({ pair, source, close, back, reopen }: {
         Offline example with invented values. Keep it off real hardware. Try the two-button chord in{' '}
         <button className="link" onClick={() => { selectRecord(0); show(7); }}>Boolean record 1</button>, then follow its LED rule.
         {' '}Axis 3 also drives four <button className="link" onClick={() => { chooseRoute(8); show(2); }}>button zones</button>.
-      </Notice> : source ? <V20Write source={source} lamp={lamp} closeLamp={() => testLamp(undefined)} watchHere={section === 3 || section === 6 || section === 7 || sheetPage} watch={watch} setWatch={setWatch}
+      </Notice> : source ? <V20Write source={source} lamp={lamp} closeLamp={() => testLamp(undefined)} watch={listener?.hid} setWatch={setWatch}
+        watchHere={listener && listener.axes !== axisPage ? undefined :
+          axisPage ? 'axes' : section === 3 || section === 6 || section === 7 || sheetPage ? 'buttons' : undefined}
         bank={bank} macros={macros} dirty={unsaved} reopen={reopen} draft={block} original={original} changed={!!changes.length}
         saved={() => mark(block)}><Differences data={block} baseline={original} warnings={false}/></V20Write> :
         <Notice>Offline V20 draft. {pair.header ? 'Both .cfg checksums passed when opened.' : 'Raw records have no verified file checksum.'} Export keeps the {format} format. Experimental .cfg export replaces the first four controller bytes with a file checksum. Raw .bin export keeps those bytes as opened. Keep the original and match the NG firmware revision.</Notice>}
@@ -282,6 +288,8 @@ function PairEditor({ pair, source, close, back, reopen }: {
       {sheetPage && <ToolBoundary><Suspense fallback={<p>Preparing binding sheet…</p>}>
         <V20Bindings watch={watch} slot={source?.read.slot} draft={bindings} name={pair.name} block={block} original={original} editAxis={editAxis} editButton={editButton}/>
       </Suspense></ToolBoundary>}
+      {axisPage && listener?.axes && source && <V20AxisWatch watch={listener.hid} slot={source.read.slot}
+        original={original} selected={section === 0 ? axis - 1 : undefined} select={editAxis}/>}
       {section === 0 && <div className="cols">
         <section className="panel">
           <h2>Logical output</h2>

@@ -22,7 +22,7 @@ describe('V20 device report', () => {
     expect(demo.buttons[4].details).toContain('Encoder type');
     expect(demo.buttons[5].normal).toBe('Pair with 5');
     expect(demo.logic[0]).toMatchObject({ operation: 'AND · 2', output: 'Virtual 25', changed: false });
-    expect(demo.axes[0]).toMatchObject({ usage: 'HID index 0', sensor: 'Virtual 1 · Unit 1 · Axis 1', precision: '12 bit',
+    expect(demo.axes[0]).toMatchObject({ usage: 'HID index 0 · X', sensor: 'Virtual 1 · Unit 1 · Axis 1', precision: '12 bit',
       deadzone: '0.5% / 0%', curve: 'Curve 1', active: true });
     expect(data).toEqual(original);
     setNgFunction(data, 'layer', 25, 'tempo');

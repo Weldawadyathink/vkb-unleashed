@@ -1,6 +1,7 @@
 import { hex } from './bytes';
 import { isPairFile, NG_RECORD, NG_PAIR } from './block';
 import { readNgFile } from './v20File';
+import { HID_USAGES } from './schema';
 import { ngOutput, outputNameAt } from './outputs';
 import { boundedIndex, choice, computed, flag, setting } from './settings';
 
@@ -44,6 +45,15 @@ const combines = ['Off', ...Array.from({ length: 8 }, (_, i) => 'Combine ' + (i 
 export const ngCombine = (index: number) => choice('Combine assignment', ngVirtual(index) + 7, 0, 4, combines,
   { hint: 'Choose a rule from Routing → Combine. Several virtual axes can use the same rule.' });
 
+// VKBDevCfg-C 0.94.52 initializes a 32-entry usage table at 004041F0.
+// The field is six bits wide. Preserve values outside the named table.
+export const ngUsages = [...HID_USAGES, 'Elevator trim', 'Clutch', 'Shifter', 'Steering', 'Brake', 'Toe brake',
+  'Dive brake', 'Front brake', 'Rear brake', 'Turret direction', 'Barrel elevation', 'Dive plane', 'Bicycle crank',
+  'Handle bars', 'Collective', 'Anti-torque'];
+const usageChoices = ngUsages.map((name, i) => i + ' · ' + name);
+export const ngUsageIndex = (b: Uint8Array, n: number) => (b[ngAxis(n) + 1] >>> 1) & 63;
+export const ngUsageLabel = (i: number) => 'HID index ' + (usageChoices[i] ?? i);
+
 export function ngAxisFields(index: number) {
   const at = ngAxis(index);
   return [
@@ -53,7 +63,7 @@ export function ngAxisFields(index: number) {
     flag('Reverse source data', at + 1, 7, { hint: 'Reverse source data for this output' }),
     ngBinding(index),
     setting('Resolution (bits)', at + 2, 0, 4, { min: 8, max: 15 }),
-    setting('HID usage index', at + 1, 1, 6, { max: 31 }),
+    choice('HID usage index', at + 1, 1, 6, usageChoices),
     setting('Anti-deadzone (%)', at + 3, 0, 8, percent),
   ];
 }

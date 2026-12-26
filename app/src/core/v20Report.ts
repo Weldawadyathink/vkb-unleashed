@@ -2,7 +2,7 @@ import { firmwareText, NG_PAIR } from './block';
 import { outputAt, outputNameAt } from './outputs';
 import { describeSettings, differs, reportLogic, type DeviceReport } from './report';
 import { radioSummary } from './schema';
-import { ngAdvanced, ngAxis, ngContact, ngCurve, ngLayer, ngOutput, ngVirtual } from './v20';
+import { ngAdvanced, ngAxis, ngContact, ngCurve, ngLayer, ngOutput, ngUsageIndex, ngUsageLabel, ngVirtual } from './v20';
 import { ngButtonRoutes, ngFunction, ngLabel, ngRoutedOutput } from './v20Buttons';
 import { ngRecordSettings } from './v20Differences';
 import { ngUnitCount, ngUnitFields } from './v20Units';
@@ -86,7 +86,7 @@ function axisRows(b: Uint8Array, original: Uint8Array, axes: string[], old: stri
     const mode = [!enabled && 'Disabled', b[at + 1] & 1 && 'Centred', b[at] & 128 && 'Inverted output',
       b[at + 1] & 128 && 'Reversed source', b[v] & 4 && 'Inverted input', b[v + 5] & 1 && 'Relative',
       combine && 'Combine ' + combine].filter(Boolean).join(' · ');
-    return { number: i + 1, active: enabled || changed, changed, usage: 'HID index ' + (b[at + 1] >> 1 & 63), mode,
+    return { number: i + 1, active: enabled || changed, changed, usage: ngUsageLabel(ngUsageIndex(b, i)), mode,
       sensor: 'Virtual ' + (axis + 1) + (axes[axis] ? ' · ' + axes[axis] : ''), precision: (b[at + 2] & 15) + ' bit',
       deadzone: (linked ? 'Paired with ' + (b[v + 3] + 1) : b[v + 3] / 10 + '%') + ' / ' + b[v + 4] / 10 + '%',
       anti: b[at + 3] / 10 + '%', curve: curved ? 'Curve ' + (index + 1) : 'Off' };
