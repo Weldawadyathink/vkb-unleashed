@@ -15,6 +15,7 @@ import { buttonRecord, ngButtonFields, ngFunction, ngFunctionNames, ngLabel, ngO
 import { requestStick, webHidAvailable, type WebHidTransport } from '../core/webhid';
 import { download, slug, usbLock } from '../session';
 import { readGeneration } from '../usbMetadata';
+import { V20Encoder } from './V20Encoder';
 import { V20Units } from './V20Units';
 import { HistoryButtons, useEditorKeys, type Step } from './EditorTools';
 import { Sections, Settings } from './Settings';
@@ -251,6 +252,17 @@ function Lines({ ed }: { ed: Editable }) {
   }), [ed.block, ed.original, table, advanced]);
   const visible = rows.filter(row => (!changed || row.changed) &&
     (row.i + 1 + ' ' + row.name + ' ' + row.note + ' ' + row.bytes).toLowerCase().includes(search.toLowerCase().trim()));
+  const selected = useRef<HTMLButtonElement>(null);
+  const rowIndex = visible.findIndex(row => row.i === line);
+  useEffect(() => {
+    // Keep a typed or linked line visible inside its own list. Scrolling
+    // the page to this item would pull the editor off screen on phones.
+    const row = selected.current, list = row?.parentElement;
+    if (!list || !row) return;
+    const box = list.getBoundingClientRect(), item = row.getBoundingClientRect();
+    if (item.top < box.top) list.scrollTop -= box.top - item.top;
+    else if (item.bottom > box.bottom) list.scrollTop += item.bottom - box.bottom;
+  }, [line, tab, rowIndex]);
   const at = ngOutput(line), kind = outputAt(ed.block, at);
   const label = table === 'contact' ? 'Physical contact' : table ? 'Virtual line' : 'Logical line';
   return <>
@@ -267,7 +279,7 @@ function Lines({ ed }: { ed: Editable }) {
         <input type="search" aria-label="Filter button records" className="search" value={search} onChange={e => filter(e.target.value)}
           placeholder="Find a line, assignment or byte sequence"/>
         <div className="ng-lines" role="group" aria-label={label + 's'}>
-          {visible.map(row => <button key={row.i} aria-pressed={line === row.i} onClick={() => select(row.i)}>
+          {visible.map(row => <button key={row.i} ref={line === row.i ? selected : null} aria-pressed={line === row.i} onClick={() => select(row.i)}>
             <b>{row.i + 1}</b><span>{row.name}{row.changed && ' · Edited'}<small>{row.note}</small></span>
             <code>{row.bytes}</code></button>)}
           {!visible.length && <p>No matching lines.</p>}
@@ -276,7 +288,7 @@ function Lines({ ed }: { ed: Editable }) {
       <section className="panel">
         <div className="spread"><h2>{label} {line + 1}</h2><code>{rows[line].bytes}</code></div>
         <NumberField label="Line" value={line + 1} min={1} max={128} set={n => select(n - 1)}/>
-        {table ? <NgFunctionEditor ed={ed} table={table} line={line} select={n => { select(n); go(advanced ? 2 : 0); }}/> : <>
+        {table ? <NgFunctionEditor ed={ed} table={table} line={line} open={select} select={n => { select(n); go(advanced ? 2 : 0); }}/> : <>
           <label className="field">Output<select aria-label="Output" value={kind} onChange={e => {
             const value = e.target.value as Output;
             ed.edit(b => setOutputAt(b, at, value));
@@ -295,12 +307,13 @@ function Lines({ ed }: { ed: Editable }) {
   </>;
 }
 
-function NgFunctionEditor({ ed, table, line, select }: {
-  ed: Editable; table: NgTable; line: number; select: (n: number) => void;
+function NgFunctionEditor({ ed, table, line, select, open }: {
+  ed: Editable; table: NgTable; line: number; select: (n: number) => void; open: (n: number) => void;
 }) {
   const kind = ngFunction(ed.block, table, line);
   const choices = ngOptions(table);
   const protectedRecord = ngProtected(kind);
+  const pair = table === 'contact' && (kind === 'encoder' || kind === 'continuation');
   const at = buttonRecord(table, line);
   const fields = ngButtonFields(ed.block, table, line);
   const unsupported = !choices.includes(kind as NgFunction);
@@ -310,11 +323,11 @@ function NgFunctionEditor({ ed, table, line, select }: {
         const value = e.target.value as NgFunction;
         ed.edit(b => setNgFunction(b, table, line, value));
       }}>
-        {unsupported && <option value={kind}>{ngLabel(kind)} · preserved</option>}
+        {unsupported && <option value={kind}>{ngLabel(kind)}{!pair && ' · preserved'}</option>}
         {choices.map(k => <option key={k} value={k}>{ngFunctionNames[k]}</option>)}
       </select>
     </label>
-    {protectedRecord ? <Notice>This assignment uses more than one record. Its bytes are preserved.</Notice> :
+    {pair ? null : protectedRecord ? <Notice>This assignment uses more than one record. Its bytes are preserved.</Notice> :
       unsupported ? <Notice kind="warn">The editor preserves this record. Choosing a new function replaces its three bytes.</Notice> :
       <Settings ed={ed} fields={fields}/>}
     {kind === 'button' && table === 'contact' && <div className="row">
@@ -327,6 +340,7 @@ function NgFunctionEditor({ ed, table, line, select }: {
     {kind === 'cyclic' && (ed.block[at + 2] & 127) + (ed.block[at + 1] & 7) > 128 &&
       <Notice kind="warn">This range would extend past button 128.</Notice>}
     {kind === 'dz' && (ed.block[at] & 7) === 7 && <p className="dim">The existing axis mask is preserved.</p>}
+    {table === 'contact' && <V20Encoder key={line} ed={ed} line={line} open={open} output={select}/>}
     {table === 'layer' && <p className="dim">Check the corresponding physical function before use. Some functions share resources across layers.</p>}
   </>;
 }

@@ -213,3 +213,59 @@ for (const width of [1440, 390]) test('V20 .cfg file conversion and checksum fai
   await expect(page.getByText(/1 changed byte/)).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
 });
+
+for (const width of [1440, 390]) test('V20 review, change, release and restore a physical encoder at ' + width, async ({ page }) => {
+  await page.setViewportSize({ width, height: 930 });
+  await page.goto('/');
+  const data = sample(), pos = 3072 + 2048 + 32 * 3;
+  data.buffer.set([0x49, 3, 255, 0x5a, 0, 255], pos);
+  await page.getByLabel('Choose profile file').setInputFiles(data);
+  const tap = (name: string) => button(page, name).click();
+  const field = (name: string) => page.getByLabel(name, { exact: true });
+  const fits = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  await tap('Buttons');
+  await tap('Physical');
+  await field('Line').fill('33');
+  await tap('Use encoder pair');
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('Before · Shift');
+  await expect(dialog).toContainText('Before · Toggle');
+  await expect(dialog).toContainText('After · Encoder continuation');
+  await fits();
+  await tap('Cancel');
+  await expect(page.getByRole('combobox', { name: 'Contact function' })).toHaveValue('shift');
+  await tap('Use encoder pair');
+  await tap('Apply to both contacts');
+  await field('Line').fill('34');
+  await tap('Edit encoder on contacts 33 and 34');
+  await expect(field('Normal first button')).toHaveValue('33');
+  await field('Encoder type').selectOption('4');
+  await field('Modifier source').selectOption('3');
+  await field('First source button').fill('127');
+  await field('Modifier 1 output').selectOption('1');
+  await field('Modifier 1 axis').fill('32');
+  await field('Modifier 1 multiplier index').fill('15');
+  await field('Modifier 2 first button').fill('110');
+  await fits();
+  if (process.env.VKB_SCREENSHOTS) {
+    // Chromium can shift scroll on blur after resizing for a full-page capture.
+    await field('Modifier 2 first button').blur();
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.screenshot({ path: 'test-results/v20-encoder-' + width + '.png', fullPage: true });
+  }
+  await tap('Replace with two buttons');
+  await expect(dialog.getByText('After · Momentary button')).toHaveCount(2);
+  await tap('Apply to both contacts');
+  await expect(page.getByRole('combobox', { name: 'Contact function' })).toHaveValue('button');
+  await tap('Undo');
+  await expect(field('Modifier 1 axis')).toHaveValue('32');
+  await tap('Reset pair');
+  await tap('Apply to both contacts');
+  await expect(page.getByRole('combobox', { name: 'Contact function' })).toHaveValue('shift');
+  await tap('Undo');
+  const event = page.waitForEvent('download');
+  await page.getByRole('button', { name: /^Export/ }).click();
+  const after = await readFile(await (await event).path());
+  data.buffer.set([0x64, 32, 254, 109, 0xcc, 126], pos);
+  expect(after).toEqual(data.buffer);
+});

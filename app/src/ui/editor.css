@@ -356,3 +356,9 @@ dialog:has(.tune-rows) { scroll-padding-block: 72px; }
   .logic-flow > svg { transform: rotate(90deg); }
 }
 .line-list .warn-text { color: var(--warn); }
+
+.ng-encoder { margin-top: 16px; }
+.ng-route { margin-block: 12px; padding-block: 12px 4px; border-top: 1px solid var(--line); }
+.ng-encoder h3, .ng-route .spread h3 { margin: 0; }
+.ng-route .spread { gap: 6px 10px; }
+.ng-route .link { font-size: 13px; }

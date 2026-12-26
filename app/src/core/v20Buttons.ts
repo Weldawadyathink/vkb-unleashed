@@ -39,7 +39,8 @@ export function ngFunction(b: Uint8Array, table: NgTable, index: number): Functi
   const at = buttonRecord(table, index);
   const type = b[at], data = b[at + 1], sub = type & 7;
   if (table === 'contact' && (index & 1) && b[at - 3] >> 3 === 12) return 'continuation';
-  if (table === 'layer' && b[ngContact(index)] >> 3 === 4) return 'storage';
+  // The second half of an encoder contains arbitrary route data. It never owns a virtual record.
+  if (table === 'layer' && b[ngContact(index)] >> 3 === 4 && ngFunction(b, 'contact', index) === 'genF') return 'storage';
   switch (type >> 3) {
     case 0: return 'aux';
     case 1: return 'generator';
