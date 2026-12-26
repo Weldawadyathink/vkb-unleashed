@@ -3,10 +3,11 @@ import { ArrowRight } from 'lucide-react';
 import type { Editor } from '../App';
 import type { LiveState } from '../core/input';
 import { ledCount } from '../core/lighting';
-import { logicBase, logicOutputCount, logicTarget, logicType, LOGIC_COUNT, OPERATIONS } from '../core/logic';
+import { destination, logicBase, logicOutputCount, logicTarget, logicType, LOGIC_COUNT, OPERATIONS } from '../core/logic';
 import { type LogicNode, signalLabel, signalLevel, truthTable } from '../core/logicGraph';
 import { type LogicAction, planLogicEdit } from '../core/logicOrder';
 import { outputName } from '../core/outputs';
+import { ngLightLink } from '../core/v20Lighting';
 import { Diff } from './Diff';
 import { messageOf, Modal, Notice, range } from './shared';
 
@@ -48,10 +49,15 @@ export function ArrangeLogic({ ed, index, select, close }: Selection & { close: 
   </Modal>;
 }
 
-export function LogicConnections({ ed, index, select, node, live, line }: Selection & {
-  node: LogicNode; live: LiveState | null; line: (n: number) => void;
-}) {
-  const b = ed.block, target = b[logicBase(index) + 3], width = logicOutputCount(b, index);
+export type LogicSelection = Omit<Selection, 'ed'> & {
+  ed: Editor | (Pick<Editor, 'block' | 'original' | 'edit'> & { openLight: (id: number) => void });
+  live: LiveState | null; line: (n: number, layer: number) => void;
+};
+
+export function LogicConnections({ ed, index, select, node, live, line }: LogicSelection & { node: LogicNode }) {
+  const b = ed.block, at = logicBase(index, b), target = b[at + 3], width = logicOutputCount(b, index);
+  const ng = 'openLight' in ed;
+  const light = (id: number) => ng ? ed.openLight(id) : ed.go('leds', id);
   const table = useMemo(() => truthTable(b, index), [b, index]);
   const levels = node.inputs.map(s => signalLevel(s, live));
   const matches = table.findIndex(row => row.inputs.every((on, j) => on === levels[j]));
@@ -69,11 +75,12 @@ export function LogicConnections({ ed, index, select, node, live, line }: Select
       <div>
         {node.inputs.map((s, j) => {
           const label = signalLabel(s);
-          const known = s.layer < 4 && s.number <= 128, name = known && s.width === 1 && ed.controls.get(s.number)?.name;
-          const led = s.layer === 7 && s.number <= ledCount(b);
+          const known = s.layer < (ng ? 3 : 4) && s.number <= 128;
+          const name = !ng && known && s.width === 1 && ed.controls.get(s.number)?.name;
+          const led = !ng && s.layer === 7 && s.number <= ledCount(b);
           return <div key={s.slot} className="logic-port">
             <span>{s.name}</span>
-            {known || led ? <button type="button" className="link" onClick={() => led ? ed.go('leds', s.number - 1) : line(s.number - 1)}>
+            {known || led ? <button type="button" className="link" onClick={() => led ? light(s.number - 1) : line(s.number - 1, s.layer)}>
               {label}{name && ' · ' + name}</button> : s.layer === 6 && s.width === 1 && s.number <= LOGIC_COUNT ?
               linked(s.number - 1) : <b>{label}</b>}
             {levels[j] !== undefined && <small className={levels[j] ? 'signal-on' : ''}>{levels[j] ? 'On' : 'Off'}</small>}
@@ -85,13 +92,14 @@ export function LogicConnections({ ed, index, select, node, live, line }: Select
       <ArrowRight size={18} aria-hidden="true"/>
       <div>
         {!!node.op && <div className="logic-port">
-          {target < 128 && width ? <button className="link" onClick={() => line(target)}>
-            {logicTarget(b, index)}{width > 1 ? '–' + (target + width) : ' · ' + outputName(b, target)}</button>
+          {target < 128 && width ? <button className="link" onClick={() => line(target, destination(b, at))}>
+            {logicTarget(b, index)}{width > 1 ? '–' + (target + width) : ng ? '' : ' · ' + outputName(b, target)}</button>
             : <strong>{logicTarget(b, index)}</strong>}
         </div>}
         {(node.consumers.length > 0 || node.lights.length > 0) && <div className="logic-port"><span>Used by</span>
           {node.consumers.map(linked)}
-          {node.lights.map(n => <button className="link" key={'led' + n} onClick={() => ed.go('leds', n)}>LED event {n + 1}</button>)}
+          {node.lights.map(n => <button className="link" key={'led' + n} onClick={() => light(n)}>
+            {ng ? ngLightLink(n).label : 'LED event ' + (n + 1)}</button>)}
         </div>}
       </div>
     </div>

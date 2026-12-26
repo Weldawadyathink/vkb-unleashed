@@ -16,6 +16,7 @@ import { download, slug, usbLock } from '../session';
 import { readGeneration } from '../usbMetadata';
 import { SaveV20, V20Library } from './V20Library';
 import { V20Write, type V20Connection } from './V20Write';
+import { Logic } from './Logic';
 import { V20Lighting } from './V20Lighting';
 import { V20Generator } from './V20Generator';
 import { V20Device } from './V20Device';
@@ -147,7 +148,9 @@ function PairEditor({ pair, source, close, back }: { pair: Pair; source?: V20Con
   const [saved, mark] = useState(pair.data);
   const [section, show] = useState(0);
   const [route, chooseRoute] = useState(0);
-  const [target, startButtons] = useState<number>();
+  const [target, startButtons] = useState<{ index: number; tab: number }>();
+  const [record, selectRecord] = useState(0);
+  const [light, selectLight] = useState(0);
   const [axis, selectAxis] = useState(1);
   const [sensor, selectSensor] = useState(1);
   const [curve, selectCurve] = useState(1);
@@ -208,8 +211,8 @@ function PairEditor({ pair, source, close, back }: { pair: Pair; source?: V20Con
         saved={() => mark(block)}><Differences data={block} baseline={original}/></V20Write> :
         <Notice>Offline V20 draft. {pair.header ? 'Both .cfg checksums passed when opened.' : 'Raw records have no verified file checksum.'} Export keeps the {format} format. Experimental .cfg export replaces the first four controller bytes with a file checksum. Raw .bin export keeps those bytes as opened. Keep the original and match the NG firmware revision.</Notice>}
       {error && <Notice kind="warn">{error}</Notice>}
-      <Sections names={['Axes', 'Curves', 'Routing', 'Buttons', 'Units', 'Device', 'Lighting', 'Compare']} label="V20 tools" selected={section}
-        select={n => { startButtons(undefined); show(n); }}/>
+      <Sections names={['Axes', 'Curves', 'Routing', 'Buttons', 'Units', 'Device', 'Lighting', 'Boolean', 'Compare']} label="V20 tools" selected={section}
+        select={n => { startButtons(undefined); selectLight(0); show(n); }}/>
       {section === 0 && <div className="cols">
         <section className="panel">
           <h2>Logical output</h2>
@@ -230,12 +233,15 @@ function PairEditor({ pair, source, close, back }: { pair: Pair; source?: V20Con
         <Settings ed={ed} fields={range(10).map(i => setting((i + 1) * 10 + '% travel', ngCurve(curve - 1) + i, 0, 8))}/>
       </section>}
       {section === 2 && <V20Routing ed={ed} selected={route} choose={chooseRoute}
-        open={n => { startButtons(n); show(3); }}/>}
+        open={n => { startButtons({ index: n, tab: ngAdvanced.read(block) ? 2 : 0 }); show(3); }}/>}
       {section === 3 && <Lines ed={ed} target={target}/>}
       {section === 4 && <V20Units ed={ed}/>}
       {section === 5 && <V20Device ed={ed} buttons={() => { startButtons(undefined); show(3); }}/>}
-      {section === 6 && <V20Lighting ed={ed}/>}
-      {section === 7 && <section className="panel">
+      {section === 6 && <V20Lighting ed={ed} initial={light} openLogic={n => { selectRecord(n); show(7); }}/>}
+      {section === 7 && <Logic ed={{ ...ed, openLight: id => { selectLight(id); show(6); } }} live={null}
+        index={record} select={selectRecord}
+        line={(index, layer) => { startButtons({ index, tab: [1, 2, 0][layer] }); show(3); }}/>}
+      {section === 8 && <section className="panel">
         <div className="spread"><h2>Compare with {compare?.name ?? 'the original'}</h2>
           <div className="row"><PairFile label="Compare file" load={p => { choose(p); warn(''); }} error={warn}/>
             <V20Library compare load={(p, entry) => { choose({ ...p, entry }); warn(''); }}/>
@@ -256,9 +262,9 @@ function PairEditor({ pair, source, close, back }: { pair: Pair; source?: V20Con
   </>;
 }
 
-function Lines({ ed, target }: { ed: Editable; target?: number }) {
-  const [line, select] = useState(target ?? 0);
-  const [tab, switchTab] = useState(target !== undefined && ngAdvanced.read(ed.block) ? 2 : 0);
+function Lines({ ed, target }: { ed: Editable; target?: { index: number; tab: number } }) {
+  const [line, select] = useState(target?.index ?? 0);
+  const [tab, switchTab] = useState(target?.tab ?? 0);
   const [search, filter] = useState('');
   const [changed, edited] = useState(false);
   const table: NgTable | undefined = tab === 1 ? 'contact' : tab === 2 ? 'layer' : undefined;

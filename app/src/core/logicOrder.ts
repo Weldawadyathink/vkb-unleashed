@@ -1,4 +1,4 @@
-import { CLASSIC_SIZE } from './block';
+import { CLASSIC_SIZE, NG_PAIR } from './block';
 import { ledCount } from './lighting';
 import { copyLogicExtension, LOGIC_COUNT, logicBase, logicSignals, logicType, OPERATIONS } from './logic';
 import { ledEvent } from './schema';
@@ -10,6 +10,7 @@ export type LogicAction = 'copy' | 'move' | 'swap';
  * switch can only be linked if every position remains in the original order. */
 export function planLogicEdit(b: Uint8Array, from: number, to: number, action: LogicAction) {
   if (b.length === CLASSIC_SIZE) throw new Error('Classic profiles do not contain a Boolean table.');
+  if (b.length === NG_PAIR) throw new Error('Moving a V20 record can break shared lighting references.');
   boundedIndex(from, LOGIC_COUNT); boundedIndex(to, LOGIC_COUNT);
   if (from === to) throw new Error('Choose a different destination.');
   if (!logicType(b, from)) throw new Error('Choose an active source record.');

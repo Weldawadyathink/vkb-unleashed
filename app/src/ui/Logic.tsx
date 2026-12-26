@@ -1,10 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Copy, RotateCcw, Trash2 } from 'lucide-react';
-import type { Editor } from '../App';
-import { type LiveState } from '../core/input';
 import { clearLogic, hasPulse, logicBase, logicExtension, logicFields, logicGroup, logicOutputCount, logicTarget, LOGIC_COUNT, OPERATIONS, pulseDuration, setLogicType, unavailableLogic } from '../core/logic';
 import { logicGraph } from '../core/logicGraph';
-import { ArrangeLogic, LogicConnections } from './LogicConnections';
+import { ArrangeLogic, LogicConnections, type LogicSelection } from './LogicConnections';
 import { hex } from '../core/bytes';
 import { RecordClipboard } from './RecordClipboard';
 import { Settings } from './Settings';
@@ -26,12 +24,11 @@ const descriptions: Record<number, string> = {
   18: 'Choose the waveform and its enable input. Verify amplitude, bias and timing on the target controller.',
 };
 
-export function Logic({ ed, live, index, select, line }: {
-  ed: Editor; live: LiveState | null; index: number; select: (i: number) => void; line: (i: number) => void;
-}) {
+export function Logic({ ed, live, index, select, line }: LogicSelection) {
+  const ng = 'openLight' in ed;
   const [arrange, openArrange] = useState(false);
   const list = useRef<HTMLDivElement>(null);
-  const b = ed.block, at = logicBase(index), ext = logicExtension(index);
+  const b = ed.block, at = logicBase(index, b), ext = logicExtension(index);
   useEffect(() => {
     const el = list.current?.querySelector<HTMLElement>('[aria-pressed=true]');
     if (!el || !list.current) return;
@@ -44,7 +41,7 @@ export function Logic({ ed, live, index, select, line }: {
   const unavailable = unavailableLogic(b, op);
   const duration = pulseDuration(b, index), width = logicOutputCount(b, index);
   const changed = (i: number) => {
-    const off = logicBase(i), extra = logicExtension(i);
+    const off = logicBase(i, b), extra = logicExtension(i);
     return b.subarray(off, off + 8).some((v, n) => v !== ed.original[off + n]) ||
       hasPulse(b) && b.subarray(extra, extra + 4).some((v, n) => v !== ed.original[extra + n]);
   };
@@ -63,8 +60,8 @@ export function Logic({ ed, live, index, select, line }: {
       <div className="spread">
         <h2>Record {index + 1} {live?.booleans?.has(index + 1) && <span className="pill ok">Active</span>}</h2>
         <div className="row">
-        <RecordClipboard area="logic" ed={ed} index={index} select={select}/>
-        {!!op && !!OPERATIONS[op] && <button className="btn" onClick={() => openArrange(true)}><Copy/>Arrange</button>}
+        {!ng && <RecordClipboard area="logic" ed={ed} index={index} select={select}/>}
+        {!ng && !!op && !!OPERATIONS[op] && <button className="btn" onClick={() => openArrange(true)}><Copy/>Arrange</button>}
         <select aria-label="Boolean function" value={op} onChange={e => {
           const n = +e.target.value;
           ed.edit(d => setLogicType(d, index, n), 'static');
@@ -74,14 +71,14 @@ export function Logic({ ed, live, index, select, line }: {
         </select>
         </div>
       </div>
-      {arrange && <ArrangeLogic ed={ed} index={index} select={select} close={() => openArrange(false)}/>}
+      {!ng && arrange && <ArrangeLogic ed={ed} index={index} select={select} close={() => openArrange(false)}/>}
       <LogicConnections key={index + '/' + op} ed={ed} live={live} node={nodes[index]} index={index} select={select} line={line}/>
       {!op ? <section className="panel"><h3>Build a rule</h3>
         <p>Choose a function to combine button layers, shifts, axes and other records. Route the result to a spare line, or leave it available only to other rules.</p>
-        <p className="dim">For a two-button chord, choose AND, select both physical contacts and route the output to a virtual line. Assign the result under Assignments.</p>
+        <p className="dim">For a two-button chord, choose AND, select both physical contacts and route the output to a virtual line. Assign the result under {ng ? 'Buttons' : 'Assignments'}.</p>
       </section> : unavailable ? <Notice>{unavailable} Stored values are preserved until you select another function.</Notice> : op >= OPERATIONS.length ? <Notice>Unrecognized function. Its bytes are preserved until you choose a replacement.</Notice> :
         <>
-          {descriptions[op] && <Notice>{descriptions[op]}{op > 7 && ' Experimental. Check the result in the input monitor.'}</Notice>}
+          {descriptions[op] && <Notice>{descriptions[op]}{op > 7 && (ng ? ' Experimental. Verify on the controller.' : ' Experimental. Check the result in the input monitor.')}</Notice>}
           <div className="mapping-panels" key={index}>
             <section className="panel"><h3>Inputs</h3><Settings ed={ed} fields={fields}/></section>
             <section className="panel"><h3>Result · {logicTarget(b, index)}</h3><Settings ed={ed} fields={output}/>

@@ -9,6 +9,15 @@ export const ngLights = {
 };
 export type NgLightTable = keyof typeof ngLights;
 
+/** UI list key only. Never encode this as an LED input on the device. */
+export function ngLightLink(id: number) {
+  const split = ngLights.controller.count;
+  boundedIndex(id, split + ngLights.profile.count);
+  const table: NgLightTable = id < split ? 'controller' : 'profile';
+  const index = id < split ? id : id - split;
+  return { table, index, label: (id < split ? 'Shared rule ' : 'Profile rule ') + (index + 1) };
+}
+
 export function ngLightAt(b: Uint8Array, table: NgLightTable, index: number) {
   if (b.length !== NG_PAIR || !Object.hasOwn(ngLights, table)) throw new Error('Select a V20 lighting table.');
   const { count, at } = ngLights[table];

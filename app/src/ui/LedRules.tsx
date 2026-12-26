@@ -26,9 +26,10 @@ export function Preview({ lamp, b }: { lamp: Lamp; b: Uint8Array }) {
   </div>;
 }
 
-export function LedRules({ ed, live = null, test, clipboard, table }: {
+export function LedRules({ ed, live = null, test, clipboard, table, openLogic }: {
   ed: Pick<Editor, 'block' | 'original' | 'edit' | 'index'>; table?: NgLightTable;
   live?: LiveState | null; test?: (e: LedEvent) => void;
+  openLogic?: (record: number) => void;
   clipboard?: (index: number, select: (index: number) => void) => ReactNode;
 }) {
   const b = ed.block;
@@ -101,6 +102,7 @@ export function LedRules({ ed, live = null, test, clipboard, table }: {
             <h3>Condition {matchesInput(e, live) !== undefined &&
               <span className={'pill ' + (matchesInput(e, live) ? 'ok' : '')}>{matchesInput(e, live) ? 'Input active' : 'Idle'}</span>}</h3>
             <Settings ed={ed} fields={fields.source}/>
+            {openLogic && e.type === 20 && e.param >= 1 && e.param <= 30 && <button className="link" onClick={() => openLogic(e.param - 1)}>Open Boolean record {e.param}</button>}
             {!!priority.length && <p className="dim">{table ? 'Later rules on LED' : 'Higher priority on LED'} {e.led} · {priority.map(p => p.index + 1).join(', ')}</p>}
             <h3>Output</h3>
             <Settings ed={ed} fields={fields.effect}/>

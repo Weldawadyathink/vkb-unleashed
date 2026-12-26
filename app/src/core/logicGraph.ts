@@ -1,9 +1,10 @@
-import { CLASSIC_SIZE, firmwareWord } from './block';
+import { CLASSIC_SIZE, firmwareWord, NG_PAIR } from './block';
 import type { LiveState } from './input';
 import { ledCount } from './lighting';
 import { destination, hasPulse, LAYERS, LOGIC_COUNT, logicBase, logicExtension, logicOutputCount, logicSignals, logicType,
-  modalNumber, OPERATIONS, pulseDuration, signalLimits, unavailableLogic, type LogicSignal } from './logic';
+  modalNumber, OPERATIONS, pulseDuration, signalLimits, splitCounter, unavailableLogic, type LogicSignal } from './logic';
 import { getBits, ledEvent } from './schema';
+import { ngLight, ngLights } from './v20Lighting';
 
 export type LogicNode = {
   index: number; op: number; inputs: LogicSignal[]; reads: number[]; consumers: number[]; lights: number[];
@@ -31,7 +32,7 @@ export function signalLevel(s: LogicSignal, live?: LiveState | null) {
 export function truthTable(b: Uint8Array, i: number) {
   const op = logicType(b, i);
   if (op < 1 || op > 7) return [];
-  const signals = logicSignals(b, i), inverse = !!(b[logicBase(i) + 5] & 32);
+  const signals = logicSignals(b, i), inverse = !!(b[logicBase(i, b) + 5] & 32);
   return Array.from({ length: 1 << signals.length }, (_, bits) => {
     const inputs = signals.map((_, j) => !!(bits & 1 << (signals.length - j - 1)));
     const active = inputs.map((v, j) => v !== signals[j].inverted);
@@ -42,7 +43,7 @@ export function truthTable(b: Uint8Array, i: number) {
 }
 
 function inspectNode(b: Uint8Array, node: LogicNode) {
-  const { index, op, issues } = node, at = logicBase(index);
+  const { index, op, issues } = node, at = logicBase(index, b);
   const unsupported = unavailableLogic(b, op);
   if (unsupported) issues.push(unsupported);
   if (!OPERATIONS[op]) return;
@@ -53,15 +54,15 @@ function inspectNode(b: Uint8Array, node: LogicNode) {
   if (target >= 2 && target <= 3 && count > 1) issues.push('Choose a physical or virtual line for multiple outputs.');
   if (op === 13) {
     if (getBits(b, at + 6, 3, 4) > 14) issues.push('The counter modulus exceeds 16.');
-    if (firmwareWord(b) >= 0x219c && (b[at + 7] & 0x38) === 0x28) issues.push('Auto reverse needs a single count input.');
+    if (splitCounter(b) && (b[at + 7] & 0x38) === 0x28) issues.push('Auto reverse needs a single count input.');
   }
   if (op === 16) {
     if (modalNumber(b, index) > 4) issues.push('Use a modal switch number from 1 to 4.');
     if (b[at + 1] > 7) issues.push('Use at most eight positions per switch.');
-    if ((b[at + 4] & 7) === 7 && firmwareWord(b) >= 0x2170) issues.push('Cyclic switches were retired in firmware 2.17.');
+    if ((b[at + 4] & 7) === 7 && b.length !== NG_PAIR && firmwareWord(b) >= 0x2170) issues.push('Cyclic switches were retired in firmware 2.17.');
   }
   if (op === 14 || op === 15 || op === 17) {
-    if ((b[at] & 31) >= 16) issues.push('The axis number exceeds 16.');
+    if (b.length !== NG_PAIR && (b[at] & 31) >= 16) issues.push('The axis number exceeds 16.');
     if (op === 17) {
       if (b[at + 1] < 2 || b[at + 1] > 15) issues.push('Check the zone count. Use 2 to 15 for multiple zones.');
     } else {
@@ -85,14 +86,23 @@ export function logicGraph(b: Uint8Array) {
   const nodes = Array.from({ length: LOGIC_COUNT }, (_, index): LogicNode => ({
     index, op: logicType(b, index), inputs: logicSignals(b, index), reads: [], consumers: [], lights: [], issues: [],
   }));
-  const lights = Array.from({ length: ledCount(b) }, (_, i) => ledEvent(b, i));
+  const ng = b.length === NG_PAIR;
+  // For UI navigation only, assign the two NG lighting lists consecutive keys.
+  // A stored layer-7 input has no confirmed table selection on this generation.
+  const lights = ng ? (['controller', 'profile'] as const).flatMap(table =>
+    Array.from({ length: ngLights[table].count }, (_, i) => ngLight(b, table, i))) :
+    Array.from({ length: ledCount(b) }, (_, i) => ledEvent(b, i));
   const outputs = new Map<number, LogicNode[]>();
-  for (const led of lights) if (led.type === 20) nodes[led.param - 1]?.lights.push(led.index);
+  for (const [id, led] of lights.entries()) if (led.type === 20) nodes[led.param - 1]?.lights.push(id);
   for (const node of nodes) {
     const { index, op, issues } = node;
     if (!op || !OPERATIONS[op]) continue;
     inspectNode(b, node);
     for (const s of node.inputs) {
+      if (ng && s.layer === 7) {
+        issues.push('LED event ' + s.number + ' uses an unverified V20 table number. Check the input on the controller.');
+        continue;
+      }
       const last = s.number + s.width - 1;
       const limit = s.layer === 7 ? lights.length : signalLimits[s.layer];
       if (last > limit) {
@@ -107,7 +117,7 @@ export function logicGraph(b: Uint8Array) {
         if (!nodes[id].op) issues.push('Record ' + (id + 1) + ' is off.');
       }
     }
-    const at = logicBase(index), target = destination(b, at);
+    const at = logicBase(index, b), target = destination(b, at);
     const count = op === 16 ? 1 : target < 4 ? logicOutputCount(b, index) : 0;
     const key = op === 16 ? 2048 + modalNumber(b, index) : target * 256 + b[at + 3];
     for (let k = 0; k < count; k++) {
@@ -122,7 +132,7 @@ export function logicGraph(b: Uint8Array) {
     if (!node.issues.includes(message)) node.issues.push(message);
   }
   const depends = nodes.map(n => [...n.reads]);
-  for (const node of nodes) for (const s of node.inputs) if (s.layer === 7) {
+  for (const node of nodes) for (const s of node.inputs) if (!ng && s.layer === 7) {
     const event = lights[s.number - 1];
     if (event?.type === 20 && nodes[event.param - 1]) depends[node.index].push(event.param - 1);
   }

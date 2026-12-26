@@ -1,9 +1,10 @@
 import { NG_PAIR, NG_RECORD } from './block';
 import { ngFixSettings, ngKeySettings, ngMouseSettings, ngPulseSettings, ngTrimSettings, povSettings, usbSettings } from './device';
 import { fieldDifferences, type FieldDifference } from './fieldDifferences';
+import { LOGIC_COUNT, logicBase, logicFields, logicType, OPERATIONS } from './logic';
 import { outputFieldsAt, outputNameAt } from './outputs';
 import { chainSettings, matrixSettings, ngSystemAddress, spiSettings } from './ports';
-import type { Setting } from './settings';
+import { choice, type Setting } from './settings';
 import { ngAdvanced, ngAxis, ngAxisFields, ngContact, ngCurve, ngLayer, ngOutput, ngVirtual, ngVirtualFields } from './v20';
 import { ngButtonFields, ngFunction, ngLabel, type NgTable } from './v20Buttons';
 import { encoderPair, encoderRoute, encoderSettings } from './v20Encoder';
@@ -68,6 +69,17 @@ export function ngNamedChanges(before: Uint8Array, after: Uint8Array) {
       const hat = (b: Uint8Array) => Object.values(povSettings(b, i)).flat();
       fields('Hat ' + (i + 1), hat(before), hat(after));
     }
+  }
+  for (let i = 0; i < LOGIC_COUNT; i++) {
+    const at = logicBase(i, before);
+    if (!changed(at, 8)) continue;
+    const area = 'Boolean ' + (i + 1);
+    const read = (b: Uint8Array) => {
+      const op = logicType(b, i);
+      return op && OPERATIONS[op] ? Object.values(logicFields(b, i)).flat() : [];
+    };
+    fields(area, [choice('Operation', at + 5, 6, 5, OPERATIONS)]);
+    fields(area, read(before), read(after));
   }
   for (const table of Object.keys(ngLights) as NgLightTable[]) {
     const { at, count, label } = ngLights[table];
