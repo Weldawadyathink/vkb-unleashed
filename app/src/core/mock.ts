@@ -100,7 +100,7 @@ export class MockStick implements Transport {
     this.report();
   }
   macros = emptyBank();
-  readonly axes = [0.5, 0.5, 0.5, 0, 0.5, 0.5, 0, 0];
+  readonly axes = new Array<number>(8).fill(0);
   readonly held = new Set<number>();
   private listeners = new Set<(reportId: number, data: Uint8Array) => void>();
   private timer?: ReturnType<typeof setInterval>;
@@ -120,7 +120,12 @@ export class MockStick implements Transport {
     this.token[3] ^= opts.unitId ?? 0;
     this.flash = withFixedCrc(opts.block ?? opts.stock ?? demoBlock());
     this.calibrationMask = allSensors(this.flash);
-    if (opts.unitId) this.axes.forEach((_, i) => { this.axes[i] = axisInfo(this.flash, i).centred ? 0.5 : 0; });
+    this.resetAxes();
+  }
+
+  resetAxes() {
+    const profile = this.slots.get(this.activeSlot) ?? this.flash;
+    this.axes.forEach((_, i) => { this.axes[i] = axisInfo(profile, i).centred ? 0.5 : 0; });
   }
 
   get model() { return this.opts.model ?? 'gladiator'; }

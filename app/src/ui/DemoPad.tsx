@@ -19,7 +19,7 @@ function Pad({ stick, expanded, session }: { stick: MockStick; expanded: boolean
   const emit = () => { stick.report(); refresh(n => n + 1); };
   const clear = () => {
     stick.held.clear();
-    stick.axes.forEach((_, i) => { stick.axes[i] = axisInfo(stick.flash, i).centred ? 0.5 : 0; });
+    stick.resetAxes();
     stick.report();
   };
   useEffect(() => () => clear(), [stick]);

@@ -6,6 +6,8 @@ export function Help({ close }: { close: () => void }) {
     <p>Plug it directly into USB. Close other configuration utilities, then select <b>Connect controller</b> and choose your device. On the web, use Chrome or Edge on a desktop computer over HTTPS or localhost.</p>
     <p>VKB Unleashed reads the device first. Edits stay local until you review and write them. After a restart you may need to choose the same unit again.</p>
     <p>In <b>Diagnostics</b>, choose <b>Run read-only checks</b> to verify repeated reads and count input reports. Preview the local check report before sharing it. No controller identity, profile contents or input values are included.</p>
+    <h3>Identify an axis</h3>
+    <p>In <b>Quick setup</b>, choose <b>Clear ranges</b> and move one control. Pick a moving output to see its direction and deadzones. Select its name for advanced settings. The meters show current device values until you write and restart.</p>
     <h3>Use multiple controllers</h3>
     <p>Select the controller name in the sidebar and choose <b>Open another</b>. Each workspace keeps its own edits and undo history. Choose a name to resume editing. Save before closing the app.</p>
     <h3>Hardware coverage</h3>

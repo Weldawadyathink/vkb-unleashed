@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Activity, ArrowLeft, Blocks, ChevronsUpDown, Cable, Check, CircleHelp, Cpu, FolderOpen, Gamepad2, Joystick, Lightbulb, ListRestart, Menu, Save, SlidersHorizontal, X } from 'lucide-react';
+import { Activity, ArrowLeft, Gauge, Blocks, ChevronsUpDown, Cable, Check, CircleHelp, Cpu, FolderOpen, Gamepad2, Joystick, Lightbulb, ListRestart, Menu, Save, SlidersHorizontal, X } from 'lucide-react';
 import { activeRestriction, observeSlot } from './core/activeSlot';
 import { BLOCK_SIZE, CLASSIC_SIZE, firmwareWord, firmwareText, formatName, withFixedCrc } from './core/block';
 import { changesByArea, draft, push, type Snapshot } from './core/draft';
@@ -38,6 +38,7 @@ const Chart = lazy(() => import('./ui/Chart').then(m => ({ default: m.Chart })))
 const ControlMap = lazy(() => import('./ui/ControlMap').then(m => ({ default: m.ControlMap })));
 const Buttons = lazy(() => import('./ui/Buttons').then(m => ({ default: m.Buttons })));
 const Axes = lazy(() => import('./ui/Axes').then(m => ({ default: m.Axes })));
+const QuickSetup = lazy(() => import('./ui/QuickSetup').then(m => ({ default: m.QuickSetup })));
 const Calibration = lazy(() => import('./ui/Calibration').then(m => ({ default: m.Calibration })));
 const Leds = lazy(() => import('./ui/Leds').then(m => ({ default: m.Leds })));
 const Live = lazy(() => import('./ui/Live').then(m => ({ default: m.Live })));
@@ -48,6 +49,7 @@ const DeviceReport = lazy(() => import('./ui/DeviceReport').then(m => ({ default
 
 const PAGES = [
   { id: 'stick', name: 'Control map', icon: Joystick, group: 'Configure' },
+  { id: 'setup', name: 'Quick setup', icon: Gauge },
   { id: 'axes', name: 'Axes', icon: SlidersHorizontal },
   { id: 'detents', name: 'Detents', icon: SlidersVertical },
   { id: 'buttons', name: 'Buttons', icon: Gamepad2 },
@@ -302,6 +304,7 @@ export function Workspace({ id, initial, visible, attention, pauseGames, updates
         <ToolBoundary key={page}>
           <Suspense fallback={<p className="dim" role="status">Opening {current.name}…</p>}>
             {page === 'games' ? <GameProfiles games={games} session={session}/> :
+              page === 'setup' ? <QuickSetup ed={ed} session={session} active={visible && !gone}/> :
               page === 'firmware' ? <Firmware session={session} changed={!!count || bank.dirty || games.armed}
                 actions={actions} after={bank.clearBaseline} calibrate={() => go('calibrate')}/> :
               page === 'calibrate' ? <Calibration session={session} actions={actions} changed={!!count}

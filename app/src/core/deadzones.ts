@@ -36,17 +36,22 @@ export function deadzonePlan(block: Uint8Array, selected: ReadonlySet<number>, t
 
 /** An optional stationary test. Do not miss a short excursion between display refreshes. */
 export class OutputRange {
+  readonly latest = new Uint16Array(8);
   readonly low = new Uint16Array(8).fill(65535);
   readonly high = new Uint16Array(8);
   count = 0;
   sample(id: number, data: Uint8Array) {
-    if (id !== 1 || data.length < 32) return;
+    if (id !== 1 || data.length < 32) return false;
+    let changed = !this.count;
     for (let i = 0; i < 8; i++) {
       const n = u16(data, i * 2);
+      if (this.latest[i] !== n) changed = true;
+      this.latest[i] = n;
       if (n < this.low[i]) this.low[i] = n;
       if (n > this.high[i]) this.high[i] = n;
     }
     this.count++;
+    return changed;
   }
   percent(original: Uint8Array, i: number) {
     if (!this.count || !Number.isInteger(i) || i < 0 || i > 7) return;

@@ -2,6 +2,17 @@
 
 Start with a saved profile and a working calibration. A physical sensor produces a signal. Logical outputs assign that signal to axes such as X, Y and throttle. An output can be hidden from the PC and still participate in the controller’s logic. The live bars always show what the controller currently sends. An edit takes effect on hardware after writing the draft and restarting.
 
+## Quick setup
+
+Open **Quick setup** in a Classic, XT or XT2 workspace, or [try it with a simulated Gladiator](https://weldawadyathink.github.io/vkb-unleashed/?demo&tab=setup).
+
+1. On a connected device, **Clear ranges** and move one control. The marker shows the current value and the band spans the lowest and highest readings. Choose a number above the list to focus that output. In the demo open **Demo controls** and move a slider.
+2. **Invert** reverses the logical output. Choose the deadzones in tenths of a percent. **Centre** adjusts the region around neutral and **Ends** covers both extremes. An uncentred axis has separate low and high ends. Use **Shared with** to find the primary in a circular pair.
+3. Use **Tune deadzones** to [adjust several outputs together](#quick-deadzones). Choose the axis name for sensor selection, response curves and advanced settings. Use **Undo** to reverse a change.
+4. Save a copy and review the changes before writing. Check the centre, full travel and direction again after restarting. **Guided calibration** is separate and needs a clean draft.
+
+The movement list shows every output spanning at least 5% of its configured range since the last reset. Coupled axes can appear together. The threshold is a display filter. It never changes any setting. The meter samples all complete joystick reports and refreshes up to 25 times per second. The first eight channels use the last read configuration for scaling. Disabled or out-of-range channels have no percentage. A file has no live readings.
+
 ## Quick deadzones
 
 1. Open **Axes → Outputs → Tune deadzones**. Choose the enabled outputs to change. A shared centre belongs to the primary axis in a circular pair.
@@ -50,4 +61,4 @@ Speed and time share one stored value. Check it after changing modes. To try a d
 
 ## Reference
 
-The NJoy32 2.19 manual, section 3.3, describes the centre flag and low and high deadzones. Wizzo 1.00 updates the low and high bytes in `RefreshParam` (0x00405408), changes both ends together for fixed non-centred controls and caps its quick adjustments at 250 tenths (0x00407404 and 0x00407464). VKB Unleashed follows the profile’s centre flags, supports both banks where present and protects circular axis links. See [axis fields](BLOCK-AXES.md) and [profile sizes](FORMATS.md).
+The NJoy32 2.19 manual, section 3.3, describes the centre flag and low and high deadzones. Wizzo 1.00 updates output inversion (byte 0, bit 6) and the low and high bytes in `RefreshParam` (0x00405408), changes both ends together for fixed non-centred controls and caps its quick adjustments at 250 tenths (0x00407404 and 0x00407464). VKB Unleashed follows the profile’s centre flags, supports both banks where present and protects circular axis links. See [axis fields](BLOCK-AXES.md) and [profile sizes](FORMATS.md).
