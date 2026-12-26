@@ -34,11 +34,14 @@ const CFG_KEY = fromHex('f35df531f0a8dbbcbbafcd0303713a7f');
 const u32le = (n: number) => new Uint8Array([n & 0xff, (n >>> 8) & 0xff, (n >>> 16) & 0xff, n >>> 24]);
 const readU32 = (b: Uint8Array, at: number) => new DataView(b.buffer, b.byteOffset).getUint32(at, true);
 
-// Early NJoy32 profiles use variable device-owned bytes at 0–1. Type and firmware
-// survive the file round trip. File and block CRCs are checked separately.
+// Early NJoy32 profiles, including 4 KiB BlackBox files, use variable
+// device-owned bytes at 0–1. File and block CRCs are checked separately.
 export function looksLikeBlock(b: Uint8Array) {
   if (b.length < 12) return false;
   if (b[0] === 0xff && b[1] === 0xff) return true;
+  // A Gunfighter MCG Ultimate profile marked 2.11.8 has type 0C and
+  // marker FF. Other XT2 types still require their familiar FF FF prefix.
+  if (b.length === BLOCK_SIZE) return b[2] === 0x0c && b[3] === 0xff && (b[9] >>> 4) === 2;
   return (b.length === CLASSIC_SIZE || b.length === XT_SIZE) &&
     b[2] > 0 && b[2] !== 0xff && (b[9] >>> 4 === 1 || b[9] >>> 4 === 2);
 }

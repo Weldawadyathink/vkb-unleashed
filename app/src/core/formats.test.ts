@@ -5,7 +5,7 @@ import { compareRam, readSlot } from '../maintenance';
 import { applyToStick, checkStick, connectDemo, preflight, readDevice } from '../session';
 import { readMetadata } from '../usbMetadata';
 import { createArchive, readArchive } from './backup';
-import { axisCount, BLOCK_SIZE, blockCrcOk, cfgEncrypt, CLASSIC_SIZE, descriptorSize, formatName,
+import { axisCount, BLOCK_SIZE, blockCrcOk, cfgEncrypt, CLASSIC_SIZE, descriptorSize, formatName, looksLikeBlock,
   hatCount, loadBlockFile, profileSizes, withFixedCrc, writeRefusal, XT_SIZE } from './block';
 import { copyCurve, curveSlot, setCurveShape } from './curve';
 import { importSettings } from './draft';
@@ -130,6 +130,31 @@ it('retains a Classic header, rejects device-owned changes and tolerates out-of-
   expect(() => cfgEncrypt(edit)).toThrow(/parameter block/);
   b[0x3c] |= 15;
   expect(deviceReport('Test', b, b, new Map()).axes[0].sensor).toBe('Unavailable');
+});
+
+it('round-trips early XT2 BlackBox headers and keeps all four original device bytes on a transfer', async () => {
+  const b = demoBlock();
+  b.set([0x9d, 0xa0, 0x0c, 0xff]);
+  b.set([0x18, 0x21], 8);
+  const original = withFixedCrc(b);
+  const saved = cfgEncrypt(original);
+  expect(loadBlockFile(saved)).toEqual(original);
+  expect(loadBlockFile(original)).toEqual(original);
+  const { unit, block } = await readDevice(new MockStick({ block: original }));
+  expect(unit).toBeTruthy();
+  expect(block).toEqual(original);
+  for (const i of [0, 1, 2, 3]) {
+    const other = original.slice();
+    other[i] ^= 1;
+    expect(writeRefusal(original, other)).toBeTruthy();
+  }
+  for (const [at, value] of [[2, 0x11], [2, 0xff], [3, 0x7f], [9, 0], [9, 0x31]]) {
+    const other = original.slice();
+    other[at] = value;
+    expect(looksLikeBlock(other)).toBe(false);
+  }
+  saved[83] ^= 1;
+  expect(() => loadBlockFile(saved)).toThrow(/checksum/);
 });
 
 // Optional external fixtures. They include calibration and must stay outside the repository.
