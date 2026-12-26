@@ -9,6 +9,8 @@ type Format = {
   choices?: readonly string[] | Record<number, string>;
   toggle?: boolean;
   key?: string;
+  /** A valid prefix may change the editor layout or the meaning of later digits. */
+  commitOnBlur?: boolean;
 };
 export interface Setting extends Format {
   label: string;

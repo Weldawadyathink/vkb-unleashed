@@ -63,6 +63,21 @@ describe('encoder modes and secondary outputs', () => {
     expect(() => encoderFields(b, 127)).toThrow();
   });
 
+  it('clears only the dormant route’s Scroll bit when creating a new button pair', () => {
+    const b = demoBlock();
+    b[0x800] = 0xe0;
+    set(b, 'Modifier 1', 1);
+    expect(encoderRoute(b, 0, 1)).toMatchObject({ active: true, action: 0, value: 3 });
+    expect(b[0x800]).toBe(0xc0);
+    set(b, 'Modifier 2', 1);
+    expect(b[0x800]).toBe(0x80);
+    const previous = demoBlock();
+    previous.set([0x79, 0x21], 8);
+    previous[0x800] = 0xe0;
+    set(previous, 'Modifier 2', 1);
+    expect(previous[0x800]).toBe(0xe0);
+  });
+
   it('dates Scroll, pulse duration and pulse mode independently', () => {
     const b = demoBlock();
     const labels = () => encoderFields(b, 0).map(f => f.label);

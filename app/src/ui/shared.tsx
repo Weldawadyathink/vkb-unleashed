@@ -58,8 +58,9 @@ export function ProfileFile({ label, load, macro, v20, disabled, onError, classN
 }
 
 // Accept partially typed numbers, but never commit NaN, fractions out of step or wrapped bit fields.
-export function Numeric({ value, min = 0, max = 255, step = 1, set, label, disabled }: {
+export function Numeric({ value, min = 0, max = 255, step = 1, set, label, disabled, commitOnBlur }: {
   value: number; min?: number; max?: number; step?: number; set: (value: number) => void; label?: string; disabled?: boolean;
+  commitOnBlur?: boolean;
 }) {
   const [typing, type] = useState<string | null>(null);
   const last = useRef(value);
@@ -68,15 +69,22 @@ export function Numeric({ value, min = 0, max = 255, step = 1, set, label, disab
     last.current = value;
   }, [value]);
   return <input type="number" min={min} max={max} step={step} value={typing ?? value} aria-label={label} disabled={disabled}
-    onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }}
+    onKeyDown={e => {
+      if (e.key === 'Enter') e.currentTarget.blur();
+      if (e.key === 'Escape' && commitOnBlur) type(null);
+    }}
     onChange={e => {
       const input = e.currentTarget;
       type(input.value);
-      if (!Number.isFinite(input.valueAsNumber) || !input.validity.valid) return;
+      if (commitOnBlur || !Number.isFinite(input.valueAsNumber) || !input.validity.valid) return;
       last.current = input.valueAsNumber;
       set(input.valueAsNumber);
     }}
-    onBlur={() => type(null)} />;
+    onBlur={e => {
+      const input = e.currentTarget;
+      if (commitOnBlur && typing !== null && Number.isFinite(input.valueAsNumber) && input.validity.valid) set(input.valueAsNumber);
+      type(null);
+    }} />;
 }
 
 export function NumberField({ label, ...props }: Omit<Parameters<typeof Numeric>[0], 'label'> & { label: string }) {

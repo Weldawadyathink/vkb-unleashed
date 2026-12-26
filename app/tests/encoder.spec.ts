@@ -62,3 +62,31 @@ for (const width of [1440, 390]) test('encoder Shift, scroll, shared multipliers
   await expect(field('Modifier 2 axis')).toHaveValue('16');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
 });
+
+test('typing an intermediate output number cannot collapse or relink an encoder route', async ({ page }) => {
+  await page.goto('/?demo&tab=buttons');
+  const field = (name: string) => page.getByLabel(name, { exact: true });
+  const normal = field('Normal first output'), modifier = field('Modifier 1 first output');
+  await field('Modifier 1').selectOption('1');
+  await modifier.fill('');
+  // Typing 1 matches the normal output, but 12 is a distinct destination.
+  await modifier.pressSequentially('12');
+  await modifier.press('Enter');
+  await expect(modifier).toHaveValue('12');
+  await normal.fill('');
+  await normal.pressSequentially('123');
+  await normal.press('Tab');
+  await expect(normal).toHaveValue('123');
+  await expect(modifier).toHaveValue('12');
+  await modifier.fill('99');
+  await modifier.press('Escape');
+  await modifier.blur();
+  await expect(modifier).toHaveValue('12');
+  await modifier.fill('129');
+  await modifier.blur();
+  await expect(modifier).toHaveValue('12');
+  await modifier.fill('123');
+  await modifier.press('Enter');
+  await expect(field('Modifier 1')).toHaveValue('0');
+  await expect(modifier).toHaveCount(0);
+});

@@ -14,7 +14,7 @@ export function SettingRow({ ed, def, disabled }: { ed: Editable; def: Setting; 
       def.choices ? <select value={n} disabled={disabled} aria-label={def.label} onChange={e => set(+e.target.value)}>
         {!Object.hasOwn(def.choices, n) && <option value={n}>Stored value {n}</option>}
         {Object.entries(def.choices).map(([v, s]) => <option key={v} value={v}>{s}</option>)}
-      </select> : <Numeric disabled={disabled} value={n} set={set} min={def.min} max={def.max} step={def.step} label={def.label}/>}
+      </select> : <Numeric disabled={disabled} value={n} set={set} commitOnBlur={def.commitOnBlur} min={def.min} max={def.max} step={def.step} label={def.label}/>}
   </label>;
 }
 

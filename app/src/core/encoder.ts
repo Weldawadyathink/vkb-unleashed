@@ -27,7 +27,12 @@ function modifier(i: number, n: number, extended: boolean) {
     if (!mode) b[dest] = normal;
     // Pick a distinct button pair when enabling a dormant route. Never
     // increment a packed value into a trimmer or a nonexistent line 129.
-    else if (b[dest] === normal) b[dest] = normal < 125 ? normal + 2 : normal === 126 ? 124 : 0;
+    else if (b[dest] === normal) {
+      b[dest] = normal < 125 ? normal + 2 : normal === 126 ? 124 : 0;
+      // This new destination is a button pair. Do not resurrect a stored
+      // Scroll flag from the former route, which the modifier UI cannot set.
+      if (extended && firmwareWord(b) >= 0x217a) setBits(b, extensionEntry(i), n + 4, 1, 0);
+    }
   }, { choices, hint: 'Matching the normal destination turns this modifier off.' });
 }
 
@@ -69,7 +74,11 @@ export function encoderFields(b: Uint8Array, i: number): Setting[] {
     if (n) fields.push(modifier(i, n, extended));
     const route = encoderRoute(b, i, n);
     if (!route.active) continue;
-    const push = (f: Setting) => fields.push(n ? f : followNormal(at, f));
+    // Typing 123 passes through 1 and 12. If a modifier equals either,
+    // applying that prefix immediately would relink it to the normal route.
+    const push = (f: Setting) => fields.push({
+      ...(n ? f : followNormal(at, f)), commitOnBlur: !f.choices && (f.max ?? 0) >= 10,
+    });
     const choices = ['Button pair', 'Trimmer'];
     if (!n && extended && fw >= 0x217a) choices.push('Scroll');
     push(computed(name + ' action', d => encoderRoute(d, i, n).action, (d, v) => {

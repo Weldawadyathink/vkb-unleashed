@@ -101,15 +101,18 @@ export function encoderRoute(b: Uint8Array, line: number, slot: number) {
   const inactive = !!slot && mode === 1 && !subShift;
   const buttons = (b[dest] + 1) & 127;
   return { name, inactive, matches: sameRoute(b, at, slot), useTrim, buttons,
-    fields: inactive ? [] : fields.map(def => ({ ...def, write(d: Uint8Array, n: number) {
-      requirePair(d, line);
-      // Shift and virtual routes inherit when identical. Cyclic positions
-      // remain independent, even if two happen to have the same value.
-      const linked = slot ? [] : [1, 2].filter(i => mode === 1
-        ? !getBits(d, at + 5, 3 * (i - 1), 3) : mode !== 2 && sameRoute(d, at, i));
-      def.write(d, n);
-      for (const i of linked) copyRoute(d, at, i);
-    } })) };
+    fields: inactive ? [] : fields.map(def => ({ ...def,
+      commitOnBlur: !def.choices && (def.max ?? 0) >= 10,
+      write(d: Uint8Array, n: number) {
+        requirePair(d, line);
+        // Shift and virtual routes inherit when identical. Cyclic positions
+        // remain independent, even if two happen to have the same value.
+        const linked = slot ? [] : [1, 2].filter(i => mode === 1
+          ? !getBits(d, at + 5, 3 * (i - 1), 3) : mode !== 2 && sameRoute(d, at, i));
+        def.write(d, n);
+        for (const i of linked) copyRoute(d, at, i);
+      },
+    })) };
 }
 
 export function encoderWarnings(b: Uint8Array, line: number) {
