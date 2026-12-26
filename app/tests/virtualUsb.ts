@@ -168,6 +168,7 @@ Object.assign(window, { usbTest: {
   v20BankDrift: () => { pair!.bank[7] ^= 1; },
   v20BadReadback: () => { pair!.badReadback = true; },
   disconnect: () => disconnect(normal), reconnect: () => connect(normal),
+  leftGrip: () => { source.flash[0x332] = 0x49; source.flash = withFixedCrc(source.flash); },
   other: () => { connect(second); next = second; },
   busSetup: () => {
     setupSource(source.flash, second.productId, true, true);

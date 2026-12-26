@@ -1,0 +1,157 @@
+import { readFile } from 'node:fs/promises';
+import { unzipSync } from 'fflate';
+import { cfgEncrypt } from '../src/core/block';
+import { demoBlock } from '../src/core/mock';
+import { expect, test, type Page } from '@playwright/test';
+import { invoke, virtualUsb } from './usbFixture';
+
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+const card = (page: Page, hand: 'Left' | 'Right') => page.getByRole('region', { name: hand + ' Gladiator' });
+async function originals(page: Page) {
+  const saved = page.waitForEvent('download');
+  await button(page, 'Save originals (ZIP)').click();
+  const file = await saved;
+  expect(file.suggestedFilename()).toMatch(/dual-gladiators-.*\.zip$/);
+  const entries = unzipSync(new Uint8Array(await readFile(await file.path())));
+  expect(Object.keys(entries)).toHaveLength(2);
+  return entries;
+}
+async function switcher(page: Page) {
+  if (await button(page, 'Open navigation').isVisible()) await button(page, 'Open navigation').click();
+  await button(page, 'Switch controller').click();
+}
+async function home(page: Page) {
+  await switcher(page);
+  await button(page, 'Open another').click();
+}
+
+for (const width of [1440, 768, 390]) test('paired upright demos show separate live contacts and keep both drafts · ' + width, async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.setViewportSize({ width, height: 960 });
+  await page.goto('/?demo=dual');
+  const left = card(page, 'Left'), right = card(page, 'Right');
+  const trigger = (hand: typeof left) => hand.getByRole('button', { name: 'Main trigger' });
+  const leftRead = left.locator('.dual-readings');
+  const check = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  await expect(left).toContainText('Gladiator EVO L');
+  await expect(right).toContainText('Gladiator EVO R');
+  await expect(page.getByText('Upright', { exact: true })).toHaveCount(2);
+  await expect(left.getByText('Normal')).toBeVisible();
+  await check();
+  await page.screenshot({ path: 'test-results/dual-' + width + '.png', fullPage: true });
+  for (const hand of [left, right]) await hand.getByRole('button', { name: /Demo controls/ }).click();
+  await left.getByRole('button', { name: 'Trigger 1', exact: true }).click();
+  await expect(trigger(left)).toHaveClass(/lit/);
+  await expect(trigger(right)).not.toHaveClass(/lit/);
+  await expect(leftRead).toContainText('10 · Trigger 1');
+  await right.getByRole('button', { name: 'A2', exact: true }).click();
+  await expect(right.locator('.dual-readings')).toContainText('12 · A2');
+  await expect(leftRead).toContainText('10 · Trigger 1');
+  await left.getByRole('button', { name: 'Release all' }).click();
+  await expect(trigger(left)).not.toHaveClass(/lit/);
+  await expect(leftRead).toContainText('10 · Trigger 1');
+  await button(page, 'Reset readings').click();
+  await expect(leftRead).not.toContainText('Trigger 1');
+  await check();
+  await right.getByRole('button', { name: 'Release all' }).click();
+  await right.getByRole('button', { name: 'A2', exact: true }).click();
+  await right.locator('.dual-readings button').click();
+  await expect(page.getByLabel('Line number')).toHaveValue('12');
+  await expect(page.locator('.device-card b')).toContainText('EVO R');
+  await switcher(page);
+  await button(page, 'Dual Gladiators').click();
+  await left.getByRole('button', { name: /Edit left axis 1 / }).click();
+  const field = page.getByLabel('Anti-deadzone (%)', { exact: true });
+  await field.fill('5.5');
+  await home(page);
+  await button(page, 'Choose a demo controller').click();
+  await page.getByRole('dialog').getByRole('button', { name: /Dual Gladiators/ }).click();
+  await expect(left).toContainText('original profile');
+  await expect(right).not.toContainText('original profile');
+  await expect(page.getByRole('combobox', { name: /workspace/ })).toHaveCount(0);
+  const archive = await originals(page);
+  const b = demoBlock();
+  expect(archive['demo-gladiator-right.cfg']).toEqual(cfgEncrypt(b));
+  b[0x332] = 0x49;
+  expect(archive['demo-gladiator-left.cfg']).toEqual(cfgEncrypt(b));
+  await left.getByRole('button', { name: /Edit left axis 1 / }).click();
+  await expect(field).toHaveValue('5.5');
+  await home(page);
+  await expect(page.locator('.workspace-list > div button')).toHaveCount(2);
+  expect(errors).toEqual([]);
+});
+
+for (const mirrored of [true, false]) test(mirrored ? 'two USB grips with the same hand record are not paired by product name' :
+  'dual USB view reads short taps, respects slot changes and keeps the other hand live after a disconnect', async ({ page }) => {
+  await virtualUsb(page);
+  await page.goto('/');
+  await button(page, 'Connect controller').click();
+  await expect(page.locator('.device-card b')).toContainText('EVO R');
+  await home(page);
+  if (!mirrored) await invoke(page, 'leftGrip');
+  await invoke(page, 'other');
+  await button(page, 'Connect controller').click();
+  await expect(page.locator('.device-card b')).toContainText('EVO L');
+  await switcher(page);
+  if (mirrored) {
+    await expect(button(page, 'Dual Gladiators')).toHaveCount(0);
+    return;
+  }
+  const before = await invoke(page, 'features');
+  await button(page, 'Dual Gladiators').click();
+  const left = card(page, 'Left'), right = card(page, 'Right');
+  await expect(left).toContainText('Normal');
+  await expect(right).toContainText('Normal');
+  const exported = await originals(page);
+  expect(exported['gladiator-right.cfg']).toEqual(cfgEncrypt(demoBlock()));
+  await invoke(page, 'tap', 10);
+  await expect(right.locator('.dual-readings')).toContainText('Trigger 1');
+  await expect(left.locator('.dual-readings')).not.toContainText('Trigger 1');
+  await invoke(page, 'press', true);
+  await expect(left.locator('.dual-contact.held')).toContainText('Trigger 1');
+  await invoke(page, 'busSlot', false);
+  await expect(right).toContainText('Slot 2 is active');
+  await expect(right.locator('.dual-readings')).not.toContainText('Trigger 1');
+  await invoke(page, 'disconnect');
+  await expect(right).toContainText('Disconnected');
+  await expect(left.locator('.dual-contact.held')).toContainText('Trigger 1');
+  await invoke(page, 'press', false);
+  await expect(left.locator('.dual-contact.held')).toHaveCount(0);
+  expect(await invoke(page, 'features')).toBe(before);
+  expect(await invoke(page, 'busState')).toMatchObject({ writes: 0, open: true });
+});
+
+test('files are paired by grip even with misleading names, a disabled first module and multiple candidates', async ({ page }) => {
+  await page.goto('/');
+  const file = async (name: string, b: Uint8Array) => {
+    await page.getByLabel('Choose profile file').setInputFiles({ buffer: Buffer.from(cfgEncrypt(b)),
+      name: name + '.cfg', mimeType: 'application/octet-stream' });
+    await expect(page.locator('.device-card b')).toContainText(name);
+    await home(page);
+  };
+  const left = demoBlock().slice(0, 1024);
+  left.copyWithin(0x340, 0x330, 0x340);
+  left[0x332] = 0x40; left[0x342] = 0x49;
+  await file('Right', left);
+  await file('Left', demoBlock());
+  const other = left.slice(); other[0x16] ^= 1;
+  await file('Second', other);
+  await button(page, 'Dual Gladiators').click();
+  await expect(page.getByText('Offline files', { exact: false })).toBeVisible();
+  await expect(card(page, 'Right')).toContainText('Left.cfg');
+  await expect(page.getByLabel('Left workspace')).toHaveValue('1');
+  await expect(button(page, 'Reset readings')).toHaveCount(0);
+  await expect(page.locator('.dual-readings')).toHaveCount(0);
+  expect((await originals(page))['gladiator-left.cfg']).toEqual(cfgEncrypt(left));
+  await page.getByLabel('Left workspace').selectOption('3');
+  expect((await originals(page))['gladiator-left.cfg']).toEqual(cfgEncrypt(other));
+  await button(page, 'Workspaces').click();
+  await button(page, 'Choose a demo controller').click();
+  await page.getByRole('dialog').getByRole('button', { name: /Dual Gladiators/ }).click();
+  const source = page.getByLabel('Controller source');
+  await expect(source).toHaveValue('demo');
+  await source.selectOption('file');
+  await expect(card(page, 'Right')).toContainText('Left.cfg');
+  await expect(page.locator('.dual-readings')).toHaveCount(0);
+});

@@ -36,14 +36,20 @@ export interface Model { hand: 'left' | 'right' | null; mount: 'standard' | 'omn
 
 /**
  * Which hand a Gladiator is built for, and whether it sits on an Omni Throttle adapter.
- * The hand is a setting: the stick names itself after the grip type in its first external-device record (confirmed on
- * hardware), so a profile file tells us too. The mount is the firmware, and only shows in the USB product id:
+ * Check all eight external devices. A left NXT profile can leave the first (right) slot disabled and put
+ * the grip in the second. Conflicting grip records do not identify a single hand. The mount only shows in USB:
  * 0x0200 / 0x0201 for a standard stick, 0x3200 / 0x3201 with Omni firmware.
  */
 export function stickModel(block: Uint8Array, productId?: number): Model {
-  const grip = extDevice(block, 0).type;
+  let right = false, left = false;
+  for (let slot = 0; slot < 8; slot++) {
+    const grip = extDevice(block, slot).type;
+    if (grip === 8 || grip === 26 || grip === 28) right = true;
+    if (grip === 9 || grip === 27 || grip === 29) left = true;
+  }
   const gladiator = productId !== undefined && (productId < 0x600 || productId === 0x3200 || productId === 0x3201) && productId >= 0x200;
-  const hand = [8, 26, 28].includes(grip) ? 'right' : [9, 27, 29].includes(grip) ? 'left' : gladiator ? (productId! & 1 ? 'left' : 'right') : null;
+  const hand = left && right ? null : left ? 'left' : right ? 'right' :
+    gladiator ? (productId! & 1 ? 'left' : 'right') : null;
   const mount = productId === 0x3200 || productId === 0x3201 ? 'omni' : gladiator ? 'standard' : null;
   return { hand, mount };
 }

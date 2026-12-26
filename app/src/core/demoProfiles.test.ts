@@ -31,7 +31,7 @@ describe('selectable device simulations', () => {
       expect(sameConfig(t.slots.get(2)!, b)).toBe(false);
       expect([...moduleWarnings(b), ...portWarnings(b), ...axisWarnings(b), ...gripWarnings(b),
         ...detentReview(b, throttleFamily(s.productId))], key).toEqual([]);
-      expect(chartFits(wiring(b, s.productId))).toBe(['gladiator', 'omni'].includes(key));
+      expect(chartFits(wiring(b, s.productId))).toBe(['gladiator', 'left', 'omni'].includes(key));
       await readMetadata(s, 'labels');
       expect(s.labels?.size).toBeGreaterThan(0);
     }

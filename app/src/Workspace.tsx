@@ -10,6 +10,7 @@ import { Changes } from './ui/Changes';
 import { useLive } from './ui/useLive';
 import { loadNames } from './core/controlNames';
 import { chartFits } from './core/chart';
+import { stickModel } from './core/identity';
 import type { Confidence } from './core/schema';
 import type { OpenWorkspace, WorkspaceStatus } from './ui/WorkspaceList';
 import { Brand } from './ui/Home';
@@ -235,10 +236,20 @@ export function Workspace({ id, initial, workspaces, visible, attention, pauseGa
     busy: !!(pauseGames || active.current || pending || open || dialog || nav || bank.dialog || bindings.dialog),
     load: (name, next) => { commit({ block: next, imported: name }); show('review'); },
   });
+  // Keep input and handedness tied to the last read, even while a different
+  // configuration is staged in the editor. Hidden workspaces retain their sheets.
+  const pairTools = useRef({ go, sheet: bindings.sheet });
+  pairTools.current = { go, sheet: bindings.sheet };
+  const gladiator = useMemo<WorkspaceStatus['gladiator']>(() => {
+    const { hand, mount } = stickModel(session.original, session.productId);
+    if (!hand || !chartFits(wiring(session.original, session.productId))) return;
+    return { hand, mount, sheet: () => pairTools.current.sheet,
+      jump: (target, n) => pairTools.current.go(target, n) };
+  }, [session.original, session.productId]);
   const profileChanged = count > 0;
   useEffect(() => {
-    onStatus(id, { session, dirty, gone, busy, profileChanged, games: legacy ? undefined : games.control, armed: games.armed, gameStatus: games.summary, attention: games.attention || operationAlert });
-  }, [id, session, dirty, gone, busy, profileChanged, legacy, games.control, games.armed, games.summary, games.attention, operationAlert, onStatus]);
+    onStatus(id, { session, gladiator, dirty, gone, busy, profileChanged, games: legacy ? undefined : games.control, armed: games.armed, gameStatus: games.summary, attention: games.attention || operationAlert });
+  }, [id, session, gladiator, dirty, gone, busy, profileChanged, legacy, games.control, games.armed, games.summary, games.attention, operationAlert, onStatus]);
   const disconnect = async () => {
     if (active.current) return;
     games.stop();

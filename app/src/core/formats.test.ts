@@ -19,6 +19,7 @@ import { planRebuild, rebuildRefusal } from './rebuild';
 import { profileDifferences } from './profileDifferences';
 import { composeSections } from './sections';
 import { wiring } from './wiring';
+import { stickModel } from './identity';
 
 const short = (size: number) => {
   const b = demoBlock().slice(0, size);
@@ -194,6 +195,8 @@ it.skipIf(!directory)('round-trips external profiles and checks published Gladia
       expect(typeof row.from).toBe('string');
       expect(typeof row.to).toBe('string');
     }
+    const nxt = name.match(/^NXT_(Left|Right)\.(cfg|bak)$/);
+    if (nxt) expect(stickModel(b).hand, name).toBe(nxt[1].toLowerCase());
     if (name === 'VKBsim_Gladiator_EVO_R_X4_Foundations.cfg') {
       const plan = planRebuild(standard, b);
       const rebuilt = plan.apply(new Set(plan.changes.keys()));

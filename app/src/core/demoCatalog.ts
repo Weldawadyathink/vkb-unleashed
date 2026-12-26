@@ -1,6 +1,7 @@
 /** Stable IDs keep each synthetic controller's saved profiles and desktop rules separate. */
 export const DEMOS = {
   gladiator: { id: 0, name: 'Gladiator EVO R', pid: 0x0200, summary: 'SCG grip, mini-stick and base encoder' },
+  left: { id: 9, name: 'Gladiator EVO L', pid: 0x0201, summary: 'Upright left-hand Space Combat grip' },
   omni: { id: 1, name: 'Gladiator EVO Omni L', pid: 0x3201, summary: 'Left-hand SCG on an Omni Throttle adapter' },
   gunfighter: { id: 2, name: 'Gunfighter MCG Pro', pid: 0x0125, summary: 'BlackBox, folding trigger and brake lever' },
   f14: { id: 3, name: 'Gunfighter F-14', pid: 0x0128, summary: 'Weapon selector, two-stage trigger and hat' },

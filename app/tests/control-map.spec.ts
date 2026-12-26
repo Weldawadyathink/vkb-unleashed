@@ -6,7 +6,7 @@ for (const width of [1440, 390]) test('choose a throttle, identify modular hats 
   const check = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   await page.goto('/');
   await button('Choose a demo controller').click();
-  await expect(page.locator('.demo-choices button')).toHaveCount(10);
+  await expect(page.locator('.demo-choices button')).toHaveCount(12);
   await check();
   await page.screenshot({ path: 'test-results/choose-' + width + '.png' });
   await button(/^STECS Standard/).click();

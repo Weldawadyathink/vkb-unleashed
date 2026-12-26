@@ -4,6 +4,8 @@ An independent web and desktop configurator for VKB flight controllers. Edit a l
 
 [Open the web app](https://weldawadyathink.github.io/vkb-unleashed/) · [Download for Apple Silicon](https://github.com/Weldawadyathink/vkb-unleashed/releases/download/v0.22.0/VKB-Unleashed-0.22.0-macos-arm64.zip) · [Choose a desktop download](https://weldawadyathink.github.io/vkb-unleashed/?downloads) · [All releases](https://github.com/Weldawadyathink/vkb-unleashed/releases) · [Research and pilot’s guide](https://weldawadyathink.github.io/vkb-unleashed/guide/)
 
+[Try two upright Gladiators together](https://weldawadyathink.github.io/vkb-unleashed/?demo=dual) · [Connect a left and right Space Combat grip](docs/CONTROL-MAPS.md#dual-gladiators)
+
 ## Get started
 
 Use **Help** or press **F1** to search the [getting started guide](docs/START.md) and instructions for the current editor. The desktop app includes the guides. On the web, save the app for offline use to keep them available without a connection.

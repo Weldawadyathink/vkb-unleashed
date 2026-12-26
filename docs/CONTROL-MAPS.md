@@ -22,6 +22,18 @@ Choose **Panel diagram** in the control map on a [GNX USB Controller](https://we
 
 Use [Binding sheets](BINDINGS.md#print-and-share) for a printable panel with game actions.
 
+## Dual Gladiators
+
+[Try two upright Space Combat grips](https://weldawadyathink.github.io/vkb-unleashed/?demo=dual). In **Demo controls**, hold the left trigger and press **A2** on the right. Each diagram lights independently.
+
+1. Connect one Gladiator. Open **Switch controller → Open another** and connect the second. You can also open two profile files this way.
+2. Choose **Switch controller → Dual Gladiators**. The app checks all eight module slots for the configured grip. Two left grips, two right grips or conflicting grip records do not make a pair. Files, demos and USB sessions stay in separate groups. Select the desired workspace if several fit one side.
+3. Move the sticks and press a button on each hand. Look for the current axis values, measured minimum and maximum, USB buttons and last physical press. **Reset readings** clears the measurements for both hands. Physical contacts require an extended joystick report. An active alternate slot pauses its side until you return to slot 0.
+4. Select a diagram marker to inspect its assignments. An axis, contact or last press opens the matching editor. Use **Switch controller** to return to the pair. The display uses the last read or opened profile on each side. Each editor keeps its own draft, history and calibration.
+5. **Save originals (ZIP)** downloads the two original profiles as left and right `.cfg` files. It leaves out other slots, macros, game notes and draft edits. Use a [controller backup](PROFILES.md) on each stick to include other slots and the macro bank.
+
+The diagram assumes the usual premium grip controls. An offline profile does not identify the mount. Check the physical controls before relying on their labels. Each hand needs its own calibration.
+
 ## Try a simulated controller
 
 Use the arrow next to **Try the demo** or one of these links. Demo controllers are independent. A reset returns to that model's starting profile. Closing the workspace discards the current simulation. Library copies and desktop rules stay on the computer.
@@ -29,6 +41,8 @@ Use the arrow next to **Try the demo** or one of these links. Demo controllers a
 | Demo | A task to try |
 | --- | --- |
 | [Gladiator EVO R](https://weldawadyathink.github.io/vkb-unleashed/?demo) | Select the trigger and change its output. |
+| [Gladiator EVO L](https://weldawadyathink.github.io/vkb-unleashed/?demo=left) | Inspect the left-hand grip without the Omni adapter. |
+| [Dual Gladiators](https://weldawadyathink.github.io/vkb-unleashed/?demo=dual) | Test both upright grips side by side. |
 | [Gladiator EVO Omni L](https://weldawadyathink.github.io/vkb-unleashed/?demo=omni) | Compare the illustrated stick and the full list. |
 | [SCG-M](https://weldawadyathink.github.io/vkb-unleashed/?demo=scgm) | Read the replaceable grip controls. Try selecting second-bank sensors in the simulated calibration dialog. |
 | [Gunfighter MCG Pro](https://weldawadyathink.github.io/vkb-unleashed/?demo=gunfighter) | Inspect the virtual folding trigger and brake lines, then open **Axes → Trigger & brake**. |

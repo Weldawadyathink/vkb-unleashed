@@ -11,7 +11,7 @@ import type { NgPair } from './core/v20';
 import type { Capability } from './core/metadata';
 import { Help, useHelpKey } from './ui/Help';
 import { Home } from './ui/Home';
-import { WorkspaceList, type OpenWorkspace, type WorkspaceStatus, type WorkspaceItem } from './ui/WorkspaceList';
+import { pairedSources, WorkspaceList, type OpenWorkspace, type WorkspaceStatus, type WorkspaceItem } from './ui/WorkspaceList';
 import { messageOf, Modal } from './ui/shared';
 import { ToolBoundary } from './ui/ToolBoundary';
 
@@ -26,6 +26,7 @@ const MacroHome = lazy(() => import('./ui/MacroHome').then(m => ({ default: m.Ma
 const TesterHome = lazy(() => import('./ui/Tester').then(m => ({ default: m.TesterHome })));
 const V20 = lazy(() => import('./ui/V20').then(m => ({ default: m.V20 })));
 const V20Editor = lazy(() => import('./ui/V20').then(m => ({ default: m.V20Editor })));
+const DualSticks = lazy(() => import('./ui/DualSticks'));
 const GameGroup = lazy(() => import('./ui/GameGroup').then(m => ({ default: m.GameGroup })));
 const FirmwareCheck = lazy(() => import('./ui/FirmwareCheck'));
 const Recovery = lazy(() => import('./ui/Firmware').then(m => ({ default: m.FirmwareRecovery })));
@@ -46,7 +47,8 @@ export function App() {
   const report = useCallback((id: number, status: WorkspaceStatus) => {
     setEntries(list => list.map(entry => entry.id === id ? { ...entry, ...status } : entry));
   }, []);
-  const [modal, show] = useState<'collection' | 'library' | 'v20Library' | 'help' | 'recovery' | 'firmware' | 'tester' | 'macros' | 'dtb' | 'v20' | 'games' | null>(null);
+  const [modal, show] = useState<'dual' | 'collection' | 'library' | 'v20Library' | 'help' | 'recovery' | 'firmware' | 'tester' | 'macros' | 'dtb' | 'v20' | 'games' | null>(null);
+  const [dualFrom, setDualFrom] = useState<Session['source']>();
   const [incoming, setIncoming] = useState<LibraryDrop>();
   const [archive, setArchive] = useState<File>();
   const [firmware, setFirmware] = useState<File[]>();
@@ -196,12 +198,41 @@ export function App() {
     } catch (err) { setError(messageOf(err)); }
     finally { setBusy(''); starting.current = false; }
   };
+  function dual(source?: Session['source']) {
+    resume(); setDualFrom(source); show('dual');
+  }
+  function showPair() {
+    const source = workspaces.find(e => e.id === current && e.gladiator)?.session.source;
+    dual(source && pairedSources(workspaces).includes(source) ? source : undefined);
+  }
+  async function dualDemo() {
+    if (starting.current) return;
+    starting.current = true;
+    setError(''); setBusy('Opening both Gladiators…');
+    const added: Opened[] = [];
+    try {
+      const [{ connectDemo }, { Workspace }] = await Promise.all([import('./session'), import('./Workspace')]);
+      const forget = new URLSearchParams(location.search).has('forget');
+      for (const key of ['left', 'gladiator'] as const) {
+        const session = await connectDemo(forget, undefined, key);
+        if (entries.some(e => e.session.source === 'demo' && e.session.unit === session.unit))
+          await session.transport?.close();
+        else added.push({ id: ++serial.current, session, Workspace });
+      }
+      setEntries(list => [...list, ...added]);
+      dual('demo');
+    } catch (e) {
+      await Promise.allSettled(added.map(e => e.session.transport?.close()));
+      setError(messageOf(e));
+    } finally { setBusy(''); starting.current = false; }
+  }
   const demo = (model?: DemoKey) => start(async () => null,
     tools => tools.connectDemo(new URLSearchParams(location.search).has('forget'), undefined, model), 'Opening demo…');
   const file = (name: string, data: Uint8Array) => start(async () => data, (tools, bytes) => tools.openFile(name, bytes), 'Opening profile…');
   useEffect(() => {
     const model = new URLSearchParams(location.search).get('demo');
     if (model === 'v20') void v20('demo');
+    else if (model === 'dual') void dualDemo();
     else if (model !== null) void demo(demoKey(model));
     else if (new URLSearchParams(location.search).has('firmware')) show('firmware');
   }, []);
@@ -272,7 +303,7 @@ export function App() {
       <AppUpdates state={updateState} set={setUpdateState} close={() => setUpdatesOpen(false)}/>
     </Suspense></ToolBoundary>}
     {switcher && <Modal title="Switch controller" onClose={() => switchController(false)}>
-      <WorkspaceList entries={workspaces} manageGames={manageGames} resume={resume} current={current} busy={!!busy}/>
+      <WorkspaceList entries={workspaces} dual={showPair} manageGames={manageGames} resume={resume} current={current} busy={!!busy}/>
       <p className="dim">Open controllers stay connected. Each workspace keeps its own edits and game rules. Switching stops live links and monitoring.</p>
       <div className="actions"><button className="btn primary" onClick={() => resume()}>Open another</button></div>
     </Modal>}
@@ -288,16 +319,19 @@ export function App() {
     {modal === 'macros' && <ToolBoundary close={close}><Suspense fallback={<p role="status">Opening macro editor…</p>}>
       <MacroHome initial={macro} close={close}/>
     </Suspense></ToolBoundary>}
+    {modal === 'dual' && <ToolBoundary close={close}><Suspense fallback={<p role="status">Opening both Gladiators…</p>}>
+      <DualSticks entries={entries} initial={dualFrom} resume={resume}/>
+    </Suspense></ToolBoundary>}
     {modal === 'tester' && <ToolBoundary close={close}><Suspense fallback={<p role="status">Opening controller tester…</p>}>
       <TesterHome close={close} initial={recording}/>
     </Suspense></ToolBoundary>}
-    {current === undefined && modal !== 'tester' && modal !== 'macros' && modal !== 'dtb' && modal !== 'v20' &&
+    {current === undefined && modal !== 'dual' && modal !== 'tester' && modal !== 'macros' && modal !== 'dtb' && modal !== 'v20' &&
       <Home connect={(device, size) => start(() => device ? Promise.resolve(device) : pickController(),
-        (tools, picked) => picked ? tools.connectDevice(picked, size === 'auto' ? detectFormat : size, offerLegacy) : null, 'Reading device…')} demo={demo} file={file} batch={openFiles} macros={macros} detents={detents} v20={v20}
+        (tools, picked) => picked ? tools.connectDevice(picked, size === 'auto' ? detectFormat : size, offerLegacy) : null, 'Reading device…')} demo={demo} dualDemo={dualDemo} file={file} batch={openFiles} macros={macros} detents={detents} v20={v20}
         updates={showUpdates} hasUpdate={!!updateState?.available}
         tester={() => { show('tester'); window.scrollTo(0, 0); }}
         firmware={() => show('firmware')} library={() => show('library')} collection={() => show('collection')} recovery={() => show('recovery')} help={() => show('help')} busy={busy} error={error} setError={setError}>
-        <WorkspaceList entries={workspaces} manageGames={manageGames} resume={resume} busy={!!busy}/>
+        <WorkspaceList entries={workspaces} dual={showPair} manageGames={manageGames} resume={resume} busy={!!busy}/>
       </Home>}
     {modal === 'collection' && <ToolBoundary close={close}><Suspense fallback={<p role="status">Opening library backup…</p>}>
       <Collection initial={archive} close={close}/>

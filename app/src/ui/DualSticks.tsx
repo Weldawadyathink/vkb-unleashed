@@ -1,0 +1,174 @@
+import { useMemo, useState } from 'react';
+import { zipSync } from 'fflate';
+import { ArrowLeft, ChevronRight, Download, RotateCcw } from 'lucide-react';
+import { blockCrcOk, cfgEncrypt } from '../core/block';
+import { activeRestriction } from '../core/activeSlot';
+import { bindingRows, layerAction, LAYERS, type BindingRow } from '../core/bindings';
+import { SCG_CHART, lineOf } from '../core/chart';
+import { axisInfo } from '../core/input';
+import { deviceReport } from '../core/report';
+import { wiring } from '../core/wiring';
+import { download, type Source } from '../session';
+import { CompactStick } from './CompactStick';
+import { DemoPad } from './DemoPad';
+import { Brand } from './Home';
+import { messageOf, Notice, range } from './shared';
+import { useLive } from './useLive';
+import { pairedSources, type OpenWorkspace } from './WorkspaceList';
+import './dual-sticks.css';
+
+const sources = { demo: 'Simulated input', file: 'Offline files', device: 'USB controllers' };
+const hands = { left: 'Left', right: 'Right' };
+const groups = [...SCG_CHART.inner, ...SCG_CHART.outer];
+type Hand = keyof typeof hands;
+type Resume = (id?: number) => void;
+
+export default function DualSticks({ entries, initial, resume }: {
+  entries: OpenWorkspace[]; initial?: Source; resume: Resume;
+}) {
+  const [preferred, setPreferred] = useState(initial);
+  const [chosen, choose] = useState<Partial<Record<Hand, number>>>({});
+  const [reset, setReset] = useState(0);
+  const available = pairedSources(entries);
+  const source = preferred && available.includes(preferred) ? preferred : available[0];
+  const [error, warn] = useState('');
+  const sticks = (['left', 'right'] as const).map(hand => {
+    const options = entries.filter(e => e.session.source === source && e.gladiator?.hand === hand);
+    const entry = options.find(e => e.id === chosen[hand]) ?? options[0];
+    return { hand, options, entry };
+  });
+  const canExport = source && sticks.every(({ entry }) => entry && !entry.busy && !entry.session.unverifiedRead);
+  function save() {
+    warn('');
+    try {
+      const files: Record<string, Uint8Array> = {};
+      const prefix = source === 'demo' ? 'demo-' : '';
+      for (const { entry, hand } of sticks) {
+        const { original, unverifiedRead } = entry.session;
+        if (unverifiedRead || !blockCrcOk(original)) throw new Error('Check the ' + hand + ' profile in its workspace before exporting.');
+        files[prefix + 'gladiator-' + hand + '.cfg'] = cfgEncrypt(original);
+      }
+      const date = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+      download(prefix + 'dual-gladiators-' + date + '.zip', zipSync(files, { level: 0 }), 'application/zip');
+    } catch (e) { warn(messageOf(e)); }
+  }
+  return <main className="dual-sticks">
+    <div className="spread">
+      <Brand/>
+      <button className="btn" onClick={() => resume()}><ArrowLeft/>Workspaces</button>
+    </div>
+    <header className="spread">
+      <div>
+        <h1>Dual Gladiators</h1>
+        <p className="dim">Space Combat Edition · {source ? sources[source] : 'Open a left and a right grip'}</p>
+      </div>
+      <div className="row">
+        {available.length > 1 && <select aria-label="Controller source" value={source} onChange={e => setPreferred(e.target.value as Source)}>
+          {available.map(s => <option key={s} value={s}>{sources[s]}</option>)}
+        </select>}
+        {source && <button className="btn" onClick={save} disabled={!canExport}
+          title="Two original .cfg files, without draft edits, other slots or macros"><Download/>Save originals (ZIP)</button>}
+        {source && source !== 'file' && <button className="btn" onClick={() => setReset(n => n + 1)}><RotateCcw/>Reset readings</button>}
+      </div>
+    </header>
+    {error && <Notice kind="warn">{error}</Notice>}
+    {!source ? <Notice>Both workspaces need a recognized Gladiator grip from the same source. Open one left and one right controller, two profiles, or the paired demo.</Notice> : <>
+      <div className="dual-grid">
+        {sticks.map(({ hand, options, entry }) => <section key={entry.id} className="dual-hand" aria-label={hands[hand] + ' Gladiator'}>
+            <div className="spread">
+              <h2>{hands[hand]}</h2>
+              {options.length > 1 ? <select aria-label={hands[hand] + ' workspace'} value={entry.id}
+                onChange={e => choose({ ...chosen, [hand]: Number(e.target.value) })}>
+                {options.map(o => <option key={o.id} value={o.id}>#{o.id} · {o.session.name}</option>)}
+              </select> : <b>#{entry.id} · {entry.session.name}</b>}
+            </div>
+            <Stick entry={entry} resume={resume} reset={reset}/>
+          </section>)}
+      </div>
+      <p className="dim dual-foot">The profile in each workspace determines the hand. {source === 'file'
+        ? 'Files do not identify the adapter. Drawings assume upright grips.'
+        : 'Readings are independent. Select a diagram label to trace its contacts, or an axis to open its editor.'} The ZIP holds the two original profiles from the last read or file open. It excludes draft changes, other slots and macro banks.</p>
+    </>}
+  </main>;
+}
+
+function Stick({ entry, resume, reset }: { entry: OpenWorkspace; resume: Resume; reset: number }) {
+  const { session, profileChanged, gone, busy } = entry;
+  const { hand, mount, sheet, jump } = entry.gladiator!;
+  const { original: block, labels, productId, names, layout, name, source } = session;
+  const offline = source === 'file';
+  const restriction = activeRestriction(session.transport);
+  const paused = !!(gone || busy || restriction || offline);
+  const state = useLive(paused ? null : session, reset);
+  const live = paused ? null : state;
+  const [active, select] = useState('trigger');
+  const selected = groups.find(g => g.id === active)!;
+  const controls = useMemo(() => wiring(block, productId, labels, layout, names), [block, productId, labels, layout, names]);
+  const rows = useMemo(() => bindingRows(deviceReport(name, block, block, controls)), [block, name, controls]);
+  const axes = useMemo(() => range(8).map(i => ({ i, ...axisInfo(block, i) })).filter(a => a.enabled), [block]);
+  const lines = useMemo(() => new Map(rows.filter(row => row.kind === 'Line').map(row => [row.number, row])), [rows]);
+  const last = live?.monitor.lastPress?.control;
+  const held = live?.lines;
+  const pressed = (key: string) => held?.has(lineOf(controls, key) ?? 0) ?? false;
+  const layer = live?.shift1 ? 1 : live?.shift2 ? 2 : 0;
+  const history = live?.monitor.primary;
+  const buttons = live ? [...live.buttons].map(b => 'B' + b).concat(
+    live.hatLabels.flatMap((label, i) => label && label !== 'Centre' && label !== '—' ? ['Hat ' + (i + 1) + ' ' + label] : [])) : [];
+  const open: typeof jump = (page, n) => { jump(page, n); resume(entry.id); };
+  const contact = (row: BindingRow) => {
+    const note = layerAction(sheet(), row, layer);
+    return <button key={row.number} className={'dual-contact' + (held?.has(row.number) ? ' held' : '')}
+      onClick={() => open('buttons', row.number - 1)} disabled={busy}>
+      <span>{row.number} · {row.control}</span>
+      <span>{row.routes[layer].output}{note.action && <small>{note.review && 'Review · '}{note.action}</small>}</span>
+      <ChevronRight size={15}/>
+    </button>;
+  };
+  return <>
+    <div className="dual-meta">
+      <span>{mount === 'omni' ? 'Omni adapter' : mount ? 'Upright' : 'Mount unknown'}</span>
+      <span>{gone ? 'Disconnected' : busy ? 'Busy' : offline ? 'Offline' : restriction ? 'Paused' :
+        !live ? 'Waiting for input' : live.tail ? LAYERS[layer] : 'USB outputs only'}</span>
+    </div>
+    {restriction && <Notice kind="warn">{restriction} <button className="link" onClick={() => open('diagnostics')}>Diagnostics</button></Notice>}
+    {profileChanged && <Notice>Showing the original profile. Draft changes stay in this editor.</Notice>}
+    <div className="dual-panel">
+      <CompactStick hand={hand} mount={mount ?? 'standard'} active={active} select={select} lit={pressed}/>
+      <div className="dual-axes">
+        {axes.map(({ i, name, max }) => {
+          const value = live?.axes[i];
+          const pos = (n: number) => Math.min(100, n * 100 / max);
+          const low = history && pos(history.min[i]), high = history && pos(history.max[i]);
+          return <button key={i} onClick={() => open('axes', i)} disabled={busy}
+            aria-label={'Edit ' + hand + ' axis ' + (i + 1) + ' ' + name}>
+            <span>{i + 1} · {name}</span><b>{value ?? '—'}</b>
+            <span className="dual-track">
+              {low !== undefined && high !== undefined && <span style={{ left: low + '%', width: (high - low) + '%' }}/>}
+              {value !== undefined && <i style={{ left: pos(value) + '%' }}/>}
+            </span>
+            <small>{history ? history.min[i] + ' – ' + history.max[i] : '0 – ' + max}</small>
+          </button>;
+        })}
+      </div>
+    </div>
+    {!offline && <div className="dual-readings">
+      <span>USB output</span><b>{buttons.join(' · ') || '—'}</b>
+      <span>Last press</span>{last ? <button className="link" onClick={() => open('buttons', last - 1)}>
+        {last} · {controls.get(last)?.name ?? 'Contact'}<ChevronRight size={15}/></button> : <b>—</b>}
+    </div>}
+    <div className="dual-contacts">
+      <h3>{selected.title}</h3>
+      {selected.rows.map(r => {
+        const line = lineOf(controls, r.key);
+        const row = line && lines.get(line);
+        return row ? contact(row) : null;
+      })}
+    </div>
+    <div className="row dual-actions">
+      <button className="btn primary" disabled={busy} onClick={() => open('stick')}>Edit {hand} stick</button>
+      <button className="btn" disabled={busy} onClick={() => open('bindings')}>Binding sheet</button>
+      {!offline && <button className="btn" disabled={busy || gone || !!restriction} onClick={() => open('calibrate')}>Calibration</button>}
+    </div>
+    {source === 'demo' && !paused && <DemoPad session={session}/>}
+  </>;
+}

@@ -1,9 +1,15 @@
-import { Check, ChevronRight, FileText, Gamepad2, ListRestart, Usb } from 'lucide-react';
+import { Joystick, Check, ChevronRight, FileText, Gamepad2, ListRestart, Usb } from 'lucide-react';
 import type { GameControl } from '../gameDetection';
 import type { Session } from '../session';
 
 export interface WorkspaceStatus {
   session: Session;
+  gladiator?: {
+    hand: 'left' | 'right';
+    mount: 'standard' | 'omni' | null;
+    sheet: () => import('../core/bindings').Sheet;
+    jump: (target: 'stick' | 'bindings' | 'buttons' | 'axes' | 'diagnostics' | 'calibrate', index?: number) => void;
+  };
   dirty?: boolean;
   profileChanged?: boolean;
   busy?: boolean;
@@ -21,10 +27,17 @@ export type OpenWorkspace = WorkspaceStatus & { id: number };
 // sessions can be sources and destinations for controller links.
 export type WorkspaceItem = Omit<OpenWorkspace, 'session'> & { session: Pick<Session, 'source' | 'name'> };
 
-export function WorkspaceList({ entries, current, resume, busy, manageGames }: {
+export function pairedSources(entries: WorkspaceItem[]) {
+  return (['device', 'file', 'demo'] as const).filter(source =>
+    ['left', 'right'].every(hand => entries.some(e => e.session.source === source && e.gladiator?.hand === hand)));
+}
+
+export function WorkspaceList({ entries, current, resume, busy, manageGames, dual }: {
+  dual: () => void;
   entries: WorkspaceItem[]; current?: number; resume: (id: number) => void; busy: boolean; manageGames: () => void;
 }) {
   if (!entries.length) return null;
+  const paired = pairedSources(entries).length > 0;
   return <section className={'workspace-list' + (current === undefined ? ' home-list' : '')} aria-label="Open workspaces">
     {current === undefined && <h2>Open workspaces</h2>}
     <div>
@@ -43,6 +56,11 @@ export function WorkspaceList({ entries, current, resume, busy, manageGames }: {
         </button>;
       })}
     </div>
+    {entries.some(e => e.gladiator) && !paired &&
+      <p className="dim">Open the opposite Space Combat grip to see both sticks together in Dual Gladiators.</p>}
+    {paired && <button className="manage-games" onClick={dual} disabled={busy}>
+      <Joystick size={18}/>Dual Gladiators
+    </button>}
     {entries.some(e => e.games || e.stopV20) && <button className="manage-games" onClick={manageGames} disabled={busy}>
       <ListRestart size={18}/>Manage game detection
     </button>}

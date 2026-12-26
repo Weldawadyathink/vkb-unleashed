@@ -382,6 +382,14 @@ describe('which stick this is', () => {
     expect(stickModel(right)).toEqual({ hand: 'right', mount: null });
     expect(stickModel(left)).toEqual({ hand: 'left', mount: null });
   });
+  it('recognizes an NXT with its left grip in the second slot and rejects a conflicting pair', () => {
+    const b = right.slice();
+    b.set(left.slice(0x330, 0x340), 0x340);
+    expect(stickModel(b, 0x0200).hand).toBeNull();
+    b[0x332] = 0x40;
+    expect(stickModel(b).hand).toBe('left');
+    expect(stickModel(b, 0x0200).hand).toBe('left');
+  });
   it('takes the mount from the USB product id', () => {
     expect(stickModel(right, 0x0200)).toEqual({ hand: 'right', mount: 'standard' });
     expect(stickModel(left, 0x0201)).toEqual({ hand: 'left', mount: 'standard' });

@@ -14,8 +14,8 @@ export function demoProfile(key: DemoKey) {
   const b = demoBlock();
   const inserts = key === 'stecs' ? new Uint8Array([0x67, 0x12, 39, 0x55, 0x33, 0x55, 0x11, 0x77, 0x55]) : undefined;
   const extra = new Map<number, string>();
-  if (key === 'gladiator' || key === 'omni' || key === 'scgm') {
-    if (key === 'omni') b[0x332] = 0x49;
+  if (key === 'gladiator' || key === 'left' || key === 'omni' || key === 'scgm') {
+    if (key === 'omni' || key === 'left') b[0x332] = 0x49;
     if (key === 'scgm') {
       b[2] = 0xe0 + id;
       b.set([0x14, 0x22], 8);
@@ -117,7 +117,7 @@ export function demoProfile(key: DemoKey) {
   }
   const labels = new Map<number, string>(extra);
   const controls = wiring(b, pid, undefined, { inserts: inserts && stecsInserts(inserts) });
-  if (key !== 'gladiator' && key !== 'omni') for (const [line, c] of controls) labels.set(line, c.name);
+  if (key !== 'gladiator' && key !== 'left' && key !== 'omni') for (const [line, c] of controls) labels.set(line, c.name);
   const scg = key === 'scgm' ? Uint8Array.of(0x20, 0x13, 0xa3, 0, 0, 0, 0, 0) : undefined;
   return { stock: withFixedCrc(b), inserts, labels, scg };
 }

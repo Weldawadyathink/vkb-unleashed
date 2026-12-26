@@ -1,0 +1,45 @@
+.dual-sticks { width: min(1440px, 100%); margin: auto; padding: 20px clamp(14px, 3vw, 44px) 40px; }
+.dual-sticks header { margin: 20px 0; padding-top: 20px; border-top: 1px solid var(--line); }
+.dual-sticks h1 { font-size: clamp(24px, 3vw, 32px); }
+.dual-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(12px, 2vw, 28px); }
+.dual-hand { min-width: 0; padding: clamp(12px, 1.5vw, 24px); border: 1px solid var(--line); border-radius: 15px; background: var(--bg-2); overflow-wrap: anywhere; }
+.dual-hand h2 { font: 640 23px/1.2 var(--display); color: var(--accent); }
+.dual-hand h3 { font-size: 15px; margin-bottom: 7px; }
+.dual-hand > .spread > b { color: var(--fg-dim); font-weight: 500; }
+.dual-hand select { min-width: 0; max-width: 100%; }
+.dual-meta { display: flex; justify-content: space-between; gap: 10px; color: var(--fg-faint); font-size: 13px; margin: 5px 0 15px; }
+.dual-panel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(118px, 25%); gap: 14px; align-items: center; }
+.dual-panel .compact-stick { max-width: 418px; }
+.dual-panel .compact-stick svg { display: block; width: 100%; }
+.dual-axes { display: grid; gap: 6px; font: 12px/1.25 var(--mono); }
+.dual-axes button { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 5px; text-align: left; padding: 7px 9px; background: var(--bg); border-radius: 7px; }
+.dual-axes button b { color: var(--accent); }
+.dual-axes button:hover, .dual-contact:hover { background: var(--bg-3); }
+.dual-axes small { grid-column: 1/-1; font-size: 10.5px; }
+.dual-track { display: block; grid-column: 1/-1; height: 5px; background: var(--line); border-radius: 5px; position: relative; margin: 3px 0; }
+.dual-track span, .dual-track i { position: absolute; height: 100%; background: #307568; }
+.dual-track i { width: 3px; background: var(--accent); transform: translateX(-50%); top: -3px; height: 11px; border-radius: 3px; }
+.dual-readings { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 4px 16px; padding: 12px 0; margin-top: 12px; border-block: 1px solid var(--line); }
+.dual-readings > span { color: var(--fg-faint); }
+.dual-readings b, .dual-readings .link { min-height: 23px; text-align: left; font-weight: 550; color: var(--accent); }
+.dual-readings svg { vertical-align: middle; }
+.dual-contacts { margin-top: 14px; display: grid; gap: 3px; }
+.dual-contact { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) auto; gap: 10px; align-items: center; text-align: left; padding: 8px 10px; border-radius: 6px; background: var(--bg); font-size: 13px; }
+.dual-contact > span:nth-child(2), .dual-contact svg { color: var(--fg-dim); }
+.dual-contact small { color: var(--accent-2); display: block; }
+.dual-contact.held { background: #133631; color: var(--accent); }
+.dual-actions { margin: 18px 0 0; }
+.dual-hand .demo-pad { margin: 15px 0 0; }
+.dual-foot { margin: 18px auto; text-align: center; max-width: 86ch; font-size: 13px; }
+@media (max-width: 1020px) {
+  .dual-panel { grid-template-columns: minmax(0, 1fr); }
+  .dual-axes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 700px) {
+  .dual-grid { grid-template-columns: minmax(0, 1fr); }
+  .dual-sticks .brand { font-size: 18px; }
+  .dual-sticks .brand img { width: 30px; }
+}
+@media (max-width: 385px) {
+  .dual-axes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
