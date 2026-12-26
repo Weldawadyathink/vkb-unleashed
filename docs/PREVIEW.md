@@ -1,17 +1,17 @@
 VKB Unleashed is an independent preview for VKB flight controllers. [Try it in your browser](https://weldawadyathink.github.io/vkb-unleashed/) or download a desktop archive below. Both versions support profiles, the control map, assignments, curves, detents, macros, lighting, calibration, diagnostics, T-Link and testing. Desktop adds process-based game profiles and direct PDF export.
 
-### What’s new in 0.13
+### What’s new in 0.14
 
-* [Compare controller inputs](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/TESTER.md#compare-controllers) on one time axis. Select up to eight Gamepad and USB sources, pause the traces together and save aligned axes and events as CSV.
-* [Follow the STECS calibration guide](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/AXES.md#guided-calibration) through the throttle marks and grip controls. [Try STECS Space](https://weldawadyathink.github.io/vkb-unleashed/?demo=space&tab=calibrate) without connecting a controller.
-* [Check and change the running V20 profile](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/V20.md#switch-the-running-profile) separately from the slot open in the editor. Assign shared combine rules to V20 virtual axes and edit FA3 fixed positions.
-* On desktop, [switch stored V20 profiles with games](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/V20.md#switch-v20-slots-for-games) without writing flash. Transfer rules to another computer and review them against the destination controller. Copied rules start disabled.
-* Controller operations check the active slot again after saving backups. Game detection checks for changed rules before sending a command. Unplugging during guided calibration releases the session without sending a stale finish command. All new hardware paths have been tested with simulated devices only.
+* [Try the V20 example](https://weldawadyathink.github.io/vkb-unleashed/?demo=v20) and follow the two-button chord from the contacts to its Boolean rule and light. [Print or export assignments](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/V20.md#print-or-export-assignments) with separate physical, virtual and logical layers.
+* Keep [game binding sheets](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/BINDINGS.md) for 32 axes and three layers of 128 contacts. Notes on extra axes survive a move to a smaller profile. Sheets with actions on axes 17–32 require version 0.14 or later.
+* [Watch live V20 buttons](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/V20.md#watch-button-layers) to find controls and check reported inputs against the draft lighting conditions. Automatic selection and lighting highlights pause when the running profile changes. An invalid inverted trigger no longer appears active.
+* Edit the [shared V20 macro bank](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/V20.md#edit-a-v20-macro-bank), inspect key and timing changes before writing and optionally include the bank in a verified all-slot backup. The profile and macro bank have independent saves and undo histories.
+* [Run read-only controller checks](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/V20.md#check-the-controller) with optional checks of every stored slot, the unit inventory and the shared macro bank. Save a reduced report for troubleshooting. New USB paths have been tested with simulated devices only.
 * **Upgrading from 0.10 or earlier** — Review both V20 axis direction flags if you used **Invert output**. That control previously edited **Reverse source data**. Existing profiles are unchanged.
 
 ### Updating an existing desktop app
 
-In 0.4 through 0.12, choose **App updates → Include preview releases → Check for updates → Download and verify**. You can enable a daily check. [Install the archive manually](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/UPDATES.md) after finishing controller operations. Versions before 0.4 need a manual download.
+In 0.4 through 0.13, choose **App updates → Include preview releases → Check for updates → Download and verify**. You can enable a daily check. [Install the archive manually](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/UPDATES.md) after finishing controller operations. Versions before 0.4 need a manual download.
 
 ### Also included
 
