@@ -240,6 +240,11 @@ dialog::backdrop { background: #03070dd9; }
   *, *::after, *::before { animation-duration: .01ms !important; transition: none !important; }
 }
 
+.table-scroll:has(.module-scan) + p { margin-top: 12px; }
+@media (max-width: 580px) {
+  table.module-scan :is(td,th) { padding-inline: 4px; overflow-wrap: anywhere; }
+  table.module-scan abbr { text-decoration: none; }
+}
 .maintenance-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 18px; border-top: 1px solid var(--line); padding-block: 18px; }
 .maintenance-row div { flex: 1 1 290px; max-width: 760px; }
 .maintenance-row p { margin-top: 4px; }

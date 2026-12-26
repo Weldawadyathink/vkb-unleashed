@@ -75,9 +75,9 @@ or erases (do not send casually); **disruptive** restarts the stick or alters ca
 | `0x17` | `0xA0 \| profile` | Set active profile. Persistence is unconfirmed | VKB-Link 0.8.2 `Set_Profile_N`, second radio button. See also `btnSetProfileClick` (`0x0043F5B6`) | disruptive |
 | `0x18` | `0x00` | "Parking"; no effect described | `btnParkingClick` (`0x004325AC`), hidden and disabled | not classified |
 | `0x19` | `0x00` | Prepare the units configuration; followed by long read `0x19` (§2) | `sButton11Click` (`0x0043AA1F`), "Get UNITS" | benign |
-| `0x19` | `0x10` | Find the pressed input and auto-configure | `sBitBtn5Click` (`0x0043AFB5`), "FIND && AUTO CONFIG"; also called at the end of `btnReadParamClick` when block byte 3 is `0xA0`, bit 0 of byte `0x0B` is clear and a checkbox (`TMainForm+0x658`) is set | benign |
+| `0x19` | `0x10` | Detect connected modules and auto-configure | `sBitBtn5Click` (`0x0043AFB5`), "FIND && AUTO CONFIG"; also called at the end of `btnReadParamClick` when block byte 3 is `0xA0`, bit 0 of byte `0x0B` is clear and a checkbox (`TMainForm+0x658`) is set | disruptive |
 | `0x19` | `0x20 + N` | Get the configuration of external device N: module id, version (u16), button count. Fixed `0x21` in `TForm36`; `0x28` on firmware below `0x2178` | `btn_ED_CFGClick` (`0x0043DBCA`, `0x0043DBDC`), hidden; `TForm36::FormCreate` (`0x0048A46A`, `0x0048A47E`). The `0x20 + N` form needs firmware word `0x2178` or more | benign |
-| `0x19` | `0x30` | "Get next active config" | `sBitBtn6Click` (`0x0043B047`), "FIND && SHOW" | benign |
+| `0x19` | `0x30` | Get NXT active configuration and restart after a matching response | `sBitBtn6Click` (`0x0043B047`), "FIND && SHOW" | disruptive |
 | `0x1A`, `0x1E` | `0x00` | "Set center", "Reset center" | `btnSetCenterClick` (`0x00413348`), `btnResetCenterClick` (`0x0041EDF4`), both unreachable | disruptive |
 | `0x3B` | `0x00` | Bootloader entry, step 1 | `btnBootloaderCMD` (`0x00412AB9`), from `btnBootloaderClick` ("Bootloader") and `Timer6Timer` (`0x0040F9E8`) | destructive |
 | `0x55` | `0x00` | Bootloader entry, step 2 (10 ms sleep after each step). Then `btnBootloaderClick` sleeps 250 ms and calls `BootloaderStart` below user level 6, else sets two host flags and enables a timer. The device is expected to re-enumerate as `VKB-Bootloader` (*inferred*) | `btnBootloaderCMD` (`0x00412ACF`) | destructive |
@@ -472,6 +472,12 @@ The 80-byte long read for command 0x19 includes an eight-byte prefix in the payl
 
 Within each triple, bits 0–5 of the first byte give the unit type. Zero marks an empty position. The low nibble of byte 1 counts buttons, bits 6–8 of the little-endian word at byte 1 count axes, and bits 1–2 of byte 2 count encoders. The labels follow the matching fields in TForm27 and its UnitSync functions at 0x0047FAD4 and 0x0048654C. The software expands the triple into a separate eight-byte record for V20 settings.
 
+### Find and show NXT modules
+
+`TMainForm::sBitBtn6Click` at `0x0043AFBC` in 0.93.89 and `0x0043C0E0` in 0.94.52 sends `0x3019`, waits for the reply described in §1, and **restarts the controller** on a match. The short command at `0x0043B9FB` loads the same command byte as `btnResetClick` at `0x004126DE`. In 0.94.52 the restart call is at `0x0043CB26`. A timeout follows a separate error path. There is no auto-configuration command in this routine.
+
+With the report ID excluded, the first record starts at offset 4. The 128-byte report has room for seven complete 16-byte records and the first 12 bytes of record eight. The scan needs only the first three bytes of each. They contain the low address, high address and type. Version 0.94.52 masks the high address to seven bits and uses its high bit as bit 5 of the type (`0x0053B6AC`). For types 13–17 the low two bits of the address encode subaddress minus one. Both versions use a four-byte stride in the port expression and a 16-byte stride for the other fields. Their port masks also differ, so the app omits the port. These interpretations are based on static inspection and synthetic reports.
+
 ## 10. Not determined
 
 - The effect of every short command, and the device's reply to those whose reply handling is
@@ -480,7 +486,7 @@ Within each triple, bits 0–5 of the first byte give the unit type. Zero marks 
   single observed `0x14` reply, particularly across generations.
 - Whether `0x17` with `0xA0 | profile` persists the choice, and whether `0x01` with
   `1 << profile` clears one profile (both *inferred*); the meaning of `0x18` ("parking") and
-  of `0x19` argument `0x21`.
+  the remaining model-specific bytes of `0x19` module replies.
 - The purpose of long command `0x0D`, the exact layout of the `0x28` record, what the `0x30`
   database holds, and which earlier bootloader generations use the same [firmware transfer](FIRMWARE.md).
 - The use of the nibbles kept from report `0x0C` and why `ReadCPUID` runs a second RC4 pass over the reply

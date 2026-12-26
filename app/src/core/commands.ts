@@ -18,7 +18,7 @@ export function shortFrame(token: Uint8Array, name: Short, arg = 0) {
     name === 'statistics' ? arg === 5 :
     name === 'cancel' ? arg >= 1 && arg <= 8 :
     name === 'profile' ? arg <= 7 || (arg >= 0x50 && arg <= 0x57) || (arg >= 0xa0 && arg <= 0xa7) :
-    name === 'units' ? arg === 0 || arg === 0x10 || (arg >= 0x20 && arg <= 0x28) : arg === 0;
+    name === 'units' ? arg === 0 || arg === 0x10 || arg === 0x30 || (arg >= 0x20 && arg <= 0x28) : arg === 0;
   if (!valid) throw new Error('Invalid parameter for ' + name + '.');
   return controllerFrame(token, 0x5a, commands[name], arg);
 }
@@ -60,8 +60,8 @@ export async function requestSections(t: Transport, token: Uint8Array, mask: num
   throw new Error('No matching section acknowledgement. No profile was written. Restart and reconnect before writing.');
 }
 
-export async function waitForReply(t: Transport, prefix: number[], delay = 10) {
-  for (let i = 0; i < 3; i++) {
+export async function waitForReply(t: Transport, prefix: number[], delay = 10, attempts: 3 | 5 = 3) {
+  for (let i = 0; i < attempts; i++) {
     if (t.pace) await sleep(delay);
     const reply = await receiveFrame(t);
     if (prefix.every((v, j) => reply[j] === v)) return reply;

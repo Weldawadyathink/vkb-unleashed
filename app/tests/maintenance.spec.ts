@@ -97,3 +97,37 @@ test('WebHID calibrates only sensor 16 on a simulated 2.21.4 controller', async 
   await page.locator('.diff-list details summary').click();
   await expect(page.locator('.diff-grid')).toContainText('0x696');
 });
+
+for (const demo of [true, false]) test('NXT inspection restarts without applying a configuration, demo = ' + demo, async ({ page }) => {
+  const width = demo ? 390 : 1440;
+  await page.setViewportSize({ width, height: 880 });
+  if (!demo) await virtualUsb(page);
+  await page.goto(demo ? '/?demo=gnx&tab=calibrate' : '/?tab=calibrate');
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  if (!demo) await button('Connect controller').click();
+  await button('Scan modules').click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('restart the controller');
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  if (!demo) expect((await invoke(page, 'state')).commands).toEqual([]);
+  await button('Scan modules').click();
+  if (!demo) {
+    await expect(button('Find and show modules')).toBeDisabled();
+    await dialog.getByLabel(/understand the risks/).check();
+  }
+  const file = demo ? undefined : page.waitForEvent('download');
+  await button('Find and show modules').click();
+  if (file) expect((await file).suggestedFilename()).toMatch(/\.cfg$/);
+  await expect(page.getByRole('main').getByText(/NXT scan complete/)).toBeVisible({ timeout: 12000 });
+  const results = page.getByRole('table').filter({ hasText: 'Detected slot' });
+  await expect(results.getByRole('row')).toHaveCount(demo ? 4 : 2);
+  expect(await results.evaluate(el => el.parentElement!.scrollWidth - el.parentElement!.clientWidth)).toBeLessThanOrEqual(1);
+  await expect(results.getByRole('row').nth(1).getByRole('cell')).toHaveText(demo ?
+    ['1', 'THQ', '17.20', '2', '1'] : ['1', 'SCG', '17.11', '—', '1']);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  await page.screenshot({ path: 'test-results/module-scan-' + width + '.png' });
+  if (!demo) expect(await invoke(page, 'state')).toMatchObject({
+    commands: [{ name: 'units', arg: 0x30 }, { name: 'restart', arg: 0 }], writes: 0, open: true,
+  });
+});

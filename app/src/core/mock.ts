@@ -234,7 +234,12 @@ export class MockStick implements Transport {
       }
     }
     if (name === 'sections') { this.sectionMask = arg; this.status(((arg ^ 255) << 16) | 0xa55a); }
-    if (name === 'units' && arg >= 0x20) {
+    if (name === 'units' && arg === 0x30) {
+      const f = new Uint8Array(FRAME);
+      f.set([0x5a, 0x19]);
+      f.set(this.flash.subarray(0x330, 0x330 + FRAME - 4), 4);
+      this.out = [f];
+    } else if (name === 'units' && arg >= 0x20) {
       const f = new Uint8Array(FRAME);
       f.set([0x5a, 0x19, 1, 0]);
       const config = arg === 0x21 ? this.opts.inserts : arg === 0x20 ? this.opts.scg : undefined;

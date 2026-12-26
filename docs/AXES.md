@@ -22,6 +22,14 @@ The live bars show the first eight joystick outputs, which may be suspended duri
 
 The [calibration commands](COMMANDS.md) are experimental. Simulated tests cover eight sensors on older controllers and sixteen on XT2 firmware 2.21.4 and above. A successful readback does not prove that the physical calibration is correct. Verify the centre and limits in **Input monitor**.
 
+## Scan connected NXT modules
+
+For a Gladiator NXT, EVO or GNX USB controller, open **Calibration → Device maintenance → Scan modules**. If you use a custom device name, try reading the USB platform in Diagnostics first. Finish unsaved edits and stop games before you start. **Find and show modules** saves a backup, asks for an inventory and restarts the controller after receiving the list. It compares the stored profile with the original before displaying results. The restart interrupts input.
+
+Match each reported module to a stored slot by type and address. On SEM, THQ and FSM modules the final two address bits select one of four subaddresses. A module may appear in a different order in each list. **No match** means the report and the saved profile disagree. Check the physical setup and any custom addresses.
+
+**Detect modules** sends the separate *Find and auto-configure* command. This can replace your mappings. Use a backed-up profile and recalibrate after hardware changes. Neither operation runs automatically when you connect. Hardware validation of both commands is still pending.
+
 ## Individual editors
 
 * **Outputs** controls visibility, inversion, precision, source selection, deadzones and combinations such as differential braking.

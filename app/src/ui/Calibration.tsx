@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
-import { Crosshair, RotateCcw, Settings2, Unplug } from 'lucide-react';
+import { Crosshair, RotateCcw, Search, Settings2, Unplug } from 'lucide-react';
 import { calibrate, maintenance, type Maintenance } from '../maintenance';
 import type { Session } from '../session';
 import { allSensors } from '../core/commands';
+import { nxtModuleScan, storedMatches, type FoundModule } from '../core/moduleScan';
 import { calibrationPlan, selectedSteps } from '../core/calibration';
 import { inputType, physicalAxisBase } from '../core/schema';
 import { DemoPad } from './DemoPad';
@@ -14,13 +15,28 @@ import { Diff } from './Diff';
 import { knownSlots } from '../recovery';
 import { Inventory, slotNumbers } from './Recovery';
 
-const titles = { calibrate: 'Start calibration', restart: 'Restart controller', discover: 'Find and auto-configure', defaults: 'Restore factory settings' };
+const titles = { calibrate: 'Start calibration', restart: 'Restart controller', scan: 'Find and show modules', discover: 'Find and auto-configure', defaults: 'Restore factory settings' };
 const descriptions = {
   calibrate: 'Rest the stick at its centre. Release spring-loaded controls. Move every selected axis through its full travel after starting.',
   restart: 'Disconnect and restart the controller, then read and compare its stored settings. This interrupts input in running games.',
+  scan: 'List attached NXT modules, restart the controller and verify stored settings. Input will stop briefly. This does not apply the detected configuration.',
   discover: 'Ask the firmware to detect connected grips and modules. This can replace mappings and change which inputs appear in games. Recalibrate after hardware changes.',
   defaults: 'Erase the current configuration and ask the controller to restore its factory defaults. You may need to rediscover modules and calibrate again.',
 };
+
+function ScanResult({ found, stored }: { found: FoundModule[]; stored: Uint8Array }) {
+  if (!found.length) return <Notice>The controller returned no active NXT modules.</Notice>;
+  return <>
+    <div className="table-scroll"><table className="lines module-scan">
+      <thead><tr><th>Detected slot</th><th>Module</th><th>Address</th><th><abbr title="Subaddress">Sub</abbr></th><th>Stored slot</th></tr></thead>
+      <tbody>{found.map(m => <tr key={m.slot}>
+        <td>{m.slot}</td><td>{m.name}</td><td>{m.address}</td><td>{m.sub ?? '—'}</td>
+        <td>{storedMatches(stored, m).join(', ') || 'No match'}</td>
+      </tr>)}</tbody>
+    </table></div>
+    <p className="dim">Stored slots match by device type and address. If you changed modules, check the wiring and addresses before using Detect modules to rebuild the configuration.</p>
+  </>;
+}
 
 const sensorList = (mask: number) => range(16).filter(i => mask & 1 << i).map(i => i + 1).join(', ');
 type Job = Maintenance | 'calibrate';
@@ -31,7 +47,7 @@ export function Calibration({ session, actions, changed }: { session: Session; a
   const [typed, setTyped] = useState('');
   const [checked, check] = useState(false);
   const [reset, target] = useState<number>();
-  const [result, setResult] = useState<{ before: Uint8Array; stored: Uint8Array; message: string }>();
+  const [result, setResult] = useState<{ before: Uint8Array; stored: Uint8Array; message: string; found?: FoundModule[] }>();
   const block = session.original;
   const plan = useMemo(() => calibrationPlan(block, session.productId), [block, session.productId]);
   const occupied = knownSlots(session);
@@ -42,8 +58,8 @@ export function Calibration({ session, actions, changed }: { session: Session; a
   const submit = () => {
     if (!job || disabled) return;
     ask(undefined); setResult(undefined);
-    const complete = (stored: Uint8Array, message: string) => {
-      setResult({ before: block, stored, message });
+    const complete = (stored: Uint8Array, message: string, found?: FoundModule[]) => {
+      setResult({ before: block, stored, message, found });
       actions.replace(stored, message);
     };
     if (job === 'calibrate') {
@@ -56,7 +72,8 @@ export function Calibration({ session, actions, changed }: { session: Session; a
     } else {
       const selection = job === 'defaults' && reset !== undefined ? { slots: reset } : undefined;
       actions.run((progress, repick) => maintenance(session, job, progress, repick, selection),
-        ({ stored, changed }) => {
+        ({ stored, changed, found }) => {
+          if (found) return complete(stored, 'NXT scan complete. Stored settings match after restart.', found);
           if (job === 'defaults') actions.clearMacroBaseline();
           complete(stored, job === 'restart' ? 'Reconnected. Stored settings match.' : selection ?
             'Reset requested for slots ' + slotNumbers(selection.slots).join(', ') + '. Primary profile reloaded. Check the other slots in Diagnostics.' :
@@ -70,7 +87,7 @@ export function Calibration({ session, actions, changed }: { session: Session; a
       changed ? <Notice kind="warn">Write or discard current edits before changing settings on the device.</Notice> :
       !real && <Notice>Simulated calibration changes example gains. No USB device is affected.</Notice>}
     {result && <section className="panel"><h2>Last operation</h2><p>{result.message}</p>
-      <Diff session={session} before={result.before} after={result.stored}/></section>}
+      {result.found ? <ScanResult found={result.found} stored={result.stored}/> : <Diff session={session} before={result.before} after={result.stored}/>}</section>}
     <section className="panel">
       <div className="spread"><h2>Axis calibration <span className="pill unsure">Experimental</span></h2>
         <button className="btn primary" disabled={disabled || !mask} onClick={() => open('calibrate')}><Crosshair/>Start calibration</button></div>
@@ -97,11 +114,12 @@ export function Calibration({ session, actions, changed }: { session: Session; a
       </details>
     </section>
     <section className="panel"><h2>Device maintenance</h2>
-      {(['restart', 'discover', 'defaults'] as const).map((id, i) => {
-        const Icon = [Unplug, Settings2, RotateCcw][i];
+      {(['restart', 'scan', 'discover', 'defaults'] as const).map(id => {
+        if (id === 'scan' && !nxtModuleScan(session.name, session.capability?.platform)) return null;
+        const Icon = { restart: Unplug, scan: Search, discover: Settings2, defaults: RotateCcw }[id];
         return <div key={id} className="maintenance-row">
           <div><b>{titles[id]}</b><p className="dim">{descriptions[id]}</p></div>
-          <button className={'btn ' + (id === 'defaults' ? 'risky' : '')} disabled={disabled} onClick={() => open(id)}><Icon/>{['Restart', 'Detect modules', 'Restore defaults'][i]}</button>
+          <button className={'btn ' + (id === 'defaults' ? 'risky' : '')} disabled={disabled} onClick={() => open(id)}><Icon/>{{ restart: 'Restart', scan: 'Scan modules', discover: 'Detect modules', defaults: 'Restore defaults' }[id]}</button>
         </div>;
       })}
     </section>

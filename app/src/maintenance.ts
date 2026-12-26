@@ -1,5 +1,6 @@
 import { firmwareWord } from './core/block';
 import { allSensors, calibrationSelection, parseUnits, sendShort, waitForReply } from './core/commands';
+import { nxtModuleScan, parseModuleScan } from './core/moduleScan';
 import { u16 } from './core/input';
 import { scgConfiguration, scgModule } from './core/scg';
 import { sleep } from './core/protocol';
@@ -7,9 +8,11 @@ import { stecsInserts, stecsLayout } from './core/stecs';
 import { knownSlots, prepareRecovery } from './recovery';
 import { afterRestart, backUp, exclusive, preflight, readDevice, sameConfig, type Session, type Progress, type Repick } from './session';
 
-export type Maintenance = 'restart' | 'defaults' | 'discover';
+export type Maintenance = 'restart' | 'defaults' | 'discover' | 'scan';
 
 export async function maintenance(s: Session, task: Maintenance, progress: Progress, repick?: Repick, reset?: { slots: number }) {
+  if (task === 'scan' && !nxtModuleScan(s.name, s.capability?.platform))
+    throw new Error('Find and show is available on NXT module controllers.');
   const mask = reset?.slots ?? 0;
   if (reset !== undefined) {
     const occupied = knownSlots(s);
@@ -22,22 +25,29 @@ export async function maintenance(s: Session, task: Maintenance, progress: Progr
     const { token, stick, unit } = controller;
     if (task === 'defaults') {
       await prepareRecovery(s, controller, 'Before factory reset', progress);
-    } else if (task === 'discover') {
+    } else if (task === 'discover' || task === 'scan') {
       progress('Saving and verifying a recovery profile…');
       await backUp(s, 'Before module discovery');
     }
     s.checked = { at: new Date(), how: 'check', ok: false };
-    progress(task === 'discover' ? 'Detecting connected modules…' : 'Sending command…');
-    if (task === 'discover') await sendShort(stick.transport, token, 'units', 0x10);
+    progress(task === 'discover' || task === 'scan' ? 'Detecting connected modules…' : 'Sending command…');
+    let found: ReturnType<typeof parseModuleScan> | undefined;
+    if (task === 'scan') {
+      await sendShort(stick.transport, token, 'units', 0x30);
+      if (stick.transport.pace) await sleep(600);
+      found = parseModuleScan(await waitForReply(stick.transport, [0x5a, 0x19], 100, 5));
+      // The vendor restarts the unit after receiving a matching scan reply.
+      await sendShort(stick.transport, token, 'restart');
+    } else if (task === 'discover') await sendShort(stick.transport, token, 'units', 0x10);
     else await sendShort(stick.transport, token, task, mask);
     if (task === 'discover' && stick.transport.pace) await sleep(1800);
     const stored = await afterRestart(s, unit, progress, repick);
-    if (task === 'restart' && !sameConfig(stored, s.original))
+    if ((task === 'restart' || task === 'scan') && !sameConfig(stored, s.original))
       throw new Error('The controller settings changed during restart. Use Check device to compare them.');
     if (reset && !(mask & 1) && !sameConfig(stored, s.original))
       throw new Error('Primary settings changed while resetting an alternate. Compare against the recovery backup.');
     s.checked = { at: new Date(), how: 'check', ok: true };
-    return { stored, changed: !sameConfig(stored, s.original) };
+    return { stored, changed: !sameConfig(stored, s.original), found };
   });
 }
 
