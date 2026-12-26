@@ -4,6 +4,14 @@ Open **Buttons → Assignments**. A line's physical function tells the firmware 
 
 Select a control on the map or choose **Select what I press**. A controller must supply physical button data for press selection. The list also accepts a name, line number or output as a filter. **All 128** includes spare lines. **Edited** compares your draft with the last device read or opened file.
 
+## Radio groups and alternate latches
+
+Choose **Radio group** for switches that select one member of a group. Assign each participating contact the same number from 1 to 7. Turn on **Master at startup** on the contact you want selected when the controller starts. Avoid marking several masters in one group. **Alternate action** is independent of the startup selection. Verify its behavior on your firmware.
+
+Use **Alternate latch** for a control that changes state on each press. Choose **Start on** to set the initial state and **Pulse** for momentary outputs. The standard editor shows the second pulse line on supported profiles. **Reset set** can be Off, Set 1, Set 2 or Set 3. Check your **Synchronize** assignment when using reset sets. The editor preserves the original bytes until you make a change.
+
+For V20 use the physical contact table. Review any V20 radio group previously edited in desktop 0.14 or earlier against a backup. See [V20 button functions](V20.md#edit-button-functions).
+
 ## Set up an encoder
 
 Select the first contact of a pair, for example line 1 for lines 1–2. On a new pair choose **Encoder** and confirm replacing both physical functions. Each direction can pulse a separate logical output. Set **Normal first output** to the first line. The other direction uses the next line.

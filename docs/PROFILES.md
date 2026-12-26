@@ -47,7 +47,7 @@ Desktop builds from 0.9 have a shared game setup screen. Open each controller on
 
 ## Run in the background
 
-Starting with desktop 0.15, game detection, T-Link, Z-Link and the modifier link add controls to the **Session** menu and a temporary tray or menu bar icon.
+Starting with desktop 0.16, game detection, T-Link, Z-Link and the modifier link add controls to the **Session** menu and a temporary tray or menu bar icon.
 
 * Start the session first. Choose **Run in background** from the active tool. On Windows and macOS the window can hide behind the tray icon. Linux, full-screen windows and machines without a tray use ordinary minimize. Closing the window still ends the session.
 * Choose **Show VKB Unleashed** to return. You can also open the app again from the same user account to bring back your window. Switching back to an existing session does not start another controller writer.

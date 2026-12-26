@@ -4,10 +4,10 @@ The [web app](https://weldawadyathink.github.io/vkb-unleashed/) needs no install
 
 ## Debian and Ubuntu
 
-Starting with desktop 0.15, the [release files](https://github.com/Weldawadyathink/vkb-unleashed/releases) include Debian packages. Choose `linux-x64.deb` for Intel or AMD (`amd64`) and `linux-arm64.deb` for 64-bit Arm (`arm64`). Check your system with `dpkg --print-architecture`. The packages are distributed as preview builds without a publisher signature. Use the project release and compare your file with the matching entry in `SHA256SUMS.txt` before installing.
+Starting with desktop 0.16, the [release files](https://github.com/Weldawadyathink/vkb-unleashed/releases) include Debian packages. Choose `linux-x64.deb` for Intel or AMD (`amd64`) and `linux-arm64.deb` for 64-bit Arm (`arm64`). Check your system with `dpkg --print-architecture`. The packages are distributed as preview builds without a publisher signature. Use the project release and compare your file with the matching entry in `SHA256SUMS.txt` before installing.
 
 1. Save all drafts and quit any running desktop copy.
-2. Open the downloaded file with the system package manager. From its download folder you can also use `sudo apt install ./VKB-Unleashed-0.15.0-linux-x64.deb`, substituting the exact filename. Installation requires administrator access.
+2. Open the downloaded file with the system package manager. From its download folder you can also use `sudo apt install ./VKB-Unleashed-0.16.0-linux-x64.deb`, substituting the exact filename. Installation requires administrator access.
 3. Start **VKB Unleashed** from the applications menu or run `vkb-unleashed` as your regular user.
 4. Reconnect the controller to apply the new HID access rule. On a desktop with systemd-logind the active local session gets access to VKB HID interfaces. Reading optional USB strings may also require the [separate USB device rule](#linux-usb-access). No devices are reset during installation.
 

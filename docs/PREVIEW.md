@@ -1,6 +1,12 @@
 VKB Unleashed is an independent preview for VKB flight controllers. [Try it in your browser](https://weldawadyathink.github.io/vkb-unleashed/) or download a desktop build below. Both versions support profiles, the control map, assignments, curves, detents, macros, lighting, calibration, diagnostics, T-Link and testing. Desktop adds process-based game profiles and direct PDF export.
 
-### What’s new in 0.15
+### What’s new in 0.16
+
+This release includes the changes from the 0.15 source tag. We stopped the 0.15 release before publication to correct the V20 radio group editor.
+
+* **V20 correction** — If you changed a radio group in an older build, [check the number, master and alternate flags against your backup](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/V20.md#edit-button-functions). The old editor could change all three together. Group and flag edits are now independent. Alternate latches have three reset sets and an Off option.
+* **Searchable help** — Press **F1** or choose **Help** to find instructions for your current tool. The guides work offline in the desktop app.
+* **Small screens** — Use the SCG grip diagram on phones and tablets. Choose a marker, check its assignment and edit the button or axis.
 
 * **Ubuntu and Debian** — Install a [Debian package](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/LINUX.md) for Intel/AMD or 64-bit Arm. It includes a desktop launcher, a VKB HID access rule and an AppArmor profile for the installed executable. Ubuntu 24.04 can block the portable build. Leave sandboxing enabled.
 * **Desktop sessions** — Choose [Run in background](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/PROFILES.md#run-in-the-background) during a controller link or game detection. Use the tray or Session menu to return or stop an activity. Starting the app again brings back the existing window.

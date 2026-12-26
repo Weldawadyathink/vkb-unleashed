@@ -155,6 +155,10 @@ const SHIFT_MODE = ['', 'alternate', 'cyclic'];
 
 export interface PhysicalFn { kind: string; detail: string; plain: boolean; wide: boolean }
 
+export function radioSummary(data: number) {
+  return 'group ' + ((data >> 5) + 1) + (data & 1 ? ', master' : '') + (data & 2 ? ', alternate' : '');
+}
+
 /** What a wired line is. `wide` records also consume the next line's entry. `line` is 0-based. */
 export function physicalFunction(block: Uint8Array, line: number): PhysicalFn {
   const at = physicalEntry(line);
@@ -192,7 +196,7 @@ export function physicalFunction(block: Uint8Array, line: number): PhysicalFn {
   else if (type === 10) { kind = `Tempo ${TEMPO[sub] ?? sub}`; detail = sub === 3 ? '' : `long press → line ${to}`; }
   else if (type === 11) {
     if (sub === 4 && b1 >> 5 === 7) { kind = 'ButAlt'; detail = [b1 & 1 ? 'starts on' : 'starts off', !(b1 & 2) && 'pulse'].filter(Boolean).join(', '); }
-    else if (sub === 4) { kind = 'Radiobutton'; detail = `group ${(b1 >> 5) + 1}${b1 & 1 ? ', master' : ''}`; }
+    else if (sub === 4) { kind = 'Radiobutton'; detail = radioSummary(b1); }
     else if (sub === 5) kind = 'Rotary switch';
     else if (sub === 6) { kind = 'Dependent button'; detail = `master: line ${to}`; }
     else { kind = 'Toggle'; detail = (b1 & 0x7f) === line ? 'pulse on close' : `on open → line ${to}`; }

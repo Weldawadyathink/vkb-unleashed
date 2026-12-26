@@ -1,3 +1,4 @@
+import { latchFields, radioFields } from './buttonGroups';
 import { NG_PAIR } from './block';
 import { actionFields, actionNames } from './v20Actions';
 import { ngContact, ngLayer } from './v20';
@@ -23,7 +24,7 @@ const preserved = {
 type FunctionCode = NgFunction | keyof typeof preserved;
 export const ngLabel = (key: FunctionCode) => Object.hasOwn(ngFunctionNames, key)
   ? ngFunctionNames[key as NgFunction] : preserved[key as keyof typeof preserved];
-const physicalOnly = new Set<NgFunction>(['radio', 'shift', 'sub', 'subButton', 'dependent', 'buttonX', 'toggle', 'complement']);
+const physicalOnly = new Set<NgFunction>(['alt', 'radio', 'shift', 'sub', 'subButton', 'dependent', 'buttonX', 'toggle', 'complement']);
 export const ngOptions = (table: NgTable) => (Object.keys(ngFunctionNames) as NgFunction[])
   .filter(k => table === 'contact' || !physicalOnly.has(k));
 
@@ -142,7 +143,8 @@ export function ngButtonFields(b: Uint8Array, table: NgTable, index: number): Se
     case 'buttonX': return [target('Virtual button', x), setting('SubShift number', y, 0, 6, { min: 1, max: 7 }),
       flag('Use Shift 1', y, 6), flag('Use Shift 2', y, 7)];
     case 'dependent': return [target('Master button', x)];
-    case 'radio': return [target('Radio group', x)];
+    case 'radio': return radioFields(x);
+    case 'alt': return latchFields(x);
     case 'toggle': return [setting('Toggle button', x, 0, 7, { offset: 1 }), flag('Slave', x, 7)];
     case 'cycleButton': return [target('First virtual button', x), target('Cyclic switch', y, 7)];
     case 'complement': return [target('Complementary button', x), target('Switch number', y, 8)];

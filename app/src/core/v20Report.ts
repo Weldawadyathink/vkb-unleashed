@@ -1,6 +1,7 @@
 import { firmwareText, NG_PAIR } from './block';
 import { outputAt, outputNameAt } from './outputs';
 import { describeSettings, differs, reportLogic, type DeviceReport } from './report';
+import { radioSummary } from './schema';
 import { ngAdvanced, ngAxis, ngContact, ngCurve, ngLayer, ngOutput, ngVirtual } from './v20';
 import { ngFunction, ngLabel } from './v20Buttons';
 import { ngRecordSettings } from './v20Differences';
@@ -59,7 +60,7 @@ function buttonRows(b: Uint8Array, original: Uint8Array, contacts: string[], old
       describeSettings(b, ngRecordSettings(b, 'layer', i))];
     const active = !!(edited || contacts[i] || i < b[0x1d] || outputAt(b, ngOutput(i)) !== 'auto' ||
       kind !== 'button' && kind !== 'none' || advanced && virtualKind !== 'button' && virtualKind !== 'none' || shift1 || shift2);
-    return { number: i + 1, control: contacts[i], source: '', active, changed: edited, physical: ngLabel(kind),
+    return { number: i + 1, control: contacts[i], source: '', active, changed: edited, physical: kind === 'radio' ? 'Radio ' + radioSummary(b[at + 1]) : ngLabel(kind),
       virtual, logical, normal, shift1, shift2, details: [details[0], details[1] && 'Virtual · ' + details[1]].filter(Boolean).join(' · ') };
   });
 }

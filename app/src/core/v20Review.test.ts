@@ -54,7 +54,7 @@ describe('V20 review', () => {
     const gen = disabled.slice();
     createGenerator(gen, 8);
     expect(ngReviewIssues(disabled, gen)).toEqual([]);
-    setNgFunction(gen, 'layer', 9, 'alt');
+    setNgFunction(gen, 'layer', 9, 'profile');
     expect(ngReviewIssues(disabled, gen)).toEqual([expect.stringMatching(/virtual button functions/)]);
   });
 

@@ -1,4 +1,5 @@
 import { auxiliaryFields, axisMask, relativeFields, trimFields } from './axisButtons';
+import { latchFields, radioFields } from './buttonGroups';
 import { zoneInfo } from './axes';
 import { CLASSIC_SIZE, firmwareWord, hasButtonExtension as hasExtension, hatCount } from './block';
 import { encoderFields, encoderRoute } from './encoder';
@@ -173,11 +174,10 @@ export function physicalSettings(b: Uint8Array, i: number): Setting[] {
       break;
     case 'toggle': return [line('Release pulse line')];
     case 'alt':
-      fields.push(flag('Start on', data, 0, verified), flag('Latch instead of pulse', data, 1, verified),
-        computed('Reset set', d => getBits(d, data, 2, 3) ^ 3, (d, n) => setBits(d, data, 2, 3, n ^ 3), { max: 7 }));
+      fields.push(...latchFields(data, true));
       if (extended && !(b[data] & 2)) fields.push(setting('Second pulse line', ext, 0, 7, { offset: 1 }));
       break;
-    case 'radio': return [setting('Radio group', data, 5, 3, { min: 1, max: 7, offset: 1, ...verified }), flag('Master at startup', data, 0, verified)];
+    case 'radio': return radioFields(data, true);
     case 'complement': return [line('Complement line'), computed('Group size', d => ((d[at] & 3) | (d[data] >> 5 & 4)) + 1,
       (d, n) => { setBits(d, at, 0, 2, (n - 1) & 3); setBits(d, data, 7, 1, (n - 1) >> 2); }, { min: 1, max: 8 })];
     case 'dependent':
