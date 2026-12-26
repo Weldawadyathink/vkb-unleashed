@@ -42,15 +42,15 @@ function pathFor(type: LibraryItem['type'], i: number) {
   return type === 'profile' ? 'profiles/' + n + '.cfg' : 'macros/' + n + '.mcr';
 }
 
-const schema: ArchiveFormat<Omit<LibraryItem, 'file'>> = {
+export const libraryFormat: ArchiveFormat<Omit<LibraryItem, 'file'>> = {
   format: 'vkb-unleashed/library/1', fields: metadata, validate: checkLibraryItem,
   path: (item, i) => pathFor(item.type, i),
   accepts: (name, size) => /^profiles\/\d{4}\.cfg$/.test(name) ? isProfileSize(size) :
     /^macros\/\d{4}\.mcr$/.test(name) && size === BANK_SIZE,
   invalid: 'Choose an unmodified VKB Unleashed library ZIP. For one controller, use Open recovery ZIP.',
 };
-export const createLibraryZip = (items: LibraryItem[]) => createArchive(schema, items);
-export const readLibraryZip = (file: Blob): Promise<LibraryBundle> => readArchive(schema, file);
+export const createLibraryZip = (items: LibraryItem[]) => createArchive(libraryFormat, items);
+export const readLibraryZip = (file: Blob): Promise<LibraryBundle> => readArchive(libraryFormat, file);
 
 export function mergePlan(current: LibraryItem[], incoming: LibraryItem[]) {
   return mergeCopies(current, incoming, item => item.type + '/' + +item.backup,

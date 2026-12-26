@@ -83,6 +83,8 @@ export async function getProfile(id: string) {
 
 export const deleteProfile = async (id: string) => (await db()).delete('profiles', id);
 
+/** The portable backup uses these keys for grouping only. Never serialize them. */
+export const localRuleKeys = async () => (await db()).getAllKeys('rules');
 export const loadRules = async (unit: string) => validateRules((await (await db()).get('rules', unit)) ?? []);
 /** Check the saved assignment and, for automatic uploads, its exact source
  * in one snapshot. A separate window can revoke either during a game check. */

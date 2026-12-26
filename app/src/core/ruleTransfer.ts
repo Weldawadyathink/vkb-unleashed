@@ -43,17 +43,29 @@ export async function exportRules(rules: GameRule[], profiles: Profile[]) {
     if (!hashes.has(p.id)) hashes.set(p.id, fileDigest(p));
     return { game, type: 'library', name: p.name, sha256: await hashes.get(p.id) };
   }));
-  const templates = validateTemplates({ format: FORMAT, rules: rows });
-  return new TextEncoder().encode(JSON.stringify({ format: FORMAT, rules: templates }, null, 2) + '\n');
+  return templateFile(rows);
+}
+
+export function templateFile(rows: unknown[]) {
+  const rules = validateTemplates({ format: FORMAT, rules: rows });
+  return new TextEncoder().encode(JSON.stringify({ format: FORMAT, rules }, null, 2) + '\n');
+}
+
+export const RULE_FILE_LIMIT = 128 * 1024;
+const sizeError = 'Choose a game rules JSON file up to 128 KiB.';
+
+export function readTemplates(bytes: Uint8Array) {
+  if (!bytes.length || bytes.length > RULE_FILE_LIMIT) throw new Error(sizeError);
+  let json;
+  try { json = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)); }
+  catch { throw new Error('Could not read the game rules JSON.'); }
+  return validateTemplates(json);
 }
 
 export async function matchRules(file: Blob, profiles: Profile[], current: GameRule[]): Promise<Match[]> {
-  if (!file.size || file.size > 128 * 1024) throw new Error('Choose a game rules JSON file up to 128 KiB.');
-  let json;
-  try { json = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer())); }
-  catch { throw new Error('Could not read the game rules JSON.'); }
+  if (!file.size || file.size > RULE_FILE_LIMIT) throw new Error(sizeError);
   const present = new Set(current.map(r => r.game.toLowerCase()));
-  const items: Match[] = validateTemplates(json).map(template => ({ template, conflict: present.has(template.game.toLowerCase()) }));
+  const items: Match[] = readTemplates(new Uint8Array(await file.arrayBuffer())).map(template => ({ template, conflict: present.has(template.game.toLowerCase()) }));
   const wanted = new Map<string, Match[]>();
   for (const item of items) {
     const t = item.template;

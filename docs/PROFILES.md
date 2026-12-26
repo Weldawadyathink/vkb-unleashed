@@ -10,6 +10,19 @@ Choose [the correct USB format](FORMATS.md) for older controllers. The library s
 - Loading settings updates the draft. Review the changes before writing. On a device write, VKB Unleashed checks the same physical unit, verifies the last configuration, saves a recovery file locally and compares the settings after restart. Firmware, controller type and interface checks still apply to imported files.
 - The library retains up to 20 recent automatic configuration backups per unit. [Desktop game rules](../app/README.md#desktop-game-profiles) can use the desktop library or switch between onboard slots. [Macro banks](MACROS.md) are separate files and have their own read, save and write actions.
 
+## Back up several libraries
+
+Choose **Library backup** at the bottom of Home. You can move saved profiles, backups, macro banks, V20 copies and binding sheets together between the browser and desktop, or between two computers. Keep the ZIP private. It can contain key sequences, controller settings and game actions.
+
+1. Save each open draft first. Choose **Library backup** or **Refresh saved copies**. The list is a snapshot. An edit saved after you opened it needs a refresh.
+2. Search by name or controller, or choose a file type. **Select all matching** includes all results in the current filter. Changing the filter keeps earlier selections. **Clear selection** clears the entire list.
+3. Control names and desktop game rules are off by default. If selected, they travel as JSON files. Controller numbers group related files within this export. They are independent of USB identifiers and workspace numbers. Review any warning about an omitted file. For example, a rule that lost its library profile needs repair before export.
+4. Choose **Save backup ZIP**. The app checks the archive before asking for a download. For more than 4,096 files or 24 MiB including the index, select smaller groups. Save the ZIP somewhere safe outside the app.
+5. At the destination, drop the ZIP on Home or use **Library backup → Open backup ZIP**. The app checks the contents before showing the selection. Choose **Import copies**. Profiles and macros, V20 files and binding sheets are saved in separate transactions. Check each result. You can retry a failed group. Exact copies are skipped and conflicting names get a numbered suffix.
+6. Under **Apply separately**, choose **Save JSON** for a desired set of [control names](CONTROL-MAPS.md#give-controls-local-names) or [game rules](#transfer-game-rules). Select the intended controller before importing its file. Review any slot or library match again.
+
+The archive excludes device identifiers, permission to write, V20 restore marks and app preferences. No controller is needed to import. Unsaved drafts and files outside the app’s libraries, such as standalone detent databases and recordings, need their own backups. Checksums can detect damage. Only open files from a source you trust.
+
 ## Open several files from home
 
 Choose **Open a profile** or drop files onto the home screen. A single profile or macro bank, including a `.mcr.bak`, opens directly. Selecting several profiles, macro banks or a [profile ZIP](#open-a-zip-of-vkb-profiles) opens a local preview. Check the selected rows, then choose **Import selected copies**. Cancelling keeps your library unchanged. A preview never writes to a controller.

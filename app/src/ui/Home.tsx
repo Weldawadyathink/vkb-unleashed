@@ -66,6 +66,7 @@ export interface HomeProps {
   batch: (files: File[]) => void;
   file: (name: string, block: Uint8Array) => void;
   library: () => void;
+  collection: () => void;
   macros: (file?: File) => void;
   detents: (file?: File) => void;
   v20: (file?: File | 'demo') => void;
@@ -78,7 +79,7 @@ export interface HomeProps {
   busy: string;
 }
 
-export function Home({ children, updates, hasUpdate, connect, demo, file, batch, library, macros, detents, v20, help, firmware, recovery, tester, busy, error, setError }: HomeProps) {
+export function Home({ children, updates, hasUpdate, connect, demo, file, batch, library, collection, macros, detents, v20, help, firmware, recovery, tester, busy, error, setError }: HomeProps) {
   const [devices, setDevices] = useState<HIDDevice[]>([]);
   const [choose, showDemos] = useState(false);
   const [format, selectFormat] = useState<ProfileSize | 'auto'>(BLOCK_SIZE);
@@ -166,6 +167,7 @@ export function Home({ children, updates, hasUpdate, connect, demo, file, batch,
     </main>
     <footer><span>Independent software for VKB devices</span>
       <button className="link" onClick={help}>Getting started</button>
+      <button className="link" disabled={!!busy} onClick={collection}>Library backup</button>
       {canSaveSite && <button className="link" disabled={!!busy} onClick={() => showOffline(true)}>Offline use</button>}
       <button className="link" disabled={!!busy} onClick={() => detents()}>New detent database</button>
       <button className="link" disabled={!!busy} onClick={() => showInterfaces(true)}>USB interfaces</button>

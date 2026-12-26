@@ -4,7 +4,7 @@ import type { TransferJob } from './transferWorker';
 
 export type IncomingTransfer = Extract<TransferJob<never>, { mode: 'read' | 'files' }>;
 export type LibraryDrop = IncomingTransfer | { mode: 'backup'; file: File };
-type Route = { target: 'library' | 'v20Library'; input: LibraryDrop } | { target: 'firmware' };
+type Route = { target: 'collection'; file: File } | { target: 'library' | 'v20Library'; input: LibraryDrop } | { target: 'firmware' };
 
 // Unleashed puts a stored JSON index or the first slot at the start of a ZIP.
 // This is only a routing hint. The destination rechecks the entire archive.
@@ -24,6 +24,7 @@ async function archive(file: File): Promise<Route | undefined> {
     if (format === 'v20-backup') return { target: 'v20Library', input: { mode: 'backup', file } };
     if (format === 'controller-backup') return { target: 'library', input: { mode: 'backup', file } };
   }
+  if (name === 'library.json' && format === 'collection') return { target: 'collection', file };
   if (name === 'library.json') return { target: format === 'v20-library' ? 'v20Library' : 'library', input: { mode: 'read', file } };
 }
 

@@ -231,6 +231,15 @@ try {
   assert.deepEqual(report.results.map(r => r.status), Array(5).fill('pass'));
   assert.doesNotMatch(JSON.stringify(report), /Gladiator|EVO|productName|serial|profileName/);
   await win.getByRole('button', { name: 'Close workspace' }).click();
+  // Check that the combined library worker can see the imported bank and
+  // locally stored rules under the packaged origin without exporting IDs.
+  await button('Library backup').click();
+  const collection = win.getByRole('dialog', { name: 'Library backup' });
+  const personal = collection.getByRole('checkbox', { name: /Game rules/ });
+  await personal.waitFor({ timeout: 9000 });
+  assert.equal(await personal.isChecked(), false);
+  assert.equal(await collection.getByRole('checkbox', { name: /Spare/ }).isChecked(), true);
+  await button('Done').click();
   await win.getByRole('button', { name: 'Choose a demo controller' }).click();
   await win.getByRole('button', { name: /^STECS Standard/ }).click();
   await win.getByRole('button', { name: 'Read grip modules' }).click({ timeout: 6000 });

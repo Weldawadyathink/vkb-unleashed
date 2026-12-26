@@ -18,6 +18,7 @@ import { ToolBoundary } from './ui/ToolBoundary';
 export type { Editor, Page } from './Workspace';
 
 const AppUpdates = lazy(() => import('./ui/AppUpdates').then(m => ({ default: m.AppUpdates })));
+const Collection = lazy(() => import('./ui/Collection').then(m => ({ default: m.Collection })));
 const Library = lazy(() => import('./ui/Profiles').then(m => ({ default: m.Library })));
 const V20Copies = lazy(() => import('./ui/V20Library').then(m => ({ default: m.V20Copies })));
 const DetentDatabase = lazy(() => import('./ui/DetentDatabase').then(m => ({ default: m.DetentDatabase })));
@@ -45,8 +46,9 @@ export function App() {
   const report = useCallback((id: number, status: WorkspaceStatus) => {
     setEntries(list => list.map(entry => entry.id === id ? { ...entry, ...status } : entry));
   }, []);
-  const [modal, show] = useState<'library' | 'v20Library' | 'help' | 'recovery' | 'firmware' | 'tester' | 'macros' | 'dtb' | 'v20' | 'games' | null>(null);
+  const [modal, show] = useState<'collection' | 'library' | 'v20Library' | 'help' | 'recovery' | 'firmware' | 'tester' | 'macros' | 'dtb' | 'v20' | 'games' | null>(null);
   const [incoming, setIncoming] = useState<LibraryDrop>();
+  const [archive, setArchive] = useState<File>();
   const [firmware, setFirmware] = useState<File[]>();
   const [recording, setRecording] = useState<File[]>();
   const reportV20 = useCallback((id: number, status: Omit<WorkspaceStatus, 'session'>) => {
@@ -168,6 +170,7 @@ export function App() {
     try {
       const route = await (await import('./core/dropped')).routeDrop(files);
       if (route.target === 'firmware') setFirmware(files);
+      else if (route.target === 'collection') setArchive(route.file);
       else setIncoming(route.input);
       show(route.target);
     } catch (err) { setError(messageOf(err)); }
@@ -227,7 +230,7 @@ export function App() {
     return () => { window.removeEventListener('dragover', prevent); window.removeEventListener('drop', dropped); };
   }, [current, entries, pairs, modal]);
 
-  const close = () => { show(null); setIncoming(undefined); setFirmware(undefined); setMacro(undefined); setDatabase(undefined); setRecording(undefined); };
+  const close = () => { show(null); setArchive(undefined); setIncoming(undefined); setFirmware(undefined); setMacro(undefined); setDatabase(undefined); setRecording(undefined); };
   const manageGames = () => { switchController(false); show('games'); };
   const attention = workspaces.some(e => e.id !== current && (e.attention || e.gone));
   return <>
@@ -293,9 +296,12 @@ export function App() {
         (tools, picked) => picked ? tools.connectDevice(picked, size === 'auto' ? detectFormat : size, offerLegacy) : null, 'Reading device…')} demo={demo} file={file} batch={openFiles} macros={macros} detents={detents} v20={v20}
         updates={showUpdates} hasUpdate={!!updateState?.available}
         tester={() => { show('tester'); window.scrollTo(0, 0); }}
-        firmware={() => show('firmware')} library={() => show('library')} recovery={() => show('recovery')} help={() => show('help')} busy={busy} error={error} setError={setError}>
+        firmware={() => show('firmware')} library={() => show('library')} collection={() => show('collection')} recovery={() => show('recovery')} help={() => show('help')} busy={busy} error={error} setError={setError}>
         <WorkspaceList entries={workspaces} manageGames={manageGames} resume={resume} busy={!!busy}/>
       </Home>}
+    {modal === 'collection' && <ToolBoundary close={close}><Suspense fallback={<p role="status">Opening library backup…</p>}>
+      <Collection initial={archive} close={close}/>
+    </Suspense></ToolBoundary>}
     {modal === 'library' && <ToolBoundary close={close}><Suspense fallback={<p role="status">Opening library…</p>}>
       <Library initial={incoming} onClose={close} load={file}/>
     </Suspense></ToolBoundary>}

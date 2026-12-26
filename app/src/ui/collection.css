@@ -1,0 +1,23 @@
+.collection-switch { display: flex; gap: 8px; flex-wrap: wrap; }
+.collection-switch .btn { flex: 1 1 auto; }
+.collection-rows { max-height: min(36dvh, 380px); overflow: auto; border: 1px solid var(--line); border-radius: 10px; }
+.collection-row { display: flex; align-items: center; gap: 12px; padding: 10px 14px; }
+.collection-row + .collection-row { border-top: 1px solid var(--line); }
+.collection-row .toggle, .collection-row > div { flex: 1; min-width: 0; }
+.collection-row .toggle { align-items: flex-start; }
+.collection-row .toggle input { margin-top: 3px; }
+.collection-row small { display: block; color: var(--fg-dim); font-size: 12px; margin-top: 2px; }
+.collection-row b { color: var(--fg); font-size: 14px; }
+.collection-row:has(input:checked) { background: #6bd9cb08; }
+.collection-filters { display: grid; grid-template-columns: 1fr minmax(150px, .6fr); gap: 8px; }
+.collection-filters > * { min-width: 0; }
+.collection-extra { display: grid; gap: 8px; }
+.collection-extra > .collection-rows { max-height: 26dvh; }
+.collection-summary { display: grid; gap: 5px; }
+.collection-summary p { margin: 0; }
+@media (max-width: 580px) {
+  .collection-filters { grid-template-columns: minmax(0, 1fr); }
+  .collection-row { padding: 10px; gap: 6px; }
+  .collection-row .btn { padding-inline: 8px; }
+  .collection-row .btn svg { display: none; }
+}

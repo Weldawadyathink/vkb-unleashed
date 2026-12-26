@@ -60,6 +60,8 @@ function db() {
   }).catch(err => { connection = undefined; throw err; });
 }
 
+export const localControlKeys = async () => (await db()).getAllKeys('names');
+
 export async function loadNames(key: string) {
   return fromRows((await (await db()).get('names', key)) ?? []);
 }

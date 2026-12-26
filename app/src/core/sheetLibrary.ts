@@ -1,5 +1,5 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
-import { bindingFile, readBindingFile, type Sheet } from './bindings';
+import { bindingFile, readBindingFile, TITLE_LIMIT, type Sheet } from './bindings';
 
 export interface SheetRef { id: number; revision: number }
 export interface SavedSheet extends SheetRef {
@@ -48,3 +48,33 @@ export async function saveSheet(sheet: Sheet, device: string, ref?: SheetRef): P
 }
 
 export const removeSheet = (ref: SheetRef) => change(ref);
+
+export type PortableSheet = Pick<SavedSheet, 'device' | 'modified' | 'sheet'>;
+
+/** Match the content independently of the suffix assigned on a previous
+ * import. A sheet from another machine never inherits a revision or key. */
+export async function importSheets(incoming: PortableSheet[]) {
+  if (!incoming.length || incoming.length > 4096) throw new Error('Choose up to 4,096 binding sheets.');
+  const { safe, stamp, mergeCopies } = await import('./libraryArchive');
+  const row = ({ device, modified, sheet }: PortableSheet) => {
+    if (!safe(device, 512) || !stamp(modified)) throw new Error('Invalid binding sheet details.');
+    const checked = readBindingFile(bindingFile(sheet));
+    const actions = Object.fromEntries(Object.keys(checked.actions).sort().map(key => [key, checked.actions[key]]));
+    const file = bindingFile({ title: 'Sheet', notes: checked.notes, actions });
+    return { sheet: checked, device, modified, name: checked.title, file };
+  };
+  const additions = incoming.map(row);
+  const tx = (await db()).transaction('sheets', 'readwrite', { durability: 'strict' });
+  try {
+    const current = (await tx.store.getAll()).map(row);
+    const plan = mergeCopies(current, additions, () => 'sheet', item => [item.device], TITLE_LIMIT);
+    const writes = plan.items.map(({ name, sheet, device, modified }) =>
+      tx.store.add({ device, modified, revision: 1, sheet: { ...sheet, title: name } }));
+    await Promise.all([...writes, tx.done]);
+    return { added: writes.length, skipped: plan.skipped, renamed: plan.renamed };
+  } catch (err) {
+    try { tx.abort(); } catch { /* already aborted */ }
+    await tx.done.catch(() => {});
+    throw err;
+  }
+}

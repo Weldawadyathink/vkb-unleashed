@@ -31,6 +31,12 @@ export type ArchiveFormat<F> = {
 
 export async function createArchive<F>(schema: ArchiveFormat<F>, items: (F & { file: Uint8Array })[]) {
   if (!items.length || items.length > LIMIT) throw new Error('Select between 1 and 4,096 library items.');
+  let bytes = 0;
+  for (const { file } of items) {
+    if (!(file instanceof Uint8Array)) throw new Error('Missing library item.');
+    bytes += file.length;
+    if (bytes > MAX_BYTES) throw new Error('Library ZIP exceeds 24 MiB. Select fewer items.');
+  }
   const files: Record<string, Uint8Array> = {};
   const rows = await batches(items, async (item, i) => {
     const fields = schema.fields(item);
@@ -48,11 +54,15 @@ export async function createArchive<F>(schema: ArchiveFormat<F>, items: (F & { f
 
 function unpack<F>(schema: ArchiveFormat<F>, data: Uint8Array) {
   const seen = new Set<string>();
+  let bytes = 0;
   try {
     return unzipSync(data, { filter: ({ name, size, originalSize, compression }) => {
       const valid = name === MANIFEST ? size > 0 && size <= MAX_MANIFEST : name === SUM ? size === 64 :
         schema.accepts(name, size);
-      if (!valid || seen.size >= LIMIT + 2 || seen.has(name) || compression !== 0 || size !== originalSize)
+      // Bound the sum as well as the file on disk. Multiple directory
+      // records may point at overlapping regions of the input.
+      bytes += size;
+      if (!valid || bytes > data.length || seen.size >= LIMIT + 2 || seen.has(name) || compression !== 0 || size !== originalSize)
         throw new Error('Invalid library member.');
       seen.add(name);
       return true;
@@ -86,7 +96,7 @@ export async function readArchive<F>(schema: ArchiveFormat<F>, file: Blob) {
 }
 
 export function mergeCopies<T extends { file: Uint8Array; name: string }>(
-  current: T[], incoming: T[], group: (item: T) => string, attributes: (item: T) => unknown[],
+  current: T[], incoming: T[], group: (item: T) => string, attributes: (item: T) => unknown[], maxName = 120,
 ) {
   // Look up the name first. Looking at every existing file, even to hash it,
   // makes adding a single new profile depend on the size of the library.
@@ -95,7 +105,7 @@ export function mergeCopies<T extends { file: Uint8Array; name: string }>(
   const aliases = new Map<number, Map<string, Bucket>>();
   const next = new Map<string, number>();
   const stem = (name: string, width: number) =>
-    name.slice(0, 120 - width).replace(/[\ud800-\udbff]$/, '').trimEnd();
+    name.slice(0, maxName - width).replace(/[\ud800-\udbff]$/, '').trimEnd();
   const key = (item: T, name: string) => group(item) + '/' + name.toLowerCase();
   const computed = new WeakMap<Uint8Array, number>();
   const fingerprint = (file: Uint8Array) => {

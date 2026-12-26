@@ -30,15 +30,15 @@ function validate(item: NgPortable) {
   if (item.slot !== undefined && firmwareWord(data) !== item.version) throw new Error('V20 backup firmware mismatch.');
 }
 
-const schema: ArchiveFormat<Fields> = {
+export const ngLibraryFormat: ArchiveFormat<Fields> = {
   format: 'vkb-unleashed/v20-library/1', fields, validate,
   path: (row, n) => 'v20/' + String(n + 1).padStart(4, '0') + '.' + row.extension,
   accepts: (name, bytes) => /^v20\/\d{4}\.bin$/.test(name) ? bytes === NG_PAIR :
     /^v20\/\d{4}\.cfg$/.test(name) && bytes === NG_HEADER + NG_PAIR,
   invalid: 'Choose an unmodified V20 library ZIP. For a controller archive use Open V20 backup ZIP.',
 };
-export const createNgLibraryZip = (items: NgPortable[]) => createArchive(schema, items);
-export const readNgLibraryZip = (file: Blob): Promise<NgBundle> => readArchive(schema, file);
+export const createNgLibraryZip = (items: NgPortable[]) => createArchive(ngLibraryFormat, items);
+export const readNgLibraryZip = (file: Blob): Promise<NgBundle> => readArchive(ngLibraryFormat, file);
 
 export function checkedNgCopy(item: NgPortable): NgPortable {
   // Rebuild the fields even for a request from the UI. Neither IDs nor
