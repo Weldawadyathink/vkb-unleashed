@@ -3,8 +3,19 @@ import { buttonNames, capabilities, infoIndices, utf16String } from './metadata'
 import { demoBlock, type MockStick } from './mock';
 import { wiring } from './wiring';
 import { connectDemo, sameConfig } from '../session';
-import { canReadStrings, descriptorStrings, readMetadata } from '../usbMetadata';
+import { canReadStrings, descriptorStrings, readMetadata, usbFirmware } from '../usbMetadata';
 import { readSlot } from '../maintenance';
+
+it('reads the USB firmware byte and low nibbles without decimal conversion', () => {
+  const v = (a: number, b: number, c: number) => usbFirmware({ deviceVersionMajor: a, deviceVersionMinor: b, deviceVersionSubminor: c });
+  expect(v(34, 0, 12)).toBe(0x220c);
+  expect(v(33, 9, 14)).toBe(0x219e);
+  expect(v(0x18, 0, 8)).toBe(0x1808);
+  expect(usbFirmware({})).toBe(0);
+  for (const bad of [-1, NaN, 4.2, 256]) expect(v(bad, 0, 1)).toBe(0);
+  expect(v(1, 16, 0)).toBe(0);
+  expect(v(1, 0, 16)).toBe(0);
+});
 
 function stringData(s: string) {
   const bytes = new Uint8Array(8 + s.length * 2).fill(255);

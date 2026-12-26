@@ -11,10 +11,20 @@ import { DEVELOPER_MODELS, DEVELOPER_VERSION, firmwareData, infoRecord, MODELS, 
 import { CATALOG } from './firmware-catalog';
 import { rehearsalImage, VirtualLoader } from './virtualLoader';
 import { isController } from './webhid';
+import { restartSize } from '../updateFirmware';
+import { capabilities } from './metadata';
 
 const token = fromHex('112233445566778857363220a1b2c3d4');
 const unit = () => sha256(token.subarray(0, 12));
 afterEach(() => vi.unstubAllGlobals());
+
+it('only accepts single-block generations and matching firmware on restart', () => {
+  const info = (name: string, version = 0x220c) => capabilities({ version, values: { 12: name } });
+  for (const [gen, size] of [['XT2', 4096], ['XT', 2048], ['Classic', 1024]] as const)
+    expect(restartSize(info(gen), 0x220c)).toBe(size);
+  for (const gen of ['', 'V20', 'XT3']) expect(() => restartSize(info(gen))).toThrow(/format/);
+  expect(() => restartSize(info('XT2'), 0x2229)).toThrow(/firmware version/);
+});
 
 describe('official firmware pack', () => {
   it('pins each model, family, size and compressed range', async () => {
@@ -28,6 +38,8 @@ describe('official firmware pack', () => {
     expect(modelCandidates('Gladiator Omni L', 0x3201).map(m => m.title)).toEqual(['Gladiator EVO OTA']);
     expect(modelCandidates('STECS Mk II')).toHaveLength(2);
     expect(modelCandidates('Unknown')).toHaveLength(0);
+    expect(modelCandidates('Gladiator MK.II', 0x0200).map(m => m.title)).toEqual(['Gladiator-MK2 KG12']);
+    expect(modelCandidates('Gladiator-K', 0x0201).filter(m => m.title.startsWith('Gladiator-K'))).toHaveLength(6);
     expect(modelCandidates('Gunfighter', 0x125, PACK_VERSION, 'BlackBox Mk.III').map(m => m.title)).toEqual(['BlackBox Mk3 Unified']);
     expect(modelCandidates('VKBsim BB MK2').every(m => m.family === 'BlackBox MK2')).toBe(true);
     expect(modelCandidates('VKBsim BB MK2')).toHaveLength(13);

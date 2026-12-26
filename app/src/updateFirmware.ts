@@ -1,9 +1,10 @@
-import { BLOCK_SIZE, firmwareWord } from './core/block';
+import { BLOCK_SIZE, descriptorSize, firmwareWord, isProfileSize } from './core/block';
 import type { requestBootloader } from './core/bootHid';
 import { Bootloader } from './core/bootloader';
 import { sendShort } from './core/commands';
 import { firmwareData, modelCandidates, type FirmwareImage } from './core/firmware';
 import { MockStick } from './core/mock';
+import type { Capability } from './core/metadata';
 import { sleep } from './core/protocol';
 import { VirtualLoader } from './core/virtualLoader';
 import { WebHidTransport } from './core/webhid';
@@ -12,19 +13,32 @@ import { afterRestart, exclusive, preflight, readDevice, usbLock, type Progress,
 
 export type BootPort = NonNullable<Awaited<ReturnType<typeof requestBootloader>>>;
 export type AskLoader = () => Promise<BootPort | undefined>;
+export type ChooseRestartFormat = (controller: WebHidTransport, version: number) => Promise<number>;
 export type Decide = (controller: string, image?: FirmwareImage) => Promise<boolean>;
 export const RECOVERY_HINT = 'If the controller stays in bootloader mode, close the workspace and open Firmware recovery.';
+
+export function restartSize(info: Capability, version?: number) {
+  const size = descriptorSize(info.generation);
+  if (!size || !isProfileSize(size))
+    throw new Error('No recognized Classic, XT or XT2 format after restart. Check the hardware and firmware.');
+  if (version && info.version && version !== info.version)
+    throw new Error('The USB firmware version after restart does not match the selected image.');
+  return size;
+}
 
 export function updateRefusal(session: Session, image?: FirmwareImage) {
   if (session.source === 'file') return 'Connect a controller to update its firmware.';
   if (session.source === 'demo') return session.transport instanceof MockStick ? '' : 'No simulator attached.';
   if (!(session.transport instanceof WebHidTransport) || !session.transport.connected || !session.unit)
     return 'Reconnect the original controller before updating.';
-  if (session.original.length !== BLOCK_SIZE)
-    return 'This updater needs an XT2 controller. Classic and XT upgrades may change the profile format after restart.';
+  const legacy = session.original.length !== BLOCK_SIZE;
+  if (legacy && (!session.capability || descriptorSize(session.capability.generation) !== session.original.length ||
+    !session.capability.version || session.capability.version !== firmwareWord(session.original)))
+    return 'Read device info first. Classic and XT updates require a matching USB generation and firmware version.';
   if (!image) return 'Open firmware for your controller.';
   if (firmwareWord(session.original) > image.version) return 'This controller already has newer firmware. Downgrades are unavailable.';
   const candidates = modelCandidates(session.name, session.productId, image.version, session.capability?.platform);
+  if (legacy && !candidates.length) return 'This legacy controller has no matching firmware family. Check the device name and platform.';
   // Fitting or removing an Omni adapter changes the appropriate firmware within the same base family.
   const evoVariant = candidates.some(m => m.title.startsWith('Gladiator EVO')) && image.model.title.startsWith('Gladiator EVO');
   if (candidates.length && !candidates.includes(image.model) && !evoVariant)
@@ -58,10 +72,12 @@ function recoveryError(e: unknown) {
 
 /** Check and back up the original unit while still in normal mode. Hold a single USB lock throughout. */
 export async function updateFirmware(session: Session, image: FirmwareImage | undefined, progress: Progress, repick: Repick,
-  ask: AskLoader, decide: Decide) {
+  ask: AskLoader, decide: Decide, chooseFormat?: ChooseRestartFormat) {
   const refusal = updateRefusal(session, image);
   if (refusal) throw new Error(refusal);
   if (image) firmwareData(image);
+  const legacy = session.source === 'device' && session.original.length !== BLOCK_SIZE;
+  if (legacy && !chooseFormat) throw new Error('Updating a legacy controller requires a format check after restart.');
   return exclusive(session, async () => {
     progress('Checking controller identity and settings…');
     const controller = await preflight(session);
@@ -86,9 +102,12 @@ export async function updateFirmware(session: Session, image: FirmwareImage | un
         install = await decide(name, image);
         await finish(loader, unit, image, progress, install);
       } finally { await loader.close(); }
-      const stored = demo ? (await readDevice(t, unit, { size: session.original.length })).block : await afterRestart(session, unit, progress, repick);
-      if (!demo && install && image && firmwareWord(stored) !== image.version)
-        throw new Error('Firmware version after restart does not match the selected image. Reconnect and inspect the device.');
+      const upgrade = install && image ? {
+        version: image.version,
+        chooseSize: legacy && chooseFormat ? (device: WebHidTransport) => chooseFormat(device, image.version) : undefined,
+      } : undefined;
+      const stored = demo ? (await readDevice(t, unit, { size: session.original.length })).block :
+        await afterRestart(session, unit, progress, repick, false, upgrade);
       session.checked = { how: 'check', ok: true, at: new Date() };
       return { stored, install };
     } catch (e) { throw recoveryError(e); }

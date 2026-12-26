@@ -250,12 +250,22 @@ export async function applyToStick(session: Session, next: Uint8Array, progress:
   });
 }
 
-export async function afterRestart(session: Session, unit: string, progress: Progress, repick?: Repick, written = false): Promise<Uint8Array> {
+interface FirmwareRestart {
+  version: number;
+  chooseSize?: (controller: WebHidTransport) => Promise<number>;
+}
+
+export async function afterRestart(session: Session, unit: string, progress: Progress, repick?: Repick,
+  written = false, upgrade?: FirmwareRestart): Promise<Uint8Array> {
   const old = session.transport!;
   progress('Waiting for the controller to restart…');
   const read = async (candidate: Transport) => {
     try {
-      const { block } = await readDevice(candidate, unit, { size: session.original.length, restorePrimary: session.slotPending });
+      const size = upgrade?.chooseSize && candidate instanceof WebHidTransport
+        ? await upgrade.chooseSize(candidate) : session.original.length;
+      const { block } = await readDevice(candidate, unit, { size, restorePrimary: session.slotPending });
+      if (upgrade && firmwareWord(block) !== upgrade.version)
+        throw new Error('Firmware version after restart does not match the selected image. Reconnect and inspect the device.');
       session.slotPending = false;
       session.maskPending = false;
       session.transport = candidate;
@@ -279,7 +289,15 @@ export async function afterRestart(session: Session, unit: string, progress: Pro
       const found = (await grantedSticks()).filter(d => d.productId === session.productId && !d.opened);
       if (found.length > 1) break;
       if (found.length === 1) {
-        try { return await read(await openGranted(found[0])); } catch { break; }
+        let candidate: WebHidTransport;
+        try { candidate = await openGranted(found[0]); } catch { break; }
+        try { return await read(candidate); }
+        catch (err) {
+          // Do not dismiss a post-install version failure or a declined format
+          // check by automatically asking the user to pick a second time.
+          if (upgrade) throw err;
+          break;
+        }
       }
       await sleep(300);
     }

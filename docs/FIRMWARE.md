@@ -8,9 +8,19 @@ Use the original **2.20.C** firmware ZIP from [VKB downloads](https://vkbsimcont
 
 Individual **2.22.9** files from the [NJoy32 developer’s archive](https://alex-oz.strana.de/) are recognized separately. These 57 developer builds include three Unified MD variants. They are experimental and are never selected by opening the standard release ZIP. The warning on a recognized file identifies the development version. Check the exact hardware revision and intended operating mode. The normal update path refuses any version older than the installed one. Recovery has no access to the installed version.
 
-The catalog covers VKB's first generation, Gladiator, Gladiator NXT and EVO, GNX USB, BlackBox MK1–MK3 and STECS directories. Catalog inclusion establishes which files were checked. Hardware support depends on the controller and bootloader protocols. The normal update path requires a readable 4,096-byte XT2 profile. Bootloader support is limited to USB vendor `231D`, product `0915` or `0916`, feature report `0x59` with exactly 272 data bytes. Legacy and external-module flashing are unsupported.
+The catalog covers VKB's first generation, Gladiator, Gladiator NXT and EVO, GNX USB, BlackBox MK1–MK3 and STECS directories. Catalog inclusion establishes which files were checked. Hardware support depends on the controller and bootloader protocols. The normal update path requires a verified Classic, XT or XT2 profile. Bootloader support is limited to USB vendor `231D`, product `0915` or `0916`, feature report `0x59` with exactly 272 data bytes. Other bootloader interfaces and external-module flashing are unsupported.
 
 Suggestions use the connected name, product ID and the platform string when available. The app narrows the list when the controller explicitly reports a BlackBox revision. A custom name or product ID may change the match. They cannot identify every grip, twist module, generation or installed adapter. Check the physical labels and the illustrated guides inside the ZIP. The controller also checks the image signature. Never assume that a passed signature check identifies the correct grip.
+
+## Updating a Classic or XT controller
+
+**Check the bootloader model first.** Old controllers can use different bootloaders. Only proceed if you know the device uses the supported 0915 or 0916 interface. A controller with a different bootloader may need VKB’s tools to restart. The profile length alone cannot identify the bootloader.
+
+1. Connect with **USB format → Detect from USB**, or choose the exact size and use **Read device info** on the firmware screen. Updating requires an independently reported USB generation and version that match the profile, a recognized firmware family, and a valid internal profile checksum. An [unverified legacy read](FORMATS.md#inspect-an-unverified-legacy-read) is limited to offline use.
+2. Complete the normal update procedure below. Check the recovery ZIP before confirming installation. Keep old-generation profiles separate. A newer version may change the layout.
+3. After installation, choose **Read new USB format** on the same unit. The app checks the new format before it reads the profile, then verifies the unit, version and internal checksum. If it cannot confirm the format, reconnect from the home screen to inspect the controller. A failed restart check does not trigger a second installation.
+
+Tests cover a simulated switch from Classic to XT2 and an XT controller whose size remains unchanged. These are protocol examples. They do not establish bootloader support on a specific physical base.
 
 ## Normal update
 
@@ -23,13 +33,15 @@ Suggestions use the connected name, product ID and the platform string when avai
 
 ## If the unit already starts in bootloader mode
 
-On the home screen, choose **Firmware recovery**. With a known intact installation, **Restart without an update** sends only identity and reset commands. After restart, select the normal controller for verification.
+On the home screen, choose **Firmware recovery**. With a known intact installation, **Restart without an update** sends only identity and reset commands. After restart, choose the expected **Profile format after restart** or **Detect from USB**. Select the normal controller for verification. The identity must match the bootloader, even if the product ID changed.
 
 If a transfer was interrupted, the previous firmware may no longer start. Check the official recovery instructions for the hardware. The recovery installer accepts the same verified files and checks the bootloader identity again before programming. This mode cannot obtain a pre-update profile or compare against a previous normal-mode unit. Connect only the intended device, manually confirm the exact hardware and select the matching image.
 
 A failure after erasure is an unverified installation. The app does not resend a failed programming write or restart automatically after a failed checksum. Save the error and verify device state before deciding how to proceed. A cable disconnect, machine shutdown or process crash can interrupt the operation despite the desktop close guard and temporary power request.
 
 ## Implementation and evidence
+
+In VKBDevCfg-C 0.93.89 the normal NJoy32 device branch at `0x00412B20` calls the same bootloader entry routine at `0x00412A9C` across single-block generations. The app separately checks the bootloader report layout and identity before offering an installation. WebUSB reads the original device version from [Chromium’s three version fields](https://github.com/chromium/chromium/blob/main/services/device/usb/usb_descriptors.cc#L276-L278), keeping hexadecimal revision numbers intact.
 
 The reference is **ZBootloader2 1.96**, specifically HID enumeration at `0x0040A550`, identity at `0x00405FA0`, programming at `0x00406E88`, final checksum at `0x00406790` and restart at `0x00406260`. VKBDevCfg-C 0.93.89 has corresponding identity and reset routines at `0x00479B08` and `0x00479F04`. The normal-device entry sequence uses the [two boot commands](COMMANDS.md) and switches to a separate WebHID interface.
 

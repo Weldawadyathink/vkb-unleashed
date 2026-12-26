@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Download } from 'lucide-react';
+import { BLOCK_SIZE } from '../core/block';
 import { macroSupport } from '../core/macros';
 import { exportRecovery, knownSlots } from '../recovery';
 import type { Session } from '../session';
@@ -12,14 +13,15 @@ export const slotNumbers = (mask: number) => range(8).filter(i => mask & (1 << i
 
 export function Inventory({ session, actions, onChange }: Props & { onChange?: () => void }) {
   const mask = knownSlots(session);
+  const legacy = session.original.length !== BLOCK_SIZE;
   return <div className="inventory">
-    <p className="dim">{mask === undefined ?
+    <p className="dim">{legacy ? 'The backup includes the primary profile. Check USB information to confirm the controller generation before an update.' : mask === undefined ?
       'Backup includes the primary profile only unless you read the onboard inventory. Save any other profiles separately if the inventory is unavailable.' :
       'Profile slots to back up · ' + slotNumbers(mask).join(', ') + '. Refresh if onboard settings have changed.'}</p>
     {canReadStrings(session) && <button className="link" onClick={() => actions.run(async progress => {
-      progress('Reading the profile inventory…');
+      progress(legacy ? 'Checking USB device information…' : 'Reading the profile inventory…');
       await readMetadata(session, 'info');
-    }, () => onChange?.())}>{mask === undefined ? 'Read onboard inventory' : 'Refresh onboard inventory'}</button>}
+    }, () => onChange?.())}>{legacy ? 'Read device info' : mask === undefined ? 'Read onboard inventory' : 'Refresh onboard inventory'}</button>}
   </div>;
 }
 

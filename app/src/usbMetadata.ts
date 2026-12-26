@@ -8,6 +8,9 @@ import { exclusive, usbLock, type Session } from './session';
 interface DescriptorDevice {
   vendorId: number;
   productId: number;
+  deviceVersionMajor?: number;
+  deviceVersionMinor?: number;
+  deviceVersionSubminor?: number;
   opened: boolean;
   open(): Promise<void>;
   close(): Promise<void>;
@@ -22,6 +25,15 @@ interface USB {
 const webUsb = () => (globalThis.navigator as Navigator & { usb?: USB })?.usb;
 export const canReadStrings = (session: Session) =>
   session.source === 'demo' || !!(session.transport && (globalThis.window?.unleashed?.usbStrings || webUsb()));
+
+// Chromium splits bcdDevice into the high byte and two nibbles. Keep
+// hexadecimal revisions such as 2.20.C intact instead of decimal parsing.
+export function usbFirmware({ deviceVersionMajor: major, deviceVersionMinor: minor, deviceVersionSubminor: sub }: Pick<DescriptorDevice,
+  'deviceVersionMajor' | 'deviceVersionMinor' | 'deviceVersionSubminor'>) {
+  if (major == null || minor == null || sub == null || ![major, minor, sub].every(Number.isInteger) ||
+    major < 0 || major > 255 || minor < 0 || minor > 15 || sub < 0 || sub > 15) return 0;
+  return major << 8 | minor << 4 | sub;
+}
 
 export async function descriptorStrings(d: DescriptorDevice, mode: StringGroup) {
   const values: Record<number, string> = {};
@@ -42,7 +54,7 @@ export async function descriptorStrings(d: DescriptorDevice, mode: StringGroup) 
     if (value) values[i] = value;
   }
   if (!Object.keys(values).length) throw new Error('This interface did not return the requested USB strings.');
-  return { version: 0, values };
+  return { version: usbFirmware(d), values };
 }
 
 async function browserStrings(usb: USB, d: DescriptorDevice, productId: number, mode: StringGroup) {
@@ -102,6 +114,13 @@ async function prepareStrings(t: WebHidTransport, mode: StringGroup) {
 /** Identify the profile format before requesting a single block or either NG record. */
 export async function readGeneration(t: WebHidTransport) {
   return capabilities(await usbLock(await prepareStrings(t, 'info')));
+}
+
+/** Firmware restart checks already own the transaction lock. The separate
+ * permission prompt must still start from the user's click. */
+export async function readRestartGeneration(t: WebHidTransport) {
+  const read = await prepareStrings(t, 'info');
+  return capabilities(await read());
 }
 
 export async function readMetadata(s: Session, mode: StringGroup) {

@@ -15,7 +15,7 @@ This page describes the current source tree. The [release notes](https://github.
 | [Calibration](AXES.md) | Guided full or selected sensors, including extended selection on supported XT2 versions. | Simulated cancellation, completion and readback. Real detents, travel, grip instructions and sensor numbering need confirmation. |
 | [T-Link](LINK.md) and [Z-Link](ZLINK.md) | Linked pedal input, controller-to-controller routing, focused keys and host modifiers. | Synthetic USB, real loopback TCP input on desktop and disconnect tests. Confirm support, physical response and latency on each device. |
 | [MobiFlight](MOBIFLIGHT.md) | Export a controller definition with inputs, encoders and lighting. | File-level tests. Validate against the target simulator and hardware. |
-| [Firmware](FIRMWARE.md) | File validation, limited XT2 update and bootloader recovery. | Tested with 54 release and 57 developer images and a simulated bootloader. No physical update has been verified. Legacy and external-module flashing are unsupported. |
+| [Firmware](FIRMWARE.md) | File validation, updates on verified Classic, XT and XT2 profiles and bootloader recovery. | Tested with 54 release and 57 developer images and a simulated bootloader. No physical update has been verified. Only 0915 and 0916 bootloaders with the required report layout are supported. No external-module flashing. |
 | [V20](V20.md) | Separate two-record USB reader and offline `.bin` and `.cfg` editor. | Synthetic files, independent Python fixture and USB peer. Needs real files and hardware testing. No V20 writes or complete field coverage. |
 
 ## Web and desktop

@@ -44,12 +44,12 @@ export function modelCandidates(name: string, product?: number, version: number 
   if (/\bgnx\b|gnx usb/.test(s)) return models.filter(m => m.title.startsWith('GNX USB'));
   if (/black[ -]?box|\bbb\b|gun[ -]?fighter|t[ -]?rudder/.test(s))
     return models.filter(m => m.family.startsWith('BlackBox') || m.title === 'TinyBox');
+  if (/gladiator[ -]?k\b/.test(s)) return models.filter(m => m.title.startsWith('Gladiator-K'));
+  if (/gladiator[ -]?mk[ .-]?(2|ii)\b/.test(s)) return models.filter(m => m.title.startsWith('Gladiator-MK2'));
   if (evo || /gladiator.*omni/.test(s) || [0x0200, 0x0201, 0x3200, 0x3201].includes(product ?? -1)) {
     const omni = /omni|\bota\b/.test(s) || product === 0x3200 || product === 0x3201;
     return models.filter(m => m.title.startsWith('Gladiator EVO') && m.title.includes('OTA') === omni);
   }
-  if (/gladiator[ -]?k\b/.test(s)) return models.filter(m => m.title.startsWith('Gladiator-K'));
-  if (/gladiator[ -]?mk[ .-]?(2|ii)\b/.test(s)) return models.filter(m => m.title.startsWith('Gladiator-MK2'));
   if (/gladiator/.test(s)) return models.filter(m => /Gladiator/.test(m.title));
   if (/mamba|king[ -]?cobra|mkxxi|throttle[ -]?box|tiny[ -]?box/.test(s)) {
     const key = s.replace(/[^a-z0-9]/g, '');

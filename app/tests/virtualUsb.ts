@@ -16,7 +16,7 @@ const source = new MockStick();
 source.token[0] ^= 2;
 const boot = new VirtualLoader(stick.token);
 let connected: Device[] = [], next: Device | undefined;
-let cancelled = false, versionAfterInstall = 0;
+let cancelled = false, versionAfterInstall = 0, sizeAfterInstall = 0;
 function reportVersion(firmware: number) {
   stick.flash.set([firmware & 255, firmware >> 8], 8);
   stick.flash = withFixedCrc(stick.flash);
@@ -64,6 +64,11 @@ class Device extends EventTarget {
       disconnect(normal); connect(loader);
     }
     if (this.peer === boot && boot.restarted) {
+      if (sizeAfterInstall && boot.pages.length) {
+        const fresh = new Uint8Array(sizeAfterInstall);
+        fresh.set(stick.flash.slice(0, sizeAfterInstall));
+        stick.flash = withFixedCrc(fresh);
+      }
       if (versionAfterInstall && boot.pages.length) reportVersion(versionAfterInstall);
       disconnect(loader); connect(normal);
     }
@@ -145,6 +150,7 @@ Object.assign(window, { usbTest: {
   active: () => ({ reported: stick.activeSlot, startup: stick.startupSlot, selector: stick.slot, writes: stick.writes }),
   drift: () => { stick.flash[0x60] ^= 1; stick.flash = withFixedCrc(stick.flash); },
   version: reportVersion,
+  nextSize: (size: number) => { sizeAfterInstall = size; },
   nextVersion: (version: number) => { versionAfterInstall = version; },
   bootMode: () => { disconnect(normal); connect(loader); },
   wrongBoot: () => { boot.token[3] ^= 1; },
@@ -157,6 +163,9 @@ let stringMode = 'ok';
 const reads: number[] = [];
 const descriptors = {
   vendorId: 0x231d, productId: 0x0200, opened: false,
+  get deviceVersionMajor() { return stick.flash[9]; },
+  get deviceVersionMinor() { return stick.flash[8] >> 4; },
+  get deviceVersionSubminor() { return (stick.flash[8] & 15) ^ +(stringMode === 'versionMismatch'); },
   async open() { if (stringMode === 'busy') throw new Error('Busy'); this.opened = true; },
   async close() { this.opened = false; },
   async controlTransferIn(setup: { value: number; request: number; requestType: string; recipient: string }) {

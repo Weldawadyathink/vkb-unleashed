@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Check, ExternalLink, FileUp, HardDriveDownload, RotateCcw, Usb } from 'lucide-react';
-import { firmwareText, firmwareWord, formatFirmware } from '../core/block';
+import { BLOCK_SIZE, firmwareText, firmwareWord, formatFirmware, formatName, profileSizes, type ProfileSize } from '../core/block';
 import { requestBootloader } from '../core/bootHid';
 import { DEVELOPER_VERSION, modelCandidates, openFirmware, type FirmwareChoice, type FirmwareImage, type FirmwareModel } from '../core/firmware';
-import { requestStick, webHidAvailable } from '../core/webhid';
+import { requestStick, webHidAvailable, type WebHidTransport } from '../core/webhid';
 import { readDevice, usbLock, type Session } from '../session';
-import { recoverFirmware, updateFirmware, updateRefusal, type BootPort } from '../updateFirmware';
+import { readRestartGeneration } from '../usbMetadata';
+import { recoverFirmware, restartSize, updateFirmware, updateRefusal, type BootPort } from '../updateFirmware';
 import { useOperation, type DeviceActions, type Interact } from './operations';
 import { Inventory } from './Recovery';
 import { DOWNLOADS, messageOf, Modal, Notice, Toggle } from './shared';
@@ -102,6 +103,34 @@ function BootPicker({ resolve }: { resolve: (port?: BootPort) => void }) {
   </>;
 }
 
+function CheckFormat({ device, version, resolve }: {
+  device: WebHidTransport; version?: number; resolve: (size?: number) => void;
+}) {
+  const [checking, wait] = useState(false);
+  const [error, warn] = useState('');
+  const check = async () => {
+    wait(true); warn('');
+    try { resolve(restartSize(await readRestartGeneration(device), version)); }
+    catch (err) { warn(messageOf(err)); wait(false); }
+  };
+  return <>
+    <p>Check the USB generation of <b>{device.name}</b> before reading its settings. A firmware change can change the profile size.</p>
+    {!window.unleashed?.usbStrings && <p>Choose the same controller in the USB prompt. Connect one controller of this model at a time.</p>}
+    {error && <Notice kind="warn">{error}</Notice>}
+    <div className="actions">
+      <button className="btn" disabled={checking} onClick={() => resolve()}>Check later</button>
+      <button className="btn primary" disabled={checking} onClick={() => void check()}><Usb/>Read new USB format</button>
+    </div>
+  </>;
+}
+
+const afterUpdate = (interact: Interact) => async (device: WebHidTransport, version?: number) => {
+  const size = await interact<number | undefined>('Check profile format after restart',
+    resolve => <CheckFormat device={device} version={version} resolve={resolve}/>);
+  if (!size) throw new Error('Restart verification cancelled. Reconnect to check firmware and settings before making changes.');
+  return size;
+};
+
 function Confirm({ answer, name, recovery, image, demo }: {
   name: string; recovery: boolean; demo: boolean; image?: FirmwareImage; answer: (value: boolean) => void;
 }) {
@@ -153,7 +182,7 @@ export function Firmware({ session, changed, actions, after, calibrate }: {
     completed(''); accept(false);
     actions.run((progress, repick, interact) => updateFirmware(session, image, progress, repick,
       () => interact<BootPort | undefined>('Reconnect in bootloader mode', resolve => <BootPicker resolve={resolve}/>),
-      confirmUpdate(interact, false, demo)), ({ stored, install }) => {
+      confirmUpdate(interact, false, demo), afterUpdate(interact)), ({ stored, install }) => {
       const message = install ? demo && !image ? 'Rehearsal passed. The simulator verified all 64 records and restarted.' :
         demo ? 'Rehearsal passed. The simulator verified the image. Its installed version is unchanged.' : 'Firmware ' + firmwareText(stored) + ' verified after restart.' :
         'Restarted without changing firmware.';
@@ -179,6 +208,10 @@ export function Firmware({ session, changed, actions, after, calibrate }: {
           <li>Confirm the model, then install and check the firmware checksum.</li>
           <li>Reconnect and read the installed version and profile.</li>
         </ol>
+        {session.transport && session.original.length !== BLOCK_SIZE && <Notice kind="warn">
+          Classic and XT updates are experimental. Verify that your controller uses the 0915 or 0916 bootloader. Other bootloaders require VKB’s recovery tools.
+          After installation, choose the same device to check its new profile format.
+        </Notice>}
         {session.transport && <Inventory session={session} actions={actions} onChange={() => accept(false)}/>}
         {!demo && <p>Save the verified recovery ZIP. After a firmware change, review settings and recalibrate. A profile from another firmware version may be incompatible.</p>}
         {!demo && session.source === 'device' && <Risk accepted={accepted} set={accept}/>}
@@ -201,6 +234,7 @@ export function FirmwareRecovery({ close }: { close: () => void }) {
   const [image, choose] = useState<FirmwareImage>();
   const [accepted, accept] = useState(false);
   const [result, finish] = useState<{ unit: string; version?: number }>();
+  const [format, chooseFormat] = useState<ProfileSize | 'auto'>(BLOCK_SIZE);
   const [verified, verify] = useState('');
   const { dialog, busy, run } = useOperation(undefined, noop);
   const unavailable = !webHidAvailable();
@@ -220,12 +254,15 @@ export function FirmwareRecovery({ close }: { close: () => void }) {
   };
   const check = () => {
     if (!result) return;
-    run(async progress => {
+    run(async (progress, _, interact) => {
       const device = await requestStick();
       if (!device) return;
       try {
         progress('Checking the same physical controller…');
-        const { block } = await usbLock(() => readDevice(device, result.unit));
+        const { block } = await usbLock(async () => {
+          const size = format === 'auto' ? await afterUpdate(interact)(device, result.version) : format;
+          return readDevice(device, result.unit, { size });
+        });
         if (result.version && firmwareWord(block) !== result.version) throw new Error('Controller version differs from the installed firmware.');
         return device.name + ' · Firmware ' + firmwareText(block) + ' verified.';
       } finally { await device.close(); }
@@ -237,6 +274,12 @@ export function FirmwareRecovery({ close }: { close: () => void }) {
       {unavailable && <Notice kind="warn">USB recovery needs a desktop Chromium browser or the desktop app.</Notice>}
       {result && (verified ? <Notice kind="ok">{verified} Close this dialog, reconnect and check calibration.</Notice> :
         <Notice>Restart requested{result.version && ' after a successful checksum check'}. Wait for the normal controller to reappear, then select it to confirm.
+          <label className="field">Profile format after restart
+            <select value={format} disabled={busy} onChange={e => chooseFormat(e.target.value === 'auto' ? 'auto' : Number(e.target.value) as ProfileSize)}>
+              <option value="auto">Detect from USB</option>
+              {profileSizes.map(n => <option value={n} key={n}>{formatName(n)} · {n} bytes</option>)}
+            </select>
+          </label>
           <button className="btn" disabled={busy} onClick={check}><Usb/>Verify restart</button>
         </Notice>)}
       <div className="row"><button className="btn" disabled={unavailable || busy} onClick={() => recover()}>
