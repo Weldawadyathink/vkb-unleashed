@@ -7,13 +7,15 @@ export type ClipboardSlot<T> = { current?: { data: T; source: string; first: num
 type Preview = { details: ReactNode; next: Uint8Array };
 
 /** Shared between the open workspaces in this window. The OS clipboard never changes. */
-export function RangeClipboard<T>({ slot, label, entry, current, total, source, capture, preview, apply, options, initial }: {
+export function RangeClipboard<T>({ slot, label, entry, current, total, source, capture, preview, apply, options, pasteOptions, initial, onOpen }: {
   slot: ClipboardSlot<T>; label: string; entry: string; current: number; total: number; source: string;
   capture: (first: number, last: number) => { data: T; detail: string };
   preview: (data: T, destination: number) => Preview;
   apply: (next: Uint8Array, dest: number) => void;
   options?: ReactNode;
+  pasteOptions?: ReactNode;
   initial?: [number, number];
+  onOpen?: () => void;
 }) {
   const [open, show] = useState(false);
   const [paste, mode] = useState(false);
@@ -40,6 +42,7 @@ export function RangeClipboard<T>({ slot, label, entry, current, total, source, 
       {copied && <Sections names={['Copy', 'Paste']} selected={+paste} select={n => mode(n === 1)} label="Clipboard action"/>}
       {paste && copied ? <>
         <NumberField label={'Destination ' + entry.toLowerCase()} value={dest + 1} min={1} max={total} set={v => target(v - 1)}/>
+        {pasteOptions}
         {!error && <p>Replace {range(dest, dest + copied.last - copied.first).toLowerCase()} in <b>{source}</b>. Undo restores this whole edit.</p>}
         {candidate?.details}
       </> : <>
@@ -67,6 +70,7 @@ export function RangeClipboard<T>({ slot, label, entry, current, total, source, 
 
   return <>
     <button className="btn" aria-label={label + ' clipboard'} onClick={() => {
+      onOpen?.();
       start(initial?.[0] ?? current); end(initial?.[1] ?? current); target(current);
       mode(!!slot.current); show(true);
     }}><Clipboard/>{copied ? 'Paste or copy' : 'Clipboard'}</button>

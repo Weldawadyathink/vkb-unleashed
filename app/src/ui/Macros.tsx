@@ -7,6 +7,7 @@ import {
 } from '../core/macros';
 import { assignOutput, fieldsForOutput, outputName, outputOf, shortcutAt, type Output } from '../core/outputs';
 import { logicalEntry } from '../core/schema';
+import { MacroClipboard } from './MacroClipboard';
 import { MacroBuilder } from './MacroBuilder';
 import { KeyboardCapture } from './KeyboardCapture';
 import { MacroDialogs, type MacroView } from './MacroFiles';
@@ -51,6 +52,7 @@ export function Macros(props: MacroView) {
         {bank.device && <button className="btn" onClick={() => bank.show('read')}>Read again</button>}
         <button className="btn" onClick={() => build(true)}>Build sequence</button>
         <button className="btn" onClick={() => inspect(true)}>Check bank</button>
+        <MacroClipboard bank={bank} profile={ed?.block} source={bank.name || ed?.workspace || 'Standalone macro bank'} select={n => choose(n)}/>
         <button className="btn" onClick={() => bank.show('group')}><Copy/>Edit range</button>
       </div>
     </div>

@@ -20,6 +20,15 @@ In **Macros** or the standalone **Macro editor**, choose **Build sequence**. Sel
 4. Check any conflicts. Replacing rows clears their old steps and continuation flags. Calls and control assignments to those rows will use the new actions. Other rows are unchanged.
 5. Choose **Add to draft**. The builder links the rows and stops at the end of the last row. Check the estimated duration in the rehearsal. **Undo** removes the entire edit. Enabling the bank, assigning it to a line and transferring it to hardware are separate actions.
 
+## Copy a sequence between banks
+
+1. Select a macro and choose **Clipboard**. By default the selection includes all rows linked with **Continue to next macro**. Adjust the range and choose **Copy selection**. You can switch to a different controller or open another bank in this app window.
+2. Select the destination in the other bank. Choose **Paste or copy** and review the proposed actions, any rows that will be overwritten, and the lines or macros already using them.
+3. With **Keep copied press and release times** on, the app matches existing durations first. It uses a spare timing set only when no matching pair exists. A timing set used by an unrelated sequence is protected. If no set is free, you can uncheck the option to use the same timing set numbers and inspect their durations on the destination.
+4. Choose **Paste into draft**. This preserves the destination bank's enable setting. One **Undo** restores the rows and timing sets. Saving and writing are separate.
+
+Calls between copied rows follow their new positions and keep their repeat settings. Calls outside the copied range keep the referenced number. A final continuation outside the copy stops at the last pasted row. New circular calls and invalid destinations are blocked. If the bank might contain legacy timings, verify the timing table first. The macro clipboard is temporary and separate from the [profile clipboards](BUTTONS.md#copy-between-workspaces).
+
 ## Workflow
 
 1. Open **Macros** and select **Read macros**. Use **Read and keep draft** to

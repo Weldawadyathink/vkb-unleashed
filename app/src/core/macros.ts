@@ -12,7 +12,7 @@ export const macros = Array.from({ length: MACRO_COUNT }, (_, k) => k);
 export const columns = [0, 1, 2, 3];
 export const stepLabels = { ...outputLabels, auto: 'Empty', void: 'Delay', macro: 'Call macro' };
 export const stepAt = (row: number, col: number) => 8 * boundedIndex(row, MACRO_COUNT) + 2 * boundedIndex(col, POINTS);
-const timeAt = (set: number) => TIMES + boundedIndex(set, TIME_SETS) * 2;
+export const timeAt = (set: number) => TIMES + boundedIndex(set, TIME_SETS) * 2;
 export const sameBank = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.every((v, i) => v === b[i]);
 
 export function emptyBank() {
