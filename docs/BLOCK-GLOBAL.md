@@ -285,6 +285,14 @@ mode on, vertical axis 5, horizontal axis 6, byte 2 `0xC6`. POV 1 is `A0 0A 86 7
 virtual controller 2, 2-axes mode on, vertical axis 3, horizontal axis 2. The header's
 `#POV` is 1 although both records are filled in.
 
+#### Later hat outputs
+
+The 0.93.94 hat page has **V** and **L** button destinations. The 0.93.96 page adds **P** before **V** for the standard record. In 0.94.52 the menu's second item maps to stored mode 7. The standard display and write mappings are inverse tables at `0x00E5AAC4` and `0x00E5AAD4`. The control `0x11B` writer stores the low two bits in byte 1 bits 6–7 and the high bit in byte 2 bit 5. V20 still stores **V** as 1 and **L** as 2 without this extra choice.
+
+* **Physical lines** use the first number in byte 3 bits 0–6 plus one. In `Get_ButtonsP_Active` (`0x0042685C`), type 1 reserves four and type 2 reserves four if byte 2 bit 6 is set. Other active low-resolution settings reserve eight. The 0.93.96 utility checks for the same mode at `0x00427A35`. The app exposes it on XT2 from 2.21.3, the firmware published alongside that utility. This threshold is inferred. The menu itself does not prove a controller's firmware implements the output.
+* **Mouse source** is control `0x117`. In 0.94.43 and 0.94.52 the constructor tests firmware against `0x2225`. The preceding 0.94.42 used `0x2224`. The editor follows the later cutoff. For mouse outputs 4 and 5, the 0.94.52 writers at `0x006B008B` and `0x006A67FE` change only bit 7 of byte 3 (standard) or byte 4 (V20). The same bit controls Numpad center in mode 3.
+* **Discrete hats** use direct POV output in the standard 0.94.43 and 0.94.52 editors. Opening an existing file leaves any dormant output bits alone. Switching to or from Discrete on XT2 firmware 2.22.5 or later resets only the output mode, so an old assignment cannot silently become active.
+
 #### Earlier hat layouts
 
 VKB's [archived configurators](http://ftp.vkb-sim.pro/Programms/VKBDevCfg-C/) use several incompatible four-byte records. The [profiles for BlackBox](http://ftp.vkb-sim.pro/Profiles/BlackBox/) name version 0.79.99 and firmware 1.85.2. The [Gladiator examples](http://ftp.vkb-sim.pro/Profiles/Gladiator/) from 2016 and early 2017 have a repeated pattern in this area even when the device publishes no hats. The contemporary 0.78.99 and 0.79.10 applications lack the later POV editor. Unleashed skips these records on Classic files before 1.83. This has no effect on directional contacts in the button table.

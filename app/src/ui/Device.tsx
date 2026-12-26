@@ -36,7 +36,7 @@ export function Device({ ed, session }: { ed: Editor; session: Session }) {
       <SettingGroup title="Trimming & limits" ed={ed} fields={trimFields(ed.block)}/>
       <SettingGroup title="Fixed axes" ed={ed} fields={fixedAxes(ed.block)}/>
     </div>}
-    {tab === 2 && <Hats ed={ed} initial={ed.index === 2 ? ed.selection?.record : undefined} select={select} buttons={() => ed.go('buttons')}/>}
+    {tab === 2 && <Hats ed={ed} initial={ed.index === 2 ? ed.selection?.record : undefined} select={select} buttons={line => ed.go('buttons', line)}/>}
     {tab === 3 && <Mouse ed={ed} select={select}/>}
     {tab === 4 && <Modules ed={ed} initial={ed.index === 4 ? ed.selection?.record : undefined}/>}
     {tab === 5 && <Ports ed={ed}/>}

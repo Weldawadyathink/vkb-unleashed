@@ -1,5 +1,5 @@
 import { firmwareWord, NG_PAIR, typeId } from './block';
-import { povWarnings } from './device';
+import { hatOverlaps, povWarnings } from './device';
 import { destination, logicBase, logicOutputCount } from './logic';
 import { logicGraph } from './logicGraph';
 import { moduleWarnings, portWarnings } from './modules';
@@ -50,6 +50,7 @@ export function ngProfileConflicts(b: Uint8Array) {
       if (other) issues.add(name + ' · Virtual line ' + line + ' is also used by ' + other.join(', ') + '.');
     }
   }
+  for (const message of hatOverlaps(b)) issues.add(message);
   for (let i = 0; i < 4; i++) report('Hat ' + (i + 1), povWarnings(b, i));
   for (let i = 0; i < 32; i++) {
     const at = ngVirtual(i);

@@ -10,7 +10,7 @@ import { Notice, range } from './shared';
 
 type Editable = Pick<Editor, 'block' | 'original' | 'edit'>;
 
-export function V20Device({ ed, buttons, contact, initial }: { initial?: { index: number; record?: number }; ed: Editable; buttons: () => void; contact: (i: number) => void }) {
+export function V20Device({ ed, buttons, contact, initial }: { initial?: { index: number; record?: number }; ed: Editable; buttons: (index?: number, mode?: number) => void; contact: (i: number) => void }) {
   const [section, select] = useState(initial?.index ?? 0);
   const b = ed.block;
   const keys = range(128).filter(i => outputAt(b, ngOutput(i)) === 'key');
@@ -24,7 +24,7 @@ export function V20Device({ ed, buttons, contact, initial }: { initial?: { index
         caption="These fields are in the controller record. Changing the reported controls can affect game bindings."/>
       <section className="panel">
         <h3>Keyboard & media</h3>
-        <p className="dim">Set up shortcuts on the logical layer in <button className="link" onClick={buttons}>Buttons</button>.</p>
+        <p className="dim">Set up shortcuts on the logical layer in <button className="link" onClick={() => buttons()}>Buttons</button>.</p>
         <Settings ed={ed} fields={ngKeySettings}/>
         {keys.length > 0 && (!keyboardMode.read(b) || !(b[0xb] & 8)) && <Notice kind="warn">
           Keyboard assignments require both logical mapping and the virtual keyboard.

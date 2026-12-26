@@ -1,4 +1,4 @@
-import { CLASSIC_SIZE, firmwareWord, hatCount, NG_PAIR, NG_RECORD } from './block';
+import { BLOCK_SIZE, CLASSIC_SIZE, firmwareWord, hatCount, NG_PAIR, NG_RECORD } from './block';
 import { setBits } from './schema';
 import { boundedIndex, choice, computed, flag, setting, verified, type Setting } from './settings';
 
@@ -153,6 +153,13 @@ const splitTypes = ['Discrete', '4-way hat', '8-way hat', 'High resolution', 'An
 const earlyOutputs = POV_OUTPUTS.slice(0, 4);
 const mouseOutputs = POV_OUTPUTS.slice(0, 6);
 const wasdOutputs = [...mouseOutputs, 'WASD'];
+// Output 7 is second in the later standard configurator's menu. Keep the
+// wire codes as indices so choosing Buttons V or L retains its original code.
+const physicalOutputs = [...POV_OUTPUTS, 'Buttons P'];
+const hasPhysicalOutput = (b: Uint8Array) => b.length === BLOCK_SIZE && firmwareWord(b) >= 0x2213;
+export const hasHatMouseSource = (b: Uint8Array) =>
+  (b.length === BLOCK_SIZE || b.length === NG_PAIR) && firmwareWord(b) >= 0x2225;
+const discreteOnly = (b: Uint8Array) => b.length === BLOCK_SIZE && firmwareWord(b) >= 0x2225;
 export function povFormat(b: Uint8Array) {
   const fw = firmwareWord(b);
   if (b.length === CLASSIC_SIZE && fw < 0x1830)
@@ -167,7 +174,8 @@ export function povFormat(b: Uint8Array) {
       outputs: earlyOutputs, high: early ? 2 : 3, split: false, early, firstOffset: fw < 0x1880 ? null : 1 };
   }
   return { layout: 'current', types: POV_TYPES, high: 4, split: true, early: false, firstOffset: 1,
-    outputs: fw > 0x2188 ? POV_OUTPUTS : fw === 0x2188 ? wasdOutputs : mouseOutputs };
+    outputs: hasPhysicalOutput(b) ? physicalOutputs :
+      fw > 0x2188 ? POV_OUTPUTS : fw === 0x2188 ? wasdOutputs : mouseOutputs };
 }
 
 export const povBase = (i: number) => boundedIndex(i, 4) < 2 ? 0x34 + 4 * i : 0x600 + 4 * (i - 2);
@@ -189,7 +197,7 @@ export function povOutput(b: Uint8Array, i: number) {
   const { at, ng } = hatRecord(b, i);
   if (ng) return (b[at + 2] >> 2 & 3) | (b[at + 3] & 2) << 1;
   const { layout, split } = povFormat(b);
-  if (layout === 'buttons') return 0;
+  if (layout === 'buttons' || (discreteOnly(b) && !(b[at] & 7))) return 0;
   if (layout === '0.79.99') {
     const type = povType(b, i);
     return type === 4 ? 3 : type === 3 ? 1 : 0;
@@ -201,10 +209,14 @@ export function povOutput(b: Uint8Array, i: number) {
  * number, protect the union of the two ranges from automatic assignments. */
 export function povButtonRange(b: Uint8Array, i: number) {
   const mode = povOutput(b, i);
-  if (mode !== 1 && mode !== 2) return;
+  if (mode !== 1 && mode !== 2 && mode !== 7) return;
   const { at, flags, target } = hatRecord(b, i), { layout, early, firstOffset } = povFormat(b);
+  const type = b[at] & 7;
+  if (mode === 7 && (!hasPhysicalOutput(b) || type >= 4)) return;
   const first = (b[target] & 127) + (firstOffset ?? 0);
-  const count = (layout === '0.79.99' || (early ? b[flags] & 64 : (b[at] & 7) === 1)) ? 4 : 8;
+  const combined = !!(b[flags] & 64);
+  const four = early ? combined : type === 1 || (mode === 7 && type === 2 && combined);
+  const count = layout === '0.79.99' || four ? 4 : 8;
   const ambiguous = firstOffset === null;
   return { first, count: count + Number(ambiguous), ambiguous };
 }
@@ -235,14 +247,16 @@ export function povSettings(b: Uint8Array, i: number) {
     if (format.split) setBits(d, flags, ng ? 1 : 5, 1, n >> 2);
   };
   const main: Setting[] = [computed('POV type', d => d[at] & 7, (d, n) => {
-    if ((d[at] & 7) === n) return;
+    const previous = d[at] & 7;
+    if (previous === n) return;
     setBits(d, at, 0, 3, n);
+    if ((!n || !previous) && discreteOnly(d)) writeMode(d, 0);
     if (n >= format.high) {
       if (!format.early) setBits(d, at, 7, 1, 0);
       writeMode(d, 0);
     }
   }, { choices: format.types })];
-  if (type < format.high) main.push(computed('Hat output', d => povOutput(d, i), (d, n) => {
+  if (type < format.high && (type || !discreteOnly(b))) main.push(computed('Hat output', d => povOutput(d, i), (d, n) => {
     if (povOutput(d, i) === n) return;
     writeMode(d, n);
     // Do not turn an unused first-line marker into six simultaneously held modifiers.
@@ -250,7 +264,7 @@ export function povSettings(b: Uint8Array, i: number) {
     if (n === 6 && (d[target] & 127) > 1) d[target] &= 128;
   }, { choices: format.outputs }));
   main.push(choice('POV activation', flags, ng ? 3 : 7, 1, ['Always', 'On/off button']));
-  if (mode === 1 || mode === 2) {
+  if (mode === 1 || mode === 2 || (mode === 7 && hasPhysicalOutput(b) && type < format.high)) {
     if (format.firstOffset !== null)
       main.push(setting('First button', target, 0, 7, { offset: format.firstOffset, min: 1 }));
     main.push(format.early ? choice('Button directions', flags, 6, 1, ['8 · Separate', '4 · Combine diagonals']) :
@@ -263,6 +277,8 @@ export function povSettings(b: Uint8Array, i: number) {
       else ['Left Ctrl', 'Left Shift', 'Left Alt', 'Right Ctrl', 'Right Shift', 'Right Alt'].forEach((name, bit) =>
         main.push(flag(name, target, bit)));
     }
+  } else if ((mode === 4 || mode === 5) && type > 0 && type < format.high && hasHatMouseSource(b)) {
+    main.push(choice('Mouse source', target, 7, 1, ['LA Input', 'PA Normal']));
   } else if (mode === 6 && firmwareWord(b) > 0x2188) main.push(choice('Direction keys', target, 0, 7, ['WASD', 'Arrows']));
   const axes: Setting[] = [setting('Virtual controller', at, 5, 2, { offset: 1 })];
   if (type < format.high) axes.push(flag('Two axes', at, 7));
@@ -277,6 +293,29 @@ export function povSettings(b: Uint8Array, i: number) {
     axes.push(choice('Dead zone shape', flags, ng ? 0 : 4, 1, ['Cross', 'Circle']));
   if (format.split && type >= format.high && type < format.types.length) axes.push(flag('Lock', flags, ng ? 2 : 6));
   return { main, axes };
+}
+
+export const hatLayer = (mode: number) => mode === 7 ? 'Physical' : mode === 1 ? 'Virtual' : 'Logical';
+
+export function hatOverlaps(b: Uint8Array, selected?: number) {
+  const results: string[] = [];
+  const ranges = Array.from({ length: hatCount(b) }, (_, i) => povButtonRange(b, i));
+  for (let i = 0; i < ranges.length; i++) {
+    const left = ranges[i];
+    if (!left || left.ambiguous) continue;
+    const mode = povOutput(b, i);
+    for (let j = i + 1; j < ranges.length; j++) {
+      if (selected !== undefined && selected !== i && selected !== j) continue;
+      const right = ranges[j];
+      if (!right || right.ambiguous || mode !== povOutput(b, j)) continue;
+      const first = Math.max(1, left.first, right.first);
+      const last = Math.min(128, left.first + left.count - 1, right.first + right.count - 1);
+      if (first > last) continue;
+      const span = first === last ? 'line ' + first : 'lines ' + first + '–' + last;
+      results.push('Hats ' + (i + 1) + ' and ' + (j + 1) + ' share ' + hatLayer(mode).toLowerCase() + ' ' + span + '.');
+    }
+  }
+  return results;
 }
 
 export function povWarnings(b: Uint8Array, i: number) {

@@ -337,7 +337,10 @@ function PairEditor({ pair, source, close, back, reopen }: {
           assignments={{ block, edit: ed.edit, open: index => { startButtons({ index, tab: 0 }); show(3); } }}/>
       </Suspense></ToolBoundary>}
       {section === 4 && <V20Units ed={ed} initial={focus?.section === 'unit' ? focus.index : undefined} inventory={source?.read.inventory}/>}
-      {section === 5 && <V20Device ed={ed} initial={focus?.section === 'device' ? focus : undefined} buttons={() => { startButtons(undefined); show(3); }}
+      {section === 5 && <V20Device ed={ed} initial={focus?.section === 'device' ? focus : undefined} buttons={(index, mode) => {
+        if (index !== undefined) editButton(index, mode === 1 ? 2 : 0);
+        else { startButtons(undefined); show(3); }
+      }}
         contact={index => { startButtons({ index, tab: 1 }); show(3); }}/>}
       {section === 6 && <V20Lighting ed={ed} clips={clips} initial={light} watch={watch} slot={source?.read.slot} editButton={editButton}
         test={source && !watch && !source.read.lightRefusal ? testLamp : undefined}

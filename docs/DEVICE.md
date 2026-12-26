@@ -34,6 +34,14 @@ Use **POV hats** to select the direction sources and check the hat assignment. F
 
 Under **Mouse**, verify center and deadzone settings before enabling continuous movement. Set both screen dimensions for absolute positioning. Select a screen point, then click the preview or enter coordinates. On Classic profiles there is one point. Assign clicks, scrolling and point jumps in **Buttons**.
 
+### Button lines and mouse sources
+
+* **Buttons V** targets virtual lines and **Buttons L** targets logical lines. For newer XT2 files, **Buttons P** targets physical lines. VKB Unleashed uses 2.21.3 as an inferred starting point for this experimental option. V20 uses separate physical and virtual tables and has no **Buttons P** option here.
+* Check the full range under **First button**. With **Buttons P**, an eight-way hat reserves eight lines in **Sequential** and four in **Simultaneous**, where diagonals use adjacent directions together. Use **Inspect line** to see the first destination. If two hats share lines on the same layer the editor lists the overlap.
+* For firmware 2.22.5 or later, an axis-driven hat with **Relative mouse** or **Absolute mouse** offers **Mouse source** with the original `LA Input` and `PA Normal` labels. This field shares the Numpad center bit, so recheck it after changing outputs. On XT2, changing the type to **Discrete** switches back to POV output.
+
+The [file layout and version evidence](BLOCK-GLOBAL.md#later-hat-outputs) come from comparing utilities. Test the actual outputs on the controller before relying on a new assignment.
+
 ### Earlier hat formats
 
 VKB changed the format of the hat records. On older profiles, compare the format shown above the hat with the original configurator. Keep a copy before editing, especially when moving a profile between firmware versions.

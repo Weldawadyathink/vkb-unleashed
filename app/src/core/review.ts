@@ -3,7 +3,7 @@ import { routeWarnings } from './buttonRoutes';
 import { radioWarnings } from './buttonGroups';
 import { axisWarnings } from './axes';
 import { fieldsForOutput, outputName, outputOf } from './outputs';
-import { povWarnings } from './device';
+import { hatOverlaps, povWarnings } from './device';
 import { detentReview, type DetentLayout } from './detents';
 import { multiplierWarnings } from './encoderTable';
 import { gripWarnings } from './grip';
@@ -17,6 +17,7 @@ import { fieldDifferences } from './fieldDifferences';
 /** Include existing conflicts when inspecting a complete profile. */
 export function profileConflicts(b: Uint8Array, throttle?: DetentLayout) {
   const issues = [...radioWarnings(physicalRadios(b)), ...multiplierWarnings(b), ...moduleWarnings(b), ...portWarnings(b), ...axisWarnings(b), ...gripWarnings(b), ...logicWarnings(b), ...routeWarnings(b), ...miniSwitchWarnings(b), ...detentReview(b, throttle)];
+  issues.push(...hatOverlaps(b));
   for (let i = 0; i < hatCount(b); i++) for (const warning of povWarnings(b, i)) issues.push('Hat ' + (i + 1) + ' · ' + warning);
   let keyboard = false, media = false, system = false, mouse = false, extended = false;
   for (let i = 0; i < 128; i++) {

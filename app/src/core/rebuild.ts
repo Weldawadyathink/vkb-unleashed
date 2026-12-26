@@ -1,7 +1,7 @@
 import { outputSettings, partner } from './axes';
 import { axisCount, blockCrcOk, firmwareWord, hatCount, modelRefusal, NG_PAIR, transferRefusal, typeId, withFixedCrc } from './block';
 import { curveMode, curveUsers, setGains } from './curve';
-import { povBase, povFormat, povOutput, povType, pulseSettings } from './device';
+import { hasHatMouseSource, povBase, povFormat, povOutput, povType, pulseSettings } from './device';
 import { fieldText, type FieldDifference } from './fieldDifferences';
 import { axisInfo } from './input';
 import { moduleAxisCount, moduleBase } from './modules';
@@ -87,6 +87,8 @@ function outputEdit(current: Uint8Array, source: Uint8Array, i: number, target: 
     const currentType = currentFormat.types[povType(current, hat)];
     const mode = povOutput(current, hat);
     const different = !sourceType || sourceType !== currentType || mode !== povOutput(source, hat) ||
+      !sourceFormat.outputs[mode] || sourceFormat.outputs[mode] !== currentFormat.outputs[mode] ||
+      ((mode === 4 || mode === 5) && hasHatMouseSource(source) !== hasHatMouseSource(current)) ||
       sourceFormat.layout !== currentFormat.layout || sourceFormat.firstOffset !== currentFormat.firstOffset ||
       sourceFormat.firstOffset === null ||
       (ng ? mode !== 0 : source.subarray(start, start + 4).some((v, j) => v !== current[start + j]));
