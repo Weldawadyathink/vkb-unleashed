@@ -144,6 +144,32 @@ export function pointFields(index: number) {
 
 export const POV_TYPES = ['Discrete', '4-way hat', '8-way hat', '6-way shifter', 'High resolution', 'Analog', '13-bit axis'];
 export const POV_OUTPUTS = ['POV', 'Buttons V', 'Buttons L', 'Numpad', 'Relative mouse', 'Absolute mouse', 'Keyboard'];
+// The 2017 editors have one low-resolution type. The 2018–20 editors
+// split it in two. Both predate the shifter and the third output bit.
+// Restrict the older layouts to the firmware families covered by those tools.
+const firstTypes = ['Discrete', '8-way POV', 'Analog', '4-way switch', 'Numpad'];
+const earlyTypes = ['Discrete', 'Low resolution', 'High resolution', 'Analog', '13-bit axis'];
+const splitTypes = ['Discrete', '4-way hat', '8-way hat', 'High resolution', 'Analog', '13-bit axis'];
+const earlyOutputs = POV_OUTPUTS.slice(0, 4);
+const mouseOutputs = POV_OUTPUTS.slice(0, 6);
+const wasdOutputs = [...mouseOutputs, 'WASD'];
+export function povFormat(b: Uint8Array) {
+  const fw = firmwareWord(b);
+  if (b.length === CLASSIC_SIZE && fw < 0x1830)
+    return { layout: 'buttons', types: [], outputs: earlyOutputs, high: 0, split: false, early: false, firstOffset: null };
+  if (b.length === CLASSIC_SIZE && fw < 0x1860)
+    return { layout: '0.79.99', types: firstTypes, outputs: earlyOutputs, high: 0, split: false, early: false, firstOffset: 0 };
+  if (b.length !== NG_PAIR && fw >= 0x1800 && fw <= 0x2000) {
+    const early = fw < 0x1890;
+    // The 0.81.15 spinner stores its value directly, whereas 0.82.88 subtracts one.
+    // Protect both ranges when the profile does not resolve that transition.
+    return { layout: early ? '0.81–0.82' : '0.83–0.91', types: early ? earlyTypes : splitTypes,
+      outputs: earlyOutputs, high: early ? 2 : 3, split: false, early, firstOffset: fw < 0x1880 ? null : 1 };
+  }
+  return { layout: 'current', types: POV_TYPES, high: 4, split: true, early: false, firstOffset: 1,
+    outputs: fw > 0x2188 ? POV_OUTPUTS : fw === 0x2188 ? wasdOutputs : mouseOutputs };
+}
+
 export const povBase = (i: number) => boundedIndex(i, 4) < 2 ? 0x34 + 4 * i : 0x600 + 4 * (i - 2);
 // V20 stores four six-byte records before the axis combination table. Earlier
 // formats use four bytes, with the second pair of hats in the extension.
@@ -154,67 +180,114 @@ export function hatRecord(b: Uint8Array, index: number) {
   return { at, ng, size: ng ? 6 : 4, flags: at + (ng ? 3 : 2), target: at + (ng ? 4 : 3) };
 }
 
+export function povType(b: Uint8Array, i: number) {
+  const { at } = hatRecord(b, i);
+  return (b[at] >> (povFormat(b).layout === '0.79.99' ? 4 : 0)) & 7;
+}
+
 export function povOutput(b: Uint8Array, i: number) {
   const { at, ng } = hatRecord(b, i);
   if (ng) return (b[at + 2] >> 2 & 3) | (b[at + 3] & 2) << 1;
-  return b[at + 1] >> 6 | (b[at + 2] & 32) >> 3;
+  const { layout, split } = povFormat(b);
+  if (layout === 'buttons') return 0;
+  if (layout === '0.79.99') {
+    const type = povType(b, i);
+    return type === 4 ? 3 : type === 3 ? 1 : 0;
+  }
+  return b[at + 1] >> 6 | (split ? (b[at + 2] & 32) >> 3 : 0);
+}
+
+/** One-based lines reserved by a button-producing hat. For an uncertain starting
+ * number, protect the union of the two ranges from automatic assignments. */
+export function povButtonRange(b: Uint8Array, i: number) {
+  const mode = povOutput(b, i);
+  if (mode !== 1 && mode !== 2) return;
+  const { at, flags, target } = hatRecord(b, i), { layout, early, firstOffset } = povFormat(b);
+  const first = (b[target] & 127) + (firstOffset ?? 0);
+  const count = (layout === '0.79.99' || (early ? b[flags] & 64 : (b[at] & 7) === 1)) ? 4 : 8;
+  const ambiguous = firstOffset === null;
+  return { first, count: count + Number(ambiguous), ambiguous };
+}
+
+// 0.79.99 uses a packed axis that crosses the first byte boundary. The
+// three-bit axis fields are direct codes. Do not silently map zero to eight.
+function firstHatSettings(b: Uint8Array, at: number) {
+  const type = choice('POV type', at, 4, 3, firstTypes);
+  const main: Setting[] = [type];
+  if (type.read(b) === 3) main.push(setting('First button', at + 3, 0, 7, { min: 1 }));
+  if (type.read(b) === 4) main.push(choice('Center position', at + 3, 7, 1, ['Numpad 5', 'None']));
+  const axes: Setting[] = [choice('Input', at, 2, 1, ['Virtual', 'Physical']), flag('Two axes', at, 3),
+    setting('First axis', at, 7, 3, { min: 1 }), flag('Invert first axis', at, 0)];
+  if (b[at] & 8) axes.push(setting('Second axis', at + 1, 2, 3, { min: 1 }), flag('Invert second axis', at, 1));
+  axes.push(setting('Dead zone (%)', at + 2, 0, 8, { max: 100 }),
+    choice('Curve type', at + 1, 5, 3, ['Linear', '1:2', '1:3', '1:4']));
+  return { main, axes };
 }
 
 export function povSettings(b: Uint8Array, i: number) {
   const { at, flags, target, ng } = hatRecord(b, i);
-  const mode = povOutput(b, i), type = b[at] & 7;
+  const format = povFormat(b);
+  if (format.layout === 'buttons') return { main: [] as Setting[], axes: [] as Setting[] };
+  if (format.layout === '0.79.99') return firstHatSettings(b, at);
+  const mode = povOutput(b, i), type = povType(b, i);
   const writeMode = (d: Uint8Array, n: number) => {
     setBits(d, flags - 1, ng ? 2 : 6, 2, n & 3);
-    setBits(d, flags, ng ? 1 : 5, 1, n >> 2);
+    if (format.split) setBits(d, flags, ng ? 1 : 5, 1, n >> 2);
   };
   const main: Setting[] = [computed('POV type', d => d[at] & 7, (d, n) => {
+    if ((d[at] & 7) === n) return;
     setBits(d, at, 0, 3, n);
-    if (n >= 4) {
-      setBits(d, at, 7, 1, 0);
+    if (n >= format.high) {
+      if (!format.early) setBits(d, at, 7, 1, 0);
       writeMode(d, 0);
     }
-  }, { choices: POV_TYPES })];
-  if (type < 4) main.push(computed('Hat output', d => povOutput(d, i), (d, n) => {
+  }, { choices: format.types })];
+  if (type < format.high) main.push(computed('Hat output', d => povOutput(d, i), (d, n) => {
+    if (povOutput(d, i) === n) return;
     writeMode(d, n);
     // Do not turn an unused first-line marker into six simultaneously held modifiers.
-    if (n === 3 && (d[target] & 127) === 127) d[target] = 128;
+    if (n === 3 && format.split && (d[target] & 127) === 127) d[target] = 128;
     if (n === 6 && (d[target] & 127) > 1) d[target] &= 128;
-  }, { choices: firmwareWord(b) > 0x2188 ? POV_OUTPUTS :
-    firmwareWord(b) === 0x2188 ? [...POV_OUTPUTS.slice(0, 6), 'WASD'] : POV_OUTPUTS.slice(0, 6) }));
+  }, { choices: format.outputs }));
   main.push(choice('POV activation', flags, ng ? 3 : 7, 1, ['Always', 'On/off button']));
-  if (mode === 1 || mode === 2) main.push(setting('First button', target, 0, 7, { offset: 1 }),
-    choice('Diagonal buttons', flags, ng ? 2 : 6, 1, ['Sequential', 'Simultaneous']));
-  else if (mode === 3) {
-    main.push(choice('Center position', target, 7, 1, ['Numpad 5', 'None']),
-      choice('Modifier mode', target, 6, 1, ['Ctrl / Shift / Alt', 'Function key']));
-    if (b[target] & 64) main.push(setting('Function key', target, 0, 5, { offset: 1, max: 24 }));
-    else ['Left Ctrl', 'Left Shift', 'Left Alt', 'Right Ctrl', 'Right Shift', 'Right Alt'].forEach((name, bit) =>
-      main.push(flag(name, target, bit)));
+  if (mode === 1 || mode === 2) {
+    if (format.firstOffset !== null)
+      main.push(setting('First button', target, 0, 7, { offset: format.firstOffset, min: 1 }));
+    main.push(format.early ? choice('Button directions', flags, 6, 1, ['8 · Separate', '4 · Combine diagonals']) :
+      choice('Diagonal buttons', flags, ng ? 2 : 6, 1, ['Sequential', 'Simultaneous']));
+  } else if (mode === 3) {
+    main.push(choice('Center position', target, 7, 1, ['Numpad 5', 'None']));
+    if (format.split) {
+      main.push(choice('Modifier mode', target, 6, 1, ['Ctrl / Shift / Alt', 'Function key']));
+      if (b[target] & 64) main.push(setting('Function key', target, 0, 5, { offset: 1, max: 24 }));
+      else ['Left Ctrl', 'Left Shift', 'Left Alt', 'Right Ctrl', 'Right Shift', 'Right Alt'].forEach((name, bit) =>
+        main.push(flag(name, target, bit)));
+    }
   } else if (mode === 6 && firmwareWord(b) > 0x2188) main.push(choice('Direction keys', target, 0, 7, ['WASD', 'Arrows']));
   const axes: Setting[] = [setting('Virtual controller', at, 5, 2, { offset: 1 })];
-  if (type < 4) axes.push(flag('Two axes', at, 7));
+  if (type < format.high) axes.push(flag('Two axes', at, 7));
   const bits = ng ? 5 : 3;
   axes.push(setting('Vertical axis', at + 1, 0, bits, { offset: 1 }), flag('Invert vertical', at, 3));
   if (b[at] & 128) axes.push(setting('Horizontal axis', at + 1, bits, bits, { offset: 1 }));
   axes.push(flag('Invert horizontal', at, 4));
   // 0067A55C tests the split output selector for these two branches, not the POV type.
   const mouse = mode === 4 || mode === 5;
-  axes.push(setting('Dead zone (%)', at + 2, ng ? 4 : 0, 4, { offset: 4, scale: mouse ? 1 : 5 }),
-    choice('Dead zone shape', flags, ng ? 0 : 4, 1, ['Cross', 'Circle']));
-  if (type >= 4) axes.push(flag('Lock', flags, ng ? 2 : 6));
+  axes.push(setting('Dead zone (%)', at + 2, ng ? 4 : 0, 4, { offset: format.early ? 0 : 4, scale: mouse ? 1 : 5 }));
+  if (format.split || firmwareWord(b) >= 0x1990)
+    axes.push(choice('Dead zone shape', flags, ng ? 0 : 4, 1, ['Cross', 'Circle']));
+  if (format.split && type >= format.high && type < format.types.length) axes.push(flag('Lock', flags, ng ? 2 : 6));
   return { main, axes };
 }
 
 export function povWarnings(b: Uint8Array, i: number) {
-  const { at, ng, target } = hatRecord(b, i);
+  const { ng } = hatRecord(b, i);
   const mode = povOutput(b, i), mouse = b[ng ? 0x34 : 0x2a] & 3;
   const issues: string[] = [];
   if ((mode === 3 || mode === 6) && !(b[0xb] & 4)) issues.push('Enable the virtual keyboard under USB & keys.');
   if ((mode === 4 && !(mouse & 1)) || (mode === 5 && !(mouse & 2))) issues.push('Enable a matching virtual mouse mode.');
-  if (mode === 1 || mode === 2) {
-    const n = [4, 4, 8, 6][b[at] & 7] ?? 1;
-    if ((b[target] & 127) + n > 128) issues.push('The button range extends past line 128.');
-  }
+  const range = povButtonRange(b, i);
+  if (range?.ambiguous) issues.push('Check the first button on this firmware. Both possible line ranges are reserved.');
+  else if (range && range.first + range.count > 129) issues.push('The button range extends past line 128.');
   return issues;
 }
 

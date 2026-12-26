@@ -34,6 +34,17 @@ Use **POV hats** to select the direction sources and check the hat assignment. F
 
 Under **Mouse**, verify center and deadzone settings before enabling continuous movement. Set both screen dimensions for absolute positioning. Select a screen point, then click the preview or enter coordinates. On Classic profiles there is one point. Assign clicks, scrolling and point jumps in **Buttons**.
 
+### Earlier hat formats
+
+VKB changed the format of the hat records. On older profiles, compare the format shown above the hat with the original configurator. Keep a copy before editing, especially when moving a profile between firmware versions.
+
+* **Classic before 1.83** — Use **Buttons → POV switch** for directional assignments and **USB & keys** for the hat count. The app leaves the area used by later hat records alone.
+* **Classic 1.83 through 1.85** — The [0.79.99 layout](BLOCK-GLOBAL.md#earlier-hat-layouts) packs the two axis numbers across the first two bytes. Type includes **4-way switch** and **Numpad**. An axis stored as zero is kept as an unlisted value. Confirm its behavior before replacing it.
+* **1.86 through 1.88** — **Button directions** chooses eight separate buttons or four combined directions. The deadzone changes in 5% steps. The starting line on 1.86 and 1.87 is uncertain, so the app keeps its value and avoids both possible ranges when choosing a spare line.
+* **1.89 through 2.00.0** — Four-way and eight-way hats have separate types. These profiles use two output bits. Changing the output leaves the neighboring flag untouched.
+
+Those version boundaries are estimates from archived tools and files. The older Numpad key data is preserved. If the displayed layout disagrees with the original utility, stop before saving changes and [record the difference](CHECKS.md#share-an-observation).
+
 ## Modules and ports
 
 Check the module order and address ranges against the controller you actually connected. Use the [control map](CONTROL-MAPS.md#names-and-module-positions) to identify the module behind a contact. For NXT hardware see [Scan connected NXT modules](AXES.md#scan-connected-nxt-modules).

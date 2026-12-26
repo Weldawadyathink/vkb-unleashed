@@ -246,6 +246,8 @@ block, which is the mouse switched off.
 
 ### 2.2 POV records
 
+The main table describes a recent block. Earlier formats use the [layouts below](#earlier-hat-layouts).
+
 Four bytes each. Record *i* (0 or 1) is at `0x034 + 4i`. When the globals at
 `0x00F081A4` and `0x00F081CE` are both set, records 2 and 3 are at
 `0x5F8 + 4i`, that is `0x600` and `0x604`. In the real block `0x600` and `0x604`
@@ -282,6 +284,17 @@ Real block: POV 0 is `82 2C C6 7F` — type 2, virtual controller 1, 2-axes
 mode on, vertical axis 5, horizontal axis 6, byte 2 `0xC6`. POV 1 is `A0 0A 86 7F` — type 0,
 virtual controller 2, 2-axes mode on, vertical axis 3, horizontal axis 2. The header's
 `#POV` is 1 although both records are filled in.
+
+#### Earlier hat layouts
+
+VKB's [archived configurators](http://ftp.vkb-sim.pro/Programms/VKBDevCfg-C/) use several incompatible four-byte records. The [profiles for BlackBox](http://ftp.vkb-sim.pro/Profiles/BlackBox/) name version 0.79.99 and firmware 1.85.2. The [Gladiator examples](http://ftp.vkb-sim.pro/Profiles/Gladiator/) from 2016 and early 2017 have a repeated pattern in this area even when the device publishes no hats. The contemporary 0.78.99 and 0.79.10 applications lack the later POV editor. Unleashed skips these records on Classic files before 1.83. This has no effect on directional contacts in the button table.
+
+* **0.79.99** — `TabSheetPOVActivate` at `0045CE04` and the assignment table at `004EE4D1` show the original layout. Byte 0 bits 0 and 1 invert the two axes, bit 2 selects virtual or physical input, bit 3 enables the second axis and bits 4–6 select the type. Axis 1 spans bits 7–9 of the word at byte 0. Byte 1 holds axis 2 in bits 2–4 and the curve in bits 5–7. Byte 2 is a whole percentage. The low seven bits of byte 3 are the first virtual button for the four-way switch or extra key data for Numpad. The high bit selects the center behavior. Direct three-bit axis codes 1–7 round-trip. Code zero is ambiguous and is left alone.
+* **0.80.89–0.82.88** — The two-bit output lives in byte 1 bits 6–7. Byte 2 bits 0–3 store the deadzone divided by five, and bit 6 selects eight separate buttons or four combined directions. Compare `0041CDD4`, `004192A7`, `00503CBE` and `00504BC7` in 0.81.15 with the subtraction at `00555E21` in 0.82.88. Both the old direct and later offset starting lines are reserved for profiles in the transition.
+* **0.83.85–0.91.73** — Splitting low resolution into two types shifts the remaining type indices. The deadzone gains a four-step offset. The output still occupies two bits. In 0.90.98, see `POVChange` at `00427130` and the deadzone writer ending at `00617D64`.
+* **0.92.00** — The shifter adds another type. `POVChange` at `0042AA7C` combines the two output bits with bit 5 of byte 2. The V20 variant uses a different pair of fields.
+
+These observations identify editor behavior. They do not establish every transition between firmware builds. See the [version selection used by the app](DEVICE.md#earlier-hat-formats). Verify unusual records against a saved original. Rebuilding skips a hat assignment if the layouts differ.
 
 ### 2.3 `0x31C`–`0x32F`
 

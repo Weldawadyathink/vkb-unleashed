@@ -1,7 +1,7 @@
 import { outputSettings, partner } from './axes';
 import { axisCount, blockCrcOk, firmwareWord, hatCount, modelRefusal, NG_PAIR, transferRefusal, typeId, withFixedCrc } from './block';
 import { curveMode, curveUsers, setGains } from './curve';
-import { hatRecord, povBase, povOutput, pulseSettings } from './device';
+import { povBase, povFormat, povOutput, povType, pulseSettings } from './device';
 import { fieldText, type FieldDifference } from './fieldDifferences';
 import { axisInfo } from './input';
 import { moduleAxisCount, moduleBase } from './modules';
@@ -82,10 +82,14 @@ function outputEdit(current: Uint8Array, source: Uint8Array, i: number, target: 
     if (hat >= hatCount(source) || hat >= hatCount(current) || hat >= (current[0x1e] & 7) || values[2] > 1 + (current[0x1e] >> 3 & 7))
       return 'The destination hat or virtual controller is unavailable.';
     const start = povBase(hat);
-    const different = ng
-      ? povOutput(current, hat) !== 0 || povOutput(source, hat) !== 0 ||
-        (source[start] & 7) !== (current[hatRecord(current, hat).at] & 7)
-      : source.subarray(start, start + 4).some((v, j) => v !== current[start + j]);
+    const sourceFormat = povFormat(source), currentFormat = povFormat(current);
+    const sourceType = sourceFormat.types[povType(source, hat)];
+    const currentType = currentFormat.types[povType(current, hat)];
+    const mode = povOutput(current, hat);
+    const different = !sourceType || sourceType !== currentType || mode !== povOutput(source, hat) ||
+      sourceFormat.layout !== currentFormat.layout || sourceFormat.firstOffset !== currentFormat.firstOffset ||
+      sourceFormat.firstOffset === null ||
+      (ng ? mode !== 0 : source.subarray(start, start + 4).some((v, j) => v !== current[start + j]));
     if (different) return 'Hat behavior differs between profiles.';
   }
   return b => {

@@ -2,6 +2,7 @@ import { auxiliaryFields, axisMask, relativeFields, trimFields } from './axisBut
 import { latchFields, radioContacts, radioFields, syncFields } from './buttonGroups';
 import { zoneInfo } from './axes';
 import { CLASSIC_SIZE, firmwareWord, hasButtonExtension as hasExtension, hatCount } from './block';
+import { povButtonRange } from './device';
 import { encoderFields, encoderRoute } from './encoder';
 import { gripLines } from './grip';
 import { inlineFields } from './inlineLogic';
@@ -292,9 +293,8 @@ export function referencedLines(b: Uint8Array) {
     if (b[module + 2] & 31) mark(8 * ((b[module + 4] & 15 || 16) - 1) + 1, 8 * getBits(b, module + 4, 4, 5));
   }
   for (let i = 0; i < hatCount(b); i++) {
-    const at = i < 2 ? 0x34 + 4 * i : 0x600 + 4 * (i - 2);
-    const mode = (b[at + 1] >> 6) | ((b[at + 2] & 32) >> 3);
-    if (mode === 1 || mode === 2) mark((b[at + 3] & 127) + 1, [4, 4, 8, 6][b[at] & 7] ?? 8);
+    const range = povButtonRange(b, i);
+    if (range) mark(range.first, range.count);
   }
   for (const { active, line } of [...gripLines(b, 'trigger'), ...gripLines(b, 'brake')]) if (active) mark(line);
   for (let i = 0; i < 16; i++) if (getBits(b, 0x20, i, 1)) mark(1 + 8 * i, 8);
