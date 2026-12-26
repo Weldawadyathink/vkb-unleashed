@@ -29,7 +29,7 @@ export type NgPair = { name: string; data: Uint8Array; header?: Uint8Array; demo
 
 export async function openPair(file: File): Promise<NgPair> {
   if (!isPairFile(file))
-    throw new Error('Choose a raw 6,144-byte V20 .bin or a 6,208-byte V20 .cfg file.');
+    throw new Error('Choose a raw 6,144-byte V20 .bin or a 6,208-byte V20 .cfg or .bak file.');
   const bytes = new Uint8Array(await file.arrayBuffer());
   if (bytes.length !== file.size) throw new Error('Incomplete V20 file.');
   const { data, header } = bytes.length === NG_PAIR ? { data: bytes, header: undefined } : readNgFile(bytes);

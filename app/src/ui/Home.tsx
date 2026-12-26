@@ -150,7 +150,7 @@ export function Home({ children, updates, hasUpdate, connect, demo, file, librar
             <Gamepad2/>{device.productName.trim()} <code>{hexId(device.productId)}</code><ArrowRight/></button>)}</div>
       </section>}
       <div className="home-tools">
-        <ProfileFile className="tool-action" label={<><span><b>Open a profile</b><small>Edit .cfg, .bin and .dtb files</small></span><ChevronRight/></>}
+        <ProfileFile className="tool-action" label={<><span><b>Open a profile</b><small>Edit .cfg, .bak, .bin or .dtb</small></span><ChevronRight/></>}
           load={file} macro={macros} detents={detents} v20={v20} disabled={!!busy} onError={setError}/>
         <button className="tool-action" onClick={library} disabled={!!busy}>
           <FolderOpen/><span><b>Profile library</b><small>Profiles and backups</small></span><ChevronRight/>

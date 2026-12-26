@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { AlertTriangle, CheckCircle2, FileUp, Info, X } from 'lucide-react';
-import { isPairFile, readProfile } from '../core/block';
+import { isPairFile, PROFILE_ACCEPT, readProfile } from '../core/block';
 
 export const REPO = 'https://github.com/Weldawadyathink/vkb-unleashed';
 export const DOWNLOADS = 'https://vkbsimcontrollers.com/pages/downloads';
@@ -44,7 +44,7 @@ export function ProfileFile({ label, load, macro, detents, v20, disabled, onErro
     <button className={className} onClick={() => ref.current?.click()} disabled={disabled || reading}>
       <FileUp size={17} />{reading ? 'Opening…' : label}
     </button>
-    <input type="file" hidden ref={ref} accept={'.cfg,.bin' + (macro ? ',.mcr' : '') + (detents ? ',.dtb' : '')} aria-label="Choose profile file" onChange={async e => {
+    <input type="file" hidden ref={ref} accept={PROFILE_ACCEPT + (macro ? ',.mcr' : '') + (detents ? ',.dtb' : '')} aria-label="Choose profile file" onChange={async e => {
       const file = e.currentTarget.files?.[0]; e.currentTarget.value = '';
       if (!file) return;
       if (detents && /\.dtb$/i.test(file.name)) { detents(file); return; }

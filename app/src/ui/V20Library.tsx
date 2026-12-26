@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { BookMarked, Download, Save, Trash2 } from 'lucide-react';
-import { formatFirmware, typeId } from '../core/block';
+import { formatFirmware, profileBaseName, typeId } from '../core/block';
 import { importLibrary } from '../core/library';
 import type { NgRead } from '../core/v20Usb';
 import type { NgPair } from '../core/v20';
@@ -18,7 +18,7 @@ function identical(item: NgEntry, data: Uint8Array) {
 
 function exportNg(item: NgEntry) {
   openNg(item);
-  const base = slug(item.name.replace(/(?:-v20)?\.(cfg|bin)$/i, ''));
+  const base = slug(profileBaseName(item.name, true));
   const suffix = item.slot === undefined ? '' : '-backup-' + new Date(item.created).toISOString().slice(0, 19).replace(/[T:]/g, '-');
   download(base + '-v20' + suffix + ngExtension(item), item.file);
 }
@@ -31,7 +31,7 @@ export function SaveV20({ pair, saved, source }: { pair: NgPair; saved: () => vo
   const [error, warn] = useState('');
   return <>
     <button className="btn" onClick={() => {
-      change(pair.name.replace(/(?:-v20)?\.(bin|cfg)$/i, '').slice(0, 120)); warn(''); show(true);
+      change(profileBaseName(pair.name, true).slice(0, 120)); warn(''); show(true);
     }}><Save/>Save to library</button>
     {stored === pair.data && <small role="status">Saved locally</small>}
     {active && <Modal title="Save V20 profile" onClose={() => show(false)} locked={busy}>

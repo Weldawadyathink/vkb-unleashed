@@ -6,8 +6,8 @@ import { applyToStick, checkStick, connectDemo, preflight, readDevice } from '..
 import { readMetadata } from '../usbMetadata';
 import { createArchive, readArchive } from './backup';
 import { axisCount, BLOCK_SIZE, blockCrcOk, cfgEncrypt, CLASSIC_SIZE, descriptorSize, formatName, looksLikeBlock,
-  hatCount, loadBlockFile, profileSizes, withFixedCrc, writeRefusal, XT_SIZE } from './block';
-import { copyCurve, curveSlot, setCurveShape } from './curve';
+  hatCount, loadBlockFile, profileBaseName, profileSizes, withFixedCrc, writeRefusal, XT_SIZE } from './block';
+import { copyCurve, curveSlot, curveState, setCurveShape, setGain } from './curve';
 import { importSettings } from './draft';
 import { ledCount } from './lighting';
 import { demoBlock, MockStick } from './mock';
@@ -161,10 +161,19 @@ it.each([
   expect(() => loadBlockFile(saved)).toThrow(/checksum/);
 });
 
+it('strips only profile extensions and avoids duplicate V20 or backup suffixes', () => {
+  expect(profileBaseName('Flight.v1.BAK')).toBe('Flight.v1');
+  expect(profileBaseName('Flight.CFG.bak')).toBe('Flight');
+  expect(profileBaseName('Flight.bin')).toBe('Flight');
+  expect(profileBaseName('Flight-v20.cfg.BAK', true)).toBe('Flight');
+  expect(profileBaseName('Flight-v20', true)).toBe('Flight-v20');
+  expect(profileBaseName('Test.cfg.notes')).toBe('Test.cfg.notes');
+});
+
 // Optional external fixtures. They include calibration and must stay outside the repository.
 const directory = process.env.VKB_PROFILE_DIR;
-it.skipIf(!directory)('round-trips external profiles and checks published Gladiator layouts', () => {
-  const names = readdirSync(directory!).filter(p => /\.cfg$/i.test(p));
+it.skipIf(!directory)('round-trips external profiles and checks published Gladiator layouts', async () => {
+  const names = readdirSync(directory!).filter(p => /\.(cfg|bak)$/i.test(p));
   expect(names.length).toBeGreaterThan(0);
   for (const name of names) {
     const file = new Uint8Array(readFileSync(join(directory!, name)));
@@ -187,6 +196,20 @@ it.skipIf(!directory)('round-trips external profiles and checks published Gladia
       expect(plan.changes.length).toBeGreaterThan(0);
     } else if (name === 'VKBsim_Gladiator_EVO_OT_L_X4_Foundations.cfg') {
       expect(rebuildRefusal(standard, b)).toMatch(/SCG-L/);
+    }
+    if (name === 'VKB NJoy32 XT PRO profile 1.cfg' || name === 'VKBsim Gladiator EVO R SEM  profile 1.cfg') {
+      expect(report.axes.filter(a => a.active)).toHaveLength(6);
+      expect(wiring(b).size).toBe(59);
+      const points = [35, 46, 56, 66, 76, 87, 97, 107, 117, 128];
+      for (const sensor of [4, 5]) expect(curveState(b, sensor)).toMatchObject({ on: true, index: sensor, points });
+      const edited = b.slice(), expected = b.slice();
+      setGain(edited, 4, 4, 86);
+      expected[0xe8] = 86;
+      expect(edited).toEqual(expected);
+      const s = await connectDemo(false, b);
+      const saved = await applyToStick(s, edited, noop);
+      expect(saved).toEqual(withFixedCrc(expected));
+      expect((await checkStick(s)).stored).toEqual(saved);
     }
     const published = name.match(/^GL(?:Pro_W)?_A(\d+)_B(\d+)_HAT(\d+)/);
     if (published) {

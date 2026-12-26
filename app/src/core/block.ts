@@ -5,9 +5,15 @@ export const BLOCK_SIZE = 0x1000;
 export const NG_RECORD = 0xc00;
 export const NG_PAIR = NG_RECORD * 2;
 export const NG_HEADER = 64;
+export const PROFILE_ACCEPT = '.cfg,.bak,.bin';
+export function profileBaseName(name: string, v20 = false) {
+  const base = name.replace(/\.(?:cfg|bin)(?:\.bak)?$|\.bak$/i, '');
+  return v20 && base !== name ? base.replace(/-v20$/i, '') : base;
+}
+
 export const isPairFile = (file: File) =>
   (file.size === NG_PAIR && /\.bin$/i.test(file.name)) ||
-  (file.size === NG_PAIR + NG_HEADER && /\.cfg$/i.test(file.name));
+  (file.size === NG_PAIR + NG_HEADER && /\.(?:cfg|bak)$/i.test(file.name));
 export const XT_SIZE = 0x800;
 export const CLASSIC_SIZE = 0x400;
 export const profileSizes = [BLOCK_SIZE, XT_SIZE, CLASSIC_SIZE] as const;

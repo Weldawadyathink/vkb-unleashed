@@ -2,6 +2,8 @@ import { expect, test } from '@playwright/test';
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { readFile } from 'node:fs/promises';
+import { cfgEncrypt, loadBlockFile } from '../src/core/block';
+import { demoBlock } from '../src/core/mock';
 import { invoke, virtualUsb } from './usbFixture';
 
 for (const size of [1024, 2048]) test('native profile length across WebHID, backup and offline tools · ' + size, async ({ page }) => {
@@ -75,8 +77,28 @@ for (const size of [1024, 2048]) test('native profile length across WebHID, back
   expect(errors).toEqual([]);
 });
 
+test('open a profile backup, reject damage and save a clean .cfg filename', async ({ page }) => {
+  await page.goto('/');
+  const open = page.getByLabel('Choose profile file');
+  await expect(open).toHaveAttribute('accept', /\.bak/);
+  const buffer = Buffer.from(cfgEncrypt(demoBlock()));
+  const name = 'NXT Left.cfg.BAK', mimeType = 'application/octet-stream';
+  const broken = Buffer.from(buffer); broken[500] ^= 1;
+  await open.setInputFiles({ name, mimeType, buffer: broken });
+  await expect(page.getByRole('alert')).toContainText('checksum');
+  await open.setInputFiles({ name, mimeType, buffer });
+  await expect(page.locator('.connection')).toHaveText('Offline file');
+  await page.getByRole('button', { name: 'Save profile', exact: true }).click();
+  await expect(page.getByLabel('Profile name', { exact: true })).toHaveValue('NXT Left');
+  const ready = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export .cfg', exact: true }).click();
+  const download = await ready;
+  expect(download.suggestedFilename()).toBe('nxt-left.cfg');
+  expect(await readFile(await download.path())).toEqual(buffer);
+});
+
 const directory = process.env.VKB_PROFILE_DIR;
-if (directory) for (const [i, name] of readdirSync(directory).filter(p => /\.cfg$/i.test(p)).entries()) {
+if (directory) for (const [i, name] of readdirSync(directory).filter(p => /\.(cfg|bak)$/i.test(p)).entries()) {
   test('real profile ' + (i + 1) + ' renders assignments and exports unchanged', async ({ page }) => {
     const button = (text: string) => page.getByRole('button', { name: text, exact: true });
     await page.goto('/');
@@ -93,5 +115,34 @@ if (directory) for (const [i, name] of readdirSync(directory).filter(p => /\.cfg
     const file = page.waitForEvent('download');
     await button('Export .cfg').click();
     expect((await readFile(await (await file).path())).equals(await readFile(path))).toBe(true);
+  });
+}
+
+if (directory && readdirSync(directory).includes('VKB NJoy32 XT PRO profile 1.cfg')) {
+  test('a real XT edit changes the intended point, with independent sensor curves and native length', async ({ page }) => {
+    const path = join(directory, 'VKB NJoy32 XT PRO profile 1.cfg');
+    const expected = loadBlockFile(new Uint8Array(await readFile(path)));
+    expect(expected.length).toBe(2048);
+    const click = (name: string) => page.getByRole('button', { name, exact: true }).click();
+    await page.goto('/?tab=axes');
+    await page.getByLabel('Choose profile file').setInputFiles(path);
+    await click('Response curves');
+    const gain = page.getByLabel('Gain at 50%', { exact: true });
+    await click('Sensor 5');
+    await expect(gain).toHaveValue('76');
+    await gain.fill('86');
+    await click('Sensor 6');
+    await expect(gain).toHaveValue('76');
+    await click('Sensor 5');
+    await expect(gain).toHaveValue('86');
+    await click('Undo');
+    await expect(gain).toHaveValue('76');
+    await click('Redo');
+    await expect(gain).toHaveValue('86');
+    expected[0xe8] = 86;
+    await click('Save profile');
+    const file = page.waitForEvent('download');
+    await click('Export .cfg');
+    expect(await readFile(await (await file).path())).toEqual(Buffer.from(cfgEncrypt(expected)));
   });
 }

@@ -18,6 +18,8 @@ describe('V20 file container', () => {
     expect(file.length).toBe(6208);
     const raw = new File([file.slice()], 'device.CFG');
     expect(isPairFile(raw)).toBe(true);
+    const backup = await openPair(new File([file.slice()], 'device.cfg.BAK'));
+    expect(writeNgFile(backup.data, backup.header)).toEqual(file);
     const { header, data } = await openPair(raw);
     expect(data.subarray(4)).toEqual(pair.subarray(4));
     expect(writeNgFile(data, header)).toEqual(file);
@@ -56,7 +58,7 @@ describe('V20 file container', () => {
 
   it('does not reinterpret a damaged container or read mismatched files', async () => {
     const arrayBuffer = vi.fn();
-    for (const [name, size] of [['test.bin', 6208], ['test.cfg', 6144], ['test.cfg', 6209], ['test.zip', 6208]])
+    for (const [name, size] of [['test.bin', 6208], ['test.cfg', 6144], ['test.bak', 6144], ['test.cfg', 6209], ['test.zip', 6208]])
       await expect(openPair({ name, size, arrayBuffer } as unknown as File)).rejects.toThrow(/Choose/);
     expect(arrayBuffer).not.toHaveBeenCalled();
     const empty = ngExample(); empty.fill(0, 0, 3072);
@@ -65,6 +67,7 @@ describe('V20 file container', () => {
     await expect(openPair(new File([writeNgFile(duplicate).slice()], 'duplicate.cfg'))).rejects.toThrow(/identical/);
     const file = writeNgFile(ngExample());
     file[file.length - 1] ^= 4;
-    await expect(openPair(new File([file.slice()], 'bad.cfg'))).rejects.toThrow(/checksum/);
+    for (const name of ['bad.cfg', 'bad.bak'])
+      await expect(openPair(new File([file.slice()], name))).rejects.toThrow(/checksum/);
   });
 });

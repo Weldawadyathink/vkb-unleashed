@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { BookMarked, Check, Download, Folder, Pencil, Save, Trash2 } from 'lucide-react';
-import { BLOCK_SIZE, blockCrcOk, cfgEncrypt, firmwareText, firmwareWord, formatName, loadBlockFile, modelRefusal, writeRefusal } from '../core/block';
+import { BLOCK_SIZE, blockCrcOk, cfgEncrypt, firmwareText, firmwareWord, formatName, loadBlockFile, modelRefusal, profileBaseName, writeRefusal } from '../core/block';
 import { changesByArea, importSettings, PROFILE_PARTS, type ImportMode, type Part } from '../core/draft';
 import { foreignSigns } from '../core/identity';
 import type { ControllerBackup } from '../core/backup';
@@ -19,7 +19,7 @@ export function SaveProfile({ session, block, onClose, onSaved }: {
   session: Session; block: Uint8Array; onClose: () => void; onSaved: (msg: string) => void;
 }) {
   const local = useProfileNames().names.get(block[0x1b]);
-  const [name, setName] = useState(session.name.replace(/\.(cfg|bin)$/i, ''));
+  const [name, setName] = useState(profileBaseName(session.name));
   const [notes, setNotes] = useState(session.unverifiedRead ? 'From an unverified legacy USB read. Check the original settings before use.' : '');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);

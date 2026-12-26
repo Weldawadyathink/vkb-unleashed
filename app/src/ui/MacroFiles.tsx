@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Download, FileUp, Save, Trash2 } from 'lucide-react';
 import type { Editor } from '../App';
+import { profileBaseName } from '../core/block';
 import { macroDifferences } from '../core/macroDifferences';
 import { ChangedSettings } from './ChangedSettings';
 import { deleteBank, listBanks, saveBank, type MacroFile } from '../core/library';
@@ -41,7 +42,7 @@ export function MacroDialogs(props: MacroView & { col: number }) {
 }
 
 function SaveBank({ bank, session, actions }: MacroView) {
-  const [name, rename] = useState(bank.name?.replace(/\.mcr$/i, '') ?? session.name.replace(/\.cfg$/i, '') + ' macros');
+  const [name, rename] = useState(bank.name?.replace(/\.mcr$/i, '') ?? profileBaseName(session.name) + ' macros');
   const [saving, pending] = useState(false), [error, warn] = useState('');
   const close = () => bank.show(undefined);
   return <Modal title="Save macro bank" locked={saving} onClose={close}>

@@ -5,6 +5,7 @@
 Choose [the correct USB format](FORMATS.md) for older controllers. The library shows the format of each saved profile.
 
 - **Save** keeps a named profile in this browser or desktop app. **Export .cfg** saves a portable file. The library lives in local site data and can be cleared. Keep your own copy of the original before making changes.
+- [VKB profile backups](FORMATS.md#open-a-profile-backup) with a `.bak` extension can be opened directly. Export a new `.cfg` to keep both versions.
 - Open **Profile library** to compare a profile, backup or file with your current draft. **Keep calibration** retains local sensor and folding-trigger calibration, controller address, USB product ID and serial, interface visibility and undocumented tables. **Select sections** lets you copy a subset. **Entire profile** includes module and calibration settings.
 - Loading settings updates the draft. Review the changes before writing. On a device write, VKB Unleashed checks the same physical unit, verifies the last configuration, saves a recovery file locally and compares the settings after restart. Firmware, controller type and interface checks still apply to imported files.
 - The library retains up to 20 recent automatic configuration backups per unit. [Desktop game rules](../app/README.md#desktop-game-profiles) can use the desktop library or switch between onboard slots. [Macro banks](MACROS.md) are separate files and have their own read, save and write actions.

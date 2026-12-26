@@ -232,10 +232,11 @@ for (const width of [1440, 390]) test('V20 .cfg file conversion and checksum fai
   expect(buffer.length).toBe(6208);
   const original = readNgFile(buffer).data;
   expect(Buffer.from(original.subarray(4))).toEqual(sample().buffer.subarray(4));
-  const cfg = { ...sample(), name: 'sample-v20.cfg', buffer };
+  const cfg = { ...sample(), name: width === 390 ? 'sample-v20.cfg.BAK' : 'sample-v20.cfg', buffer };
   await button(page, 'Open another pair').click();
   const broken = Buffer.from(buffer); broken[3104] ^= 1;
   const open = page.getByLabel('Open V20 file');
+  await expect(open).toHaveAttribute('accept', /\.bak/);
   await open.setInputFiles({ ...cfg, buffer: broken });
   await expect(page.getByText(/profile checksum does not match/)).toBeVisible();
   await open.setInputFiles(cfg);

@@ -5,7 +5,7 @@ import { v20Help } from '../core/helpTopics';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Download, FileUp, Usb } from 'lucide-react';
 import type { Editor } from '../App';
-import { firmwareText, firmwareWord, typeId } from '../core/block';
+import { firmwareText, firmwareWord, PROFILE_ACCEPT, profileBaseName, typeId } from '../core/block';
 import { draft, push } from '../core/draft';
 import type { Capability } from '../core/metadata';
 import { keyboardShortcut, lineMacro, outputAt, outputFieldsAt, outputLabels, setOutputAt, type Output } from '../core/outputs';
@@ -54,7 +54,7 @@ function PairFile({ label, load, error, disabled }: {
   const [waiting, wait] = useState(false);
   return <>
     <button className="btn" disabled={disabled || waiting} onClick={() => ref.current?.click()}><FileUp/>{label}</button>
-    <input type="file" accept=".bin,.cfg" aria-label={label} hidden ref={ref} onChange={async event => {
+    <input type="file" accept={PROFILE_ACCEPT} aria-label={label} hidden ref={ref} onChange={async event => {
       const file = event.currentTarget.files?.[0]; event.currentTarget.value = '';
       if (!file) return;
       wait(true);
@@ -161,7 +161,7 @@ export function V20({ initial, close }: { initial?: Pair; close: () => void }) {
         </section>
         <section className="panel">
           <h2>Open a V20 file</h2>
-          <p>Choose a 6,208-byte .cfg or a raw 6,144-byte .bin with one controller record and one profile. Use a file from the same NG firmware revision.</p>
+          <p>Choose a 6,208-byte .cfg or .bak file, or a raw 6,144-byte .bin with one controller record and one profile. Use a file from the same NG firmware revision.</p>
           <div className="row"><PairFile label="Open V20 file" load={open} error={warn} disabled={!!hid || !!progress}/>
             <V20Library load={p => open(p)} disabled={!!hid || !!progress}/>
             <button className="btn" disabled={!!hid || !!progress} onClick={() => open(ngDemo())}>Try the V20 demo</button></div>
@@ -226,7 +226,7 @@ function PairEditor({ pair, source, close, back, reopen }: {
   const saveFile = (extension: '.bin' | '.cfg') => {
     try {
       const bytes = extension === '.cfg' ? writeNgFile(block, pair.header) : block;
-      const base = slug(pair.name.replace(/(?:-v20)?\.(?:bin|cfg)$/i, ''));
+      const base = slug(profileBaseName(pair.name, true));
       download(base + '-v20' + extension, bytes);
       mark(block); ask(undefined); warn('');
     } catch (e) { ask(undefined); warn(messageOf(e)); }
