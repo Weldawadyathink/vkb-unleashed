@@ -1,3 +1,4 @@
+import { SyncMembers } from './SyncMembers';
 import { RadioMembers } from './RadioMembers';
 import { HelpButton } from './Help';
 import { v20Help } from '../core/helpTopics';
@@ -459,6 +460,8 @@ function NgFunctionEditor({ ed, table, line, select, open }: {
       protectedRecord ? <Notice>This assignment uses more than one record. Its bytes are preserved.</Notice> :
       unsupported ? <Notice kind="warn">The editor preserves this record. Choosing a new function replaces its three bytes.</Notice> :
       <Settings ed={ed} fields={fields}/>}
+    {kind === 'alt' && table === 'contact' && <p className="dim">Use Pulse and Start on together to include this latch in Synchronize.</p>}
+    {kind === 'sync' && table === 'contact' && <SyncMembers ed={ed} index={line} select={open}/>}
     {kind === 'radio' && table === 'contact' && <RadioMembers ed={ed} table={ngRadios} index={line} select={open}/>}
     {kind === 'button' && table === 'contact' && <div className="row">
       {[0, 1].map(i => {

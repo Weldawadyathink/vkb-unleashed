@@ -1,4 +1,4 @@
-import { latchFields, radioContacts, radioFields } from './buttonGroups';
+import { latchFields, radioContacts, radioFields, syncFields } from './buttonGroups';
 import { NG_PAIR } from './block';
 import { actionFields, actionNames, axisTargets } from './v20Actions';
 import { ngContact, ngLayer } from './v20';
@@ -24,7 +24,7 @@ const preserved = {
 type FunctionCode = NgFunction | keyof typeof preserved;
 export const ngLabel = (key: FunctionCode) => Object.hasOwn(ngFunctionNames, key)
   ? ngFunctionNames[key as NgFunction] : preserved[key as keyof typeof preserved];
-const physicalOnly = new Set<NgFunction>(['alt', 'radio', 'shift', 'sub', 'subButton', 'dependent', 'buttonX', 'toggle', 'complement']);
+const physicalOnly = new Set<NgFunction>(['alt', 'radio', 'shift', 'sub', 'subButton', 'dependent', 'buttonX', 'toggle', 'complement', 'sync']);
 export const ngOptions = (table: NgTable) => (Object.keys(ngFunctionNames) as NgFunction[])
   .filter(k => table === 'contact' || !physicalOnly.has(k));
 
@@ -105,7 +105,7 @@ export function setNgFunction(b: Uint8Array, table: NgTable, index: number, key:
     profile: [0x1a, 0, 0], curves: [0x68, 0, 0], dz: [0x1f, 0, 0],
     aux: [0, 0, 0], fix: [0x10, 0, 0], trim: [0x30, 0, 0], mini: [0x1e, 0, 0], hat: [0x3c, 0, 0],
     tempo: [0x50, Math.min(126, index + 1), 0],
-    relative: [0x2c, 0, 0], generator: [8, 0, 0], sync: [0x28, 0, 0xff], none: [0x2f, 0, 0xff],
+    relative: [0x2c, 0, 0], generator: [8, 0, 0], sync: [0x28, 2, 0xff], none: [0x2f, 0, 0xff],
   };
   b.set(defaults[key], buttonRecord(table, index));
 }
@@ -194,8 +194,7 @@ export function ngButtonFields(b: Uint8Array, table: NgTable, index: number): Se
         choices: bits === 6 ? ['1×', '10×', '100×', '1,000×'] : ['1×', '10×'],
       })];
     }
-    case 'sync': return [choice('Sync mode', x, 7, 1, ['Set', 'Synchronize']),
-      choice('Sync set', x, 3, 2, ['Set 1', 'Set 2', 'Set 3', 'All']), flag('Toggles', x, 0), flag('BA', x, 1)];
+    case 'sync': return syncFields(b, x);
     default: return [];
   }
 }

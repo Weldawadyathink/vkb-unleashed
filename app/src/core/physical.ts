@@ -1,5 +1,5 @@
 import { auxiliaryFields, axisMask, relativeFields, trimFields } from './axisButtons';
-import { latchFields, radioContacts, radioFields } from './buttonGroups';
+import { latchFields, radioContacts, radioFields, syncFields } from './buttonGroups';
 import { zoneInfo } from './axes';
 import { CLASSIC_SIZE, firmwareWord, hasButtonExtension as hasExtension, hatCount } from './block';
 import { encoderFields, encoderRoute } from './encoder';
@@ -201,8 +201,7 @@ export function physicalSettings(b: Uint8Array, i: number): Setting[] {
       if (sub > 1) fields.push(packed('Multiplier', data, bits, 8 - bits, { choices: bits === 6 ? ['×1', '×10', '×100', '×1000'] : ['×1', '×10'] }));
       break;
     }
-    case 'sync': return [choice('Synchronize mode', data, 7, 1, ['Set', 'Sync']), flag('Toggles', data, 0), flag('Alternate latches', data, 1),
-      setting('Set number', data, 3, 2), flag('AUX axes', data, 5), flag('Boolean functions', data, 6)];
+    case 'sync': return syncFields(b, data, true);
     case 'fix':
       fields.push(choice('Fixed position', at, 0, 3, ['FA0', 'FA1', 'FA1 alternate', 'FA2', 'FA2 alternate', 'FA3', 'FA3 alternate', 'Dual rate']));
       fields.push(...axisMask(data, ext, extended)); break;

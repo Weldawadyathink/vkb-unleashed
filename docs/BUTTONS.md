@@ -14,6 +14,16 @@ Use **Alternate latch** for a control that changes state on each press. Choose *
 
 For V20 use the physical contact table. Review any V20 radio group previously edited in desktop 0.14 or earlier against a backup. See [V20 button functions](V20.md#edit-button-functions).
 
+## Synchronize switches
+
+A simulator may start with a different switch position than your panel. Assign **Synchronize** to a physical button. Choose **Sync** and turn on **Toggles** for a pulse from each active toggle when you press the button. The list shows all configured candidates. The physical position at the time determines which ones actually send pulses.
+
+Enable **Alternate latches** for latches configured with both **Pulse** and **Start on**. Choose a **Sync set** to match a latch’s **Reset set**, or **All** to include eligible latches even when their reset set is Off. Select a listed line to inspect it. The editor skips the second halves of paired records.
+
+**Set** mode targets alternate latches. Changing to Set enables them and hides the toggle and Boolean options. Switching back to Sync restores those options. If an older file has Set mode with alternate latches off, use **Enable alternate latches** to repair the assignment or keep it as stored. Neither opening the file nor viewing this list changes any bytes.
+
+The list matches the set selector in both modes. The [NJoy32 2.19 guide, sections 4.3.3 and 4.3.26](https://cdn.shopify.com/s/files/1/0808/7827/2731/files/Njoy32_2_19_En.pdf?v=1769327192#page=98) illustrates Set mode with All selected. Check the behavior of individual sets in **Tester** on your firmware. Standard profiles also have a separate **Boolean functions** switch. The list covers toggle and latch contacts only.
+
 ## Set up an encoder
 
 Select the first contact of a pair, for example line 1 for lines 1–2. On a new pair choose **Encoder** and confirm replacing both physical functions. Each direction can pulse a separate logical output. Set **Normal first output** to the first line. The other direction uses the next line.

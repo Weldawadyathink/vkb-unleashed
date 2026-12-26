@@ -1,5 +1,5 @@
 import { getBits, setBits } from './schema';
-import { computed, flag, setting, verified, type Setting } from './settings';
+import { choice, computed, flag, setting, verified, type Setting } from './settings';
 
 // Shared byte after opcode 0x5c. The high three bits select group 1–7.
 // A stored value of 7 is a separate function (ButAlt), never an eighth group.
@@ -24,6 +24,23 @@ export function latchFields(at: number, standard = false): Setting[] {
       if ((getBits(b, at, 2, 2) ^ 3) !== n) setBits(b, at, 2, 3, n ^ 3);
     }, { choices: ['Off', 'Set 1', 'Set 2', 'Set 3'] }),
   ];
+}
+
+// Sync set 0 is Set 1, whereas the latch's own reset set 0 means Off.
+export function syncFields(b: Uint8Array, at: number, standard = false): Setting[] {
+  const sync = !!(b[at] & 128);
+  const fields = [computed('Synchronize mode', d => d[at] >> 7, (d, v) => {
+    if (d[at] >> 7 === v) return;
+    setBits(d, at, 7, 1, v);
+    // SET requires BA. Do not clear inactive switches or reserved bits.
+    if (!v) d[at] |= 2;
+  }, { choices: ['Set', 'Sync'] })];
+  if (sync) {
+    fields.push(flag('Toggles', at, 0), flag('Alternate latches', at, 1));
+    if (standard) fields.push(flag('Boolean functions', at, 6));
+  }
+  if (b[at] & 2) fields.push(choice('Sync set', at, 3, 2, ['Set 1', 'Set 2', 'Set 3', 'All']));
+  return fields;
 }
 
 export interface RadioContact {

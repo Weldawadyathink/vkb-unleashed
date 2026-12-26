@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ngExample } from '../../tests/v20Peer';
 import { demoBlock } from './mock';
 import { chooseRadioMaster, radioWarnings } from './buttonGroups';
+import { syncContacts } from './syncContacts';
 import { reviewIssues } from './review';
 import { ngReviewIssues } from './v20Review';
 import { ngRadios } from './v20Buttons';
@@ -11,7 +12,7 @@ import { ngContact, ngLayer } from './v20';
 import { ngButtonFields, ngFunction, ngOptions, setNgFunction } from './v20Buttons';
 import { ngDeviceReport } from './v20Report';
 
-for (const ng of [true, false]) describe((ng ? 'V20' : 'XT2') + ' radio groups and latches', () => {
+for (const ng of [true, false]) describe((ng ? 'V20' : 'XT2') + ' radio groups, latches and synchronization', () => {
   const i = 8, at = ng ? ngContact(i) : physicalEntry(i);
   const profile = (value: number) => {
     const b = ng ? ngExample() : demoBlock();
@@ -91,6 +92,60 @@ for (const ng of [true, false]) describe((ng ? 'V20' : 'XT2') + ' radio groups a
     expect(review(snapshot, b)).toEqual([]);
   });
 
+  it('preserves unedited Sync bits and enforces the Set mode dependency on explicit changes', () => {
+    const b = profile(0);
+    b[at] = 0x28;
+    for (let v = 0; v < 256; v++) {
+      b[at + 1] = v;
+      const sync = field(b, 'Synchronize mode'), group = field(b, 'Sync set');
+      expect(sync.read(b)).toBe(v >> 7);
+      expect(!!field(b, 'Toggles')).toBe(!!(v & 128));
+      expect(!!field(b, 'Boolean functions')).toBe(!ng && !!(v & 128));
+      expect(!!field(b, 'Alternate latches')).toBe(!!(v & 128));
+      expect(!!group).toBe(!!(v & 2));
+      if (group) {
+        expect(group.read(b)).toBe(v >> 3 & 3);
+        for (let set = 0; set < 4; set++) {
+          group.write(b, set);
+          expect(b[at + 1]).toBe((v & 0xe7) | (set << 3));
+        }
+        expect(() => group.write(b, 4)).toThrow();
+        b[at + 1] = v;
+      }
+      sync.write(b, v >> 7);
+      expect(b[at + 1]).toBe(v);
+      sync.write(b, 1);
+      expect(b[at + 1]).toBe(v | 128);
+      sync.write(b, 0);
+      expect([...b.slice(at, at + 3)]).toEqual([0x28, (v & 127) | 2, 0xa5]);
+    }
+  });
+
+  it('finds matching pulse latches and toggles, skipping paired records and held outputs', () => {
+    const pos = ng ? ngContact : physicalEntry;
+    const b = profile(0);
+    for (let line = 0; line < 128; line++) b.set([0xff, 0xff], pos(line));
+    expect(() => syncContacts(b, i)).toThrow(/Synchronize/);
+    b.set([0x28, 0x83], at);
+    b.set([0x5a, 0], pos(0));
+    b.set([0x60, 0x10], pos(2));
+    b.set([0x5a, 0], pos(3));
+    b.set([0x60, 0x10], pos(4));
+    b.set([0x5c, 0xe9], pos(5));
+    for (let f = 0; f < 32; f++) b.set([0x5c, 0xe0 + f], pos(96 + f));
+    const eligible = [[105, 121], [101, 117], [97, 113], [97, 101, 105, 109, 113, 117, 121, 125]];
+    for (let set = 0; set < 4; set++) {
+      b[at + 1] = 0x83 + (set << 3);
+      const original = b.slice();
+      expect(syncContacts(b, i)).toMatchObject({ toggles: [0], latches: eligible[set] });
+      expect(b).toEqual(original);
+      field(b, 'Alternate latches').write(b, 0);
+      expect(syncContacts(b, i)).toMatchObject({ toggles: [0], latches: [] });
+      field(b, 'Synchronize mode').write(b, 0);
+      expect(syncContacts(b, i)).toMatchObject({ toggles: [], latches: eligible[set] });
+    }
+  });
+
   it('reports the stored radio group and both flags', () => {
     const b = profile(0x43);
     const label = ng ? ngDeviceReport('Radio', b, b).buttons[i].physical : physicalFunction(b, i).detail;
@@ -98,13 +153,13 @@ for (const ng of [true, false]) describe((ng ? 'V20' : 'XT2') + ' radio groups a
   });
 });
 
-it('preserves a virtual alternate record without offering new ones', () => {
+for (const type of ['alt', 'sync'] as const) it('preserves a virtual ' + type + ' record without offering new ones', () => {
   const b = ngExample();
-  b.set([0x5c, 0xff, 0xa5], ngLayer(2));
+  b.set([type === 'alt' ? 0x5c : 0x28, 0xff, 0xa5], ngLayer(2));
   const before = b.slice();
-  expect(ngFunction(b, 'layer', 2)).toBe('alt');
-  expect(ngOptions('layer')).not.toContain('alt');
+  expect(ngFunction(b, 'layer', 2)).toBe(type);
+  expect(ngOptions('layer')).not.toContain(type);
   expect(ngButtonFields(b, 'layer', 2)).toEqual([]);
-  expect(() => setNgFunction(b, 'layer', 2, 'alt')).toThrow();
+  expect(() => setNgFunction(b, 'layer', 2, type)).toThrow();
   expect(b).toEqual(before);
 });

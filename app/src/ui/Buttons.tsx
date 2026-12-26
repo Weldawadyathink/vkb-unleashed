@@ -14,6 +14,7 @@ import { KeyboardCapture } from './KeyboardCapture';
 import { Modal, Notice, Numeric, Toggle } from './shared';
 import { CLASSIC_SIZE } from '../core/block';
 import { RecordClipboard } from './RecordClipboard';
+import { SyncMembers } from './SyncMembers';
 import { RadioMembers } from './RadioMembers';
 import { ButtonGroup } from './ButtonGroup';
 import { Logic } from './Logic';
@@ -149,6 +150,8 @@ function PhysicalPanel({ ed, n, select, owner, on }: { ed: Editor; n: number; se
       {kind === 'shift' && <p className="dim">Assign the shifted lines on each button, or use the diagram to choose shifted outputs.</p>}
       {kind === 'replica' && (b[at + 1] & 127) === n && <Notice kind="warn">A replica should refer to a different contact.</Notice>}
       <Settings ed={ed} fields={fields}/>
+      {kind === 'alt' && <p className="dim">Use Pulse and Start on together to include this latch in Synchronize.</p>}
+      {kind === 'sync' && <SyncMembers ed={ed} index={n} select={select}/>}
       {kind === 'radio' && <RadioMembers ed={ed} table={physicalRadios} index={n} select={select}/>}
       {kind === 'encoder' && n < 127 && (b[ext] & 128) !== 0 && <EncoderTable ed={ed} line={n + 1}/>}
       {fields.some(f => f.conf !== 'verified') && <small>Some parameters depend on firmware and have only been checked against vendor software.</small>}

@@ -89,3 +89,74 @@ for (const ng of [true, false]) test('select a single startup contact, follow si
   await expect(field('Master at startup')).toBeChecked();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
+
+for (const ng of [true, false]) test('synchronize only matching pulse latches and active toggles · ' + (ng ? 'V20' : 'XT2'), async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 840 });
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  const field = (name: string) => page.getByLabel(name, { exact: true });
+  await page.goto(ng ? '/?demo=v20' : '/?demo&tab=buttons');
+  if (ng) {
+    await button('Buttons').click();
+    await button('Physical').click();
+  }
+  const line = field(ng ? 'Line' : 'Line number');
+  const assign = async (n: number, fn: string) => {
+    await line.fill(String(n));
+    await page.getByRole('combobox', { name: ng ? 'Contact function' : 'Physical function', exact: true }).selectOption(fn);
+  };
+  await assign(77, 'alt');
+  await field('Pulse').check();
+  await field('Start on').check();
+  await field('Reset set').selectOption('2');
+  await assign(78, 'toggle');
+  await assign(79, 'sync');
+  await field('Synchronize mode').selectOption('1');
+  await field('Toggles').check();
+  await field('Alternate latches').check();
+  const group = page.getByRole('group', { name: 'Synchronize contacts' });
+  const toggle = group.getByRole('button', { name: 'Line 78 · Toggle' });
+  const latch = group.getByRole('button', { name: 'Line 77 · Latch' });
+  await expect(toggle).toBeVisible();
+  await field('Sync set').selectOption({ label: 'Set 1' });
+  await expect(latch).toHaveCount(0);
+  await field('Sync set').selectOption({ label: 'Set 2' });
+  await expect(latch).toBeVisible();
+  await field('Alternate latches').uncheck();
+  await expect(field('Sync set')).toHaveCount(0);
+  await expect(latch).toHaveCount(0);
+  await field('Synchronize mode').selectOption('0');
+  await expect(field('Sync set')).toHaveValue('1');
+  await expect(field('Toggles')).toHaveCount(0);
+  await expect(toggle).toHaveCount(0);
+  await expect(latch).toBeVisible();
+  await button('Undo').click();
+  await expect(field('Alternate latches')).not.toBeChecked();
+  await expect(toggle).toBeVisible();
+  await button('Redo').click();
+  await latch.click();
+  await expect(line).toHaveValue('77');
+  await expect(field('Reset set')).toHaveValue('2');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});
+
+test('old Set mode records need explicit repair and virtual Sync remains preserved', async ({ page }) => {
+  const bytes = Buffer.from(ngExample());
+  bytes.set([0x28, 0x5d, 0xc5], 3072 + 2048);
+  bytes.set([0x28, 0x94, 0x36], 3072 + 2528);
+  await page.goto('/');
+  await page.getByLabel('Choose profile file').setInputFiles({ name: 'sync.bin', mimeType: 'application/octet-stream', buffer: bytes });
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  await button('Buttons').click();
+  await button('Physical').click();
+  await page.getByLabel('Line', { exact: true }).fill('1');
+  await button('Enable alternate latches').click();
+  await expect(page.getByLabel('Sync set', { exact: true })).toHaveValue('3');
+  await button('Virtual').click();
+  await expect(page.getByLabel('Virtual function').locator('option:checked')).toContainText('Synchronize · preserved');
+  await expect(page.getByLabel('Synchronize mode')).toHaveCount(0);
+  const pending = page.waitForEvent('download');
+  await page.getByRole('button', { name: /^Export/ }).click();
+  const expected = Buffer.from(bytes);
+  expected[3072 + 2049] |= 2;
+  expect(await readFile(await (await pending).path())).toEqual(expected);
+});
