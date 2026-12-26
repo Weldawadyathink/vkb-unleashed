@@ -183,3 +183,43 @@ for (const fw of [0x220c, 0x2225]) test('AUX routing, retired records and G8 ver
   expected.set(modern ? [67, 137, 50, 0] : [65, 52, 0, 0], 0x802);
   expect(saved).toEqual(withFixedCrc(expected));
 });
+
+for (const fw of [0x219e, 0x220c, 0x2210]) test('mini-stick modes, controller limits and exact bytes on ' + fw.toString(16), async ({ page }) => {
+  const width = fw === 0x220c ? 1440 : 390;
+  await page.setViewportSize({ width, height: 900 });
+  const b = new Uint8Array(4096);
+  b.set([255, 255, 17, 255]); b.set([fw & 255, fw >> 8], 8);
+  b.fill(255, 0x10c, 0x30c);
+  b.set([0x2e, 0xe4, 0x2e, 0xe4], 0x10c);
+  b.set([0xf8, 0xa3], 0x800);
+  await page.goto('/?tab=buttons');
+  const field = (name: string) => page.getByLabel(name, { exact: true });
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  await field('Choose profile file').setInputFiles({ name: 'mini.bin', mimeType: 'application/octet-stream', buffer: Buffer.from(withFixedCrc(b)) });
+  await expect(page.getByText(/Assign a different POV/)).toBeVisible();
+  await field('POV number').fill('4');
+  await expect(page.getByText(/Assign a different POV/)).toHaveCount(0);
+  await expect(field('Position count')).toHaveCount(fw >= 0x219f ? 1 : 0);
+  await expect(field('POV only')).toHaveCount(fw >= 0x2200 ? 1 : 0);
+  if (fw >= 0x2200) {
+    await expect(field('Position count')).toHaveValue('1');
+    await field('Position count').fill('3');
+    await field('POV only').check();
+  }
+  await field('Switch mode').selectOption('3');
+  await field('Shift listener').selectOption('2');
+  await expect(field('Start in hat mode')).toHaveCount(0);
+  await expect(page.getByText(/selected modifier controls/)).toBeVisible();
+  await field('Switch mode').selectOption('5');
+  await field('Short press').selectOption('0');
+  await expect(field('Position count')).toHaveCount(fw >= 0x2210 ? 1 : 0);
+  if (fw >= 0x2210) await field('Position count').fill('4');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  await button('Save profile').click();
+  const ready = page.waitForEvent('download');
+  await button('Export .cfg').click();
+  const saved = cfgDecrypt(await readFile(await (await ready).path()));
+  b[0x10d] = 0x97;
+  b[0x800] = fw >= 0x2210 ? 0xff : fw >= 0x2200 ? 0xf9 : 0xf8;
+  expect(saved).toEqual(withFixedCrc(b));
+});

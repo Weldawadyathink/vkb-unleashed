@@ -5,6 +5,7 @@ import type { Control } from './wiring';
 import { extensionEntry, hasExtension, physicalOwner, referencedLines } from './physical';
 import { outputName } from './outputs';
 import { boundedIndex } from './settings';
+import { isPovOnlyAvailable, miniSwitchLines, USTICK } from './miniSwitch';
 
 /** `glyph` is one of the drawn marks (up, down, left, right, push, dot) or a short text such as "F1". */
 export interface RowDef { key: string; glyph: string; label: string }
@@ -141,7 +142,10 @@ export function rowSends(block: Uint8Array, line: number, layer: Layer = 0): Sen
   }
   if (p.kind === 'Encoder') return encoderOutput(block, line, layer, false);
   if (p.kind === 'POV switch') { const [hat, dir] = p.detail.split(', '); return { text: `${title(hat)} ${dir}`, via: line, simple: false, hat: { n: +hat.slice(4), dir } }; }
-  if (p.kind === 'uStick switch') return { text: 'Switches hat / axes', via: line, simple: false };
+  if (p.kind === 'uStick switch') {
+    const pov = isPovOnlyAvailable(block) && (block[extensionEntry(line - 1)] & 1);
+    return { text: pov ? 'Switches POV ' + ((b1 & 3) + 1) : 'Switches hat / axes', via: line, simple: false };
+  }
   if (p.kind === 'No function') return { text: 'nothing', via: line, simple: false };
   if (p.kind === 'SHIFT') { const [which, ...how] = p.detail.split(' + '); return { text: `${which} key${how.length ? ` (${how.join(', ')})` : ''}`, via: line, simple: false }; }
   return { text: p.detail ? `${p.kind}: ${p.detail}` : p.kind, via: line, simple: false };
@@ -299,7 +303,6 @@ export function setLayered(block: Uint8Array, line: number, layer: 1 | 2, spare:
 
 // ---------------------------------------------------------------- the mini-stick: hat, axes, and its click ---
 
-const USTICK = 0x2e;                              // the job "this press switches the mini-stick between hat and axes"
 
 /**
  * What the mini-stick is, and what its click does. From the factory the click switches it between a hat and two axes.
@@ -318,29 +321,38 @@ export const MINI_STICK: Record<MiniStick, string> = {
 };
 
 const parked = (block: Uint8Array, wired: (line: number) => boolean) =>
-  [...Array(128).keys()].map((i) => i + 1).filter((l) => !wired(l) && block[physicalEntry(l - 1)] === USTICK);
+  miniSwitchLines(block).filter(l => !wired(l));
 
 /** Null when the configuration is none of the four (a switching record on some other control, say). */
 export function miniStick(block: Uint8Array, click: number, wired: (line: number) => boolean): MiniStick | null {
-  const at = physicalEntry(click - 1);
-  if (block[at] === USTICK) return block[at + 1] & 0x80 ? 'toggle-hat' : 'toggle-axes';
-  for (let l = 1; l <= 128; l++) if (l !== click && wired(l) && block[physicalEntry(l - 1)] === USTICK) return null;
-  const spare = parked(block, wired);
-  return spare.length && block[physicalEntry(spare[0] - 1) + 1] & 0x80 ? 'hat' : 'axes';
+  const lines = miniSwitchLines(block);
+  if (lines.length > 1 || physicalOwner(block, click - 1) !== click - 1) return null;
+  const source = lines[0];
+  if (source !== click && (roleOf(block, click) === 'other' || choiceOf(block, click, 0) === null)) return null;
+  if (!source) return 'axes';
+  const param = block[physicalEntry(source - 1) + 1];
+  // The shortcut only models the single-position cyclic assignment for hat 1.
+  // A parked assignment may be an intentional listener for another stick.
+  if ((param & 0x7f) !== 0x64 || (isPovOnlyAvailable(block) && block[extensionEntry(source - 1)] & 1)) return null;
+  if (source === click) return param & 0x80 ? 'toggle-hat' : 'toggle-axes';
+  return !wired(source) && !referencedLines(block).has(source) && param & 0x80 ? 'hat' : null;
 }
 
-export function setMiniStick(block: Uint8Array, original: Uint8Array, click: number, mode: MiniStick, wired: (line: number) => boolean): void {
+export function setMiniStick(block: Uint8Array, _original: Uint8Array, click: number, mode: MiniStick, wired: (line: number) => boolean): void {
   const at = physicalEntry(click - 1);
-  // keep the record's other settings (which hat, how it switches) from wherever one last was
-  const kept = [click, ...parked(block, wired)].map((l) => physicalEntry(l - 1)).find((o) => block[o] === USTICK);
-  const record = (kept !== undefined ? block[kept + 1] : original[at] === USTICK ? original[at + 1] : 0xe4) & 0x7f;
+  if (miniStick(block, click, wired) === null) throw new Error('Use Buttons to edit the custom mini-stick assignments.');
+  const record = 0x64;
+  const install = (line: number, hat: boolean) => {
+    block.set([USTICK, record | (hat ? 0x80 : 0)], physicalEntry(line - 1));
+    if (isPovOnlyAvailable(block)) block[extensionEntry(line - 1)] &= 0xfe;
+  };
   for (const l of parked(block, wired)) block.set([0xff, 0xff], physicalEntry(l - 1));
   const switching = block[at] === USTICK;
   if (mode === 'toggle-hat' || mode === 'toggle-axes') {
     // coming back from being a button (or a shift key): drop the output it was given, as a switching press sends
     // nothing. Not "what it was before": after a write, before is the button.
     if (!switching) block.set([0xff, 0xff], logicalEntry(click - 1));
-    block.set([USTICK, record | (mode === 'toggle-hat' ? 0x80 : 0)], at);
+    install(click, mode === 'toggle-hat');
     return;
   }
   if (switching) {
@@ -351,7 +363,7 @@ export function setMiniStick(block: Uint8Array, original: Uint8Array, click: num
   if (mode === 'hat') {
     const spare = freeLine(block, wired);
     if (!spare) throw new Error('No free line for the mini-stick switch.');
-    block.set([USTICK, record | 0x80], physicalEntry(spare - 1));
+    install(spare, true);
   }
 }
 

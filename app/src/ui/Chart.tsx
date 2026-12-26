@@ -246,6 +246,7 @@ export function Chart({ session, ed, live }: { session: Session; ed: Editor; liv
       <>
         <h3>{picked.group.title} <span>{row.label}</span>
           {!way && <em className={`pill ${live?.lines.has(l) ? 'ok' : ''}`}>{live?.lines.has(l) ? 'pressed' : `line ${l}`}</em>}</h3>
+        {row.key === MINI_CLICK && mode === null && <p className="dim">This profile uses a custom assignment or multiple switches. Use Buttons to check each POV and its switching mode.</p>}
         {mini && layer === 0 && (
           <label className="ifield"><span>The mini-stick is</span>
             <select value={mini} onChange={(e) => ed.edit((b) => setMiniStick(b, ed.original, l, e.target.value as MiniStick, wired))}>

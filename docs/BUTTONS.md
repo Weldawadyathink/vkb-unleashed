@@ -24,6 +24,17 @@ Choose **AUX axes**. **Swap** exchanges the source and target. **Remap** duplica
 - **Manual filter** requires XT2 2.20.B or later. Use **Disable deadzone** for a deadzone switch. [Parametric controls](https://www.njoy32.vkb-sim.pro/home/input-functions/parametric) describes both.
 - On 2.17 and later use the Boolean counter for a cyclic switch. On 2.20 and later use the mini-stick switch for POV-only mapping. Retired assignments remain in the file until replaced. See the [firmware history](https://www.njoy32.vkb-sim.pro/home/whats-new).
 
+## Mini-stick switching
+
+For a standard single mini-stick on a Gladiator, select the mini-stick push on the control map to choose a fixed hat, fixed axes or a switchable mode. The shortcut is hidden for custom switches, multiple switches or a click with another advanced function. These assignments remain available under **Buttons → Assignments**.
+
+Choose **Mini-stick switch** and enter the **POV number**. Use up to two switches, each for a different mini-stick. Check the matching hat under **Device settings**. See the [NJoy32 mini-stick guide](https://www.njoy32.vkb-sim.pro/home/input-functions/ussw).
+
+- **Button** follows a press. **Cyclic** advances through positions. One position toggles between hat and axis modes. Before 2.19.F the cyclic code was an alternate latch.
+- **Tempo** and **Tempo B** use press duration. Select whether a short press resets relative axes. Tempo B also forwards the button. From XT2 2.21.0 both modes have a separate position count.
+- **Shift** and **SubShift** listen to a modifier regardless of the physical contact. SubShift 4 is encoded as zero in the two-bit selector and needs testing on hardware.
+- On XT2 2.20.0 and later, **POV only** changes hat activity without switching off the axes. Older profiles can use the separate micro POV switch.
+
 ## Boolean logic
 
 **XT and XT2** have a **Boolean logic** tab for their separate table. Choose a function, its input layers and numbers, then the output layer and number. Review any affected virtual lines and logical outputs.

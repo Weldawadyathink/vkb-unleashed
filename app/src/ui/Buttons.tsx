@@ -14,6 +14,7 @@ import { Modal, Notice, Numeric, Toggle } from './shared';
 import { CLASSIC_SIZE } from '../core/block';
 import { ButtonGroup } from './ButtonGroup';
 import { Logic } from './Logic';
+import { miniSwitchWarnings } from '../core/miniSwitch';
 
 export function Buttons({ ed, live }: { ed: Editor; live: LiveState | null }) {
   const [logic, showLogic] = useState(false);
@@ -134,6 +135,10 @@ function PhysicalPanel({ ed, n, select, owner, on }: { ed: Editor; n: number; se
       {kind === 'inline' && classic && (n % 8 === 7 ?
         <Notice kind="warn">A Classic Boolean pair cannot span two registers. Choose a different function to repair this entry.</Notice> :
         <p className="dim">Paired with line {n + 2}. Both physical assignments share this operation. Each line keeps its own logical output.</p>)}
+      {kind === 'mini' && <>
+        {miniSwitchWarnings(b, n + 1).map(note => <Notice kind="warn" key={note}>{note}</Notice>)}
+        {([3, 4].includes((b[at + 1] >> 2) & 7)) && <p className="dim">The selected modifier controls this switch even when the physical button is released.</p>}
+      </>}
       {kind === 'tempo' && <p className="dim">Tempo threshold {[100, 150, 200, 250, 300, 400, 500, 1000][(b[0x1a] >> 4) & 7]} ms · pulse {b[0x14]} ms.</p>}
       {kind === 'toggle' && <p className="dim">Close for a pulse on this line. Open for a pulse on the release line.</p>}
       {kind === 'shift' && <p className="dim">Assign the shifted lines on each button, or use the diagram to choose shifted outputs.</p>}

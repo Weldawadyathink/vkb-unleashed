@@ -310,7 +310,7 @@ reader at `0x0045556C`).
 | Curves v2 (`0x68`) | e0 = ((curve 2 − 1) << 4) OR (axis 2 − 1); e1 = ((curve 3 − 1) << 4) OR (axis 3 − 1) |
 | Parametric v2 (`0x6A`) | e0 = parameter, 0–255 (track edit) |
 | Cyclic Switch | e0 bit 7 = "Detent Set" mode |
-| uStick Switch | e0 bit 0 = `uSSWNoAxes` |
+| uStick Switch | XT2 firmware 2.20.0 and later, e0 bit 0 = `uSSWNoAxes`. From 2.21.0, bits 1–2 hold the Tempo and Tempo B position count minus one. |
 | Trimmer | e0 = `TRIM_MPL_Free` − 1 |
 | ButtonD (`0x5E`) | e0 low nibble = press delay, high nibble = release (master) delay, × 10 ms (if the firmware flag at `0x00F081D6` is set) |
 | Encoder | see §2.4 |
@@ -869,6 +869,8 @@ And tested with held lines alone, as before:
 | Boolean out to SHIFT1 (r3 = `80`); to SubSHIFT 2 (r3 = `91`) | B sends its SHIFT1 line; its ButtonS line | |
 | Boolean in from the SHIFT layer; from another record, with r3 = `FF` on the first | as predicted | layers 4 and 6 |
 | Boolean on a G8 line, inputs from the physical / virtual / logical layer | steady / pulsing / pulsing | "physical" is the raw line, "virtual" is after its function |
+
+The switch handlers at `0x00467454` and `0x004670BC` in 0.94.52 select the operand in b1 bits 5–6 by mode. Cyclic decodes as four minus the stored value. The separate legacy uPOV record instead adds one. Tempo and Tempo B use zero for short-press axis reset and one for no reset. Shift and SubShift use the low two bits of the modifier number. These fields and the extra positions for Tempo are static findings. See [the assignment guide](BUTTONS.md#mini-stick-switching).
 
 ### The mini-stick's mode, seen at rest
 
