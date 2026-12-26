@@ -57,15 +57,15 @@ function sameAxis(a: Uint8Array, b: Uint8Array, n: number) {
     !((a[at + 6] ^ b[at + 6]) & 128) && sameSensor(a, b, info.sensor) && partner(a, n) === partner(b, n);
 }
 
-function joystick(b: Uint8Array, i: number, at = logicalEntry(i)) {
-  const kind = outputAt(b, at);
+export function isJoystickLine(b: Uint8Array, i: number) {
+  const kind = outputOf(b, i);
   return kind === 'auto' || kind === 'button' || kind === 'hat' || kind === 'none';
 }
 
 function outputEdit(current: Uint8Array, source: Uint8Array, i: number, target: number): string | Edit {
   const at = logicalEntry(i), kind = outputOf(source, i);
   const ng = current.length === NG_PAIR;
-  if (!joystick(current, i, target) && outputAt(current, target) !== 'key') return 'The current line has a special function.';
+  if (!isJoystickLine(current, i) && outputAt(current, target) !== 'key') return 'The current line has a special function.';
   if (kind === 'key') {
     if ((current[0xb] & 12) !== 12) return 'Enable logical mapping and a virtual keyboard first.';
     const usage = source[at] + 1, modifiers = (source[at + 1] + 1) & 255;
@@ -187,7 +187,7 @@ export function planRebuild(current: Uint8Array, source: Uint8Array) {
     if (here[i] === i && there[i] === i && physicalOf(base, i) === 'button' && physicalOf(source, i) === 'button') {
       for (const f of physicalSettings(base, i)) {
         const to = f.read(source);
-        if (to && to !== f.read(base) && (!joystick(base, to - 1) || !joystick(source, to - 1))) {
+        if (to && to !== f.read(base) && (!isJoystickLine(base, to - 1) || !isJoystickLine(source, to - 1))) {
           skipped.push(label + ' · ' + f.label + ' refers to a special output.');
           continue;
         }

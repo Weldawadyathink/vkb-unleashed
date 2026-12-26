@@ -37,14 +37,14 @@ function Source({ current, apply, cancel }: Props & { cancel: () => void }) {
   };
   if (result) return <>
     <h3>{result.name}</h3>
-    <Notice>Offline only. Check that the physical controls still use the same line numbers. Curve gains affect all listed virtual axes.</Notice>
+    <Notice>Offline only. Check that the controls use the same line numbers. Configure Shift buttons separately. Curve gains affect all listed virtual axes.</Notice>
     <RebuildPicker plan={result.plan} cancel={() => choose(undefined)} apply={apply}
       title={<>{result.version} <ArrowRight size={15}/> V20 {firmwareText(current)}</>}
       compare={next => <Differences data={next} baseline={current}/>}/>
   </>;
   return <>
     <p>Start with a Classic, XT or XT2 backup for this controller type. Review axis direction, deadzones,
-      FA3 positions, filters, curve gains and logical outputs. The shared V20 controller record and hardware bindings stay unchanged.</p>
+      FA3 positions, filters, curve gains, Shift destinations and logical outputs. The shared V20 controller record and hardware bindings stay unchanged.</p>
     <Notice>This is an offline conversion. The new draft cannot be sent to a controller. Keep both original files.</Notice>
     <div className="row"><ProfileFile label="Open older profile" load={open} onError={warn}/></div>
     {!!profiles.length && <label className="field">Saved profile or backup

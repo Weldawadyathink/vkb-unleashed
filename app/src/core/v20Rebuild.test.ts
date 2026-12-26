@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { NG_RECORD, profileSizes, withFixedCrc } from './block';
 import { demoBlock } from './mock';
 import { assignOutput, fieldsForOutput, keyboardShortcut } from './outputs';
-import { curveBase, logicalAxisBase, physicalAxisBase, setLogicalButton } from './schema';
-import { ngAxis, ngCurve, ngOutput, ngVirtual } from './v20';
+import { curveBase, logicalAxisBase, physicalAxisBase, physicalEntry, setLogicalButton } from './schema';
+import { ngAdvanced, ngAxis, ngContact, ngCurve, ngOutput, ngVirtual } from './v20';
+import { setNgFunction } from './v20Buttons';
 import { ngDemo } from './v20Demo';
 import { planNgRebuild } from './v20Rebuild';
 
@@ -44,6 +45,64 @@ describe('convert older profile settings onto an existing offline V20 pair', () 
     old.fill(0); target.fill(0);
     expect(plan.apply(onlyLast)).toEqual(expected);
     expect(() => plan.apply(new Set([-1]))).toThrow();
+  });
+
+  it.each(profileSizes)('translates independent Shift routes from %i bytes without copying the contact type', size => {
+    const target = ngDemo().data, old = demoBlock().slice(0, size);
+    const at = ngContact(8);
+    target.set([0xff, 0xc0, 0xfe], at);
+    old.set([0x89, 0x80 | 126], physicalEntry(8));
+    const result = migrate(target, old);
+    const one = result.changes.findIndex(c => c.label === 'Contact 9 · Shift 1');
+    const two = result.changes.findIndex(c => c.label === 'Contact 9 · Shift 2');
+    expect(result.changes[one]).toMatchObject({ group: 'shift', from: 'Normal assignment', to: 'Line 10' });
+    expect(result.changes[two]).toMatchObject({ group: 'shift', to: 'Line 127' });
+    const expected = target.slice();
+    old.fill(0); target.fill(0);
+    expected.set([0xfe, 9, 0xfe], at);
+    expect(result.apply(new Set([one]))).toEqual(expected);
+    expected.set([0xfd, 0xc0, 126], at);
+    expect(result.apply(new Set([two]))).toEqual(expected);
+    expected.set([0xfc, 9, 126], at);
+    expect(result.apply(new Set([two, one]))).toEqual(expected);
+  });
+
+  it.each([[0xff, 0xff], [0xff, 0x7f], [0x88, 8]])('keeps normal assignment %i %i distinct from V20 line 128', (a, b) => {
+    const target = ngDemo().data, old = demoBlock(), at = ngContact(8);
+    old.set([a, b], physicalEntry(8));
+    target.set([0xf8, 127, 55], at);
+    const { changes, result } = migrate(target, old);
+    expect(changes.find(c => c.label === 'Contact 9 · Shift 1')).toMatchObject({ from: 'Line 128', to: 'Normal assignment' });
+    expect([...result.slice(at, at + 3)]).toEqual([0xfb, 127, 55]);
+  });
+
+  it('preserves encoder data, non-button assignments and unrecognized active destinations', () => {
+    const target = ngDemo().data, old = demoBlock(), at = ngContact(8);
+    target.set([0xfa, 128, 8], at);
+    for (const i of [1, 2, 5, 8]) old.set([0x89, 0x7f], physicalEntry(i));
+    const { result, skipped } = migrate(target, old);
+    for (const i of [1, 2, 5, 8]) {
+      expect(result.slice(ngContact(i), ngContact(i) + 3)).toEqual(target.slice(ngContact(i), ngContact(i) + 3));
+    }
+    expect(skipped.join()).toMatch(/Contact 3 .*momentary.*Contact 6 .*momentary.*Contact 9 .*virtual/);
+  });
+
+  it('skips special actions on either end of a route, including the unshifted fallback', () => {
+    const target = ngDemo().data, old = demoBlock(), at = ngContact(8);
+    old.set([0x89, 10], physicalEntry(8));
+    target.set([0xf8, 12, 13], at);
+    const routes = () => [...migrate(target, old).result.slice(at, at + 3)];
+    setNgFunction(target, 'layer', 9, 'profile');
+    setNgFunction(target, 'layer', 13, 'generator');
+    expect(routes()).toEqual([0xf8, 12, 13]);
+    ngAdvanced.write(target, 0);
+    expect(routes()).toEqual([0xf8, 9, 10]);
+    assignOutput(old, 9, 'macro');
+    keyboardShortcut(target, 10, 7, 0);
+    expect(routes()).toEqual([0xf8, 12, 13]);
+    old.set([0xff, 0xff], physicalEntry(8));
+    assignOutput(target, 8, 'system');
+    expect(routes()).toEqual([0xf8, 12, 13]);
   });
 
   it('does not offer FA3 changes on shared input records or values over 100%', () => {

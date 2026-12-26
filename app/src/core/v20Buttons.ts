@@ -113,6 +113,17 @@ export function setNgFunction(b: Uint8Array, table: NgTable, index: number, key:
 const target = (label: string, at: number, max = 128) => setting(label, at, 0, 8, { offset: 1, max });
 const alternate = (at: number) => flag('Alternate action', at, 7);
 
+export function ngShiftRoute(index: number, bit: 0 | 1) {
+  const at = ngContact(index), line = at + 1 + bit;
+  const enabled = computed('Use Shift ' + (bit + 1), d => +!(d[at] & (1 << bit)), (d, v) => {
+    if (v) {
+      d[at] &= ~(1 << bit);
+      if (d[line] >= 128) d[line] = index;
+    } else d[at] |= 1 << bit;
+  }, { toggle: true });
+  return { enabled, destination: target('Shift ' + (bit + 1) + ' destination', line) };
+}
+
 export function ngButtonFields(b: Uint8Array, table: NgTable, index: number): Setting[] {
   const kind = ngFunction(b, table, index);
   if (!ngOptions(table).includes(kind as NgFunction)) return [];
@@ -122,14 +133,9 @@ export function ngButtonFields(b: Uint8Array, table: NgTable, index: number): Se
       return actionFields(b, kind, at, index);
     case 'button':
       if (table !== 'contact') return [];
-      return [0, 1].flatMap(bit => {
-        const on = computed('Use Shift ' + (bit + 1), d => +!(d[at] & (1 << bit)), (d, v) => {
-          if (v) {
-            d[at] &= ~(1 << bit);
-            if (d[x + bit] >= 128) d[x + bit] = index;
-          } else d[at] |= 1 << bit;
-        }, { toggle: true });
-        return on.read(b) ? [on, target('Shift ' + (bit + 1) + ' destination', x + bit)] : [on];
+      return ([0, 1] as const).flatMap(bit => {
+        const { enabled, destination } = ngShiftRoute(index, bit);
+        return enabled.read(b) ? [enabled, destination] : [enabled];
       });
     case 'shift': return [
       choice('Shift number', at, 0, 3, { 1: 'Shift 1', 2: 'Shift 2', 0: 'Shift 0' }),

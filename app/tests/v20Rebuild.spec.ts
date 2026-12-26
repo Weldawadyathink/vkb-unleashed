@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { cfgEncrypt, withFixedCrc } from '../src/core/block';
 import { demoBlock } from '../src/core/mock';
-import { logicalAxisBase, setLogicalButton } from '../src/core/schema';
+import { logicalAxisBase, physicalEntry, setLogicalButton } from '../src/core/schema';
 import { ngDemo } from '../src/core/v20Demo';
 
 for (const width of [1360, 390]) test('select, review and undo older settings on an offline V20 pair at ' + width, async ({ page }) => {
@@ -13,6 +13,7 @@ for (const width of [1360, 390]) test('select, review and undo older settings on
   const b = demoBlock();
   b[logicalAxisBase(0)] |= 64;
   setLogicalButton(b, 127, 31);
+  b.set([0x89, 0x7f], physicalEntry(8));
   const file = () => ({ name: 'From my old stick.cfg', mimeType: 'application/octet-stream', buffer: Buffer.from(cfgEncrypt(withFixedCrc(b))) });
   await page.setViewportSize({ width, height: 900 });
   await page.goto('/?demo=v20');
@@ -29,8 +30,11 @@ for (const width of [1360, 390]) test('select, review and undo older settings on
   await dialog.getByRole('checkbox', { name: /Axis 1 · X · Invert output/ }).check();
   await dialog.locator('summary').filter({ hasText: 'Joystick outputs' }).click();
   await dialog.getByRole('checkbox', { name: /Line 128 / }).check();
-  await click('Review rebuild (2)');
-  await expect(dialog).toContainText('2 changed bytes');
+  await dialog.locator('summary').filter({ hasText: 'Shift destinations' }).click();
+  await dialog.getByRole('checkbox', { name: /Contact 9 · Shift 1/ }).check();
+  await click('Review rebuild (3)');
+  await expect(dialog).toContainText('4 changed bytes');
+  await expect(dialog).toContainText('Shift 1');
   await expect(dialog).toContainText('Invert output');
   await expect(dialog).toContainText('Button 31');
   expect(await dialog.evaluate(d => d.scrollWidth <= d.clientWidth)).toBe(true);
@@ -45,6 +49,7 @@ for (const width of [1360, 390]) test('select, review and undo older settings on
   const expected = ngDemo().data;
   expected[3072 + 0x1a0] |= 128;
   expected[3072 + 0x6c0 + 254] = 0x9e;
+  expected.set([0xfa, 9, 8], 3072 + 0x800 + 8 * 3);
   expect(await readFile(await (await download).path())).toEqual(Buffer.from(expected));
 });
 

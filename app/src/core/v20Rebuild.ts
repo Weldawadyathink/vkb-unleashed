@@ -1,12 +1,14 @@
 import { outputSettings, partner, sensorSettings } from './axes';
 import { blockCrcOk, firmwareWord, isProfileSize, looksLikeBlock, NG_RECORD, typeId } from './block';
 import { axisInfo } from './input';
-import { rebuildBuilder } from './rebuild';
+import { owners, physicalOf, physicalSettings } from './physical';
+import { isJoystickLine, rebuildBuilder } from './rebuild';
 import { CURVE_COUNT, CURVE_POINTS, curveBase, logicalAxisBase, physicalAxisBase } from './schema';
 import { describeNgCurve, ngCurveUses } from './v20Curves';
 import type { Setting } from './settings';
-import { checkPair, ngAxis, ngAxisFields, ngCurve, ngOutput, ngVirtual, ngVirtualFields } from './v20';
+import { checkPair, ngAdvanced, ngAxis, ngAxisFields, ngCurve, ngOutput, ngVirtual, ngVirtualFields } from './v20';
 import { ngWritePlan } from './v20Areas';
+import { ngFunction, ngShiftRoute } from './v20Buttons';
 
 function named(fields: Setting[], label: string) {
   const target = fields.find(f => f.label === label);
@@ -75,7 +77,37 @@ export function planNgRebuild(current: Uint8Array, source: Uint8Array) {
     const label = 'Curve ' + (i + 1) + ' · ' + describeNgCurve(curves[i]);
     offer('curves', label, original.join(' '), gains.join(' '), b => b.set(gains, from));
   }
-  for (let i = 0; i < 128; i++) output(i, ngOutput(i));
+  const physical = owners(source), advanced = !!ngAdvanced.read(base);
+  const simple = (i: number) => isJoystickLine(base, i) && (!advanced || ngFunction(base, 'layer', i) === 'button');
+  const line = (n: number) => n ? 'Line ' + n : 'Normal assignment';
+  for (let i = 0; i < 128; i++) {
+    output(i, ngOutput(i));
+    if (physical[i] !== i || physicalOf(source, i) !== 'button') continue;
+    const shifts = physicalSettings(source, i);
+    const momentary = ngFunction(base, 'contact', i) === 'button';
+    for (const bit of [0, 1] as const) {
+      const to = shifts[bit].read(source);
+      const label = 'Contact ' + (i + 1) + ' · Shift ' + (bit + 1);
+      if (!momentary) {
+        if (to) skipped.push(label + ' · The V20 contact is not a momentary button.');
+        continue;
+      }
+      // Standard uses self and 0x7f for no shift. V20 has a separate
+      // enable bit, so a disabled route keeps its stored destination.
+      const { enabled, destination } = ngShiftRoute(i, bit);
+      const from = enabled.read(base) ? destination.read(base) : 0;
+      if (from === to) continue;
+      const next = to ? to - 1 : i;
+      if (from > 128 || !simple(from ? from - 1 : i) || !simple(next) || !isJoystickLine(source, next)) {
+        skipped.push(label + ' · Check the virtual and logical functions at both destinations.');
+        continue;
+      }
+      offer('shift', label, line(from), line(to), b => {
+        enabled.write(b, to ? 1 : 0);
+        if (to) destination.write(b, to);
+      });
+    }
+  }
   return plan(draft => {
     if (draft.subarray(0, NG_RECORD).some((v, i) => v !== base[i]))
       throw new Error('Rebuilding would change the shared controller record.');
