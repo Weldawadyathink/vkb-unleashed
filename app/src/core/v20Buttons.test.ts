@@ -262,3 +262,28 @@ describe('V20 button tables', () => {
     expect(ngDifferences(b, before)).toEqual([]);
   });
 });
+
+it('distinguishes line OFF from NoF without carrying the virtual handler bug into the physical record', () => {
+  const b = ngExample();
+  const physical = ngContact(121), virtual = ngLayer(121);
+  b.set([0x7f, 5, 7], virtual);
+  expect(ngFunction(b, 'layer', 121)).toBe('noFunction');
+  expect(ngOptions('layer')).not.toContain('noFunction');
+  expect(ngButtonWarnings(b, 'layer', 121)).toEqual([expect.stringMatching(/physical record/)]);
+  const before = b.slice();
+  expect(() => setNgFunction(b, 'layer', 121, 'noFunction')).toThrow(/layer/);
+  expect(b).toEqual(before);
+  setNgFunction(b, 'contact', 121, 'noFunction');
+  before.set([0x7f, 255, 255], physical);
+  expect(b).toEqual(before);
+  expect(ngButtonWarnings(b, 'contact', 121)).toEqual([]);
+  setNgFunction(b, 'contact', 121, 'none');
+  before.set([0x2f, 0, 255], physical);
+  expect(b).toEqual(before);
+  b.set([0x70, 1, 255], virtual);
+  expect(ngButtonWarnings(b, 'layer', 121)).toEqual([expect.stringMatching(/Virtual SubShift/)]);
+  b[virtual] = 0x71;
+  expect(ngFunction(b, 'layer', 121)).toBe('unknown');
+  b[virtual] = 0x28;
+  expect(ngButtonWarnings(b, 'layer', 121)).toEqual([expect.stringMatching(/Synchronize settings/)]);
+});

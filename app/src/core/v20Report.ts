@@ -70,7 +70,7 @@ function buttonRows(b: Uint8Array, original: Uint8Array, contacts: string[], old
       if (map) details.push(...map.issues);
     }
     const active = !!(edited || contacts[i] || i < b[0x1d] || outputAt(b, ngOutput(i)) !== 'auto' ||
-      kind !== 'button' && kind !== 'none' || advanced && virtualKind !== 'button' && virtualKind !== 'none' || shift1 || shift2);
+      kind !== 'button' && kind !== 'none' && kind !== 'noFunction' || advanced && virtualKind !== 'button' && virtualKind !== 'none' || shift1 || shift2);
     return { number: i + 1, control: contacts[i], source: '', active, changed: edited, physical: kind === 'radio' ? 'Radio ' + radioSummary(b[at + 1]) : ngLabel(kind),
       virtual, logical, normal, shift1, shift2, details: details.filter(Boolean).join(' · ') };
   });

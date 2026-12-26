@@ -10,7 +10,7 @@ function unavailable(b: Uint8Array, first: number) {
   if (first > 126) return 'Choose a lower output in Buttons';
   for (const index of [line, line + 1]) {
     const type = ngFunction(b, 'contact', index);
-    if (type === 'none') continue;
+    if (type === 'none' || type === 'noFunction' && b[ngContact(index) + 1] === 255 && b[ngContact(index) + 2] === 255) continue;
     // A shifted momentary button has an active destination to preserve.
     if (type !== 'button' || (b[ngContact(index)] & 3) !== 3)
       return 'Contact ' + (index + 1) + ' already assigned';

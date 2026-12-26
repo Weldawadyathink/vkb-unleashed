@@ -692,3 +692,31 @@ for (const width of [1440, 390]) test('V20 follows ButtonX to a virtual function
   await expect(page.getByText(/ButtonS .*targets 128/)).toBeVisible();
   expect(await page.evaluate(() => document.body.scrollWidth)).toBeLessThanOrEqual(width);
 });
+
+test('V20 separates physical NoF and OFF while preserving uneditable virtual data', async ({ page }) => {
+  const source = sample(), at = 3072 + 0x800, layer = 3072 + 0x9e0;
+  source.buffer.set([0xfb, 0, 0, 0xfb, 1, 1], at);
+  source.buffer.set([0x70, 1, 0xff, 0x7f, 0xff, 0xff, 0x28, 9, 0x73], layer);
+  await page.goto('/');
+  await page.getByLabel('Choose profile file').setInputFiles(source);
+  const field = (name: string) => page.getByLabel(name, { exact: true });
+  await button(page, 'Buttons').click();
+  await button(page, 'Physical').click();
+  await field('Line').fill('1');
+  await page.getByRole('combobox', { name: 'Contact function', exact: true }).selectOption({ label: 'No function · NoF' });
+  await field('Line').fill('2');
+  await page.getByRole('combobox', { name: 'Contact function', exact: true }).selectOption({ label: 'Line off · OFF' });
+  await button(page, 'Virtual').click();
+  await field('Line').fill('1');
+  await expect(page.getByText(/no Virtual SubShift option/)).toBeVisible();
+  await expect(page.getByRole('combobox', { name: 'Virtual function', exact: true }).getByRole('option', { name: 'No function · NoF', exact: true })).toHaveCount(0);
+  await field('Line').fill('2');
+  await expect(page.getByText(/targets the physical record/)).toBeVisible();
+  await expect(page.getByRole('combobox', { name: 'Virtual function', exact: true })).toHaveValue('noFunction');
+  await field('Line').fill('3');
+  await expect(page.getByText(/reads Synchronize settings/)).toBeVisible();
+  const saving = page.waitForEvent('download');
+  await page.getByRole('button', { name: /^Export/ }).click();
+  source.buffer.set([0x7f, 0xff, 0xff, 0x2f, 0, 0xff], at);
+  expect((await readFile(await (await saving).path())).equals(source.buffer)).toBe(true);
+});

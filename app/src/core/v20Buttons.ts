@@ -15,7 +15,7 @@ export const ngFunctionNames = {
   subButton: 'ButtonS · SubShift', dependent: 'ButtonD · dependent', buttonX: 'ButtonX · SubShift',
   toggle: 'Toggle', cyclic: 'Cyclic switch', cycleButton: 'ButtonCS · cyclic switch', complement: 'Complementary switch',
   profile: 'Profile switch', curves: 'Switch curves', dz: 'Deadzone switch', relative: 'Relative axes',
-  ...actionNames, generator: 'Pulse generator', sync: 'Synchronize', none: 'No function',
+  ...actionNames, generator: 'Pulse generator', sync: 'Synchronize', none: 'Line off · OFF', noFunction: 'No function · NoF',
 };
 export type NgFunction = keyof typeof ngFunctionNames;
 const preserved = {
@@ -26,7 +26,7 @@ const preserved = {
 type FunctionCode = NgFunction | keyof typeof preserved;
 export const ngLabel = (key: FunctionCode) => Object.hasOwn(ngFunctionNames, key)
   ? ngFunctionNames[key as NgFunction] : preserved[key as keyof typeof preserved];
-const physicalOnly = new Set<NgFunction>(['alt', 'radio', 'shift', 'sub', 'subButton', 'dependent', 'buttonX', 'toggle', 'complement', 'sync']);
+const physicalOnly = new Set<NgFunction>(['alt', 'radio', 'shift', 'sub', 'subButton', 'dependent', 'buttonX', 'toggle', 'complement', 'sync', 'noFunction']);
 export const ngOptions = (table: NgTable) => (Object.keys(ngFunctionNames) as NgFunction[])
   .filter(k => table === 'contact' || !physicalOnly.has(k));
 
@@ -74,7 +74,11 @@ export function ngFunction(b: Uint8Array, table: NgTable, index: number): Functi
       break;
     case 12: return 'encoder';
     case 13: return 'curves';
-    case 14: if (table === 'layer') return 'virtualShift'; break;
+    case 14: if (!sub && table === 'layer') return 'virtualShift'; break;
+    // SetComboSL distinguishes NoF from OFF. The physical editor stores
+    // 7F FF FF for NoF. The virtual handler targets physical scratch data
+    // on this branch, so never offer to create it in a virtual record.
+    case 15: if (sub === 7) return 'noFunction'; break;
     case 30:
       if (sub === 0) return 'subButton';
       if (sub === 1) return 'cycleButton';
@@ -108,7 +112,7 @@ export function setNgFunction(b: Uint8Array, table: NgTable, index: number, key:
     profile: [0x1a, 0, 0], curves: [0x68, 0, 0], dz: [0x1f, 0, 0],
     aux: [0, 0, 0], fix: [0x10, 0, 0], trim: [0x30, 0, 0], mini: [0x1e, 0, 0], hat: [0x3c, 0, 0],
     tempo: [0x50, Math.min(126, index + 1), 0],
-    relative: [0x2c, 0, 0], generator: [8, 0, 0], sync: [0x28, 2, 0xff], none: [0x2f, 0, 0xff],
+    relative: [0x2c, 0, 0], generator: [8, 0, 0], sync: [0x28, 2, 0xff], none: [0x2f, 0, 0xff], noFunction: [0x7f, 0xff, 0xff],
   };
   b.set(defaults[key], buttonRecord(table, index));
 }
@@ -170,6 +174,14 @@ export function ngButtonRoutes(b: Uint8Array, index: number): ButtonRoutes | und
 
 export function ngButtonWarnings(b: Uint8Array, table: NgTable, index: number): string[] {
   const kind = ngFunction(b, table, index);
+  if (table === 'layer') {
+    if (kind === 'virtualShift')
+      return ['VKBDevCfg has no Virtual SubShift option in the normal menu and may skip this assignment on read. Keep a copy before replacing it.'];
+    if (kind === 'noFunction')
+      return ['Virtual NoF has an ambiguous layout. VKBDevCfg targets the physical record when selecting NoF here. Use Line off to disable the virtual line.'];
+    if (kind === 'sync')
+      return ['VKBDevCfg reads Synchronize settings from the physical contact. Check the contact before changing this virtual record.'];
+  }
   const short = kind === 'toggle' || kind === 'subButton' || kind === 'cycleButton';
   const routed = table === 'contact' && (kind === 'button' || kind === 'buttonX' || kind === 'subButton');
   if (!routed && !short && kind !== 'cyclic' && kind !== 'shift' && kind !== 'sub' && kind !== 'storedComplement') return [];

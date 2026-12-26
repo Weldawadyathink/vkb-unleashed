@@ -75,3 +75,11 @@ describe('V20 physical contact allocation', () => {
     expect(ngAllocation(b).next).not.toBeNull();
   });
 });
+
+it('offers only the standard NoF record for encoder assignment and keeps other data intact', () => {
+  const b = sample();
+  b.set([0x7f, 255, 255], contact(5));
+  expect(ngUnitEncoders(b, new Set()).rows[0].reason).toBe('');
+  b[contact(5) + 2] = 5;
+  expect(ngUnitEncoders(b, new Set()).rows[0].reason).toContain('Contact 6');
+});
