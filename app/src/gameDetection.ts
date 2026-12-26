@@ -1,6 +1,6 @@
 import { activeRestriction } from './core/activeSlot';
 import { forGame, validateRules, type GameRule } from './core/games';
-import { getProfile, loadRules } from './core/library';
+import { getProfile, verifyRules } from './core/library';
 import { checkGameSlots, type VerifiedSlots } from './gameSlots';
 import { exclusive, preflight, type Progress, type Session } from './session';
 import { readMetadata } from './usbMetadata';
@@ -32,11 +32,6 @@ function requireReady(member: GameMember) {
   const enabled = validateRules(member.games.rules).filter(r => r.enabled);
   if (!enabled.some(r => r.game)) throw new Error('Enable a game rule first.');
   return enabled;
-}
-
-async function verifyRules(unit: string, rules: GameRule[]) {
-  if (JSON.stringify(await loadRules(unit)) !== JSON.stringify(rules))
-    throw new Error('Game rules changed in another workspace. Reopen this controller to load the current rules.');
 }
 
 /** Prepare every selected controller before enabling any watcher. The HID

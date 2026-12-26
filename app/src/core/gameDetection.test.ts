@@ -5,7 +5,7 @@ import { reviewGameSlot } from '../gameSlots';
 import { connectDemo } from '../session';
 import { readMetadata } from '../usbMetadata';
 import type { GameRule } from './games';
-import { deleteProfile, saveProfile, storeRules } from './library';
+import { deleteProfile, getProfile, saveProfile, storeRules, verifyRules } from './library';
 import type { MockStick } from './mock';
 import { withFixedCrc } from './block';
 
@@ -32,6 +32,23 @@ async function member(id: number, kind: 'slot' | 'auto' | 'review') {
 }
 
 describe('starting game detection across controllers', () => {
+  it('rechecks rules and the exact saved upload together after a slow process lookup', async () => {
+    const { session, games } = await member(1, 'auto');
+    const rule = games.rules[0];
+    if (rule.slot !== undefined) throw new Error('Missing test profile.');
+    const saved = await getProfile(rule.profile);
+    const verify = () => verifyRules(session.unit!, games.rules, saved);
+    await verify();
+    saved.file[1] ^= 32;
+    await expect(verify()).rejects.toThrow(/profile changed/);
+    saved.file[1] ^= 32;
+    await storeRules(session.unit!, []);
+    await expect(verify()).rejects.toThrow(/rules changed/);
+    await storeRules(session.unit!, games.rules);
+    await deleteProfile(saved.id);
+    await expect(verify()).rejects.toThrow(/profile changed/);
+  });
+
   it('checks each controller before arming either and leaves both in primary without writes', async () => {
     const first = await member(1, 'slot'), second = await member(2, 'auto');
     const steps: string[] = [];

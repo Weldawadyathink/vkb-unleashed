@@ -6,7 +6,7 @@ import type { GameControl } from '../gameDetection';
 import { checkGameSlots, reviewGameSlot, type SlotReview, type VerifiedSlots } from '../gameSlots';
 import { switchRefusal } from '../slots';
 import { canReadStrings, readMetadata } from '../usbMetadata';
-import { getProfile, listProfiles, loadRules, storeRules, type Profile } from '../core/library';
+import { getProfile, listProfiles, loadRules, storeRules, verifyRules, type Profile } from '../core/library';
 import { applyToStick, sameConfig, type Session } from '../session';
 import { queueGameAction } from '../gameQueue';
 import { GameCheck, GameName } from './GameName';
@@ -103,9 +103,12 @@ export function useGames(options: Options) {
     let serial = 0, cancelled = false;
     const fail = (error: string) => { stop(); setError(error); };
     const match = async (r: GameRule, cycle: number) => {
-      const confirmGame = async () => {
+      await verifyRules(unit, rules);
+      if (cancelled || serial !== cycle) return;
+      const confirmGame = async (profile?: Profile) => {
         if (cancelled || cycle !== serial) return false;
         const active = firstGame(rules, await desktop.running(names));
+        await verifyRules(unit, rules, profile);
         return !cancelled && cycle === serial && (r.game ? active === r : !active);
       };
       if (r.slot !== undefined) {
@@ -143,7 +146,7 @@ export function useGames(options: Options) {
       }
       setStatus('Applying ' + name + '…');
       await actions.run((progress, repick) => applyToStick(s, next, progress, repick, { confirmGame: async () => {
-        if (!await confirmGame()) return false;
+        if (!await confirmGame(p)) return false;
         // A cancelled match does not consume the cooldown. A failed write does.
         localStorage.setItem(cooldown, String(Date.now()));
         return true;

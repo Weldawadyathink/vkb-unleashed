@@ -83,6 +83,23 @@ export async function getProfile(id: string) {
 export const deleteProfile = async (id: string) => (await db()).delete('profiles', id);
 
 export const loadRules = async (unit: string) => validateRules((await (await db()).get('rules', unit)) ?? []);
+/** Check the saved assignment and, for automatic uploads, its exact source
+ * in one snapshot. A separate window can revoke either during a game check. */
+export async function verifyRules(unit: string, rules: GameRule[], profile?: Profile) {
+  const tx = (await db()).transaction(['rules', 'profiles']);
+  const [saved, current] = await Promise.all([
+    tx.objectStore('rules').get(unit),
+    profile && tx.objectStore('profiles').get(profile.id),
+    tx.done,
+  ]);
+  if (JSON.stringify(saved ?? []) !== JSON.stringify(rules))
+    throw new Error('Game rules changed in another workspace. Reopen this controller to load the current rules.');
+  if (profile && (!current || current.kind !== profile.kind || current.updated !== profile.updated ||
+      current.unit !== profile.unit || current.verified !== profile.verified || current.productId !== profile.productId ||
+      current.file.length !== profile.file.length || !profile.file.every((byte, i) => byte === current.file[i])))
+    throw new Error('The saved game profile changed. Review the assignment before switching.');
+}
+
 export async function storeRules(unit: string, rules: GameRule[], previous?: GameRule[]) {
   const checked = validateRules(rules);
   const tx = (await db()).transaction('rules', 'readwrite');

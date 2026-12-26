@@ -95,10 +95,14 @@ describe('V20 game rules', () => {
     expect(desktop.watch).not.toHaveBeenCalled();
     expect(t.activations).toEqual([]);
   });
-  it.each(['exit', 'stop', 'rules', 'unplug'] as const)('cancels a stale switch on %s', async cause => {
+  it.each(['exit', 'stop', 'rules', 'while detecting', 'unplug'] as const)('cancels a stale switch on %s', async cause => {
     const { t, unit, start, report, desktop, signal, fail, off } = await setup();
     await start();
     if (cause === 'rules') await storeRules(unit, []);
+    if (cause === 'while detecting') desktop.running.mockImplementationOnce(async () => {
+      await storeRules(unit, []);
+      return ['Simulator'];
+    });
     if (cause === 'unplug') t.unit[0]++;
     if (cause === 'exit') desktop.running.mockResolvedValue([]);
     if (cause === 'stop') desktop.running.mockImplementationOnce(async () => { signal.abort(); return ['Simulator']; });

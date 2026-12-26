@@ -1,6 +1,6 @@
 import { hex } from './core/bytes';
 import { firstGame, matcher, ruleName, validateRules, type GameRule, type SlotRule } from './core/games';
-import { loadRules } from './core/library';
+import { verifyRules } from './core/library';
 import type { Capability } from './core/metadata';
 import type { Transport } from './core/protocol';
 import { ngDifferences } from './core/v20';
@@ -57,10 +57,7 @@ export async function watchV20Games(read: NgRead, run: V20GameRun, desktop: Dete
   const names = ordered.filter(r => r.enabled && r.game).map(r => r.game);
   if (!names.length) throw new Error('Enable at least one game first.');
   const unit = await read.gameKey();
-  const checkRules = async () => {
-    if (JSON.stringify(await loadRules(unit)) !== JSON.stringify(ordered))
-      throw new Error('Saved game rules changed. Reopen Game profiles.');
-  };
+  const checkRules = () => verifyRules(unit, ordered);
   await checkRules();
   const fresh = await reviewV20Games(read, run);
   for (const rule of ordered.filter(r => r.enabled)) {
@@ -87,12 +84,14 @@ export async function watchV20Games(read: NgRead, run: V20GameRun, desktop: Dete
     const current = () => !signal.aborted && !stopped && cycle === serial;
     queueGameAction(async () => {
       if (!current()) return;
+      await checkRules();
+      if (!current()) return;
       const from = read.running;
       if (from === undefined) throw new Error('Check the active slot before resuming.');
       const active = await run((t, info, progress) => read.runningProfile(t, info, progress, { slot, from, mode: 'temporary' }, async () => {
         if (!current()) return false;
-        await checkRules();
         const match = firstGame(ordered, await desktop.running(names));
+        await checkRules();
         return current() && (rule.game ? match === rule : !match);
       }));
       if (current()) status(ruleName(rule) + ' · Active slot ' + active);
