@@ -507,3 +507,5 @@ dialog:has(.name-actions) { scroll-padding-block: 74px; }
 .link-sources h4, .link-sources p { margin: 0; }
 .link-sources p { margin-top: 6px; }
 .link-sources .btn { max-width: 100%; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+.link-pair-file { margin-top: 16px; }
+.link-pair-file .dim { margin: 6px 0 0; }

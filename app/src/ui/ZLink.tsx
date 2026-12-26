@@ -1,3 +1,5 @@
+import { LinkPairFile } from './LinkPairFile';
+import { pairMismatch, type LinkPair } from '../core/linkIni';
 import { LinkSources, useLinkSource } from './LinkSources';
 import type { OpenWorkspace } from './WorkspaceList';
 import { Background } from './Background';
@@ -36,8 +38,10 @@ export function ZLink({ ed, session, actions, changed, workspaces }: Props & { w
   const [confirmed, confirm] = useState(false);
   const [note, warn] = useState('');
   const current = receivers(session.original);
-  const issue = shared.problem || (source ? pairIssue(session, source) : '');
-  useEffect(() => { confirm(false); }, [session.original, session.transport, source, tab, changed, issue]);
+  const [expected, expectPair] = useState<LinkPair>();
+  const mismatch = pairMismatch(expected, source?.productId, session.productId);
+  const issue = mismatch || shared.problem || (source ? pairIssue(session, source) : '');
+  useEffect(() => { confirm(false); }, [session.original, session.transport, source, tab, changed, issue, expected]);
   useEffect(() => {
     const t = owned?.transport;
     if (!t) return;
@@ -60,6 +64,8 @@ export function ZLink({ ed, session, actions, changed, workspaces }: Props & { w
       if (!device) return null;
       if (session.transport instanceof WebHidTransport && session.transport.device === device)
         throw new Error('Choose a different controller as the source.');
+      const problem = pairMismatch(expected, device.productId, session.productId);
+      if (problem) throw new Error(problem);
       if (shared.open(device)) return null;
       progress('Reading the source controller…');
       const s = await connectDevice(device, size);
@@ -81,8 +87,11 @@ export function ZLink({ ed, session, actions, changed, workspaces }: Props & { w
   return <>
     <div className="spread"><Sections names={steps} selected={tab} select={pick} label="Link setup"/></div>
     {tab === 3 && <HostModifiers ed={ed} session={session} actions={actions} changed={changed}/>}
-    {tab === 1 && <SourceSetup ed={ed} session={session} actions={actions}/>}
-    {tab === 2 && <TargetSetup key={source?.productId} ed={ed} session={session} actions={actions} source={source}/>}
+    {tab === 1 && <SourceSetup ed={ed} session={session} actions={actions} address={expected?.source}/>}
+    {tab === 2 && <TargetSetup ed={ed} session={session} actions={actions}
+      address={source?.productId ?? expected?.source} mismatch={mismatch}/>}
+    {(tab === 2 || tab === 1 && !session.productId) && <LinkPairFile source={source?.productId} target={session.productId}
+      expected={expected} usePair={expectPair}/>}
     {tab === 0 && <>
       <div className="spread"><div><h2>Virtual controller bus</h2>
         <small>Route inputs to a second controller and return its global shifts.</small></div>
@@ -125,6 +134,7 @@ export function ZLink({ ed, session, actions, changed, workspaces }: Props & { w
             <button className="link" onClick={() => ed.go('device', 4)}>Inspect modules →</button></div>
         </section>
       </div>
+      <LinkPairFile source={source?.productId} target={session.productId} expected={expected} usePair={expectPair}/>
       <section className="panel bus-run">
         <h3><Network size={18}/> Run Z-Link</h3>
         <p>{window.unleashed ? 'Keep this window open. The link can run in the background.' :
@@ -150,10 +160,12 @@ function Product({ value, change, locked }: { value: string; change: (s: string)
   </>;
 }
 
-type Setup = Omit<Props, 'changed'>;
+type Setup = Omit<Props, 'changed'> & { address?: number };
 
-function SourceSetup({ ed, session, actions }: Setup) {
-  const [value, change] = useState(session.productId ? pidText(session.productId) : '');
+function SourceSetup({ ed, session, actions, address }: Setup) {
+  const [custom, change] = useState('');
+  const fixed = session.productId ?? address;
+  const value = fixed ? pidText(fixed) : custom;
   const [shift, enable] = useState(!!globalShift.read(ed.block));
   const [sub, enableSub] = useState(!!globalSub.read(ed.block));
   const pid = parsePid(value);
@@ -167,7 +179,7 @@ function SourceSetup({ ed, session, actions }: Setup) {
     <div className="cols">
       <section className="panel">
         <h3>Source address</h3>
-        <Product value={value} change={change} locked={!!session.productId}/>
+        <Product value={value} change={change} locked={!!fixed}/>
         <p className="dim">Current address · {showAddress(sourceAddress(ed.block))}</p>
         <p>Virtual bus over USB · {virtualBus.read(ed.block) ? 'on' : 'will turn on'}</p>
       </section>
@@ -188,17 +200,20 @@ function SourceSetup({ ed, session, actions }: Setup) {
   </>;
 }
 
-function TargetSetup({ ed, session, actions, source }: Setup & { source?: Session }) {
+function TargetSetup({ ed, session, actions, address, mismatch }: Setup & { mismatch: string }) {
   const slots = modules(ed.block);
-  const [value, change] = useState(source?.productId ? pidText(source.productId) : session.source === 'demo' ? pidText(DEMOS.gnx.pid) : '');
+  const [custom, change] = useState(session.source === 'demo' ? pidText(DEMOS.gnx.pid) : '');
+  const value = address ? pidText(address) : custom;
   const [settings, update] = useState(() => ({
     index: slots.findIndex(d => !d.type), first: 9, registers: 2, axes: 8, trim: false,
   }));
   const bind = (changes: Partial<typeof settings>) => update({ ...settings, ...changes });
   const plan: Receiver = { ...settings, pid: parsePid(value) };
   const { first, registers, axes, index, trim } = plan;
-  let problem = '';
-  try { setupReceiver(ed.block.slice(), plan); } catch (e) { problem = messageOf(e); }
+  let problem = mismatch;
+  if (!problem) {
+    try { setupReceiver(ed.block.slice(), plan); } catch (e) { problem = messageOf(e); }
+  }
   const at = index >= 0 ? moduleBase(index) : 0;
   const occupied = index >= 0 && !slots[index].type && ed.block.subarray(at, at + 16).some(Boolean);
   const existing = receivers(ed.block).find(d => d.address === showAddress(plan.pid));
@@ -213,7 +228,7 @@ function TargetSetup({ ed, session, actions, source }: Setup & { source?: Sessio
     <div className="cols">
       <section className="panel">
         <h3>Receiving module</h3>
-        <Product value={value} change={change} locked={!!source}/>
+        <Product value={value} change={change} locked={!!address}/>
         <label className="field"><span>Module slot</span>
           <select aria-label="Module slot" value={index} onChange={e => bind({ index: +e.target.value })}>
             {index < 0 && <option value={-1}>No empty slots</option>}
@@ -232,7 +247,7 @@ function TargetSetup({ ed, session, actions, source }: Setup & { source?: Sessio
         <Toggle label="Use the manual’s GNX trim example" disabled={axes !== 8} checked={trim} set={trim => bind({ trim })}/>
         <p className="dim">{trim ? 'Source axes 4, 7 and 8 trim target axes 7, 1 and 2.' :
           'Set axis roles in Modules after applying. The trim example requires eight received axes.'}</p>
-        {existing ? <Notice kind="ok">Module {existing.index + 1} already receives this address in the draft.</Notice> :
+        {existing && !mismatch ? <Notice kind="ok">Module {existing.index + 1} already receives this address in the draft.</Notice> :
           problem && <Notice kind={value ? 'warn' : 'info'}>{index < 0 ? 'All module slots are in use.' : problem}</Notice>}
         <div className="actions"><button className="btn primary" disabled={!!problem} onClick={apply}>Add receiver to draft</button></div>
       </section>

@@ -22,6 +22,16 @@ Keep both controllers on slot 0. On XT2 firmware after 2.19.E the app watches fo
 
 The browser stops a link when the page is hidden. For background use, keep the desktop window open. Use **Stop Z-Link** or Escape to finish before unplugging either cable. The app sends a final zero modifier state when it used the return path. It does not synthesize a neutral axis packet. Verify that the target’s controls are at rest after stopping. Reconnect if either controller is still applying an old input. Physical controller behavior and firmware variants have not been tested.
 
+### Check a saved controller pair
+
+Choose **Open controller pair** in **Connect controllers** or **Target setup**. Select `VKB-Link.ini` or `zLink2.ini`, review the product IDs and select **Use pair**. The app checks those IDs for the current Z-Link session. It can also fill the source address in the setup forms for an offline profile. Importing a pair leaves both profiles unchanged.
+
+- A different target or an already selected source with the wrong product ID prevents importing the pair. The device picker checks a new source before reading it. To use a different pair, choose **Clear pair** first.
+- A product ID identifies a model. Confirm the two physical controllers and their direction separately, particularly if they have the same ID. Starting the link still requires both device checks. No link or simulator listener starts from opening a file.
+- **Export controller pair** writes four model fields to a separate INI. Copy them into the existing `[Common]` section of the other utility after making a backup. Keep the rest of that file. Names, unit identifiers, module numbers, register settings and keyboard routes are separate. See [keyboard bindings](#move-keyboard-bindings-from-vkb-link) for those routes.
+
+The `IniFileWrite` routines in VKB-Link 0.8.2 at `0x00407DB4` and zLink2 0.7.2 at `0x004072CC` store `Source VID`, `Source PID`, `Target VID` and `Target PID` as four-digit hexadecimal values. Both vendor IDs must be `231D`. The importer rejects missing or duplicate IDs, bootloader PIDs and ambiguous sections. Tests use generated INI files and simulated controllers.
+
 ## Send modifiers from the computer
 
 [Open the GNX demo](https://weldawadyathink.github.io/vkb-unleashed/?demo=gnx&tab=zlink), choose **Host modifiers**, and select **Start modifier link**. One controller is enough for this mode.
