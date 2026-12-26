@@ -16,6 +16,7 @@ import { CLASSIC_SIZE } from '../core/block';
 import { RecordClipboard } from './RecordClipboard';
 import { SyncMembers } from './SyncMembers';
 import { RadioMembers } from './RadioMembers';
+import { ButtonRoutes } from './ButtonRoutes';
 import { ButtonGroup } from './ButtonGroup';
 import { Logic } from './Logic';
 import { miniSwitchWarnings } from '../core/miniSwitch';
@@ -30,6 +31,14 @@ export function Buttons({ ed, live }: { ed: Editor; live: LiveState | null }) {
   const [follow, setFollow] = useState(false);
   const lastPress = useRef(0);
   const list = useRef<HTMLDivElement>(null);
+  const title = useRef<HTMLHeadingElement>(null);
+  const goToLine = (n: number) => {
+    select(n); search(''); setFilter('all'); showLogic(false);
+    requestAnimationFrame(() => {
+      title.current?.focus({ preventScroll: true });
+      title.current?.scrollIntoView({ block: 'center' });
+    });
+  };
   const { block, original } = ed;
   const rows = useMemo(() => assignments(block, original, ed.controls), [block, ed.controls, original]);
 
@@ -71,7 +80,7 @@ export function Buttons({ ed, live }: { ed: Editor; live: LiveState | null }) {
     {group && <ButtonGroup ed={ed} live={live} line={line} close={() => editGroup(false)}
       select={n => { select(n); search(''); setFilter('changes'); }}/>}
     {logic ? <Logic ed={ed} live={live} index={record} select={selectRecord}
-      line={n => { select(n); search(''); setFilter('all'); showLogic(false); }}/> : <div className="mapping-layout">
+      line={goToLine}/> : <div className="mapping-layout">
       <section className="panel line-browser">
         <div className="line-filters">
           <input aria-label="Find line" placeholder="Find a control or output" value={query} onChange={e => search(e.target.value)}/>
@@ -91,7 +100,7 @@ export function Buttons({ ed, live }: { ed: Editor; live: LiveState | null }) {
       </section>
       <section className="line-detail">
         <div className="spread">
-          <div><h2>{row.wired?.name ?? 'Line ' + (line + 1)} {row.changed && <span className="pill ok">Edited</span>}</h2>
+          <div><h2 ref={title} tabIndex={-1}>{row.wired?.name ?? 'Line ' + (line + 1)} {row.changed && <span className="pill ok">Edited</span>}</h2>
             <small>{row.wired?.owner ?? 'Controller'}{row.wired?.detected && ' · ' + row.wired.detected} · {row.job} → {row.output}</small></div>
           <div className="row record-pick">
             <button className="icon-btn" aria-label="Previous line" disabled={!line} onClick={() => select(line - 1)}><ChevronLeft/></button>
@@ -103,6 +112,8 @@ export function Buttons({ ed, live }: { ed: Editor; live: LiveState | null }) {
           <PhysicalPanel key={'p' + line} ed={ed} n={line} select={select} owner={row.owner} on={live?.lines.has(line + 1)}/>
           <OutputPanel key={'l' + line} ed={ed} n={line} on={live?.logical?.has(line + 1)}/>
         </div>
+        <ButtonRoutes block={block} index={line} live={live} select={goToLine}
+          record={n => { selectRecord(n); showLogic(true); }}/>
         <div className="spread">
           <small>Editing the physical function and logical output on line {line + 1}.</small>
           <button className="btn ghost" disabled={!row.changed} onClick={() => ed.edit(b => resetLine(b, ed.original, line))}><RotateCcw/>Reset line</button>

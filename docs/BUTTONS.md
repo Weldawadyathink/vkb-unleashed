@@ -89,6 +89,17 @@ On **Classic** profiles, choose **Assignments → Physical function → Boolean 
 
 Each half keeps a separate logical output. Select the second half to edit its output, or follow **Edit line** to change the Boolean function. **Reset line** on the first half restores the physical pair and the first line’s original output. The Classic layout is based on static analysis and needs hardware tests.
 
+## Follow a modifier to its output
+
+In **Buttons → Assignments**, choose a button with Shift destinations, ButtonS, ButtonX or ButtonM. The table below the assignment shows the output for each modifier combination in the draft. Select another line in the table to edit its logical output. **Also used by** takes you back to the controls that share it. The device report includes the combinations for ButtonS, ButtonX and ButtonM.
+
+- **ButtonS** uses its own line until its SubShift is active.
+- **ButtonX** uses SubShift 7. Shift 1 and Shift 2 each add a pair of destinations. For example, with the SubShift output set to 51, Shift 1 uses 52 or 53 and Shift 2 uses 54 or 55. The second line in each pair is selected by SubShift 7.
+- **ButtonM** needs a matching modal switch in Boolean logic. Follow **Open Boolean record** to check the positions and the optional Shift input. Under **Connections**, follow the ButtonM link back to the control. Each switch number should appear in only one Boolean record. If neutral is on, check the first position with Shift on your controller. Its exact output is unconfirmed.
+- **Review** flags ranges that extend beyond 128, missing switch definitions and other new conflicts. Moving a starting line can change several assignments.
+
+**Modifiers match** uses the Shift and SubShift flags from the running controller. It does not mean the control is pressed. **Virtual on** and **Logical on** indicate activity on the reported layers. Other contacts may be driving the same line. The modal value is shown as reported. The app leaves the selection unmarked when the position or Shift priority is uncertain. Return to slot 0 to resume live indicators on controllers that report an active slot.
+
 ## Shared output lines
 
 When you assign a new Shift layer from the control map, VKB Unleashed looks for an unused line. It skips the additional output pairs used by ButtonX with Shift 1 or Shift 2. For ButtonM it reserves a whole bank for the matching Boolean modal switch and a second bank if the switch has a Shift input. Removing an ordinary Shift route keeps an output that is still shared with those assignments.

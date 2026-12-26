@@ -6,7 +6,7 @@ import { encoderFields, encoderRoute } from './encoder';
 import { gripLines } from './grip';
 import { inlineFields } from './inlineLogic';
 import { miniFields } from './miniSwitch';
-import { LOGIC_COUNT, logicBase, logicOutputCount, logicSignals, logicType, modalSwitches } from './logic';
+import { LOGIC_COUNT, logicBase, logicOutputCount, logicSignals, logicType, modalSwitches, unavailableLogic } from './logic';
 import { boundedIndex, choice, computed, flag, packed, setting, verified, type Setting } from './settings';
 import { extensionEntry, getBits, ledCount, LED_EVENT_SIZE, LED_EVENTS_AT, logicalEntry, physicalEntry, physicalFunction, setBits } from './schema';
 
@@ -82,6 +82,8 @@ export function physicalOwner(b: Uint8Array, i: number) {
  * Preserve it until the user explicitly replaces the entire function. */
 export function unavailableFunction(b: Uint8Array, kind: string) {
   const fw = firmwareWord(b);
+  if (kind === 'modal') return b.length === CLASSIC_SIZE
+    ? 'Classic profiles have no Boolean modal switch table.' : unavailableLogic(b, 16);
   if (kind === 'inline' && b.length !== CLASSIC_SIZE) return 'Use the Boolean logic table on XT and XT2.';
   if (kind === 'cyclic' && fw >= 0x2170) return 'Cyclic switches were retired in 2.17. Use a Boolean M counter for a new assignment.';
   if (kind === 'miniHat' && fw >= 0x2200) return 'From 2.20, use the mini-stick switch for POV-only mode.';

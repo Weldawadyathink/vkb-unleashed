@@ -509,3 +509,16 @@ dialog:has(.name-actions) { scroll-padding-block: 74px; }
 .link-sources .btn { max-width: 100%; text-align: left; white-space: normal; overflow-wrap: anywhere; }
 .link-pair-file { margin-top: 16px; }
 .link-pair-file .dim { margin: 6px 0 0; }
+
+.button-routes { margin-bottom: 18px; overflow-wrap: anywhere; }
+.button-routes h3, .button-routes h4 { margin: 0; }
+.button-routes > .spread { margin-bottom: 12px; }
+.button-routes > .row, .button-routes > small { margin-top: 12px; }
+.button-routes small { display: block; }
+.button-route { display: grid; grid-template-columns: minmax(110px, 1fr) minmax(0, 1.3fr) auto; gap: 4px 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); font-size: 13px; }
+.button-route .link { justify-self: start; text-align: left; }
+.button-route .row:empty { display: none; }
+@media (max-width: 780px) {
+  .button-route { grid-template-columns: minmax(0,1fr) minmax(0,1.1fr); }
+  .button-route .row { grid-column: 1 / -1; }
+}

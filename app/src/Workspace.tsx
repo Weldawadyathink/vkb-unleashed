@@ -369,7 +369,7 @@ function PageView({ page, ed, session, actions, changed, workspaces }: {
           diagram={chartFits(ed.controls) ? () => ed.go('stick') : undefined}/>;
     case 'axes': return <Axes ed={ed} live={live} transport={session.transport}/>;
     case 'detents': return <Detents ed={ed} session={session}/>;
-    case 'buttons': return <Buttons ed={ed} live={live}/>;
+    case 'buttons': return <Buttons ed={ed} live={activeRestriction(session.transport) ? null : live}/>;
     case 'leds': return <Leds ed={ed} live={live} session={session} actions={actions}/>;
     case 'device': return <Device ed={ed} session={session}/>;
     case 'live': return <Live ed={ed} session={session}/>;

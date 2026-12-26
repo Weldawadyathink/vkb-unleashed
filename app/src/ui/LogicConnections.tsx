@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import type { Editor } from '../App';
 import type { LiveState } from '../core/input';
+import { buttonRoutes } from '../core/buttonRoutes';
 import { ledCount } from '../core/lighting';
 import { destination, logicBase, logicOutputCount, logicTarget, logicType, LOGIC_COUNT, OPERATIONS } from '../core/logic';
 import { type LogicNode, signalLabel, signalLevel, truthTable } from '../core/logicGraph';
@@ -59,6 +60,9 @@ export function LogicConnections({ ed, index, select, node, live, line }: LogicS
   const b = ed.block, at = logicBase(index, b), target = b[at + 3], width = logicOutputCount(b, index);
   const ng = 'openLight' in ed;
   const light = (id: number) => ng ? ed.openLight(id) : ed.go('leds', id);
+  const modal = useMemo(() => node.op === 16 && !ng
+    ? Array.from(buttonRoutes(b).values()).filter(m => m.records.includes(index))
+    : [], [b, index, ng, node.op]);
   const table = useMemo(() => truthTable(b, index), [b, index]);
   const levels = node.inputs.map(s => signalLevel(s, live));
   const matches = table.findIndex(row => row.inputs.every((on, j) => on === levels[j]));
@@ -96,6 +100,9 @@ export function LogicConnections({ ed, index, select, node, live, line }: LogicS
           {target < 128 && width ? <button className="link" onClick={() => line(target, destination(b, at))}>
             {logicTarget(b, index)}{width > 1 ? '–' + (target + width) : ng ? '' : ' · ' + outputName(b, target)}</button>
             : <strong>{logicTarget(b, index)}</strong>}
+        </div>}
+        {!!modal.length && <div className="logic-port"><span>Controls</span>
+          {modal.map(m => <button className="link" key={m.source} onClick={() => line(m.source - 1, 0)}>ButtonM on line {m.source}</button>)}
         </div>}
         {(node.consumers.length > 0 || node.lights.length > 0) && <div className="logic-port"><span>Used by</span>
           {node.consumers.map(linked)}

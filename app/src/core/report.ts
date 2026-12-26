@@ -1,4 +1,5 @@
 import { assignments } from './assignments';
+import { buttonRoutes, routeDescription } from './buttonRoutes';
 import { partner } from './axes';
 import { axisCount, CLASSIC_SIZE, firmwareText, NG_PAIR } from './block';
 import { rowSends, type Sends } from './chart';
@@ -26,9 +27,14 @@ export const differs = (b: Uint8Array, stored: Uint8Array, at: number, size: num
 
 /** Describe the saved mapping itself. Advanced functions are rules, not predictions of live timing. */
 export function deviceReport(name: string, b: Uint8Array, stored: Uint8Array, controls: Map<number, Control>) {
+  const routes = buttonRoutes(b);
   const buttons = assignments(b, stored, controls).map(({ i, owner, wired, active, changed, job, output }) => {
     const number = i + 1, fn = physicalFunction(b, owner);
     const normal = route(number, rowSends(b, number));
+    let details = owner !== i ? '' : fn.plain ? fn.detail : describeSettings(b, physicalSettings(b, owner)) || fn.detail;
+    const map = routes.get(number);
+    if (map && !fn.plain) details = [details, ...map.routes.map(r => r.label + ' → ' + routeDescription(b, r.line)),
+      ...map.issues].filter(Boolean).join(' · ');
     const shifted = (n: 1 | 2) => {
       const value = route(number, rowSends(b, number, n));
       return value === normal ? '' : value;
@@ -36,7 +42,7 @@ export function deviceReport(name: string, b: Uint8Array, stored: Uint8Array, co
     return { number, control: wired?.name ?? '', source: wired?.owner ?? '', active, changed,
       physical: owner === i ? job : fn.kind + ' · pair ' + (owner + 1),
       logical: output, normal, shift1: shifted(1), shift2: shifted(2),
-      details: owner !== i ? '' : fn.plain ? fn.detail : describeSettings(b, physicalSettings(b, owner)) || fn.detail,
+      details,
     };
   });
   const axes = Array.from({ length: axisCount(b) }, (_, i) => {
