@@ -71,3 +71,14 @@
 .replay-position { width: 100%; accent-color: var(--accent); margin: 16px 0; }
 .replay-clock { font-variant-numeric: tabular-nums; font-size: 14px; color: var(--fg-dim); }
 .lab-run .seg { max-width: 100%; flex-wrap: wrap; }
+
+dialog.wide:has(.device-test) { width: min(1190px, calc(100% - 24px)); }
+.device-test .lab-run .panel { background: var(--bg); }
+.device-test .lab-run .settings-grid { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 1040px) {
+  .device-test .lab-run .settings-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 560px) {
+  .device-test .panel { padding-inline: 10px; }
+  .device-test .lab-run .signal { grid-template-columns: minmax(42px, auto) 1fr 54px 44px; gap: 6px; }
+}

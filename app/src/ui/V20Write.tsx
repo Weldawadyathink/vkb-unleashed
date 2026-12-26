@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Download, Usb } from 'lucide-react';
 import { formatFirmware } from '../core/block';
 import { createNgArchive } from '../core/v20Archive';
@@ -9,8 +9,10 @@ import { type NgRead } from '../core/v20Usb';
 import { grantedSticks, openGranted, type WebHidTransport } from '../core/webhid';
 import { download, slug } from '../session';
 import { withGeneration } from '../usbMetadata';
+import { ToolBoundary } from './ToolBoundary';
 import { Issues, messageOf, Modal, Notice, Toggle } from './shared';
 
+const DeviceTester = lazy(() => import('./Tester').then(m => ({ default: m.DeviceTester })));
 export type V20Connection = { device: HIDDevice; version: number; read: NgRead };
 const byteCount = (count: number) => count + ' changed byte' + (count === 1 ? '' : 's');
 type Review = ReturnType<typeof ngWritePlan> & { hid: WebHidTransport; target: Uint8Array; issues: string[] };
@@ -20,6 +22,7 @@ export function V20Write({ source, draft, original, changed, saved, children }: 
 }) {
   const { device, version, read } = source;
   const [review, show] = useState<Review>();
+  const [testing, test] = useState(false);
   const [backup, offer] = useState<WebHidTransport>();
   const [archive, store] = useState<Uint8Array>();
   const [text, type] = useState('');
@@ -128,12 +131,16 @@ export function V20Write({ source, draft, original, changed, saved, children }: 
       <div className="row">
         <button className="btn" disabled={!!progress} onClick={() =>
           download(slug(device.productName) + '-v20-slot-' + read.slot + '-original.bin', original)}><Download/>Original .bin</button>
+        {!lost && <button className="btn" disabled={!!progress} onClick={() => test(true)}>Test inputs</button>}
         {!read.refusal && !lost && !read.attempted && <button className="btn" disabled={!!progress}
           onClick={() => prepare(true)}>Back up all slots</button>}
         {!read.writeRefusal && !lost && !read.attempted && <button className="btn primary"
           disabled={!changed || !!progress} onClick={() => prepare(false)}><Usb/>Review write</button>}
       </div>
     </div>
+    {testing && <ToolBoundary><Suspense fallback={<Modal title="Test controller inputs" onClose={() => test(false)}><p>Opening tester…</p></Modal>}>
+      <DeviceTester device={device} close={() => test(false)}/>
+    </Suspense></ToolBoundary>}
     {archive && !progress && <div className="row">
       <button className="btn" onClick={() => download(slug(device.productName) + '-v20-backup.zip', archive, 'application/zip')}>
         <Download/>Save V20 backup ZIP</button>

@@ -2,6 +2,8 @@
 
 Open **Controller tester** on the home screen. It works independently of the configuration editor. Testing does not issue feature commands or send output reports.
 
+In a [V20 device draft](V20.md#test-inputs-while-editing), **Test inputs** opens the tester for that specific USB interface. Return to your draft after saving any captures.
+
 ## Pick an input source
 
 * **Game inputs** uses the [Gamepad API](https://developer.mozilla.org/en-US/docs/Web/API/Gamepad_API/Using_the_Gamepad_API). Bring the window to the front and press a button on the controller. Pick the device and slot. The available buttons and axes, their order and any normalization are determined by the browser and operating system. A tap shorter than a screen refresh can fall between samples.

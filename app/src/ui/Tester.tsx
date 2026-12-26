@@ -10,7 +10,7 @@ import { OpenReplay, Replay, type ReplayFile } from './Replay';
 import { Reports } from './Reports';
 import { TimingPanel } from './InputTiming';
 import { Sections } from './Settings';
-import { hexId, messageOf, Notice, range, SelectField, Toggle } from './shared';
+import { hexId, messageOf, Modal, Notice, range, SelectField, Toggle } from './shared';
 import './tester.css';
 
 interface Active {
@@ -31,10 +31,20 @@ const gameLabel = (g: Gamepad) => g.id || 'Game controller ' + (g.index + 1);
 
 function released(s?: Active) {
   if (!s) return;
-  s.off?.();
+  const off = s.off;
   s.off = undefined;
+  off?.();
   s.reader.capturing = false;
-  if (s.device?.opened) void bounded(s.device.close()).catch(() => {});
+  if (off && s.device?.opened) return bounded(s.device.close()).catch(() => {});
+}
+
+async function openTester(device: HIDDevice) {
+  await openHidDevice(device);
+  try { return usbTest(device); }
+  catch (e) {
+    await bounded(device.close()).catch(() => {});
+    throw e;
+  }
 }
 
 function usbTest(device: HIDDevice) {
@@ -52,6 +62,38 @@ function usbTest(device: HIDDevice) {
 
 function padTest(g: Gamepad): Active {
   return { name: gameLabel(g), pad: g.index, formats: [], reader: new Tester('Gamepad', [], g), paused: false, gone: false };
+}
+
+function useTesterFrames(current: Active | undefined, redraw: () => void) {
+  useEffect(() => {
+    if (!current || current.paused || current.gone) return;
+    const visibility = () => current.reader.measure(!current.paused && !document.hidden);
+    if (document.hidden) visibility();
+    document.addEventListener('visibilitychange', visibility);
+    let frame = 0, last = -Infinity, received = -1, stale = false;
+    const draw = (time: number) => {
+      if (current.gone) return;
+      if (!current.paused && current.pad !== undefined) {
+        try {
+          const pad = navigator.getGamepads()[current.pad];
+          if (!pad || !pad.connected || gameLabel(pad) !== current.name) throw new Error('Controller disconnected.');
+          current.reader.gamepad(pad, time);
+        } catch { current.gone = true; released(current); redraw(); return; }
+      }
+      const { frames, rejected, last: arrived } = current.reader;
+      const idle = time - arrived > 1200;
+      if (time - last >= 33 && (frames + rejected !== received || idle !== stale)) {
+        received = frames + rejected;
+        last = time; stale = idle; redraw();
+      }
+      frame = requestAnimationFrame(draw);
+    };
+    frame = requestAnimationFrame(draw);
+    return () => {
+      document.removeEventListener('visibilitychange', visibility);
+      cancelAnimationFrame(frame);
+    };
+  }, [current, current?.paused, current?.gone, redraw]);
 }
 
 /** No feature requests, configuration handshakes or output packets. Keep the last state available after unplug. */
@@ -115,35 +157,7 @@ export function TesterHome({ close, initial }: { close: () => void; initial?: Fi
     };
   }, [hasUsb, redraw, replay, dropped]);
 
-  useEffect(() => {
-    if (!current || current.paused || current.gone) return;
-    const visibility = () => current.reader.measure(!current.paused && !document.hidden);
-    if (document.hidden) visibility();
-    document.addEventListener('visibilitychange', visibility);
-    let frame = 0, last = -Infinity, received = -1, stale = false;
-    const draw = (time: number) => {
-      if (current.gone) return;
-      if (!current.paused && current.pad !== undefined) {
-        try {
-          const pad = navigator.getGamepads()[current.pad];
-          if (!pad || !pad.connected || gameLabel(pad) !== current.name) throw new Error('Controller disconnected.');
-          current.reader.gamepad(pad, time);
-        } catch { current.gone = true; released(current); redraw(); return; }
-      }
-      const { frames, rejected, last: arrived } = current.reader;
-      const idle = time - arrived > 1200;
-      if (time - last >= 33 && (frames + rejected !== received || idle !== stale)) {
-        received = frames + rejected;
-        last = time; stale = idle; redraw();
-      }
-      frame = requestAnimationFrame(draw);
-    };
-    frame = requestAnimationFrame(draw);
-    return () => {
-      document.removeEventListener('visibilitychange', visibility);
-      cancelAnimationFrame(frame);
-    };
-  }, [current, current?.paused, current?.gone, redraw]);
+  useTesterFrames(current, redraw);
 
   function enter(s?: Active) {
     released(test.current);
@@ -161,9 +175,9 @@ export function TesterHome({ close, initial }: { close: () => void; initial?: Fi
         device = valid.find(d => d.collections.some(c => c.usagePage === 1 && (c.usage === 4 || c.usage === 5))) ?? valid[0];
       }
       if (!device || !eligible(device)) throw new Error('Choose a VKB joystick or vendor interface.');
-      await openHidDevice(device);
-      if (operation.current !== id) { void device.close().catch(() => {}); return; }
-      enter(usbTest(device));
+      const opened = await openTester(device);
+      if (operation.current !== id) { void released(opened); return; }
+      enter(opened);
       void bounded(navigator.hid.getDevices()).then(list => {
         if (operation.current === id) setDevices(list.filter(eligible));
       }).catch(() => {});
@@ -490,4 +504,66 @@ function Inventory({ reader, device, formats }: { reader: Tester; formats: Repor
           <div key={i}><code>{hexId(i * 16, 3)}  </code>{hex(packet.bytes.subarray(i * 16, i * 16 + 16))}</div>)}</pre>}
     </section>
   </>;
+}
+
+/** Reuse the read-only tester on the exact interface of a live V20 read.
+ * The configuration handle has already closed and must stay closed while
+ * inspecting input. The draft editor remains mounted behind the dialog. */
+export function DeviceTester({ device, close }: { device: HIDDevice; close: () => void }) {
+  const [current, show] = useState<Active>();
+  const [error, warn] = useState('');
+  const [closing, finish] = useState(false);
+  const [, render] = useState(0);
+  const redraw = useCallback(() => render(n => n + 1), []);
+  const owner = useRef<Active>();
+  useTesterFrames(current, redraw);
+  useEffect(() => {
+    let mounted = true, gone = false;
+    const unplug = (e: HIDConnectionEvent) => {
+      if (e.device !== device) return;
+      gone = true;
+      const s = owner.current;
+      if (!s) { warn('Controller disconnected. Read the controller again.'); return; }
+      s.gone = true;
+      void released(s);
+      redraw();
+    };
+    const guard = (e: BeforeUnloadEvent) => {
+      if (owner.current?.reader.recording.length) { e.preventDefault(); e.returnValue = true; }
+    };
+    const begin = async () => {
+      try {
+        const allowed = await bounded(navigator.hid.getDevices());
+        if (!mounted || gone) return;
+        if (!allowed.includes(device) || !eligible(device)) throw new Error('The original controller interface is unavailable. Use Controller tester on the home screen to pick a joystick interface.');
+        const test = await openTester(device);
+        if (!mounted || gone) { await released(test); return; }
+        owner.current = test;
+        show(test);
+      } catch (e) { if (mounted && !gone) warn(messageOf(e)); }
+    };
+    navigator.hid.addEventListener('disconnect', unplug);
+    window.addEventListener('beforeunload', guard);
+    void begin();
+    return () => {
+      mounted = false;
+      navigator.hid.removeEventListener('disconnect', unplug);
+      window.removeEventListener('beforeunload', guard);
+      void released(owner.current);
+      owner.current = undefined;
+    };
+  }, [device, redraw]);
+  const leave = async () => {
+    if (closing || current?.reader.recording.length && !confirm('Discard the recorded input? Choose Cancel to save it first.')) return;
+    finish(true);
+    await released(owner.current);
+    owner.current = undefined;
+    close();
+  };
+  return <Modal title="Test controller inputs" wide onClose={leave} locked={closing}>
+    <p>{device.productName} · Live controller output. Unsaved changes in your draft have no effect here.</p>
+    {error ? <Notice kind="warn">{error}</Notice> : !current ? <p role="status">Opening input reports…</p> :
+      <div className="input-lab device-test"><Running session={current} redraw={redraw}/></div>}
+    <div className="actions"><button className="btn" disabled={closing} onClick={leave}>Return to draft</button></div>
+  </Modal>;
 }
