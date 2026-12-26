@@ -62,6 +62,7 @@ export interface HomeProps {
   updates?: () => void;
   hasUpdate: boolean;
   connect: (device?: HIDDevice, size?: ProfileSize | 'auto') => void;
+  connectGrips: (format: ProfileSize | 'auto') => void;
   dualDemo: () => void;
   demo: (model?: DemoKey) => void;
   batch: (files: File[]) => void;
@@ -80,7 +81,7 @@ export interface HomeProps {
   busy: string;
 }
 
-export function Home({ children, updates, hasUpdate, connect, demo, dualDemo, file, batch, library, collection, macros, detents, v20, help, firmware, recovery, tester, busy, error, setError }: HomeProps) {
+export function Home({ children, updates, hasUpdate, connect, connectGrips, demo, dualDemo, file, batch, library, collection, macros, detents, v20, help, firmware, recovery, tester, busy, error, setError }: HomeProps) {
   const [devices, setDevices] = useState<HIDDevice[]>([]);
   const [choose, showDemos] = useState(false);
   const [format, selectFormat] = useState<ProfileSize | 'auto'>(BLOCK_SIZE);
@@ -140,6 +141,9 @@ export function Home({ children, updates, hasUpdate, connect, demo, dualDemo, fi
           {supported && <p className="usb-hint"><Cable/> Reading leaves settings intact.
             <button className="link" disabled={!!busy} onClick={() => showFormats(true)} aria-haspopup="dialog">
               USB format · {format === 'auto' ? 'Auto' : formatName(format)}<ChevronDown/>
+            </button>
+            <button className="link" disabled={!!busy} onClick={() => connectGrips(format)} aria-haspopup="dialog">
+              Connect two Gladiators<ChevronRight/>
             </button></p>}
           {!supported && <Notice kind="warn">{browserFit() === 'not-chromium' ? 'USB access needs the desktop app or desktop Chrome or Edge.' :
             'WebHID is unavailable. Use the desktop app or open this site over HTTPS in desktop Chrome or Edge.'} You can still open files and try the demo.</Notice>}

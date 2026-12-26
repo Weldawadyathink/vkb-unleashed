@@ -170,6 +170,7 @@ Object.assign(window, { usbTest: {
   v20BadReadback: () => { pair!.badReadback = true; },
   disconnect: () => disconnect(normal), reconnect: () => connect(normal),
   pairStatus: () => [source, stick].map(({ commands, slot, writes, macroWrites }) => ({ commands, slot, writes, macroWrites })),
+  withoutGrip: () => { stick.flash[0x332] = 0; stick.flash = withFixedCrc(stick.flash); },
   leftGrip: () => { source.flash[0x332] = 0x49; source.flash = withFixedCrc(source.flash); },
   other: () => { connect(second); next = second; },
   busSetup: () => {

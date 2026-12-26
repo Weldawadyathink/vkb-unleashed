@@ -1,7 +1,8 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { firmwareText, formatName, isPairFile, readProfile } from './core/block';
+import { BLOCK_SIZE, firmwareText, formatName, isPairFile, isProfileSize, readProfile } from './core/block';
 import { pickController, WebHidTransport } from './core/webhid';
 import { demoKey, type DemoKey } from './core/demoCatalog';
+import type { GripFormat } from './ui/ConnectGrips';
 import type { Hand, OfflinePair } from './core/gladiatorPair';
 import type { LibraryDrop } from './core/dropped';
 import type { DetentFile } from './core/detentBank';
@@ -27,6 +28,7 @@ const MacroHome = lazy(() => import('./ui/MacroHome').then(m => ({ default: m.Ma
 const TesterHome = lazy(() => import('./ui/Tester').then(m => ({ default: m.TesterHome })));
 const V20 = lazy(() => import('./ui/V20').then(m => ({ default: m.V20 })));
 const V20Editor = lazy(() => import('./ui/V20').then(m => ({ default: m.V20Editor })));
+const ConnectGrips = lazy(() => import('./ui/ConnectGrips'));
 const DualSticks = lazy(() => import('./ui/DualSticks'));
 const GameGroup = lazy(() => import('./ui/GameGroup').then(m => ({ default: m.GameGroup })));
 const FirmwareCheck = lazy(() => import('./ui/FirmwareCheck'));
@@ -48,7 +50,8 @@ export function App() {
   const report = useCallback((id: number, status: WorkspaceStatus) => {
     setEntries(list => list.map(entry => entry.id === id ? { ...entry, ...status } : entry));
   }, []);
-  const [modal, show] = useState<'dual' | 'collection' | 'library' | 'v20Library' | 'help' | 'recovery' | 'firmware' | 'tester' | 'macros' | 'dtb' | 'v20' | 'games' | null>(null);
+  const [modal, show] = useState<'pairUsb' | 'dual' | 'collection' | 'library' | 'v20Library' | 'help' | 'recovery' | 'firmware' | 'tester' | 'macros' | 'dtb' | 'v20' | 'games' | null>(null);
+  const [pairFormat, setPairFormat] = useState<GripFormat>(BLOCK_SIZE);
   const [dualFrom, setDualFrom] = useState<Session['source']>();
   const [chosen, choose] = useState<Partial<Record<Session['source'], Partial<Record<Hand, number>>>>>({});
   function chooseStick(source: Session['source'], hand: Hand, id: number) {
@@ -92,11 +95,14 @@ export function App() {
 
   // V20 releases its handle between operations. Retain ownership of the
   // original HID object until the workspace closes or the device disconnects.
-  function resumeOwner(choice: unknown) {
-    if (!choice) return false;
-    const owner = entries.find(({ session: s }) =>
+  function ownerOf(choice: unknown) {
+    if (!choice) return;
+    return entries.find(({ session: s }) =>
       s.transport instanceof WebHidTransport && s.transport.connected && s.transport.device === choice) ??
       pairs.find(e => !e.gone && e.source?.device === choice);
+  }
+  function resumeOwner(choice: unknown) {
+    const owner = ownerOf(choice);
     if (!owner) return false;
     resume(owner.id);
     return true;
@@ -105,28 +111,44 @@ export function App() {
   // Invoke the HID picker directly in the click handler, while activation is valid.
   // Delay opening the handle until the workspace is ready to own it.
   async function start<T>(pick: () => Promise<T>, create: (tools: SessionTools, choice: T) =>
-    Session | null | Promise<Session | null>, message: string) {
+    Session | null | Promise<Session | null>, message: string, pairing = false) {
     if (starting.current) return;
     starting.current = true;
     setError(''); setBusy(message);
     try {
       const [choice, tools, { Workspace }] = await Promise.all([pick(), import('./session'), import('./Workspace')]);
-      if (resumeOwner(choice)) return;
+      if (pairing && ownerOf(choice)) throw new Error('This controller is already open. Choose the opposite grip.');
+      if (!pairing && resumeOwner(choice)) return;
       const session = await create(tools, choice);
       if (!session) return;
       const existing = session.unit && entries.find(entry =>
         entry.session.source === session.source && entry.session.unit === session.unit);
       if (existing) {
         await session.transport?.close();
+        if (pairing) throw new Error('This unit already has a workspace. Reconnect there or choose the opposite grip.');
         resume(existing.id);
         return;
       }
+      let hand: Hand | undefined;
+      if (pairing) {
+        try {
+          const { pairedGrip } = await import('./core/gladiatorPair');
+          hand = pairedGrip(session.original, session.productId)?.hand;
+          if (!hand) throw new Error('The profile has no single Space Combat grip. Use Connect controller to open it separately.');
+          if (entries.some(e => e.session.source === 'device' && !e.gone && e.gladiator?.hand === hand))
+            throw new Error('Both profiles report a ' + hand + ' grip. Choose the opposite grip or check the module setup.');
+        } catch (e) {
+          await session.transport?.close();
+          throw e;
+        }
+      }
       const id = ++serial.current;
       setEntries(list => [...list, { id, session, Workspace }]);
-      resume(id);
+      if (hand) chooseStick('device', hand, id);
+      else resume(id);
     } catch (e) {
       const detail = messageOf(e);
-      show(null); setIncoming(undefined);
+      if (!pairing) { show(null); setIncoming(undefined); }
       setError(/dynamically imported module|module script|importing a module/i.test(detail) ?
         'The editor could not load. Check the connection and reload the app. No controller was opened.' : detail);
     }
@@ -203,6 +225,9 @@ export function App() {
     } catch (err) { setError(messageOf(err)); }
     finally { setBusy(''); starting.current = false; }
   };
+  function connectGrips(format: GripFormat) {
+    resume(); setPairFormat(format); show('pairUsb');
+  }
   function dual(source?: Session['source']) {
     resume(); setDualFrom(source); show('dual');
   }
@@ -286,6 +311,7 @@ export function App() {
 
   const close = () => { show(null); setArchive(undefined); setIncoming(undefined); setFirmware(undefined); setMacro(undefined); setDatabase(undefined); setRecording(undefined); };
   const manageGames = () => { switchController(false); show('games'); };
+  const grip = switcher ? entries.find(e => e.id === current && !e.gone && e.gladiator && e.session.source === 'device') : undefined;
   const attention = workspaces.some(e => e.id !== current && (e.attention || e.gone));
   return <>
     {entries.map(({ id, session, Workspace }) => <Workspace key={id} id={id} initial={session} workspaces={entries}
@@ -328,7 +354,15 @@ export function App() {
     {switcher && <Modal title="Switch controller" onClose={() => switchController(false)}>
       <WorkspaceList entries={workspaces} dual={showPair} manageGames={manageGames} resume={resume} current={current} busy={!!busy}/>
       <p className="dim">Open controllers stay connected. Each workspace keeps its own edits and game rules. Switching stops live links and monitoring.</p>
-      <div className="actions"><button className="btn primary" onClick={() => resume()}>Open another</button></div>
+      <div className="actions">
+        {grip && !pairedSources(entries.filter(e => !e.gone)).includes('device') &&
+          <button className="btn" disabled={!!busy || grip.busy} onClick={() => {
+            const size = grip.session.original.length;
+            chooseStick('device', grip.gladiator!.hand, grip.id);
+            connectGrips(isProfileSize(size) ? size : BLOCK_SIZE);
+          }}>Connect opposite grip</button>}
+        <button className="btn primary" onClick={() => resume()}>Open another</button>
+      </div>
     </Modal>}
     {modal === 'games' && <ToolBoundary close={close}><Suspense fallback={<p role="status">Opening game detection…</p>}>
       <GameGroup entries={entries} v20={pairs} close={close}/>
@@ -342,6 +376,14 @@ export function App() {
     {modal === 'macros' && <ToolBoundary close={close}><Suspense fallback={<p role="status">Opening macro editor…</p>}>
       <MacroHome initial={macro} close={close}/>
     </Suspense></ToolBoundary>}
+    {modal === 'pairUsb' && <ToolBoundary close={close}><Suspense fallback={<p role="status">Opening controller setup…</p>}>
+      <ConnectGrips entries={entries} preferred={chosen.device} initial={pairFormat} busy={busy} error={error}
+        choose={(hand, id) => chooseStick('device', hand, id)}
+        read={format => start(pickController, (tools, device) => device ?
+          tools.connectDevice(device, format === 'auto' ? detectFormat : format) : null, 'Reading stick…', true)}
+        open={(left, right) => { choose(prev => ({ ...prev, device: { left, right } })); dual('device'); }}
+        close={() => { setError(''); close(); }}/>
+    </Suspense></ToolBoundary>}
     {modal === 'dual' && <ToolBoundary close={close}><Suspense fallback={<p role="status">Opening both Gladiators…</p>}>
       <DualSticks entries={entries} initial={dualFrom} chosen={chosen} choose={chooseStick} resume={resume}/>
     </Suspense></ToolBoundary>}
@@ -349,11 +391,11 @@ export function App() {
       <TesterHome close={close} initial={recording}/>
     </Suspense></ToolBoundary>}
     {current === undefined && modal !== 'dual' && modal !== 'tester' && modal !== 'macros' && modal !== 'dtb' && modal !== 'v20' &&
-      <Home connect={(device, size) => start(() => device ? Promise.resolve(device) : pickController(),
+      <Home connectGrips={connectGrips} connect={(device, size) => start(() => device ? Promise.resolve(device) : pickController(),
         (tools, picked) => picked ? tools.connectDevice(picked, size === 'auto' ? detectFormat : size, offerLegacy) : null, 'Reading device…')} demo={demo} dualDemo={dualDemo} file={file} batch={openFiles} macros={macros} detents={detents} v20={v20}
         updates={showUpdates} hasUpdate={!!updateState?.available}
         tester={() => { show('tester'); window.scrollTo(0, 0); }}
-        firmware={() => show('firmware')} library={() => show('library')} collection={() => show('collection')} recovery={() => show('recovery')} help={() => show('help')} busy={busy} error={error} setError={setError}>
+        firmware={() => show('firmware')} library={() => show('library')} collection={() => show('collection')} recovery={() => show('recovery')} help={() => show('help')} busy={busy} error={modal === 'pairUsb' ? '' : error} setError={setError}>
         <WorkspaceList entries={workspaces} dual={showPair} manageGames={manageGames} resume={resume} busy={!!busy}/>
       </Home>}
     {modal === 'collection' && <ToolBoundary close={close}><Suspense fallback={<p role="status">Opening library backup…</p>}>
