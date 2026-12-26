@@ -64,6 +64,24 @@ The review lists changed actions, timing sets, continuations and the enable swit
 
 Writes keep the four reserved bytes from a current bank. Legacy banks keep the other data in their timing table and the final five bytes. If the only differences are reserved bytes, no write is needed. The original file stays as saved. After a verified write the editor shows the bank read back from the device.
 
+## Windows utility interoperability
+
+VKBDevCfg-C 0.94.52 read a simulated XT2 with firmware identity 2.20.C over USB.
+After reading the 4,096-byte profile, **Macro → Device → Get** requested
+`A5 C6 00 04 00 00`. The simulator returned nine reports. **File → Save**
+produced exactly the 1,024 bytes supplied by the simulator.
+
+Unleashed opened that file, changed button assignments, a delay, a macro
+call, a continuation, timing settings and the last step of row 118, then
+exported a new `.mcr`. The Windows utility reopened it and saved **all 1,024
+bytes unchanged**. The [browser test](../app/tests/vendor-profiles.spec.ts)
+uses synthetic data and the digests of both files. See the [developer
+instructions](../app/README.md#exercise-a-change) to compare local exports directly.
+
+This checks USB reading on a simulated controller and offline file exchange.
+It does not establish that a particular physical controller accepts writes
+or executes each timing sequence as expected.
+
 ## Format
 
 Static evidence comes from VKBDevCfg-C v0.93.89. Protocol tests use a

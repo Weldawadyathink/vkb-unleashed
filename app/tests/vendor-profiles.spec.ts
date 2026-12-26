@@ -49,3 +49,61 @@ for (const { name, size, before, after } of [vendorClassic, ...vendorExtended]) 
     if (fixtureDir) expect(bytes).toEqual(await readFile(join(fixtureDir, 'vendor-' + format + '-edit.cfg')));
   });
 }
+
+// The file saved by VKBDevCfg after a simulated C6 read contains two B1
+// assignments, a delay, and eight 100/100 ms press and release pairs.
+test('exchange a complete XT2 macro bank with VKBDevCfg 0.94.52', async ({ page }) => {
+  const synthetic = Buffer.alloc(1024, 255);
+  synthetic[0] = synthetic[16] = 0x80;
+  synthetic.set([0x7c, 0], 4);
+  synthetic.fill(0x8a, 0x3b0, 0x3c0);
+  synthetic[0x3c0] = 0xfe;
+  const buffer = fixtureDir ? await readFile(join(fixtureDir, 'vendor-xt2.mcr')) : synthetic;
+  expect(buffer).toEqual(synthetic);
+  expect(sha(buffer)).toBe('febafe48f8b1b342d6bc291255e75c04de28d8fde943500a7ebb4bf978f12c34');
+
+  const click = (name: string) => page.getByRole('button', { name, exact: true }).click();
+  const field = (name: string) => page.getByLabel(name, { exact: true });
+  await page.goto('/');
+  await field('Choose profile file').setInputFiles({ name: 'buttons.mcr', mimeType: 'application/octet-stream', buffer });
+  await expect(field('Enable macros')).not.toBeChecked();
+  await expect(field('Timing set')).toHaveValue('1');
+  await expect(field('Joystick button')).toHaveValue('1');
+  await field('Joystick button').fill('62');
+  await click('Step 2');
+  await field('Step action').selectOption('button');
+  await field('Joystick button').fill('37');
+  await click('Step 3');
+  await expect(field('Step action')).toHaveValue('void');
+  await field('Delay (ms)').fill('250');
+  await click('Step 4');
+  await field('Step action').selectOption('macro');
+  await field('Macro number').fill('3');
+  await click('Timing sets');
+  await expect(field('Press (ms)')).toHaveValue('100');
+  await field('Press (ms)').fill('80');
+  await field('Release (ms)').fill('160');
+  await field('Release ×10').check();
+  await click('Sequences');
+  await click('Macro 3');
+  await field('Timing set').selectOption('7');
+  await field('Continue to next macro').check();
+  await click('Macro 4');
+  await click('Step 1');
+  await field('Step action').selectOption('button');
+  await field('Joystick button').fill('113');
+  await click('Macro 118');
+  await click('Step 4');
+  await field('Step action').selectOption('button');
+  await expect(field('Joystick button')).toHaveAttribute('max', '127');
+  await field('Joystick button').fill('127');
+  await field('Joystick button').blur();
+  await expect(field('Joystick button')).toHaveValue('127');
+  await field('Timing set').selectOption('4');
+  await page.keyboard.press('Control+s');
+  const download = page.waitForEvent('download');
+  await click('Export .mcr');
+  const bytes = await readFile(await (await download).path());
+  expect(sha(bytes)).toBe('b5c3267c34522b0ac4afd5fec1af86fc8a2d440dfe95fa35418c8e11d481fb06');
+  if (fixtureDir) expect(bytes).toEqual(await readFile(join(fixtureDir, 'vendor-xt2-edit.mcr')));
+});
