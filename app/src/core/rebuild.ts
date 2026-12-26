@@ -47,7 +47,7 @@ function sameSensor(a: Uint8Array, b: Uint8Array, n: number) {
   return sensorType(a, n) < 7 && sensorType(a, n) === sensorType(b, n) && !((a[at + 1] ^ b[at + 1]) & 16);
 }
 
-function sameAxis(a: Uint8Array, b: Uint8Array, n: number) {
+export function sameAxis(a: Uint8Array, b: Uint8Array, n: number) {
   if (n >= axisCount(a)) return false;
   const at = logicalAxisBase(n), info = axisInfo(a, n);
   // Keep the same enabled source, centre, usage, relative mode, direction of

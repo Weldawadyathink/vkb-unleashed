@@ -65,7 +65,7 @@ export default function DualSticks({ entries, initial, resume, chosen, choose }:
   if (comparing && source) return <Suspense fallback={<p role="status">Preparing contacts…</p>}>
     <CompareContacts key={sticks.map(s => s.entry.id).join('-')} entries={{ left: sticks[0].entry, right: sticks[1].entry }}
       close={() => { compare(false); window.scrollTo(0, 0); }}
-      open={(entry, line) => { entry.gladiator!.jump('buttons', line - 1); resume(entry.id); }}/>
+      open={(entry, line, area = 'buttons') => { entry.gladiator!.jump(area, line - 1); resume(entry.id); }}/>
   </Suspense>;
   if (preview) return <Suspense fallback={<p role="status">Preparing both binding sheets…</p>}>
     <DualSheet entries={preview} close={() => { display(undefined); window.scrollTo(0, 0); }}

@@ -4,6 +4,8 @@ Start with a saved profile and a working calibration. A physical sensor produces
 
 For a V20 controller, use the separate [full calibration guide](V20.md#calibrate-axes) and [shared curve editor](V20.md#edit-a-shared-curve).
 
+For two Space Combat grips, [compare the axes in both drafts](CONTROL-MAPS.md#compare-the-axes). You can match an individual direction, deadzone or active response curve while keeping separate calibration data.
+
 ## Quick setup
 
 Open **Quick setup** in a Classic, XT or XT2 workspace, or [try it with a simulated Gladiator](https://weldawadyathink.github.io/vkb-unleashed/?demo&tab=setup).

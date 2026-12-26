@@ -30,3 +30,23 @@
   .contact-output { align-self: stretch; font-size: 13px; }
 }
 @media (max-height: 680px) { .compare-toolbar { position: static; } }
+
+.compare-view { margin: 14px 0 3px; }
+.compare-view button { flex: auto; }
+@media (min-height: 681px) {
+  .paired-axis :is(button, input), .compare-contact :is(button, input) { scroll-margin-top: 150px; }
+}
+.paired-axis { margin-top: 12px; padding: 10px; background: var(--bg-2); border: 1px solid var(--line); border-radius: 10px; }
+.paired-axis h2 { font-size: 16px; }
+.paired-axis-row { display: grid; grid-template-columns: minmax(0, .6fr) repeat(2, minmax(0, 1fr)); gap: 10px; align-items: center; font-size: 14px; line-height: 1.45; padding: 6px; }
+.paired-axis-row:first-child { border-bottom: 1px solid var(--line); }
+.paired-axis-row .link { display: flex; align-items: center; justify-content: start; }
+.paired-axis-row span:first-child { color: var(--fg-dim); }
+.paired-axis-row.changed { background: var(--bg-3); border-radius: 5px; }
+.paired-axis-row.changed span { color: var(--accent-2); }
+.paired-axis > small { margin: 8px 6px; }
+.paired-axis .axis-options { border-top: 1px solid var(--line); padding: 10px 6px 2px; }
+@media (max-width: 520px) {
+  .paired-axis { padding: 5px; }
+  .paired-axis-row { grid-template-columns: minmax(0, .74fr) repeat(2, minmax(0, 1fr)); gap: 7px; font-size: 13px; }
+}

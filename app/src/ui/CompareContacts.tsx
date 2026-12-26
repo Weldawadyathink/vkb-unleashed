@@ -3,6 +3,8 @@ import { ArrowLeft, ArrowRight, Check, ChevronRight } from 'lucide-react';
 import { LAYERS } from '../core/bindings';
 import { firmwareText } from '../core/block';
 import type { Hand } from '../core/gladiatorPair';
+import { compareAxes } from '../core/pairedAxes';
+import { CompareAxes } from './CompareAxes';
 import { contactPairs, copyRestriction, differsOn, matchButtons, partner, unavailable,
   type ContactPair, type GripDraft } from '../core/pairedContacts';
 import { Brand } from './Home';
@@ -11,7 +13,7 @@ import type { OpenWorkspace } from './WorkspaceList';
 import './compare-contacts.css';
 
 type Pair = Record<Hand, OpenWorkspace>;
-type Props = { entries: Pair; close: () => void; open: (entry: OpenWorkspace, line: number) => void };
+type Props = { entries: Pair; close: () => void; open: (entry: OpenWorkspace, line: number, area?: 'buttons' | 'axes') => void };
 const hands = ['left', 'right'] as const;
 const label = { left: 'Left', right: 'Right' };
 const order = ['trigger', 'rapid', 'a2', 'b1', 'd1', 'mini', 'a1', 'a3', 'a4', 'c1', 'thumb', 'f', 'sw1', 'encoder2', 'en'];
@@ -27,6 +29,7 @@ export default function CompareContacts({ entries, close, open }: Props) {
   const [selected, choose] = useState(new Set<string>());
   const [target, sendTo] = useState<Hand>('right');
   const [layer, show] = useState(0);
+  const [axes, showAxes] = useState(false);
   const [only, filter] = useState(false);
   const [preview, review] = useState<ReturnType<typeof matchButtons>>();
   const [error, warn] = useState('');
@@ -37,6 +40,9 @@ export default function CompareContacts({ entries, close, open }: Props) {
     } catch (e) { return { pairs: [], error: messageOf(e) }; }
   }, [drafts]);
   const { pairs } = comparison;
+  const plan = useMemo(() => compareAxes(drafts, target), [drafts, target]);
+  const differentAxes = plan.rows.filter(row => row.differs).length;
+  function direction(hand: Hand) { sendTo(hand); choose(new Set()); warn(''); }
   const different = pairs.filter(r => differsOn(r, layer));
   const from = partner(target);
   const stop = () => {
@@ -44,9 +50,9 @@ export default function CompareContacts({ entries, close, open }: Props) {
       const e = entries[hand], saved = drafts[hand], current = read(e);
       if (current.block !== saved.block || current.original !== saved.original || current.controls !== saved.controls || current.parts !== saved.parts)
         return 'A draft or layout changed. Reopen the comparison to use the current controls.';
-      if (e.gone || e.busy || e.session.unverifiedRead) return 'Check both workspaces before copying a button assignment.';
+      if (e.gone || e.busy || e.session.unverifiedRead) return 'Check both workspaces before copying settings.';
     }
-    return copyRestriction(drafts, target);
+    return axes ? plan.restriction : copyRestriction(drafts, target);
   };
   const reason = comparison.error || stop();
   function toggle(id: string, add: boolean) {
@@ -85,14 +91,27 @@ export default function CompareContacts({ entries, close, open }: Props) {
       <button className="btn" onClick={close}><ArrowLeft/>Dual Gladiators</button>
     </div>
     <h1>Compare controls</h1>
-    <p className="dim">Outputs from the current drafts. Select a line to open its editor. Missing or ambiguous contacts stay separate.</p>
+    <p className="dim">Comparing both drafts. {axes ? 'Outputs are paired by logical axis number. Choose an output to open its axis editor.' :
+      'Select a line to open its editor. Missing or ambiguous contacts stay separate.'}</p>
     <div className="compare-hands">{hands.map(hand => <div key={hand}>
       <b>{label[hand]} · #{entries[hand].id}</b> · {entries[hand].session.name}
       <small>Firmware {firmwareText(drafts[hand].block)}{entries[hand].profileChanged && ' · Draft edits'}</small>
     </div>)}</div>
+    {!!plan.rows.length && <div className="seg compare-view">
+      <button className={!axes ? 'on' : ''} aria-pressed={!axes} onClick={() => showAxes(false)}>Buttons and hats</button>
+      <button className={axes ? 'on' : ''} aria-pressed={axes} onClick={() => showAxes(true)}>
+        Axes · {differentAxes} different</button>
+    </div>}
     {reason && <Notice kind="warn">{reason}</Notice>}
-    {error && <Notice kind="warn">{error}</Notice>}
-    {pairs.length > 0 && <>
+    {error && !axes && <Notice kind="warn">{error}</Notice>}
+    {axes ? <CompareAxes plan={plan} target={target} direction={direction} reason={reason}
+      open={(hand, index) => open(entries[hand], index + 1, 'axes')}
+      stage={(next, index) => {
+        const entry = entries[target];
+        if (comparison.error || stop() || !entry.gladiator!.stage(drafts[target].block, next)) return false;
+        open(entry, index + 1, 'axes');
+        return true;
+      }}/> : pairs.length > 0 && <>
       <div className="compare-toolbar">
         <div className="spread">
           <div className="seg">{LAYERS.map((name, i) => <button key={i} className={layer === i ? 'on' : ''} aria-pressed={layer === i}
@@ -101,7 +120,7 @@ export default function CompareContacts({ entries, close, open }: Props) {
         </div>
         {!reason && !layer && <div className="spread">
           <label className="ifield"><span>Copy buttons</span>
-            <select value={target} onChange={e => { sendTo(e.target.value as Hand); choose(new Set()); warn(''); }}>
+            <select value={target} onChange={e => direction(e.target.value as Hand)}>
               <option value="right">Left → Right</option><option value="left">Right → Left</option>
             </select>
           </label>

@@ -1,18 +1,9 @@
-import { expect, test, type Page } from '@playwright/test';
-import { readFile } from 'node:fs/promises';
-import { cfgEncrypt, loadBlockFile, withFixedCrc } from '../src/core/block';
+import { expect, test } from '@playwright/test';
+import { button, file, save } from './pairedFiles';
+import { withFixedCrc } from '../src/core/block';
 import { demoBlock } from '../src/core/mock';
 import { physicalAxisBase, physicalEntry, setLogicalButton } from '../src/core/schema';
 import { invoke, virtualUsb } from './usbFixture';
-
-const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
-const file = (name: string, b: Uint8Array) => ({ name, mimeType: 'application/octet-stream', buffer: Buffer.from(cfgEncrypt(b)) });
-async function save(page: Page) {
-  await button(page, 'Save profile').click();
-  const pending = page.waitForEvent('download');
-  await button(page, 'Export .cfg').click();
-  return loadBlockFile(new Uint8Array(await readFile(await (await pending).path())));
-}
 
 for (const width of [1440, 390, 320]) test('compare the hands by contact and match the selected numbers in one draft edit at ' + width, async ({ page }) => {
   await page.setViewportSize({ width, height: 960 });

@@ -46,6 +46,14 @@ To match button numbers, choose **Normal** and select the direction under **Copy
 
 Copying needs matching controller type, header, format and firmware, logical mapping and a single ordinary joystick button on each contact. It leaves Shift destinations, calibration, grip records, lighting, game notes and other settings in place. A Shift layer that follows the normal button will use its new number. Lines used by other settings can require individual editing. The comparison shows contact outputs only. It cannot verify physical wiring, timing, macros or game actions.
 
+### Compare the axes
+
+In **Compare controls**, switch to **Axes**. The two columns show enabled outputs from the current drafts, paired by logical axis number. **Differences only** highlights changes in output, sensor, logical direction, deadzones and active response curves. Each side opens its own axis editor. If one output is off, you can still inspect the other.
+
+For example, two upright sticks can have opposite Y directions. Check the sensor row too. Inverting a logical output and inverting the physical sensor are separate settings. Choose **Left → Right** to use the left stick as the source, check **Copy direction** on the Y row, then **Review axis copy**. You can undo all selected changes together in the receiving editor. Save and test each hand separately.
+
+Copying requires matching controller type, header, format and firmware. It leaves sensor inversion, calibration, routing and curve assignments on the receiving stick intact. A shared centre deadzone needs individual review. You can copy all ten gains between independent active curves in the same 99% mode. For a shared curve, a button-controlled curve or a falling response, open the [curve editor](AXES.md#button-controlled-curves).
+
 ### Check both grips
 
 Open **Contact check** under each diagram with the pair connected, or use **Demo controls** to try it on the simulated sticks. Leave the controls at rest and choose **Reset readings**. Exercise both stages of each trigger, move hats in all directions and turn dials both ways. The summary counts physical contacts that switched both on and off after the first sample. A quick tap counts even if the screen only shows the released state.

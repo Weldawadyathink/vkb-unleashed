@@ -64,11 +64,11 @@ export function contactPairs(drafts: GripDrafts) {
 export const partner = (hand: Hand): Hand => hand === 'left' ? 'right' : 'left';
 export const differsOn = (p: ContactPair, layer: number) => !p.left || !p.right || p.left.outputs[layer] !== p.right.outputs[layer];
 
-export function copyRestriction(drafts: GripDrafts, target: Hand) {
+export function copyRestriction(drafts: GripDrafts, target: Hand, scope: 'axes' | 'buttons' = 'buttons') {
   const a = drafts[target].block, b = drafts[partner(target)].block;
   if (!blockCrcOk(a) || !blockCrcOk(b)) return 'Both drafts need verified checksums.';
   if (writeRefusal(a, b)) return 'A copy needs the same controller type, header, format and firmware.';
-  if (!(a[0xb] & b[0xb] & 8)) return 'Check logical mapping on both sticks.';
+  if (scope === 'buttons' && !(a[0xb] & b[0xb] & 8)) return 'Check logical mapping on both sticks.';
   return '';
 }
 
