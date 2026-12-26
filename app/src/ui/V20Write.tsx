@@ -4,6 +4,7 @@ import { LampTest } from './LampTest';
 import type { Lamp } from '../core/lighting';
 import { saveBank } from '../core/library';
 import type { RunV20Check } from './ControllerCheck';
+import type { WorkspaceStatus } from './WorkspaceList';
 import type { MacroDraft } from './useMacroDraft';
 import { formatFirmware } from '../core/block';
 import { createNgArchive } from '../core/v20Archive';
@@ -30,7 +31,8 @@ export type V20Connection = { device: HIDDevice; version: number; read: NgRead }
 const byteCount = (count: number) => count + ' changed byte' + (count === 1 ? '' : 's');
 type Review = ReturnType<typeof ngWritePlan> & { hid: WebHidTransport; target: Uint8Array; issues: string[] };
 
-export function V20Write({ source, lamp, closeLamp, bank, macros, watchHere, watch, setWatch, draft, original, changed, dirty, saved, reopen, children }: {
+export function V20Write({ id, report, source, lamp, closeLamp, bank, macros, watchHere, watch, setWatch, draft, original, changed, dirty, saved, reopen, children }: {
+  id: number; report: (id: number, status: Omit<WorkspaceStatus, 'session'>) => void;
   lamp?: Lamp; closeLamp: () => void;
   bank: MacroDraft; macros: boolean;
   watchHere?: 'axes' | 'buttons'; watch?: WebHidTransport; setWatch: (hid?: WebHidTransport) => void;
@@ -61,6 +63,8 @@ export function V20Write({ source, lamp, closeLamp, bank, macros, watchHere, wat
   const [lost, disconnected] = useState(false);
   const [verified, finish] = useState(false);
   const [copies, keep] = useState<NgEntry[]>([]);
+  const working = !!progress;
+  useEffect(() => report(id, { busy: working, gone: lost }), [id, report, working, lost]);
   const mounted = useRef(true);
   const busy = useRef(false);
   const handle = useRef<WebHidTransport>();

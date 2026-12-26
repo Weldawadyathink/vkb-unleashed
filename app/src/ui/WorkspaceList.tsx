@@ -16,8 +16,12 @@ export interface WorkspaceStatus {
 
 export type OpenWorkspace = WorkspaceStatus & { id: number };
 
+// File drafts and V20 records share the switcher, but only standard
+// sessions can be sources and destinations for controller links.
+export type WorkspaceItem = Omit<OpenWorkspace, 'session'> & { session: Pick<Session, 'source' | 'name'> };
+
 export function WorkspaceList({ entries, current, resume, busy, manageGames }: {
-  entries: OpenWorkspace[]; current?: number; resume: (id: number) => void; busy: boolean; manageGames: () => void;
+  entries: WorkspaceItem[]; current?: number; resume: (id: number) => void; busy: boolean; manageGames: () => void;
 }) {
   if (!entries.length) return null;
   return <section className={'workspace-list' + (current === undefined ? ' home-list' : '')} aria-label="Open workspaces">

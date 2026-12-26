@@ -4,7 +4,7 @@ import { RadioMembers } from './RadioMembers';
 import { HelpButton } from './Help';
 import { v20Help } from '../core/helpTopics';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Download, FileUp, Usb } from 'lucide-react';
+import { ArrowLeft, ArrowRightLeft, Download, FileUp, Usb } from 'lucide-react';
 import type { Editor } from '../App';
 import { firmwareText, firmwareWord, PROFILE_ACCEPT, profileBaseName, typeId } from '../core/block';
 import { draft, push } from '../core/draft';
@@ -22,7 +22,8 @@ import { ngSlots, NgRead } from '../core/v20Usb';
 import { writeNgFile } from '../core/v20File';
 import { buttonRecord, ngButtonFields, ngButtonWarnings, ngFunction, ngFunctionNames, ngLabel, ngOptions, ngProtected, ngRadios,
   setNgFunction, type NgFunction, type NgTable } from '../core/v20Buttons';
-import { requestStick, webHidAvailable, type WebHidTransport } from '../core/webhid';
+import type { WorkspaceStatus } from './WorkspaceList';
+import { pickController, openGranted, webHidAvailable, type WebHidTransport } from '../core/webhid';
 import { download, slug, usbLock } from '../session';
 import { readGeneration } from '../usbMetadata';
 import { SaveV20, V20Library } from './V20Library';
@@ -68,10 +69,9 @@ function PairFile({ label, load, error, disabled }: {
   </>;
 }
 
-export function V20({ initial, close }: { initial?: Pair; close: () => void }) {
-  const [pair, open] = useState(initial);
-  const [generation, refresh] = useState(0);
-  const [source, bind] = useState<V20Connection>();
+export function V20({ open, resumeOwner, close }: {
+  open: (pair: Pair, source?: V20Connection) => void; resumeOwner: (device: HIDDevice) => boolean; close: () => void;
+}) {
   const [hid, connect] = useState<WebHidTransport>();
   const [info, describe] = useState<Capability>();
   const [slot, select] = useState(0);
@@ -108,9 +108,11 @@ export function V20({ initial, close }: { initial?: Pair; close: () => void }) {
       if (!hid) {
         includeUnits(false);
         status('Choose a controller…');
-        const device = await requestStick();
-        if (!mounted.current) await device?.close();
-        else if (device) connect(device);
+        const picked = await pickController();
+        if (!picked || !mounted.current || resumeOwner(picked)) return;
+        const device = await openGranted(picked);
+        if (!mounted.current) await device.close();
+        else connect(device);
       } else if (!info) {
         status('Checking USB generation…');
         const generation = await readGeneration(hid);
@@ -123,8 +125,8 @@ export function V20({ initial, close }: { initial?: Pair; close: () => void }) {
         await hid.close();
         connect(undefined); describe(undefined);
         includeUnits(false);
-        bind({ device: hid.device, version: info.version, read });
-        open({ name: hid.name + ' · slot ' + slot, data: read.original });
+        if (mounted.current) open({ name: hid.name + ' · slot ' + slot, data: read.original },
+          { device: hid.device, version: info.version, read });
       }
     } catch (e) {
       if (hid && !hid.connected) { connect(undefined); describe(undefined); }
@@ -132,11 +134,7 @@ export function V20({ initial, close }: { initial?: Pair; close: () => void }) {
     } finally { status(''); busy.current = false; }
   }
 
-  if (pair) return <PairEditor key={generation} pair={pair} source={source} close={close}
-    reopen={next => {
-      bind(next); open({ name: next.device.productName + ' · slot ' + next.read.slot, data: next.read.original });
-      refresh(n => n + 1);
-    }} back={() => { bind(undefined); open(undefined); warn(''); }}/>;
+
   return <>
     <header className="workspace-bar">
       <button className="icon-btn" disabled={!!progress} aria-label="Back to home" onClick={close}><ArrowLeft/></button>
@@ -176,7 +174,9 @@ export function V20({ initial, close }: { initial?: Pair; close: () => void }) {
   </>;
 }
 
-function PairEditor({ pair, source, close, back, reopen }: {
+export function V20Editor({ id, pair, source, close, back, reopen, report, visible, busy, attention, switchController }: {
+  id: number; report: (id: number, status: Omit<WorkspaceStatus, 'session'>) => void;
+  visible: boolean; busy?: boolean; attention: boolean; switchController: () => void;
   pair: Pair; source?: V20Connection; close: () => void; back: () => void; reopen: (next: V20Connection) => void;
 }) {
   const [history, update] = useState(() => draft(checkPair(pair.data)));
@@ -240,6 +240,7 @@ function PairEditor({ pair, source, close, back, reopen }: {
   };
   const save = () => saveFile(format);
   const unsaved = dirty || bank.dirty || bindings.dirty;
+  useEffect(() => report(id, { dirty: unsaved }), [id, report, unsaved]);
   const currentStep = sheetPage ? bindings.step : macros ? bank.step : step;
   const editAxis = (index: number) => { selectAxis(index + 1); selectSensor(ngBinding(index).read(block)); show(0); };
   const editButton = (index: number, tab: number) => { startButtons({ index, tab }); show(3); };
@@ -259,10 +260,10 @@ function PairEditor({ pair, source, close, back, reopen }: {
     }
   };
   useEditorKeys({ guard: unsaved, save: sheetPage ? saveSheet : macros ? saveBank : save, step: currentStep,
-    busy: !!discard || !!bank.dialog || !!bindings.dialog });
+    busy: !visible || !!discard || !!bank.dialog || !!bindings.dialog });
   const exit = (where: 'back' | 'home') => unsaved ? ask(where) : where === 'back' ? back() : close();
   return <>
-    <header className="workspace-bar">
+    {visible && <header className="workspace-bar">
       <button className="icon-btn" aria-label="Back to home" onClick={() => exit('home')}><ArrowLeft/></button>
       <h1>V20 profiles</h1>
       <HelpButton start={v20Help[section]}/>
@@ -272,28 +273,32 @@ function PairEditor({ pair, source, close, back, reopen }: {
         <button className="btn optional" onClick={() => bindings.show('library')}>Sheets</button>
       </> : macros ? <button className="btn primary" onClick={saveBank}>Save bank</button> :
         <button className="btn primary" onClick={save}><Download/>Export<span className="optional"> {format}</span></button>}
-    </header>
-    <main className="work-page v20-page">
-      <div className="spread"><div><h2>{pair.name}</h2>
+    </header>}
+    <main hidden={!visible} className="work-page v20-page">
+      {visible && <div className="spread"><div><h2>{pair.name}</h2>
         <small>6,144 bytes · Type 0x{hexId(typeId(block), 2)}{firmwareWord(block) > 0 && firmwareWord(block) !== 0xffff && ' · Firmware ' + firmwareText(block)} · {changes.length} changed{dirty ? ' · Unsaved profile' : ''}{bank.dirty ? ' · Unsaved macros' : ''}{bindings.dirty ? ' · Unsaved sheet' : ''}</small></div>
         <div className="row">
+          <button className="btn" aria-haspopup="dialog" aria-label="Switch controller" onClick={switchController} disabled={busy}>
+            <ArrowRightLeft/>Switch controller{attention && <span className="pill warn">Check</span>}
+          </button>
           <SaveV20 source={source?.read} pair={{ ...pair, data: block }} saved={() => { mark(block); warn(''); }}/>
           <button className="btn" onClick={() => saveFile(other)}><Download/>Save as {other}</button>
           <button className="btn" onClick={() => exit('back')}>Open another pair</button>
         </div>
-      </div>
-      {source?.read.inventory && section !== 4 && <p className="dim">Unit inventory · {source.read.inventory.length} reported.
+      </div>}
+      {visible && source?.read.inventory && section !== 4 && <p className="dim">Unit inventory · {source.read.inventory.length} reported.
         {' '}<button className="link" onClick={() => show(4)}>Compare units</button></p>}
       {pair.demo ? <Notice>
         Offline example with invented values. Keep it off real hardware. Try the two-button chord in{' '}
         <button className="link" onClick={() => { selectRecord(0); show(7); }}>Boolean record 1</button>, then follow its LED rule.
         {' '}Axis 3 also drives four <button className="link" onClick={() => { chooseRoute(8); show(2); }}>button zones</button>.
-      </Notice> : source ? <V20Write source={source} lamp={lamp} closeLamp={() => testLamp(undefined)} watch={listener?.hid} setWatch={setWatch}
-        watchHere={listener && listener.axes !== axisPage ? undefined :
+      </Notice> : source ? <V20Write source={source} id={id} report={report} lamp={lamp} closeLamp={() => testLamp(undefined)} watch={listener?.hid} setWatch={setWatch}
+        watchHere={!visible || listener && listener.axes !== axisPage ? undefined :
           axisPage ? 'axes' : section === 3 || section === 6 || section === 7 || sheetPage ? 'buttons' : undefined}
         bank={bank} macros={macros} dirty={unsaved} reopen={reopen} draft={block} original={original} changed={!!changes.length}
         saved={() => mark(block)}><Differences data={block} baseline={original} warnings={false}/></V20Write> :
         <Notice>Offline V20 draft. {pair.header ? 'Both .cfg checksums passed when opened.' : 'Raw records have no verified file checksum.'} Export keeps the {format} format. Experimental .cfg export replaces the first four controller bytes with a file checksum. Raw .bin export keeps those bytes as opened. Keep the original and match the NG firmware revision.</Notice>}
+      {visible && <>
       {error && <Notice kind="warn">{error}</Notice>}
       <Sections names={['Axes', 'Curves', 'Routing', 'Buttons', 'Units', 'Device', 'Lighting', 'Boolean', 'Compare', 'Macros', 'Report', 'Bindings']} label="V20 tools" selected={section}
         select={n => { startButtons(undefined); focusSetting(undefined); selectLight(0); show(n); }}/>
@@ -361,6 +366,7 @@ function PairEditor({ pair, source, close, back, reopen }: {
           apply={next => { ed.edit(b => b.set(next)); choose(undefined); }}/>}
         <Differences data={block} baseline={compare?.data ?? original}/>
       </section>}
+      </>}
     </main>
     {discard && <Modal title="Unsaved V20 changes" onClose={() => ask(undefined)}>
       <p>{dirty && 'Export your draft to keep these edits. '}{bank.dirty && 'Save the macro bank separately to keep your sequences. '}

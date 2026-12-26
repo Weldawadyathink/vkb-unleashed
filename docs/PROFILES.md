@@ -95,7 +95,7 @@ Desktop **Game profiles → Transfer rules** moves the assignments for one contr
 
 ## Switch controllers
 
-Select the controller name at the top of the sidebar. On a narrow screen, open the navigation menu first. Choose **Open another** to return to the home screen, then connect a second controller or open a profile. The list shows each workspace’s number, name, connection, unsaved edits and any desktop game status. Choose a row to resume that workspace. Picking the same connected device again also returns to its workspace.
+Select the controller name at the top of the sidebar. On a narrow screen, open the navigation menu first. In [V20](V20.md#keep-several-profiles-open), choose **Switch controller** beside the file name. Choose **Open another** to return to the home screen, then connect a second controller or open a profile. The list shows each workspace’s number, name, connection, unsaved edits and any desktop game status. Choose a row to resume that workspace. Picking the same connected device again also returns to its workspace.
 
 - Each workspace keeps its profile and macro drafts, undo history and current tool in memory. Keyboard shortcuts act on the visible workspace. Save your changes before closing or reloading the app.
 - Switching stops that workspace’s input monitor and live T-Link or Z-Link session. A controller can be open in only one tool at a time. Disconnect a source in its own workspace before selecting it as a link input or opening it in the standalone tester.

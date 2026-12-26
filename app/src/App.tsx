@@ -6,11 +6,12 @@ import type { LibraryDrop } from './core/dropped';
 import type { DetentFile } from './core/detentBank';
 import type { MacroSource } from './ui/useMacroDraft';
 import type { LegacyCapture, Session } from './session';
+import type { V20Connection } from './ui/V20Write';
 import type { NgPair } from './core/v20';
 import type { Capability } from './core/metadata';
 import { Help, useHelpKey } from './ui/Help';
 import { Home } from './ui/Home';
-import { WorkspaceList, type OpenWorkspace, type WorkspaceStatus } from './ui/WorkspaceList';
+import { WorkspaceList, type OpenWorkspace, type WorkspaceStatus, type WorkspaceItem } from './ui/WorkspaceList';
 import { messageOf, Modal } from './ui/shared';
 import { ToolBoundary } from './ui/ToolBoundary';
 
@@ -23,17 +24,21 @@ const DetentDatabase = lazy(() => import('./ui/DetentDatabase').then(m => ({ def
 const MacroHome = lazy(() => import('./ui/MacroHome').then(m => ({ default: m.MacroHome })));
 const TesterHome = lazy(() => import('./ui/Tester').then(m => ({ default: m.TesterHome })));
 const V20 = lazy(() => import('./ui/V20').then(m => ({ default: m.V20 })));
+const V20Editor = lazy(() => import('./ui/V20').then(m => ({ default: m.V20Editor })));
 const GameGroup = lazy(() => import('./ui/GameGroup').then(m => ({ default: m.GameGroup })));
 const FirmwareCheck = lazy(() => import('./ui/FirmwareCheck'));
 const Recovery = lazy(() => import('./ui/Firmware').then(m => ({ default: m.FirmwareRecovery })));
 
 type Opened = OpenWorkspace & { Workspace: typeof import('./Workspace').Workspace };
+type V20Opened = WorkspaceItem & { pair: NgPair; source?: V20Connection };
 type SessionTools = typeof import('./session');
 
 export function App() {
   const [entries, setEntries] = useState<Opened[]>([]);
   const [current, select] = useState<number>();
-  const needsAttention = entries.some(e => e.attention || e.gone);
+  const [pairs, setPairs] = useState<V20Opened[]>([]);
+  const workspaces: WorkspaceItem[] = [...entries, ...pairs].sort((a, b) => a.id - b.id);
+  const needsAttention = workspaces.some(e => e.attention || e.gone);
   useEffect(() => { window.unleashed?.attention?.(needsAttention); }, [needsAttention]);
   const [switcher, switchController] = useState(false);
   const serial = useRef(0);
@@ -44,7 +49,9 @@ export function App() {
   const [incoming, setIncoming] = useState<LibraryDrop>();
   const [firmware, setFirmware] = useState<File[]>();
   const [recording, setRecording] = useState<File[]>();
-  const [pair, setPair] = useState<NgPair>();
+  const reportV20 = useCallback((id: number, status: Omit<WorkspaceStatus, 'session'>) => {
+    setPairs(list => list.map(entry => entry.id === id ? { ...entry, ...status } : entry));
+  }, []);
   const [macro, setMacro] = useState<MacroSource>();
   const [database, setDatabase] = useState<DetentFile>();
   const [busy, setBusy] = useState('');
@@ -74,6 +81,18 @@ export function App() {
     window.scrollTo(0, 0);
   }
 
+  // V20 releases its handle between operations. Retain ownership of the
+  // original HID object until the workspace closes or the device disconnects.
+  function resumeOwner(choice: unknown) {
+    if (!choice) return false;
+    const owner = entries.find(({ session: s }) =>
+      s.transport instanceof WebHidTransport && s.transport.connected && s.transport.device === choice) ??
+      pairs.find(e => !e.gone && e.source?.device === choice);
+    if (!owner) return false;
+    resume(owner.id);
+    return true;
+  }
+
   // Invoke the HID picker directly in the click handler, while activation is valid.
   // Delay opening the handle until the workspace is ready to own it.
   async function start<T>(pick: () => Promise<T>, create: (tools: SessionTools, choice: T) =>
@@ -83,9 +102,7 @@ export function App() {
     setError(''); setBusy(message);
     try {
       const [choice, tools, { Workspace }] = await Promise.all([pick(), import('./session'), import('./Workspace')]);
-      const owner = entries.find(({ session: s }) =>
-        s.transport instanceof WebHidTransport && s.transport.connected && s.transport.device === choice);
-      if (owner) { resume(owner.id); return; }
+      if (resumeOwner(choice)) return;
       const session = await create(tools, choice);
       if (!session) return;
       const existing = session.unit && entries.find(entry =>
@@ -120,14 +137,28 @@ export function App() {
     }));
   }
 
+  function openPair(pair: NgPair, source?: V20Connection, replace?: number) {
+    const id = ++serial.current;
+    const session: WorkspaceItem['session'] = {
+      name: 'V20 · ' + pair.name, source: source ? 'device' : pair.demo ? 'demo' : 'file',
+    };
+    setPairs(list => [...list.filter(entry => entry.id !== replace), { id, pair, source, session }]);
+    resume(id);
+  }
+  function closePair(id: number, another = false) {
+    setPairs(list => list.filter(entry => entry.id !== id));
+    resume();
+    if (another) show('v20');
+  }
+
   const v20 = async (file?: File | 'demo') => {
     if (starting.current) return;
     starting.current = true;
     setError(''); setBusy('Opening V20 profiles…');
     try {
-      setPair(file === 'demo' ? (await import('./core/v20Demo')).ngDemo() :
-        file ? await (await import('./core/v20')).openPair(file) : undefined);
-      show('v20'); window.scrollTo(0, 0);
+      if (!file) { show('v20'); window.scrollTo(0, 0); }
+      else openPair(file === 'demo' ? (await import('./core/v20Demo')).ngDemo() :
+        await (await import('./core/v20')).openPair(file));
     } catch (err) { setError(messageOf(err)); }
     finally { setBusy(''); starting.current = false; }
   };
@@ -194,17 +225,26 @@ export function App() {
     };
     window.addEventListener('dragover', prevent); window.addEventListener('drop', dropped);
     return () => { window.removeEventListener('dragover', prevent); window.removeEventListener('drop', dropped); };
-  }, [current, entries, modal]);
+  }, [current, entries, pairs, modal]);
 
-  const close = () => { show(null); setIncoming(undefined); setFirmware(undefined); setMacro(undefined); setDatabase(undefined); setPair(undefined); setRecording(undefined); };
+  const close = () => { show(null); setIncoming(undefined); setFirmware(undefined); setMacro(undefined); setDatabase(undefined); setRecording(undefined); };
   const manageGames = () => { switchController(false); show('games'); };
-  const attention = entries.some(e => e.id !== current && (e.attention || e.gone));
+  const attention = workspaces.some(e => e.id !== current && (e.attention || e.gone));
   return <>
     {entries.map(({ id, session, Workspace }) => <Workspace key={id} id={id} initial={session} workspaces={entries}
       visible={id === current} attention={attention} onStatus={report} pauseGames={!!(busy || modal || switcher || updatesOpen)}
       updates={showUpdates} hasUpdate={!!updateState?.available}
       switchController={() => switchController(true)}
       leave={() => { setEntries(list => list.filter(entry => entry.id !== id)); resume(); }}/>)}
+    {pairs.map(({ id, pair, source, busy }) => <ToolBoundary key={id} close={() => closePair(id)}>
+      <Suspense fallback={<p role="status">Opening V20 profiles…</p>}>
+        <V20Editor id={id} pair={pair} source={source} visible={id === current} busy={busy}
+          attention={attention} switchController={() => switchController(true)} report={reportV20}
+          close={() => closePair(id)} back={() => closePair(id, true)}
+          reopen={next => openPair({ name: next.device.productName + ' · slot ' + next.read.slot,
+            data: next.read.original }, next, id)}/>
+      </Suspense>
+    </ToolBoundary>)}
     {capture && <Modal title="Unverified legacy configuration" onClose={() => offerLegacy(undefined)}>
       <p><b>{capture.name}</b> · {formatName(capture.raw.length)} · Firmware {firmwareText(capture.raw)}</p>
       <p>Both USB reads matched and passed the transfer checks. The internal checksum failed. Some older devices use a different layout. The settings could also be damaged.</p>
@@ -229,7 +269,7 @@ export function App() {
       <AppUpdates state={updateState} set={setUpdateState} close={() => setUpdatesOpen(false)}/>
     </Suspense></ToolBoundary>}
     {switcher && <Modal title="Switch controller" onClose={() => switchController(false)}>
-      <WorkspaceList entries={entries} manageGames={manageGames} resume={resume} current={current} busy={!!busy}/>
+      <WorkspaceList entries={workspaces} manageGames={manageGames} resume={resume} current={current} busy={!!busy}/>
       <p className="dim">Open controllers stay connected. Each workspace keeps its own edits and game rules. Switching stops live links and monitoring.</p>
       <div className="actions"><button className="btn primary" onClick={() => resume()}>Open another</button></div>
     </Modal>}
@@ -237,7 +277,7 @@ export function App() {
       <GameGroup entries={entries} close={close}/>
     </Suspense></ToolBoundary>}
     {modal === 'v20' && <ToolBoundary close={close}><Suspense fallback={<p role="status">Opening V20 profiles…</p>}>
-      <V20 initial={pair} close={close}/>
+      <V20 open={openPair} resumeOwner={resumeOwner} close={close}/>
     </Suspense></ToolBoundary>}
     {modal === 'dtb' && <ToolBoundary close={close}><Suspense fallback={<p role="status">Opening detent database…</p>}>
       <DetentDatabase source={database} close={close}/>
@@ -254,13 +294,13 @@ export function App() {
         updates={showUpdates} hasUpdate={!!updateState?.available}
         tester={() => { show('tester'); window.scrollTo(0, 0); }}
         firmware={() => show('firmware')} library={() => show('library')} recovery={() => show('recovery')} help={() => show('help')} busy={busy} error={error} setError={setError}>
-        <WorkspaceList entries={entries} manageGames={manageGames} resume={resume} busy={!!busy}/>
+        <WorkspaceList entries={workspaces} manageGames={manageGames} resume={resume} busy={!!busy}/>
       </Home>}
     {modal === 'library' && <ToolBoundary close={close}><Suspense fallback={<p role="status">Opening library…</p>}>
       <Library initial={incoming} onClose={close} load={file}/>
     </Suspense></ToolBoundary>}
     {modal === 'v20Library' && <ToolBoundary close={close}><Suspense fallback={<p role="status">Opening V20 library…</p>}>
-      <V20Copies initial={incoming} close={close} load={value => { setPair(value); show('v20'); }}/>
+      <V20Copies initial={incoming} close={close} load={value => openPair(value)}/>
     </Suspense></ToolBoundary>}
     {modal === 'firmware' && <ToolBoundary close={close}><Suspense fallback={<p role="status">Opening firmware guide…</p>}>
       <FirmwareCheck close={close} initial={firmware}/>
