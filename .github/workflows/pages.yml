@@ -3,9 +3,9 @@ name: Web app
 on:
   push:
     branches: [master]
-    paths: ["site/**", "app/**", ".github/workflows/pages.yml"]
+    paths: ["site/**", "app/**", "docs/**", ".github/workflows/pages.yml"]
   pull_request:
-    paths: ["site/**", "app/**", ".github/workflows/pages.yml"]
+    paths: ["site/**", "app/**", "docs/**", ".github/workflows/pages.yml"]
   workflow_dispatch:
 
 permissions:

@@ -19,7 +19,7 @@ const { name, productName, version, main, license, author, description } = manif
 const helper = await buildHelper(platform, arch);
 await writeFile(path.join(dir, 'package.json'), JSON.stringify({ name, productName, version, main, license, author, description }));
 const electronVersion = manifest.devDependencies.electron;
-const download = runtimeDownload(electronVersion, platform, arch);
+const download = runtimeDownload(electronVersion, platform, arch, process.env.electron_config_cache);
 const [out] = await withNetworkRetry(() => packager({
   dir, platform, arch, out: 'release', overwrite: true, asar: true, prune: false, extraResource: [helper],
   appBundleId: 'io.github.weldawadyathink.vkbunleashed',

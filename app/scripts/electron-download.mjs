@@ -7,11 +7,11 @@ const checksums = require('electron/checksums.json');
 /** Use the checksums shipped with the pinned Electron npm package just like
  * its installer. The packager otherwise fetches a remote checksum list
  * even when npm ci has already verified and cached the runtime. */
-export function runtimeDownload(version, platform, arch) {
+export function runtimeDownload(version, platform, arch, cacheRoot) {
   const name = 'electron-v' + version + '-' + platform + '-' + arch + '.zip';
   const digest = checksums[name];
   if (!/^[0-9a-f]{64}$/.test(digest)) throw new Error('Missing locked Electron checksum for ' + name);
-  return { checksums: { [name]: digest } };
+  return { checksums: { [name]: digest }, ...(cacheRoot && { cacheRoot }) };
 }
 
 const transient = new Set(['ETIMEDOUT', 'ECONNRESET', 'EAI_AGAIN', 'UND_ERR_CONNECT_TIMEOUT', 'UND_ERR_HEADERS_TIMEOUT', 'UND_ERR_SOCKET']);

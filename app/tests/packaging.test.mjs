@@ -12,6 +12,9 @@ test('packaging uses a pinned runtime checksum for every supported CPU and OS', 
     const name = 'electron-v' + version + '-' + platform + '-' + arch + '.zip';
     assert.match(known[name], /^[a-f\d]{64}$/);
     assert.deepEqual(runtimeDownload(version, platform, arch), { checksums: { [name]: known[name] } });
+    assert.deepEqual(runtimeDownload(version, platform, arch, 'ci-cache'), {
+      checksums: { [name]: known[name] }, cacheRoot: 'ci-cache',
+    });
   }
   assert.throws(() => runtimeDownload('0.0.0', 'linux', 'x64'), /Missing locked/);
 });
