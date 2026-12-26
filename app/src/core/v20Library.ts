@@ -1,0 +1,90 @@
+import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
+import { crc32Stm32 } from './bytes';
+import { NG_PAIR } from './block';
+import { checkPair, type NgPair } from './v20';
+import { readNgFile, writeNgFile } from './v20File';
+
+// Separate store so opening V20 does not force an upgrade of the ordinary
+// library, and older desktop releases can still use their existing database.
+export interface NgEntry {
+  id: string;
+  name: string;
+  created: number;
+  slot?: number;
+  version?: number;
+  file: Uint8Array;
+  checksum: number;
+}
+interface Library extends DBSchema {
+  records: { key: string; value: NgEntry; indexes: { created: number } };
+}
+
+let connection: Promise<IDBPDatabase<Library>> | undefined;
+function db() {
+  return connection ??= openDB<Library>('vkb-unleashed-v20', 1, {
+    upgrade(database) {
+      database.createObjectStore('records', { keyPath: 'id' }).createIndex('created', 'created');
+    },
+    blocking() {
+      connection?.then(d => d.close());
+      connection = undefined;
+    },
+    terminated() { connection = undefined; },
+  }).catch(error => {
+    connection = undefined;
+    throw error;
+  });
+}
+
+export const listNg = async () => (await (await db()).getAllFromIndex('records', 'created')).reverse();
+export const removeNg = async (id: string) => (await db()).delete('records', id);
+export const ngExtension = (entry: NgEntry) => entry.file.length === NG_PAIR ? '.bin' : '.cfg';
+
+export function openNg(entry: NgEntry): NgPair {
+  const { name, file, checksum, slot } = entry;
+  if (!(file instanceof Uint8Array) || crc32Stm32(file) !== checksum || slot !== undefined && file.length !== NG_PAIR)
+    throw new Error('Damaged local V20 copy. Use an exported original.');
+  const pair = file.length === NG_PAIR ? { data: file.slice() } : readNgFile(file);
+  checkPair(pair.data);
+  return { name, ...pair };
+}
+
+function entry(label: string, file: Uint8Array): NgEntry {
+  const name = label.trim();
+  if (!name || name.length > 120) throw new Error('Enter a V20 profile name of 1 to 120 characters.');
+  return { id: crypto.randomUUID(), name, file, created: Date.now(), checksum: crc32Stm32(file) };
+}
+
+async function store(entries: NgEntry[]) {
+  const database = await db();
+  const tx = database.transaction('records', 'readwrite', { durability: 'strict' });
+  await Promise.all([...entries.map(item => tx.store.add(item)), tx.done]);
+  const committed = await Promise.all(entries.map(item => database.get('records', item.id)));
+  for (const [i, item] of entries.entries()) {
+    const saved = committed[i];
+    if (!saved || saved.slot !== item.slot || saved.version !== item.version ||
+        saved.file.length !== item.file.length || !item.file.every((v, n) => v === saved.file[n]))
+      throw new Error('Could not verify a saved V20 record.');
+    openNg(saved);
+  }
+}
+
+export async function saveNg({ name, data, header }: NgPair) {
+  checkPair(data);
+  const copy = entry(name, header ? writeNgFile(data, header) : data.slice());
+  await store([copy]);
+  return copy;
+}
+
+export async function backupNg(device: string, version: number, copies: { slot: number; data: Uint8Array }[]) {
+  const used = new Set<number>();
+  if (!copies.length) throw new Error('No original V20 records to back up.');
+  const entries = copies.map(({ slot, data }) => {
+    if (used.has(slot) || !Number.isInteger(slot) || slot < 0 || slot > 7) throw new Error('Invalid V20 backup slot.');
+    used.add(slot);
+    const name = device.trim().slice(0, 96) + ' · slot ' + slot;
+    return { ...entry(name, checkPair(data).slice()), slot, version };
+  });
+  await store(entries);
+  return entries;
+}

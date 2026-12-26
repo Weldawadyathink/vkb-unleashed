@@ -115,7 +115,12 @@ Object.defineProperty(navigator, 'hid', { configurable: true, value: Object.assi
 Object.assign(window, { usbTest: {
   features: () => features,
   v20: () => { pair = new V20Peer(); },
-  v20Status: () => ({ open: normal.opened, writes: stick.writes, reads: pair?.reads, selectors: pair?.selected, commands: stick.commands }),
+  v20Status: () => ({ open: normal.opened, writes: stick.writes, reads: pair?.reads, selectors: pair?.selected,
+    commands: stick.commands, sent: pair?.sentFrames, transfers: pair?.writes }),
+  v20Swap: () => { pair!.unit[0]++; },
+  v20Drift: () => { pair!.records.get(0)![0x15]++; },
+  v20Reject: () => { pair!.status.push(0x0088a55a, 0x33dead33); },
+  v20BadReadback: () => { pair!.badReadback = true; },
   disconnect: () => disconnect(normal), reconnect: () => connect(normal),
   other: () => { connect(second); next = second; },
   busSetup: () => {

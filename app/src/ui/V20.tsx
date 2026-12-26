@@ -9,13 +9,15 @@ import { outputAt, outputFieldsAt, outputLabels, setOutputAt, type Output } from
 import { setting } from '../core/settings';
 import { checkPair, ngAdvanced, ngAxisFields, ngBinding, ngCurve, ngDifferences, ngLine, ngOutput,
   ngVirtualFields, openPair, type NgPair as Pair } from '../core/v20';
-import { ngSlots, readPair } from '../core/v20Usb';
+import { ngSlots, NgRead } from '../core/v20Usb';
 import { writeNgFile } from '../core/v20File';
 import { buttonRecord, ngButtonFields, ngFunction, ngFunctionNames, ngLabel, ngOptions, ngProtected,
   setNgFunction, type NgFunction, type NgTable } from '../core/v20Buttons';
 import { requestStick, webHidAvailable, type WebHidTransport } from '../core/webhid';
 import { download, slug, usbLock } from '../session';
 import { readGeneration } from '../usbMetadata';
+import { SaveV20, V20Library } from './V20Library';
+import { V20Write, type V20Connection } from './V20Write';
 import { V20Generator } from './V20Generator';
 import { V20Device } from './V20Device';
 import { V20Encoder } from './V20Encoder';
@@ -47,6 +49,7 @@ function PairFile({ label, load, error, disabled }: {
 
 export function V20({ initial, close }: { initial?: Pair; close: () => void }) {
   const [pair, open] = useState(initial);
+  const [source, bind] = useState<V20Connection>();
   const [hid, connect] = useState<WebHidTransport>();
   const [info, describe] = useState<Capability>();
   const [slot, select] = useState(0);
@@ -92,23 +95,24 @@ export function V20({ initial, close }: { initial?: Pair; close: () => void }) {
         describe(generation); select(slots[0]);
       } else {
         status('Starting read…');
-        const data = await usbLock(() => readPair(hid, info, slot, status));
+        const read = await usbLock(() => NgRead.read(hid, info, slot, status));
         await hid.close();
         connect(undefined); describe(undefined);
-        open({ name: hid.name + ' · slot ' + slot, data });
+        bind({ device: hid.device, version: info.version, read });
+        open({ name: hid.name + ' · slot ' + slot, data: read.original });
       }
     } catch (e) { warn(messageOf(e)); }
     finally { status(''); busy.current = false; }
   }
 
-  if (pair) return <PairEditor pair={pair} close={close} back={() => { open(undefined); warn(''); }}/>;
+  if (pair) return <PairEditor pair={pair} source={source} close={close} back={() => { bind(undefined); open(undefined); warn(''); }}/>;
   return <>
     <header className="workspace-bar">
       <button className="icon-btn" disabled={!!progress} aria-label="Back to home" onClick={close}><ArrowLeft/></button>
       <h1>V20 profiles</h1>
     </header>
     <main className="work-page v20-page">
-      <Notice kind="warn">For experimental NJoy32 Next Generation controllers only. This tool reads two 3,072-byte records. Edits are saved to a file. It cannot write to a device.</Notice>
+      <Notice kind="warn">For experimental NJoy32 Next Generation controllers only. This tool reads two 3,072-byte records. Hardware writes are experimental and require a live read, automatic backup and explicit confirmation. Files open offline.</Notice>
       <div className="cols">
         <section className="panel">
           <h2>{hid?.name || 'Read from USB'}</h2>
@@ -128,7 +132,8 @@ export function V20({ initial, close }: { initial?: Pair; close: () => void }) {
         <section className="panel">
           <h2>Open a V20 file</h2>
           <p>Choose a 6,208-byte .cfg or a raw 6,144-byte .bin with one controller record and one profile. Use a file from the same NG firmware revision.</p>
-          <div className="row"><PairFile label="Open V20 file" load={open} error={warn} disabled={!!hid || !!progress}/></div>
+          <div className="row"><PairFile label="Open V20 file" load={open} error={warn} disabled={!!hid || !!progress}/>
+            <V20Library load={open} disabled={!!hid || !!progress}/></div>
         </section>
       </div>
       {error && <Notice kind="warn">{error}</Notice>}
@@ -137,7 +142,7 @@ export function V20({ initial, close }: { initial?: Pair; close: () => void }) {
   </>;
 }
 
-function PairEditor({ pair, close, back }: { pair: Pair; close: () => void; back: () => void }) {
+function PairEditor({ pair, source, close, back }: { pair: Pair; source?: V20Connection; close: () => void; back: () => void }) {
   const [history, update] = useState(() => draft(checkPair(pair.data)));
   const [saved, mark] = useState(pair.data);
   const [section, show] = useState(0);
@@ -194,11 +199,14 @@ function PairEditor({ pair, close, back }: { pair: Pair; close: () => void; back
       <div className="spread"><div><h2>{pair.name}</h2>
         <small>6,144 bytes · {changes.length} changed{dirty ? ' · Unsaved' : ''}</small></div>
         <div className="row">
+          <SaveV20 pair={{ ...pair, data: block }} saved={() => { mark(block); warn(''); }}/>
           <button className="btn" onClick={() => saveFile(other)}><Download/>Save as {other}</button>
           <button className="btn" onClick={() => exit('back')}>Open another pair</button>
         </div>
       </div>
-      <Notice>Offline V20 draft. {pair.header ? 'Both .cfg checksums passed when opened.' : 'Raw records have no verified file checksum.'} Export keeps the {format} format. Experimental .cfg export replaces the first four controller bytes with a file checksum. Raw .bin export keeps those bytes as opened. Keep the original and match the NG firmware revision.</Notice>
+      {source ? <V20Write source={source} draft={block} original={original} changed={!!changes.length}
+        saved={() => mark(block)}><Differences data={block} baseline={original}/></V20Write> :
+        <Notice>Offline V20 draft. {pair.header ? 'Both .cfg checksums passed when opened.' : 'Raw records have no verified file checksum.'} Export keeps the {format} format. Experimental .cfg export replaces the first four controller bytes with a file checksum. Raw .bin export keeps those bytes as opened. Keep the original and match the NG firmware revision.</Notice>}
       {error && <Notice kind="warn">{error}</Notice>}
       <Sections names={['Axes', 'Curves', 'Routing', 'Buttons', 'Units', 'Device', 'Compare']} label="V20 tools" selected={section}
         select={n => { startButtons(undefined); show(n); }}/>
@@ -229,6 +237,7 @@ function PairEditor({ pair, close, back }: { pair: Pair; close: () => void; back
       {section === 6 && <section className="panel">
         <div className="spread"><h2>Compare with {compare?.name ?? 'the original'}</h2>
           <div className="row"><PairFile label="Compare file" load={p => { choose(p); warn(''); }} error={warn}/>
+            <V20Library compare load={p => { choose(p); warn(''); }}/>
             {compare && <button className="btn" onClick={() => choose(undefined)}>Use original</button>}</div>
         </div>
         {compare && (pair.header || compare.header) && <p className="dim">Controller offsets 0–3 contain the file checksum for .cfg files. Changes there can reflect file format or edits anywhere in the pair.</p>}
@@ -362,7 +371,7 @@ function Differences({ data, baseline }: { data: Uint8Array; baseline: Uint8Arra
   const [count, setCount] = useState(50);
   if (!changes.length) return <p>Both records match byte for byte.</p>;
   return <>
-    <p>{changes.length} changed bytes. Addresses are relative to each record.</p>
+    <p>{changes.length} changed byte{changes.length === 1 ? '' : 's'}. Addresses are relative to each record.</p>
     <div className="ng-changes">
       {changes.slice(0, count).map(i => <div key={i}><span>{i < NG_RECORD ? 'Controller' : 'Profile'}</span>
         <code>0x{hexId(i % NG_RECORD, 3)}</code><code>{hex([baseline[i]])} → {hex([data[i]])}</code></div>)}

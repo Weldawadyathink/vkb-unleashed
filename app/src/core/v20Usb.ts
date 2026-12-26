@@ -147,7 +147,8 @@ export class NgRead {
       progress('Confirming the original controller…');
       await identifyAgain();
       const copies: SavedPair[] = [];
-      for (const slot of plan.global ? this.slots : [this.slot]) {
+      const others = plan.global ? this.slots.filter(slot => slot !== this.slot) : [];
+      for (const slot of [this.slot, ...others]) {
         const data = await readSlot(stick, slot, progress);
         if (slot === this.slot) unchanged(data);
         else if (!same(data.subarray(0, NG_RECORD), this.#baseline.subarray(0, NG_RECORD)))
@@ -155,7 +156,7 @@ export class NgRead {
         copies.push({ slot, data });
       }
       progress('Saving original V20 records…');
-      await backup(copies);
+      await backup(copies.sort((a, b) => a.slot - b.slot));
 
       // Local storage may take time. Revalidate after its transaction completes,
       // then keep this selector until the readback has finished.

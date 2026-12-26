@@ -1,5 +1,5 @@
 import { firmwareWord, formatName } from './core/block';
-import { buttonNames, capabilities, infoIndices, utf16String, type DeviceStrings, type StringGroup } from './core/metadata';
+import { buttonNames, capabilities, type Capability, infoIndices, utf16String, type DeviceStrings, type StringGroup } from './core/metadata';
 import { MockStick } from './core/mock';
 import { bounded, isController, VKB_VENDOR_ID, WebHidTransport } from './core/webhid';
 import { exclusive, usbLock, type Session } from './session';
@@ -111,9 +111,15 @@ async function prepareStrings(t: WebHidTransport, mode: StringGroup) {
   };
 }
 
-/** Identify the profile format before requesting a single block or either NG record. */
+/** Start the USB chooser from the user's click, then keep the generation
+ * check and any dependent feature reports under one exclusive lock. */
+export async function withGeneration<T>(t: WebHidTransport, work: (info: Capability) => Promise<T>) {
+  const read = await prepareStrings(t, 'info');
+  return usbLock(async () => work(capabilities(await read())));
+}
+
 export async function readGeneration(t: WebHidTransport) {
-  return capabilities(await usbLock(await prepareStrings(t, 'info')));
+  return withGeneration(t, async info => info);
 }
 
 /** Firmware restart checks already own the transaction lock. The separate

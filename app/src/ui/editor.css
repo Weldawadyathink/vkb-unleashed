@@ -302,6 +302,8 @@ dialog:has(.tune-rows) { scroll-padding-block: 72px; }
 .unit-grid button.used { color: var(--fg); background: var(--bg-3); }
 .unit-grid button[aria-pressed=true], .unit-grid button:hover { background: #153533; border-color: #408a80; color: var(--accent); }
 .v20-page { max-width: 1240px; overflow-wrap: anywhere; }
+.ng-source { margin-block: 14px 20px; padding: 14px; border: 1px solid var(--line-2); border-radius: 10px; background: var(--bg-2); }
+.ng-source p { font-size: 13px; margin-top: 4px; }
 .v20-page .seg button { white-space: nowrap; }
 .v20-page > .seg, .v20-page > .cols { margin-bottom: 20px; }
 .v20-page .panel > .row, .v20-page .panel > .field { margin-block: 14px; }
