@@ -5,8 +5,8 @@ import { firmwareText, firmwareWord, typeId } from '../core/block';
 import { draft, push } from '../core/draft';
 import type { Capability } from '../core/metadata';
 import { outputAt, outputFieldsAt, outputLabels, setOutputAt, type Output } from '../core/outputs';
-import { setting } from '../core/settings';
-import { checkPair, ngAdvanced, ngAxisFields, ngBinding, ngCurve, ngDifferences, ngLine, ngOutput,
+import { ngAssignedCurve } from '../core/v20Curves';
+import { checkPair, ngAdvanced, ngAxisFields, ngBinding, ngDifferences, ngLine, ngOutput,
   ngVirtualFields, openPair, type NgPair as Pair } from '../core/v20';
 import { ngDemo } from '../core/v20Demo';
 import { ngSlots, NgRead } from '../core/v20Usb';
@@ -21,6 +21,7 @@ import { V20Write, type V20Connection } from './V20Write';
 import { Logic } from './Logic';
 import { V20Lighting } from './V20Lighting';
 import { V20Generator } from './V20Generator';
+import { V20Curves } from './V20Curves';
 import { V20Device } from './V20Device';
 import { V20Encoder } from './V20Encoder';
 import { V20Rebuild } from './V20Rebuild';
@@ -168,7 +169,7 @@ function PairEditor({ pair, source, close, back, reopen }: {
   const [light, selectLight] = useState(0);
   const [axis, selectAxis] = useState(1);
   const [sensor, selectSensor] = useState(1);
-  const [curve, selectCurve] = useState(1);
+  const [curve, selectCurve] = useState(0);
   const [compare, choose] = useState<Comparison>();
   const [error, warn] = useState('');
   const [discard, ask] = useState<'back' | 'home'>();
@@ -245,14 +246,12 @@ function PairEditor({ pair, source, close, back, reopen }: {
           <h2>Input processing</h2>
           <NumberField label="Virtual axis" min={1} max={32} value={sensor} set={selectSensor}/>
           <Settings ed={ed} fields={ngVirtualFields(block, sensor - 1)}/>
+          <div className="row"><button className="btn" onClick={() => { selectCurve(ngAssignedCurve(block, sensor - 1)); show(1); }}>
+            Edit curve {ngAssignedCurve(block, sensor - 1) + 1}</button></div>
         </section>
       </div>}
-      {section === 1 && <section className="panel">
-        <h2>Response curve</h2>
-        <NumberField label="Curve" min={1} max={8} value={curve} set={selectCurve}/>
-        <p className="dim">Stored gains at ten points along the axis. Changing a curve affects every input assigned to it.</p>
-        <Settings ed={ed} fields={range(10).map(i => setting((i + 1) * 10 + '% travel', ngCurve(curve - 1) + i, 0, 8))}/>
-      </section>}
+      {section === 1 && <V20Curves ed={ed} index={curve} choose={selectCurve} axis={n => { selectSensor(n); show(0); }}
+        line={(table, n) => { startButtons({ index: n - 1, tab: table === 'contact' ? 1 : 2 }); show(3); }}/>}
       {section === 2 && <V20Routing ed={ed} selected={route} choose={chooseRoute}
         open={n => { startButtons({ index: n, tab: ngAdvanced.read(block) ? 2 : 0 }); show(3); }}/>}
       {section === 3 && <Lines ed={ed} target={target}/>}
@@ -389,6 +388,7 @@ function NgFunctionEditor({ ed, table, line, select, open }: {
           <button key={i} className="link" onClick={() => select(target)}>Go to Shift {i + 1} destination · {target + 1}</button>;
       })}
     </div>}
+    {kind === 'curves' && <p className="dim">Axis 0 is off. Crv1 follows each virtual axis’s assigned curve. Crv2 uses the curve numbers stored here.</p>}
     {kind === 'cyclic' && (ed.block[at + 2] & 127) + (ed.block[at + 1] & 7) > 128 &&
       <Notice kind="warn">This range would extend past button 128.</Notice>}
     {kind === 'dz' && (ed.block[at] & 7) === 7 && <p className="dim">The existing axis mask is preserved.</p>}

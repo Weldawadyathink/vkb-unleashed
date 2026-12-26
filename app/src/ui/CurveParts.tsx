@@ -1,0 +1,123 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Download, RotateCcw, Upload } from 'lucide-react';
+import { CURVE_PRESETS, curveOutput, curvePoints, gainCsv, linkedCurve, parseGains } from '../core/curve';
+import { CURVE_POINTS } from '../core/schema';
+import { download } from '../session';
+import { messageOf, Notice, Numeric, range } from './shared';
+
+const flat = curvePoints(0);
+const path = (pts: number[]) => 'M0,100 ' + range(50).map((i) =>
+  'L' + (i + 1) * 2 + ',' + (100 - curveOutput(pts, (i + 1) / 50) * 100)).join(' ');
+
+type Display = { points: number[]; shape: number | null; on: boolean };
+export function CurvePlot({ now, was, index, shape, drag, caption }: {
+  now: Display; was: Display; index: number; shape: (value: number) => void; caption?: ReactNode;
+  drag: (point: number, output: number, group: string) => void;
+}) {
+  const svg = useRef<SVGSVGElement>(null);
+  const gesture = useRef(0);
+  const [radii, resize] = useState([2.5, 2.5]);
+  useEffect(() => {
+    if (!svg.current) return;
+    const observer = new ResizeObserver(([{ contentRect: r }]) => {
+      if (r.width && r.height) resize([756 / r.width, 756 / r.height]);
+    });
+    observer.observe(svg.current);
+    return () => observer.disconnect();
+  }, [index]);
+  const preset = CURVE_PRESETS.find(p => p.shape === now.shape);
+  const changed = was.on !== now.on || was.points.some((v, i) => v !== now.points[i]);
+  function move(e: React.PointerEvent<SVGEllipseElement>, i: number) {
+    if (!svg.current || !e.currentTarget.hasPointerCapture(e.pointerId)) return;
+    const matrix = svg.current.getScreenCTM();
+    if (!matrix) return;
+    const point = new DOMPoint(e.clientX, e.clientY).matrixTransform(matrix.inverse());
+    const output = Math.max(0, Math.min(1, 1 - point.y / 100));
+    drag(i, output, 'gesture/' + gesture.current);
+  }
+  return <div className="curve">
+    <label className="ifield"><span>Response</span>
+      <select aria-label="Response preset" value={preset ? preset.shape : now.shape === null ? 'custom' : now.shape}
+        onChange={e => e.target.value !== 'custom' && shape(+e.target.value)}>
+        {CURVE_PRESETS.map(p => <option key={p.shape} value={p.shape}>{p.name}</option>)}
+        {!preset && now.shape !== null && <option value={now.shape}>{now.shape > 0 ? 'Soft' : 'Sharp'} center, {Math.abs(now.shape)}%</option>}
+        {now.shape === null && <option value="custom">Custom</option>}
+      </select></label>
+    <label className="ifield"><span>Sharper – softer</span>
+      <input type="range" min={-100} max={100} step={5} value={now.shape ?? 0} onChange={e => shape(+e.target.value)}/></label>
+    <svg ref={svg} viewBox="-4 -4 108 108" preserveAspectRatio="none" aria-label={'Curve ' + (index + 1) + ' response graph'}>
+      <rect className="frame" width="100" height="100"/>
+      <path className="grid" d="M0,50 H100 M50,0 V100"/>
+      <path className="straight" d="M0,100 L100,0"/>
+      {changed && <path className="was" d={path(was.on && was.points.length ? was.points : flat)}/>}
+      <path className="now" d={path(now.points)} opacity={now.on ? 1 : 0.56}/>
+      {now.points.map((v, i) => {
+        const x = (i + 1) / CURVE_POINTS;
+        return <ellipse key={i} className="dot" cx={x * 100} cy={100 - curveOutput(now.points, x) * 100} rx={radii[0]} ry={radii[1]}
+          onPointerDown={e => { gesture.current = e.timeStamp; e.currentTarget.setPointerCapture(e.pointerId); e.preventDefault(); }}
+          onPointerMove={e => move(e, i)}
+          onPointerUp={e => { if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId); }}>
+          <title>{x * 100}% travel · gain {v}</title>
+        </ellipse>;
+      })}
+    </svg>
+    <p className="dim small">{caption ?? <>Curve {index + 1} · {now.on ? 'Active' : 'Stored, currently off'}. Travel runs left to right. Drag a point up for more output. Editing turns the curve on.</>}</p>
+  </div>;
+}
+
+export function GainTools({ index, points, block, original, label, save, gain, restore }: {
+  index: number; points: number[]; block: Uint8Array; original: Uint8Array; label: (travel: number) => string;
+  save: (points: number[], group?: string) => void; gain: (i: number, value: number) => void; restore: () => void;
+}) {
+  const [kind, link] = useState(0), [first, left] = useState(25), [second, right] = useState(60);
+  const [error, fail] = useState('');
+  const version = useRef(0);
+  // A delayed read must not replace a newer edit or land on another axis.
+  useEffect(() => () => { version.current++; }, [block, index]);
+  const linked = (a: number, b: number) =>
+    save(linkedCurve(a, kind === 2 ? b : undefined), 'bezier/' + index);
+  return <section className="panel">
+    <h3>Gain at each point</h3>
+    <p className="dim">128 gives a linear response. Each value below shows the resulting output percentage.</p>
+    <div className="gain-values">
+      {points.map((v, i) => <label key={i} className={original[i] !== v ? 'changed' : ''}>{(i + 1) * 10}%
+        <Numeric label={label((i + 1) * 10)} value={v} set={k => gain(i, k)}/>
+        <small>{(curveOutput(points, (i + 1) / 10) * 100).toFixed(1)}%</small>
+      </label>)}
+    </div>
+    <div className="row">
+      <button className="btn" onClick={() => save(flat)}>Flatten</button>
+      <button className="btn" onClick={restore}>
+        <RotateCcw/>Restore gains</button>
+    </div>
+    <label className="field"><span>Linked points</span>
+      <select aria-label="Linked points" value={kind} onChange={e => link(+e.target.value)}>
+        <option value={0}>Independent</option><option value={1}>Quadratic</option><option value={2}>Cubic Bézier</option>
+      </select>
+    </label>
+    {kind > 0 && <>
+      <label className="field"><span>First handle · {first}%</span>
+        <input type="range" min={0} max={100} value={first} onChange={e => { left(+e.target.value); linked(+e.target.value, second); }}/></label>
+      {kind === 2 && <label className="field"><span>Second handle · {second}%</span>
+        <input type="range" min={0} max={100} value={second} onChange={e => { right(+e.target.value); linked(first, +e.target.value); }}/></label>}
+      <button className="btn" onClick={() => linked(first, second)}>Apply handles</button>
+    </>}
+    <div className="binary-summary">
+      <button className="btn" onClick={() => download('curve-' + (index + 1) + '.csv', new TextEncoder().encode(gainCsv(points)), 'text/csv')}>
+        <Download/>Export curve</button>
+      <label className="btn import-data"><Upload/>Import CSV<input type="file" aria-label="Import curve CSV" accept=".csv" onChange={async e => {
+        const f = e.target.files?.[0]; e.target.value = '';
+        if (!f) return;
+        const request = ++version.current;
+        fail('');
+        try {
+          if (f.size > 1024) throw new Error('Choose a curve CSV under 1 KB.');
+          const parsed = parseGains(await f.text());
+          if (version.current !== request) return;
+          save(parsed);
+        } catch (err) { if (version.current === request) fail(messageOf(err)); }
+      }}/></label>
+    </div>
+    {error && <Notice kind="warn">{error}</Notice>}
+  </section>;
+}

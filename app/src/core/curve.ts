@@ -42,6 +42,7 @@ export function curveOutput(points: number[], x: number): number {
 // Cache names independently of sensor state. Live input may redraw the graph every frame.
 const shapes = new Map<string, number>();
 for (let s = -100; s <= 100; s++) shapes.set(curvePoints(s).join(), s);
+export const storedShape = (points: number[]) => shapes.get(points.join()) ?? null;
 const indices = Array.from({ length: CURVE_COUNT }, (_, i) => i);
 
 export const curveChoice = (n: number) => choice('Assigned curve', curveNumberAt(n), 0, 4,
@@ -79,14 +80,18 @@ export function curveUsers(b: Uint8Array, index: number) {
 export function curveState(b: Uint8Array, sensor: number) {
   const index = curveSlot(b, sensor), on = curveOn(b, sensor);
   const points = index === null ? [] : [...b.subarray(curveBase(index), curveBase(index) + CURVE_POINTS)];
-  return { index, on, points, shape: !on ? 0 : (shapes.get(points.join()) ?? null) };
+  return { index, on, points, shape: !on ? 0 : storedShape(points) };
 }
 
-export function setGains(b: Uint8Array, n: number, points: number[]) {
+export function validateGains(points: number[]) {
   if (!Array.isArray(points) || points.length !== CURVE_POINTS ||
       Array.from(points).some(v => !Number.isInteger(v) || v < 0 || v > 255)) {
     throw new Error('A curve needs ten integer gains from 0 to 255.');
   }
+}
+
+export function setGains(b: Uint8Array, n: number, points: number[]) {
+  validateGains(points);
   const at = selected(b, n);
   setCurveOn(b, n, true);
   b.set(points, at);
@@ -117,10 +122,14 @@ export function setGain(b: Uint8Array, sensor: number, point: number, value: num
   b[at] = value;
 }
 
-export function setCurvePoint(b: Uint8Array, n: number, i: number, output: number) {
+export function outputGain(i: number, output: number) {
   if (!Number.isFinite(output) || output < 0 || output > 1) throw new RangeError('Invalid curve output.');
   const x = (boundedIndex(i, CURVE_POINTS) + 1) / CURVE_POINTS;
-  setGain(b, n, i, clamp(Math.round((128 * output) / x), 0, 255));
+  return clamp(Math.round((128 * output) / x), 0, 255);
+}
+
+export function setCurvePoint(b: Uint8Array, n: number, i: number, output: number) {
+  setGain(b, n, i, outputGain(i, output));
 }
 
 /** Sample a quadratic or cubic Bezier response with fixed endpoints and equally spaced X handles. */

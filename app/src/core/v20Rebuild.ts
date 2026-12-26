@@ -3,6 +3,7 @@ import { blockCrcOk, firmwareWord, isProfileSize, looksLikeBlock, NG_RECORD, typ
 import { axisInfo } from './input';
 import { rebuildBuilder } from './rebuild';
 import { CURVE_COUNT, CURVE_POINTS, curveBase, logicalAxisBase, physicalAxisBase } from './schema';
+import { describeNgCurve, ngCurveUses } from './v20Curves';
 import type { Setting } from './settings';
 import { checkPair, ngAxis, ngAxisFields, ngCurve, ngOutput, ngVirtual, ngVirtualFields } from './v20';
 import { ngWritePlan } from './v20Areas';
@@ -63,14 +64,13 @@ export function planNgRebuild(current: Uint8Array, source: Uint8Array) {
     }
   }
 
+  const curves = ngCurveUses(base);
   for (let i = 0; i < CURVE_COUNT; i++) {
     const from = ngCurve(i), at = curveBase(i);
     const gains = Array.from(source.subarray(at, at + CURVE_POINTS));
     const original = Array.from(base.subarray(from, from + CURVE_POINTS));
     if (original.every((v, j) => gains[j] === v)) continue;
-    const used = [];
-    for (let n = 0; n < 32; n++) if ((base[ngVirtual(n) + 1] & 15) === (8 | i)) used.push(n + 1);
-    const label = 'Curve ' + (i + 1) + (used.length ? ' · Virtual axes ' + used.join(', ') : ' · Inactive');
+    const label = 'Curve ' + (i + 1) + ' · ' + describeNgCurve(curves[i]);
     offer('curves', label, original.join(' '), gains.join(' '), b => b.set(gains, from));
   }
   for (let i = 0; i < 128; i++) output(i, ngOutput(i));

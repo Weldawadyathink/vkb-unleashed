@@ -4,7 +4,8 @@ import { destination, logicBase, logicOutputCount } from './logic';
 import { logicGraph } from './logicGraph';
 import { moduleWarnings, portWarnings } from './modules';
 import { outputAt } from './outputs';
-import { ngAdvanced, ngLayer, ngOutput, ngVirtual } from './v20';
+import { ngAdvanced, ngCurve, ngLayer, ngOutput, ngVirtual } from './v20';
+import { describeNgCurve, ngCurveUses } from './v20Curves';
 import { ngFunction } from './v20Buttons';
 import { encoderPair, encoderWarnings } from './v20Encoder';
 import { ngGripPlan } from './v20Grip';
@@ -79,6 +80,16 @@ export function ngReviewIssues(original: Uint8Array, draft: Uint8Array) {
     issues.unshift('Always-on mouse control can move the pointer unexpectedly.');
   if ((draft[0x17] & 1) && !(original[0x17] & 1))
     issues.unshift('System controls can sleep or power off your computer. Check the assigned buttons.');
+  const first = ngCurve(0);
+  if (draft.subarray(first, first + 80).some((v, i) => v !== original[first + i])) {
+    const uses = ngCurveUses(draft);
+    for (const [i, use] of uses.entries()) {
+      if (use.assigned.filter(a => a.enabled).length <= 1 && !use.switches.length) continue;
+      const at = ngCurve(i);
+      if (draft.subarray(at, at + 10).some((v, j) => v !== original[at + j]))
+        issues.push('Check all assignments for curve ' + (i + 1) + ' · ' + describeNgCurve(use) + '.');
+    }
+  }
   if (ngAdvanced.read(original) && !ngAdvanced.read(draft))
     issues.unshift('Advanced mapping was turned off. The stored virtual button functions will be bypassed.');
   else if (!ngAdvanced.read(draft)) {
