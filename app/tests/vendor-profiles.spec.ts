@@ -2,10 +2,10 @@ import { test, expect } from '@playwright/test';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { cfgEncrypt } from '../src/core/block';
-import { demoBlock, type MockStick } from '../src/core/mock';
+import { cfgEncrypt, loadBlockFile } from '../src/core/block';
+import { demoBlock, MockStick } from '../src/core/mock';
 import { readMacros, writeMacros } from '../src/macroTransfer';
-import { connectDemo } from '../src/session';
+import { applyToStick, connectDemo } from '../src/session';
 import { vendorClassic, vendorExtended } from './vendorProfiles';
 
 const sha = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
@@ -49,6 +49,24 @@ for (const { name, size, before, after } of [vendorClassic, ...vendorExtended]) 
     const bytes = await readFile(await (await pending).path());
     expect(sha(bytes)).toBe(after);
     if (fixtureDir) expect(bytes).toEqual(await readFile(join(fixtureDir, 'vendor-' + format + '-edit.cfg')));
+    if (name === 'XT2') {
+      const expected = loadBlockFile(new Uint8Array(bytes));
+      const session = await connectDemo();
+      const stored = await applyToStick(session, expected, () => {});
+      expect(stored).toEqual(expected);
+
+      // Local control transfer bodies from the simulated device, without
+      // report IDs. Only replay the exact synthetic test on an in-memory peer.
+      if (process.env.VKB_VENDOR_XT2_REPORTS) {
+        const reports = await readFile(process.env.VKB_VENDOR_XT2_REPORTS);
+        expect(reports).toHaveLength(33 * 128);
+        expect(sha(reports)).toBe('5ec182db2fa3fca503f7cd0d64cc9f91549a8c571a8cf6cfe8303110b6877e2f');
+        const peer = new MockStick();
+        for (let p = 0; p < reports.length; p += 128) await peer.send(reports.subarray(p, p + 128));
+        expect(peer.writes).toBe(1);
+        expect(peer.flash).toEqual(stored);
+      }
+    }
   });
 }
 

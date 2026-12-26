@@ -58,6 +58,12 @@ With USB string 12 set to `XT` and `XT2` in separate trials, the same Windows ut
 
 For the return trip, Unleashed assigned rapid-fire down to joystick button 62 and the EVO spring switch’s up contact to 63, inverted logical Y, set its centre deadzone to 1.8% and applied the soft-centre curve (35). VKBDevCfg reported a 2,048-byte XT load and a 4,096-byte XT2 load at firmware 2.20.C. Both saved files were byte-for-byte identical to the edited Unleashed profiles. Repeating the edits in the browser reproduced all three edited files, including Classic.
 
+#### XT2 profile writes in the simulator
+
+VKBDevCfg-C 0.94.52 opened the edited XT2 file and sent **Set** to the simulated controller. After selecting slot 0 it sent 33 feature reports with 128 bytes each, beginning with `A5 A4 00 10 00 00`. Two trials produced the same report bodies. The reports from Unleashed for this file differ on the wire. After the simulated controller applied its normal header and checksum handling, both writes produced the same 4,096 bytes as the edited profile.
+
+The first test device supplied reads only. The Windows utility reported **No new data** when it received no acknowledgement. Replaying the reports through the [in-memory controller](../app/src/core/mock.ts) verified the stored result separately. This experiment cannot establish physical flash behaviour or recovery across a hardware restart.
+
 The regression tests build the synthetic state locally and compare SHA-256 digests with those of the GUI exports. These tests check the specific formats and edits described here. They do not identify a connected controller’s generation, verify its wiring or exercise writes to physical hardware.
 
 ### Reference files and device formats
