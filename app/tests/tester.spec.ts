@@ -116,3 +116,41 @@ test('gamepad without WebHID tracks analog levels, handles idle and resets', asy
   await button('Controllers').click();
   await expect(page.getByText('Waiting for a controller…')).toBeVisible();
 });
+
+test('selecting one virtual joystick keeps other reports in the USB capture and replay', async ({ page }) => {
+  await page.addInitScript(() => {
+    const device = Object.assign(new EventTarget(), {
+      productName: 'Virtual pair', vendorId: 0x231d, productId: 0x1234, opened: false,
+      collections: [1, 2].map(reportId => ({ usagePage: 1, usage: 4, inputReports: [{ reportId, items: [
+        { reportSize: 1, reportCount: 8, isRange: true, usageMinimum: 0x90001, usageMaximum: 0x90008 },
+      ] }] })),
+      open: async () => { device.opened = true; }, close: async () => { device.opened = false; },
+    });
+    Object.defineProperty(navigator, 'hid', { value: Object.assign(new EventTarget(), { getDevices: async () => [device] }) });
+    Object.assign(window, { virtualInputs() {
+      for (const [reportId, pressed] of [[1, 1], [2, 1], [2, 0]]) device.dispatchEvent(
+        Object.assign(new Event('inputreport'), { reportId, data: new DataView(Uint8Array.of(pressed).buffer) }));
+    } });
+  });
+  const button = await open(page, 1050);
+  await page.getByRole('button', { name: /Virtual pair.*Interface/ }).click();
+  await page.getByLabel('Show controls').selectOption('1');
+  await button('Capture').click();
+  await page.evaluate(() => (window as any).virtualInputs());
+  await expect(button('Button 1 · 0x01')).toHaveAttribute('aria-pressed', 'true');
+  await expect(button('Button 1 · 0x02')).toHaveCount(0);
+  await button('Stop capture').click();
+  const replay = page.waitForEvent('download');
+  await button('Save replay').click();
+  const data = await readFile(await (await replay).path());
+  expect(data.toString()).toMatch(/,1,01\r\n[\d.]+,2,01\r\n[\d.]+,2,00$/);
+  page.once('dialog', d => d.accept());
+  await button('Controllers').click();
+  await page.getByLabel('Choose input recording').setInputFiles({
+    name: 'pair.vkbtest', mimeType: 'application/octet-stream', buffer: data,
+  });
+  await button('Event log').click();
+  if (await button('Last sample').isEnabled()) await button('Last sample').click();
+  await expect(page.locator('tbody')).toContainText('Button 1 · 0x02');
+  await expect(page.locator('tbody')).toContainText('Release');
+});

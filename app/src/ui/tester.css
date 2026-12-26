@@ -108,3 +108,8 @@ dialog.wide:has(.device-test) { width: min(1190px, calc(100% - 24px)); }
   .compare-events :is(th, td) { padding: 9px 6px; font-size: 12px; }
   .compare-events td > span { display: none; }
 }
+
+.lab-run .report-filter { margin-block: 16px; }
+.report-filter .field { flex-wrap: wrap; gap: 8px; min-width: 0; }
+.report-filter select { max-width: 100%; }
+.test-controls .hats small { overflow-wrap: anywhere; }

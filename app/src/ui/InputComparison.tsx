@@ -214,7 +214,7 @@ function ControllerCard({ row, now, busy, remove, select }: {
   const state = session.gone ? 'Disconnected' : session.paused ? 'Paused' :
     !t.frames ? 'Waiting for input' : now - t.last > 1200 ? 'Idle' : 'Receiving';
   const held = t.buttons.filter(b => b.held).map(b => b.name);
-  const hats = t.hats.flatMap((value, i) => !value || value === '—' || value === 'Centre' ? [] : ['Hat ' + (i + 1) + ' · ' + value]);
+  const hats = t.hats.flatMap((value, i) => !value || value === '—' || value === 'Centre' ? [] : [t.hatNames[i] + ' · ' + value]);
   const [all, expand] = useState(false);
   const tint = colour(row);
   return <section className="panel compare-card" aria-label={'Controller ' + channel + ' · ' + session.name}>

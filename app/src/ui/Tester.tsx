@@ -1,12 +1,12 @@
 import { DescriptorDownload } from './HidView';
 import { HelpButton } from './Help';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Circle, Download, Gamepad2, Pause, Play, RotateCcw, Usb, Volume2 } from 'lucide-react';
 import { hex } from '../core/bytes';
 import { combinedEvents, comparisonCsv, comparisonTrace, positionTrace } from '../core/comparison';
 import { TraceDownloads } from './TraceDownloads';
 import { saveReplay, type ReplayCursor } from '../core/replay';
-import { MAX_RECORDS, Tester, type ReportFormat } from '../core/tester';
+import { MAX_RECORDS, Tester, type ControlGroup, type ReportFormat } from '../core/tester';
 import { bounded, webHidAvailable } from '../core/webhid';
 import { download } from '../session';
 import { eligible, gameLabel, gamepads, getPad, openTester, padTest, pickTestInterface, released,
@@ -283,33 +283,73 @@ function Running({ session: s, redraw }: { session: Active; redraw: () => void }
 }
 
 
+// Only button and hat edges affect the grid. An axis update need not render
+// hundreds of buttons. Include the event counter because the reader is mutable.
+const ButtonGrid = memo(function ButtonGrid({ t, group, selection, select }: {
+  t: Tester; group: ControlGroup; selection: number; select: (i: number) => void; revision: number;
+}) {
+  let held = 0, tested = 0;
+  for (const i of group.buttons) {
+    held += +t.buttons[i].held;
+    tested += +(t.buttons[i].hits > 0);
+  }
+  return <>
+    <div className="spread">
+      {t.groups.length > 1 ? <h3>{group.name}</h3> : <h2>Buttons</h2>}
+      <small>{held} held · {tested} of {group.buttons.length} tested</small>
+    </div>
+    <div className="tester">{group.buttons.map(i => {
+      const b = t.buttons[i];
+      return <button key={i} aria-pressed={b.held}
+        className={(b.hits ? 'tested ' : '') + (selection === i ? 'selected' : '')} aria-label={b.name} onClick={() => select(i)}
+        title={b.name + ' · ' + b.hits + ' presses'}>{b.label}</button>;
+    })}</div>
+  </>;
+});
+
 function Controls({ test: t, reports }: { test: Tester; reports: () => void }) {
-  const [index, select] = useState(0);
-  const button = t.buttons[index];
+  const [picked, choose] = useState(-1), [index, select] = useState(0);
+  const selected = t.groups.length > 1 ? t.groups.find(g => g.id === picked) : undefined;
+  const list = selected ? [selected] : t.groups;
+  const hasAxes = list.some(g => g.axes.length || g.hats.length);
+  const selection = selected && !selected.buttons.includes(index) ? selected.buttons[0] : index;
+  const button = t.buttons[selection];
   if (!t.axes.length && !t.buttons.length && !t.hats.length) return <section className="panel">
     <h2>Raw inputs</h2>
     <p className="dim">This interface does not describe individual game controls. Inspect its reports or choose another interface.</p>
     {t.source === 'USB' && <div className="row"><button className="btn" onClick={reports}>View USB reports <ArrowRight/></button></div>}
   </section>;
-  return <div className={'test-controls' + (button && (t.axes.length || t.hats.length) ? ' two-panes' : '')}>
-    {(!!t.axes.length || !!t.hats.length) && <section className="panel">
-      <div className="spread"><h2>Axis travel</h2><small>Shaded bands show the observed range.</small></div>
-      <AxisMeters t={t}/>
-      {!!t.hats.length && <div className="hats">{t.hats.map((value, i) => <div key={i}><small>Hat {i + 1}</small><b>{value}</b></div>)}</div>}
-    </section>}
-    {!!button && <section className="panel">
-      <div className="spread"><h2>Buttons</h2><small>{t.buttons.filter(b => b.held).length} held · {t.buttons.filter(b => b.hits).length} of {t.buttons.length} tested</small></div>
-      <div className="tester">{t.buttons.map((b, i) => <button key={i} aria-pressed={b.held}
-        className={(b.hits ? 'tested ' : '') + (index === i ? 'selected' : '')} aria-label={b.name} onClick={() => select(i)}
-        title={b.name + ' · ' + b.hits + ' presses'}>{b.name.replace(/^Button /, '')}</button>)}</div>
-      <div className="spread">
-        <b>{button.name} · {button.held ? 'Pressed' : 'Released'}</b>
-        <span>{button.hits} {button.hits === 1 ? 'press' : 'presses'} · {Math.round(button.level * 100)}% input</span>
-        <small>{button.duration === undefined && !button.held ? 'Select a button to inspect it' :
-          (button.held ? 'Held ' : 'Last press ') + (button.held ? t.last - button.since : button.duration!).toFixed(1) + ' ms'}</small>
-      </div>
-    </section>}
-  </div>;
+  return <>
+    {t.groups.length > 1 && <div className="spread report-filter">
+      <label className="field"><span>Show controls</span>
+        <select aria-label="Show controls" value={selected?.id ?? -1} onChange={e => choose(+e.target.value)}>
+          <option value={-1}>All reports</option>
+          {t.groups.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}
+        </select>
+      </label>
+      <small>The filter only changes this view. All reports stay active.</small>
+    </div>}
+    {t.omitted > 0 && <Notice kind="warn">{t.omitted} controls exceed the tester limits and are hidden.</Notice>}
+    <div className={'test-controls' + (button && hasAxes ? ' two-panes' : '')}>
+      {hasAxes && <section className="panel">
+        <div className="spread"><h2>Axis travel</h2><small>Shaded bands show the observed range.</small></div>
+        <AxisMeters t={t} selected={selected}/>
+        {list.map(g => g.hats.length > 0 && <div className="hats" key={g.id}>{g.hats.map(i =>
+          <div key={i}><small>{t.hatNames[i]}</small><b>{t.hats[i]}</b></div>)}</div>)}
+      </section>}
+      {!!button && <section className="panel">
+        {t.groups.length > 1 && <h2>Buttons</h2>}
+        {list.map(g => g.buttons.length > 0 && <ButtonGrid key={g.id} t={t} group={g} selection={selection}
+          select={select} revision={t.eventCount}/>)}
+        <div className="spread">
+          <b>{button.name} · {button.held ? 'Pressed' : 'Released'}</b>
+          <span>{button.hits} {button.hits === 1 ? 'press' : 'presses'} · {Math.round(button.level * 100)}% input</span>
+          <small>{button.duration === undefined && !button.held ? 'Select a button to inspect it' :
+            (button.held ? 'Held ' : 'Last press ') + (button.held ? t.last - button.since : button.duration!).toFixed(1) + ' ms'}</small>
+        </div>
+      </section>}
+    </div>
+  </>;
 }
 
 function Plots({ test: t, replay }: { test: Tester; replay?: boolean }) {

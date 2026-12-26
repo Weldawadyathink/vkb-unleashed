@@ -153,3 +153,48 @@ test('a saved plot includes only selected traces and separates movement across d
   await expect(page.getByText(/Could not encode/)).toBeVisible();
   await expect(button(page, 'Save traces CSV')).toBeEnabled();
 });
+
+for (const width of [1440, 390]) test('distinguish repeated button, axis and hat labels across virtual joysticks at ' + width, async ({ page }) => {
+  const fields = [
+    { reportSize: 8, reportCount: 1, usages: [0x10030], logicalMinimum: 0, logicalMaximum: 255 },
+    { reportSize: 8, reportCount: 1, usages: [0x10039], logicalMinimum: 0, logicalMaximum: 7 },
+    { reportSize: 1, reportCount: 8, isRange: true, usageMinimum: 0x90001, usageMaximum: 0x90008 },
+  ];
+  const virtual = JSON.stringify({ vendorId: 0x231d, productId: 0x200, collections: [1, 2].map(reportId => ({
+    usagePage: 1, usage: 4, inputReports: [{ reportId, items: fields }],
+  })) });
+  const lines = 'time_ms,report_id,hex_data\n0,1,10 08 01\n110,2,AF 00 01\n115,1,10 08 00\n190,2,FF 03 00\n';
+  await page.setViewportSize({ width, height: 1010 });
+  await start(page);
+  await input(page).setInputFiles([file('dual.json', virtual), file('dual.csv', lines)]);
+  const show = page.getByRole('combobox', { name: 'Show controls' });
+  const first = button(page, 'Button 1 · 0x01'), second = button(page, 'Button 1 · 0x02');
+  await expect(first).toHaveAttribute('aria-pressed', 'true');
+  await expect(second).toHaveAttribute('aria-pressed', 'false');
+  await button(page, 'Next sample').click();
+  await expect(second).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('meter', { name: 'X · 0x02' })).toHaveAttribute('aria-valuenow', '175');
+  await expect(page.getByRole('meter', { name: 'X · 0x01' })).toHaveAttribute('aria-valuenow', '16');
+  await second.click();
+  await expect(page.getByText('Button 1 · 0x02 · Pressed')).toBeVisible();
+  await page.screenshot({ path: 'test-results/dual-' + width + '.png', fullPage: true });
+  expect(await page.evaluate(() => document.body.scrollWidth)).toBeLessThanOrEqual(width);
+  await show.selectOption('2');
+  await expect(first).toHaveCount(0);
+  await button(page, 'Next sample').click();
+  await expect(second).toHaveAttribute('aria-pressed', 'true');
+  await show.selectOption('1');
+  await expect(first).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByText('Last press 115.0 ms')).toBeVisible();
+  await button(page, 'Previous sample').click();
+  await expect(first).toHaveAttribute('aria-pressed', 'true');
+  await button(page, 'Next sample').click();
+  await button(page, 'Next sample').click();
+  await button(page, 'Event log').click();
+  await expect(page.locator('tbody')).toContainText('Hat 1 · 0x02');
+  const log = page.waitForEvent('download');
+  await button(page, 'Save events CSV').click();
+  const events = await readFile(await (await log).path(), 'utf8');
+  expect(events).toContain('Button 1 · 0x01,Release,115.000');
+  expect(events).toContain('Button 1 · 0x02,Release,80.000');
+});

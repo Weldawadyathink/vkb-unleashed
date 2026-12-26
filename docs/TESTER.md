@@ -36,6 +36,14 @@ One physical controller can expose several interfaces. If an interface lists onl
 4. Start **Capture**, reproduce a problem and stop. Save the CSV before resetting, leaving the tester or closing the window. Captures stay in memory and stop at 10,000 samples. USB files contain raw input bytes. Gamepad files contain sampled axes and button levels. The final state and capture remain available after unplugging.
 5. In **USB reports**, **Export descriptor** saves USB IDs and collections in JSON. It leaves out product names, HID item strings and recorded data. Check what you share, especially raw reports.
 
+### Multiple joystick reports
+
+A controller with virtual controllers enabled can put a separate joystick on each USB input report. **Controls → Show controls** lets you view one report or all at once. Each group shows its report ID. The filter only changes this view. The app still counts presses, updates the plots and records samples from every eligible report. The same filter is available during replay.
+
+Button, axis and hat names in the event log and plots include the report ID when multiple reports provide controls. For example, **Button 1 · 0x02** belongs to the joystick on report 2. This number identifies a USB report. It does not establish the physical contact or which joystick number a particular game assigned. Two sliders on the same report appear as **Slider** and **Slider #2**.
+
+A trace leaves a gap when a different joystick is still reporting and the selected axis has gone more than 160 ms without a sample. The meter keeps the last known value. An idle controller may send data only on changes.
+
 ## Save plots and events
 
 In **Axis plots**, choose the time window and axes. **Pause** freezes a live test. In replay, pause at the end of the section you want to share.
@@ -92,4 +100,4 @@ A dash indicates no reading. A displayed zero means no errors reported. Sensor l
 
 ## Interpretation
 
-The [WebHID specification](https://wicg.github.io/webhid/index.html) defines each top-level collection's report items as a flattened view. The tester counts nested items once. It supports little-endian absolute fields of up to 32 bits including signed and unaligned values, up to 32 axes, 256 buttons and 16 hats. It shows opaque vendor payloads as bytes. It skips ambiguous duplicate input report IDs, malformed lengths, arrays and padding when decoding game controls. USB report counts exclude headers. Chart data uses a fixed-size ring and display updates are rate-limited independently of incoming reports.
+The [WebHID specification](https://wicg.github.io/webhid/index.html) defines each top-level collection's report items as a flattened view. The tester counts nested items once. It supports little-endian absolute fields of up to 32 bits including signed and unaligned values, up to 32 axes, 512 USB buttons and 16 hats. Gamepad mode reads up to 32 axes and 256 buttons. It shows opaque vendor payloads as bytes. It skips ambiguous duplicate input report IDs, malformed lengths, arrays and padding when decoding game controls. USB report counts exclude headers. Chart data uses a fixed-size ring and display updates are rate-limited independently of incoming reports.

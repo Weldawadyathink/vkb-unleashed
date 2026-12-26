@@ -100,9 +100,11 @@ class Axis {
   count = 0;
   mean = 0;
   squared = 0;
-  constructor(readonly name: string, readonly low: number, readonly high: number) {}
-  push(v: number) {
+  last = -Infinity;
+  constructor(readonly name: string, readonly low: number, readonly high: number, readonly label = name) {}
+  push(v: number, time: number) {
     if (!Number.isFinite(v)) return;
+    this.last = time;
     this.value = v;
     this.min = Math.min(v, this.min); this.max = Math.max(v, this.max);
     const delta = v - this.mean;
@@ -111,7 +113,17 @@ class Axis {
   }
   fraction(v = this.value) { return Math.max(0, Math.min(1, (v - this.low) / (this.high - this.low))); }
 }
-interface Button { name: string; level: number; held: boolean; hits: number; since: number; duration?: number }
+export interface ControlGroup {
+  id: number;
+  name: string;
+  axes: number[];
+  buttons: number[];
+  hats: number[];
+}
+function controlGroup(id: number, name: string): ControlGroup {
+  return { id, name, axes: [], buttons: [], hats: [] };
+}
+interface Button { name: string; label: string; level: number; held: boolean; hits: number; since: number; duration?: number }
 type Change = { seq: number; time: number; label: string; change: string; duration?: number };
 type Source = { buttons: ArrayLike<Pick<GamepadButton, 'value' | 'pressed'>>; axes: ArrayLike<number> };
 type Reader = { field: Field; write: (n: number, t: number) => void } | PackedButtons;
@@ -122,6 +134,9 @@ export class Tester {
   readonly axes: Axis[] = [];
   readonly buttons: Button[] = [];
   readonly hats: string[] = [];
+  readonly hatNames: string[] = [];
+  readonly groups: ControlGroup[] = [];
+  omitted = 0;
   readonly packets = new Map<number, Packet>();
   readonly timing = new Map<number, InputTiming>();
   private timingActive = true;
@@ -147,20 +162,41 @@ export class Tester {
 
   constructor(readonly source: 'USB' | 'Gamepad', formats: ReportFormat[] = [], gamepad?: Source) {
     if (gamepad) {
-      for (let i = 0; i < Math.min(gamepad.axes.length, 32); i++) this.axes.push(new Axis('Axis ' + (i + 1), -1, 1));
-      for (let i = 0; i < Math.min(gamepad.buttons.length, 256); i++) this.addButton('Button ' + (i + 1));
+      const group = controlGroup(-1, 'Gamepad');
+      for (let i = 0; i < Math.min(gamepad.axes.length, 32); i++) {
+        group.axes.push(i);
+        this.axes.push(new Axis('Axis ' + (i + 1), -1, 1));
+      }
+      for (let i = 0; i < Math.min(gamepad.buttons.length, 256); i++) {
+        group.buttons.push(i);
+        this.addButton('Button ' + (i + 1));
+      }
+      this.omitted = gamepad.axes.length - group.axes.length + gamepad.buttons.length - group.buttons.length;
+      this.groups.push(group);
     }
-    for (const f of formats) {
-      // A repeated ID across separate top-level collections is ambiguous. Don't monitor it.
-      if (!f.accessible || formats.some(other => other !== f && other.id === f.id && other.direction === 'Input')) continue;
+    // An input ID shared by separate collections cannot identify the sender.
+    const counts = new Map<number, number>();
+    for (const f of formats) if (f.direction === 'Input') counts.set(f.id, (counts.get(f.id) ?? 0) + 1);
+    const inputs = formats.filter(f => f.accessible && f.direction === 'Input' && counts.get(f.id) === 1);
+    const multiple = inputs.filter(f => f.fields.length).length > 1;
+    for (const f of inputs) {
+      const id = '0x' + f.id.toString(16).toUpperCase().padStart(2, '0');
+      const group = controlGroup(f.id, 'Report ' + id + ' · ' + f.usage);
+      const suffix = multiple ? ' · ' + id : '';
+      const names = new Map<string, number>();
       const readers: Reader[] = [];
       for (const field of f.fields) {
+        const number = (names.get(field.name) ?? 0) + 1;
+        names.set(field.name, number);
+        const label = field.name + (number === 1 ? '' : ' #' + number);
         if (field.kind === 'axis' && this.axes.length < 32) {
-          const axis = new Axis(field.name, field.low, field.high);
+          const axis = new Axis(label + suffix, field.low, field.high, label);
+          group.axes.push(this.axes.length);
           this.axes.push(axis);
-          readers.push({ field, write: n => axis.push(n) });
-        } else if (field.kind === 'button' && this.buttons.length < 256) {
-          const button = this.addButton(field.name);
+          readers.push({ field, write: (n, time) => axis.push(n, time) });
+        } else if (field.kind === 'button' && this.buttons.length < 512) {
+          group.buttons.push(this.buttons.length);
+          const button = this.addButton(label + suffix, label);
           // A 128-button joystick usually changes zero or one bit per report.
           // Check each packed byte once and visit only the buttons that changed.
           if (field.width === 1 && field.low === 0 && field.high === 1) {
@@ -173,20 +209,24 @@ export class Tester {
             readers.push({ field, write: (n, time) => this.button(button, n > field.low, (n - field.low) / (field.high - field.low), time) });
           }
         } else if (field.kind === 'hat' && this.hats.length < 16) {
+          const name = 'Hat ' + (group.hats.length + 1) + suffix;
+          this.hatNames.push(name);
           const index = this.hats.push('—') - 1;
+          group.hats.push(index);
           readers.push({ field, write: (n, time) => {
             const value = hatName(n, field.low, field.high);
             if (value !== this.hats[index] && (this.hats[index] !== '—' || value !== 'Centre'))
-              this.event(time, 'Hat ' + (index + 1), value);
+              this.event(time, name, value);
             this.hats[index] = value;
           } });
-        }
+        } else this.omitted++;
       }
+      if (readers.length) this.groups.push(group);
       this.layouts.set(f.id, { length: Math.ceil(f.bits / 8), readers });
     }
   }
-  private addButton(name: string) {
-    const button = { name, held: false, hits: 0, level: 0, since: 0 };
+  private addButton(name: string, label = name) {
+    const button = { name, label: label.replace(/^Button /, ''), held: false, hits: 0, level: 0, since: 0 };
     this.buttons.push(button);
     return button;
   }
@@ -229,8 +269,8 @@ export class Tester {
     this.times[at] = time;
     for (let i = 0; i < this.axes.length; i++) {
       const axis = this.axes[i];
-      // Other reports may arrive before the first value for this axis.
-      this.series[at * 32 + i] = axis.count ? axis.fraction() : NaN;
+      // Other virtual controllers may continue when this report stops.
+      this.series[at * 32 + i] = time - axis.last <= 160 ? axis.fraction() : NaN;
     }
   }
   private record(time: number, id: string, payload: string) {
@@ -268,7 +308,7 @@ export class Tester {
   }
   gamepad(pad: Source, time: number) {
     this.tick(time, -1);
-    for (let i = 0; i < this.axes.length; i++) this.axes[i].push(pad.axes[i]);
+    for (let i = 0; i < this.axes.length; i++) this.axes[i].push(pad.axes[i], time);
     for (let i = 0; i < this.buttons.length; i++) {
       const button = pad.buttons[i];
       if (button) this.button(this.buttons[i], button.pressed, button.value, time);

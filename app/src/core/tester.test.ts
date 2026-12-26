@@ -145,3 +145,54 @@ it('leaves an axis without a sample blank until its own report arrives', () => {
   t.trace(500, 0, 0, (age) => first.push(age));
   expect(first).toEqual([200, 100, 0]);
 });
+
+const virtual = (reportId: number) => ({ usagePage: 1, usage: 4, inputReports: [{ reportId, items: [
+  { reportSize: 8, reportCount: 2, usages: [0x10036], logicalMinimum: 0, logicalMaximum: 255 },
+  { reportSize: 8, reportCount: 1, usages: [0x10039], logicalMinimum: 0, logicalMaximum: 7 },
+  { reportSize: 1, reportCount: 128, isRange: true, usageMinimum: 0x90001, usageMaximum: 0x90080 },
+] }] });
+
+it('separates controls, counts and events across four identical virtual joystick layouts', () => {
+  const t = new Tester('USB', reportFormats([1, 2, 3, 10].map(virtual)));
+  expect(t.buttons).toHaveLength(512);
+  expect(t.groups.map(g => [g.id, g.buttons.length, g.axes.length, g.hats.length])).toEqual([
+    [1, 128, 2, 1], [2, 128, 2, 1], [3, 128, 2, 1], [10, 128, 2, 1],
+  ]);
+  const b = new Uint8Array(19);
+  b[0] = 32; b[1] = 64; b[2] = 8;
+  t.usb(1, b, 1);
+  b[0] = 128; b[1] = 255; b[2] = 0; b[3] = 1; b[18] = 128;
+  t.usb(10, b, 2);
+  expect(t.buttons[0].held).toBe(false);
+  expect(t.buttons[384]).toMatchObject({ name: 'Button 1 · 0x0A', held: true });
+  expect(t.buttons[511]).toMatchObject({ name: 'Button 128 · 0x0A', held: true });
+  expect(t.recent().map(e => e.label)).toEqual(['Button 128 · 0x0A', 'Button 1 · 0x0A', 'Hat 1 · 0x0A']);
+  expect(t.axes[0]).toMatchObject({ name: 'Slider · 0x01', value: 32 });
+  expect(t.axes[7]).toMatchObject({ name: 'Slider #2 · 0x0A', value: 255 });
+  expect(t.hats).toEqual(['Centre', '—', '—', 'N']);
+  b[3] = b[18] = 0;
+  t.usb(1, b, 11);
+  expect(t.buttons[511].held).toBe(true);
+  t.usb(10, b, 33);
+  expect(t.buttons[511]).toMatchObject({ held: false, duration: 31 });
+});
+
+it('does not rename the primary controls for raw or ambiguous secondary report IDs', () => {
+  const duplicate = virtual(3);
+  const t = new Tester('USB', reportFormats([virtual(1), duplicate, duplicate,
+    { usagePage: 0xff00, inputReports: [{ reportId: 4, items: [{ reportSize: 8, reportCount: 1 }] }] }]));
+  expect(t.buttons[0].name).toBe('Button 1');
+  expect(t.groups).toHaveLength(1);
+  expect(t.axes[1].name).toBe('Slider #2');
+  t.usb(4, Uint8Array.of(2), 1);
+  expect(t.packets.get(4)?.bytes).toEqual(Uint8Array.of(2));
+});
+
+it('leaves a gap when another report keeps arriving after a virtual axis stops updating', () => {
+  const t = new Tester('USB', reportFormats([virtual(1), virtual(2)]));
+  t.usb(1, new Uint8Array(19), 1);
+  for (let n = 1; n <= 10; n++) t.usb(2, new Uint8Array(19), 1 + n * 50);
+  const samples: number[] = [];
+  t.trace(600, 0, 0, age => samples.push(age));
+  expect(samples).toEqual([500, 450, 400, 350]);
+});
