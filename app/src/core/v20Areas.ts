@@ -32,6 +32,7 @@ table('Buttons and hats', profile + 0x6c0, 128 * 2, [0xff]);
 table('Buttons and hats', profile + 0x800, 128 * 3, [0xff]);
 table('Buttons and hats', profile + 0x9e0, 128 * 3, [0xff]);
 table('Boolean rules', profile + 0x470, 30, [0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x3f]);
+table('Shared lighting', 0x3e, 8, [0x3f]);
 table('Shared lighting', 0x10e, 32 * 6, [0xff]);
 table('Profile lighting', profile + 0x3f8, 20 * 6, [0xff]);
 table('Controller settings', 0x0b, 1, [0x7c, 0, 0, 0x70, 0x03]);

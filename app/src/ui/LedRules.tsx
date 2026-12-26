@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ChevronDown, ChevronUp, Copy, Lightbulb, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import type { Editor } from '../App';
-import { NG_PAIR } from '../core/block';
 import { hex } from '../core/bytes';
 import { restoreRange } from '../core/device';
 import type { LiveState } from '../core/input';
-import { channelMask, eventSettings, eventTitle, ledCount, maskColor, matchesInput, moveEvent, newEvent,
+import { channelFlags, channelMask, eventSettings, eventTitle, ledCount, maskColor, matchesInput, moveEvent, newEvent,
   setRgb, type Lamp, type RGB } from '../core/lighting';
 import { LED_COLOR_MODES, LED_MODES, ledCss, ledEvent, type LedEvent } from '../core/schema';
 import { createNgLight, ngLight, ngLights, ngLightSettings, type NgLightTable } from '../core/v20Lighting';
@@ -13,10 +12,23 @@ import { Color } from './Color';
 import { Settings } from './Settings';
 import { range } from './shared';
 
-const channels = (b: Uint8Array, led: number, side: 0 | 1) => b.length === NG_PAIR ? 7 : channelMask(b, led, side);
+export function ChannelGrid({ ed }: { ed: Pick<Editor, 'block' | 'edit'> }) {
+  return <section className="panel">
+    <h3>Base LED channels</h3>
+    <p className="dim">Enable channels present on each base light. Higher LED numbers use all three channels.</p>
+    <table className="channel-grid">
+      <thead><tr><th>LED</th><th colSpan={3}>Color 1</th><th colSpan={3}>Color 2</th></tr></thead>
+      <tbody>{range(8).map(i => <tr key={i}><th scope="row">{i}</th>
+        {channelFlags(ed.block, i).map((def, j) =>
+          <td key={j}><label className={'channel-' + j % 3}>{['R', 'G', 'B'][j % 3]}
+            <input type="checkbox" aria-label={def.label} checked={!!def.read(ed.block)}
+              onChange={e => ed.edit(d => def.write(d, +e.target.checked), 'static')}/></label></td>)}</tr>)}</tbody>
+    </table>
+  </section>;
+}
 
 export function Preview({ lamp, b }: { lamp: Lamp; b: Uint8Array }) {
-  const one = maskColor(lamp.c1, channels(b, lamp.led, 0)), two = maskColor(lamp.c2, channels(b, lamp.led, 1));
+  const one = maskColor(lamp.c1, channelMask(b, lamp.led, 0)), two = maskColor(lamp.c2, channelMask(b, lamp.led, 1));
   const mix = one.map((n, i) => Math.min(7, n + two[i])) as RGB;
   const colors = lamp.mode ? [[one], [two], [one, two], [two, one], [mix], [one], [two]][lamp.colorMode] ?? [one, two] : [[0, 0, 0] as RGB];
   return <div className="lamp-preview">
@@ -74,7 +86,8 @@ export function LedRules({ ed, live = null, test, clipboard, table, openLogic }:
           <code>{item.index + 1}</code>
           <span>{item.empty ? 'Empty' : eventTitle(item)}
             {!item.empty && <small>LED {item.led} · {LED_MODES[item.mode]}</small>}</span>
-          <i style={{ background: ledCss(item.colorMode === 1 ? item.c2 : item.c1) }}/>
+          <i style={{ background: ledCss(maskColor(item.colorMode === 1 ? item.c2 : item.c1,
+            channelMask(b, item.led, item.colorMode === 1 ? 1 : 0))) }}/>
         </button>)}
         {filtered.length === 0 && <div className="empty">No matching rules.</div>}
       </div>
@@ -110,7 +123,7 @@ export function LedRules({ ed, live = null, test, clipboard, table, openLogic }:
           </section>
           <section className="panel">
             {([0, 1] as const).map(n => <Color key={n} name={'Color ' + (n + 1)} value={n ? e.c2 : e.c1}
-              mask={channels(b, e.led, n)} set={rgb => ed.edit(d => setRgb(d, at, 9 * n, rgb), 'static', 'rgb-' + at + '-' + n)}/>)}
+              mask={channelMask(b, e.led, n)} set={rgb => ed.edit(d => setRgb(d, at, 9 * n, rgb), 'static', 'rgb-' + at + '-' + n)}/>)}
           </section>
         </div>
       </>}

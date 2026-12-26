@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ngExample } from '../../tests/v20Peer';
-import { setRgb } from './lighting';
+import { channelAt, channelFlags, channelMask, moveEvent, setRgb } from './lighting';
 import { checkValues, field } from './testFields';
 import { ngRestorePlan, ngWritePlan } from './v20Areas';
 import { ngNamedChanges } from './v20Differences';
@@ -44,6 +44,31 @@ describe('V20 shared and profile lighting', () => {
       createNgLight(b, table, 0, i);
       expect(b.slice(start, start + 6)).toEqual(b.slice(at, at + 6));
     });
+
+  it('applies both base masks independently of XT and preserves the two upper bits', () => {
+    const b = ngExample();
+    b[0x3b7] = 0xff;
+    b[0x45] = 0xc0;
+    const before = b.slice();
+    expect(channelAt(b, 0)).toBe(0x3e);
+    expect(channelAt(b, 7)).toBe(0x45);
+    expect(() => channelAt(b, 8)).toThrow();
+    expect(() => moveEvent(b, 0, 1)).toThrow();
+    const flags = channelFlags(b, 7);
+    checkValues(b, flags);
+    flags[0].write(b, 1); flags[4].write(b, 1);
+    expect(b[0x45]).toBe(0xd1);
+    expect(channelMask(b, 7, 0)).toBe(1);
+    expect(channelMask(b, 7, 1)).toBe(2);
+    expect(channelMask(b, 8, 0)).toBe(7);
+    expect(ngNamedChanges(before, b).map(s => s.label)).toEqual(['LED 7 color 1 Red', 'LED 7 color 2 Green']);
+    expect(ngWritePlan(before, b)).toEqual({ global: 1, profile: 0 });
+    b[0x45] &= 63;
+    expect(() => ngWritePlan(before, b)).toThrow(/protected/);
+    const restored = ngRestorePlan(before, b, ['Shared lighting']).next;
+    expect(restored[0x45]).toBe(0xd1);
+    expect(restored[0x3b7]).toBe(255);
+  });
 
   it('restores profile lighting independently of the controller and the adjacent logic table', () => {
     const b = ngExample(), copy = b.slice();

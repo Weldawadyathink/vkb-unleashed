@@ -10,10 +10,9 @@ import {
   rgbValue, setRgb, type Lamp,
 } from '../core/lighting';
 import { LED_COLOR_MODES, LED_MODES } from '../core/schema';
-import { flag } from '../core/settings';
 import { exclusive, type Session } from '../session';
 import type { DeviceActions } from './operations';
-import { LedRules, Preview } from './LedRules';
+import { ChannelGrid, LedRules, Preview } from './LedRules';
 import { RecordClipboard } from './RecordClipboard';
 import { Color } from './Color';
 import { Sections, Settings } from './Settings';
@@ -95,21 +94,7 @@ function Hardware({ ed }: { ed: Editor }) {
       <Settings ed={ed} fields={lightingSettings}/>
       <p className="dim">Match the LED chain on your hardware. Configure its port and starting address under <button className="link" onClick={() => ed.go('device', 5)}>Ports</button> and <button className="link" onClick={() => ed.go('device', 4)}>Modules</button>.</p>
     </section>
-    <section className="panel">
-      <h3>Base LED channels</h3>
-      <p className="dim">Enable channels present on each base light. Higher LED numbers use all three channels.</p>
-      <table className="channel-grid">
-        <thead><tr><th>LED</th><th colSpan={3}>Color 1</th><th colSpan={3}>Color 2</th></tr></thead>
-        <tbody>{range(8).map(i => <tr key={i}><th scope="row">{i}</th>
-          {range(6).map(j => {
-            const name = ['Red', 'Green', 'Blue'][j % 3];
-            const def = flag('LED ' + i + ' color ' + (j < 3 ? 1 : 2) + ' ' + name, 0x3b0 + i, j);
-            return <td key={j}><label className={'channel-' + j % 3}>{name[0]}
-              <input type="checkbox" aria-label={def.label} checked={!!def.read(ed.block)}
-                onChange={e => ed.edit(d => def.write(d, +e.target.checked), 'static')}/></label></td>;
-          })}</tr>)}</tbody>
-      </table>
-    </section>
+    <ChannelGrid ed={ed}/>
   </div>;
 }
 

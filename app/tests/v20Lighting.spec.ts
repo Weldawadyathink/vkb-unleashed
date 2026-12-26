@@ -10,9 +10,17 @@ for (const width of [1440, 390]) test('V20 shared rule 32 and profile rule 20 st
   const click = (name: string) => page.getByRole('button', { name, exact: true }).click();
   const field = (name: string) => page.getByLabel(name, { exact: true });
   await click('Lighting');
+  await click('Hardware');
+  await field('LED 7 color 1 Red').check();
+  await field('LED 7 color 2 Blue').check();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  await click('Shared rules');
   await field('Show LED rules').selectOption('1');
   await click('Rule 32');
   await click('Create here');
+  await field('LED number').fill('7');
+  await expect(page.getByText('Available channels · R', { exact: true })).toBeVisible();
+  await expect(page.getByText('Available channels · B', { exact: true })).toBeVisible();
   await field('Trigger').selectOption('8');
   await field('Axis').fill('32');
   await field('LED number').fill('64');
@@ -45,6 +53,7 @@ for (const width of [1440, 390]) test('V20 shared rule 32 and profile rule 20 st
   await expect(page.getByRole('table')).toContainText('Cyclic switch');
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: /^Export/ }).click();
+  buffer[69] = 33;
   buffer.set([219, 182, 5, 8, 32, 64], 270 + 31 * 6);
   buffer.set([7, 128, 79, 177, 239, 255], 3072 + 1016 + 19 * 6);
   expect((await readFile(await (await download).path())).equals(buffer)).toBe(true);

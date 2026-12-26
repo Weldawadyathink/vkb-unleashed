@@ -27,9 +27,20 @@ export function setRgb(b: Uint8Array, at: number, firstBit: number, rgb: RGB) {
   setBits(b, at, firstBit, 9, rgbBits(rgb));
 }
 
+export const channelAt = (b: Uint8Array, led: number) =>
+  (b.length === NG_PAIR ? 0x3e : 0x3b0) + boundedIndex(led, 8);
+
+export function channelFlags(b: Uint8Array, led: number) {
+  const at = channelAt(b, led);
+  return Array.from({ length: 6 }, (_, bit) => {
+    const name = ['Red', 'Green', 'Blue'][bit % 3];
+    return flag('LED ' + led + ' color ' + (bit < 3 ? 1 : 2) + ' ' + name, at, bit);
+  });
+}
+
 export function channelMask(b: Uint8Array, led: number, side: 0 | 1) {
   boundedIndex(led, 128);
-  return led < 8 ? getBits(b, 0x3b0 + led, side * 3, 3) : 7;
+  return led < 8 ? getBits(b, channelAt(b, led), side * 3, 3) : 7;
 }
 
 export function maskColor(rgb: RGB, mask: number): RGB {

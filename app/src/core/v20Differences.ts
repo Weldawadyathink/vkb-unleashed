@@ -1,6 +1,7 @@
 import { NG_PAIR, NG_RECORD } from './block';
 import { ngFixSettings, ngKeySettings, ngMouseSettings, ngPulseSettings, ngTrimSettings, povSettings, usbSettings } from './device';
 import { fieldDifferences, type FieldDifference } from './fieldDifferences';
+import { channelAt, channelFlags } from './lighting';
 import { LOGIC_COUNT, logicBase, logicFields, logicType, OPERATIONS } from './logic';
 import { outputFieldsAt, outputNameAt } from './outputs';
 import { chainSettings, matrixSettings, ngSystemAddress, spiSettings } from './ports';
@@ -59,6 +60,7 @@ export function ngNamedChanges(before: Uint8Array, after: Uint8Array) {
     if (changed(ngAxis(i), 4)) fields('Logical axis ' + (i + 1), ngAxisFields(i));
   }
   for (let i = 0; i < 8; i++) {
+    if (changed(channelAt(before, i), 1)) fields('Shared lighting · Channels', channelFlags(before, i));
     const at = ngCurve(i);
     if (changed(at, 10)) compare('Curve ' + (i + 1), 'Gains at 10–100%', b => b.subarray(at, at + 10).join(' '));
     for (const table of routingTables) {
