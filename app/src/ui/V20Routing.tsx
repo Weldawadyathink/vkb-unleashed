@@ -6,6 +6,7 @@ import { ngAdvanced, ngLine } from '../core/v20';
 import { ngFunction, ngLabel } from '../core/v20Buttons';
 import { routingFields, routingPlan, routingTables } from '../core/v20Routing';
 import { Sections, Settings } from './Settings';
+import { V20Grip } from './V20Grip';
 import { Issues, range } from './shared';
 
 export function V20Routing({ ed, selected, choose, open }: {
@@ -14,13 +15,17 @@ export function V20Routing({ ed, selected, choose, open }: {
 }) {
   const b = ed.block, advanced = ngAdvanced.read(b);
   const plan = useMemo(() => routingPlan(b), [b]);
+  const section = Math.floor(selected / 8);
+  const tabs = <div className="ng-mode">
+    <Sections label="Axis routing" names={[...routingTables, 'Grip']} selected={section}
+      select={n => choose(n * 8 + (selected % 8))}/>
+  </div>;
+  if (section === routingTables.length) return <>{tabs}<V20Grip ed={ed} routes={plan} open={open}/></>;
   const current = plan[selected];
   const { table, index, at, size, mode, name, issues, count, first } = current;
   const edited = (start: number, len: number) => b.subarray(start, start + len).some((v, i) => v !== ed.original[start + i]);
   return <>
-    <div className="ng-mode">
-      <Sections label="Axis routing" names={routingTables} selected={Math.floor(selected / 8)} select={n => choose(n * 8 + index)}/>
-    </div>
+    {tabs}
     <div className="cols">
       <section className="panel">
         <div className="spread"><h2>Axis routing</h2><small>{plan.filter(r => r.mode).length} active across all tables</small></div>

@@ -1,4 +1,5 @@
 import { combineModes, zoneFieldsAt, zoneInfoAt, zoneNames } from './axes';
+import { ngGripLines } from './v20Grip';
 import { NG_PAIR, NG_RECORD } from './block';
 import { getBits, setBits } from './schema';
 import { boundedIndex, choice, computed, setting, type Setting } from './settings';
@@ -80,8 +81,11 @@ export function routingSummary(b: Uint8Array, table: RoutingTable, index: number
 export function routingPlan(b: Uint8Array) {
   const routes = routingTables.flatMap(table => Array.from({ length: 8 }, (_, index) =>
     ({ table, index, ...routingSummary(b, table, index) })));
+  const grip = ngGripLines(b).filter(p => p.active && p.number <= 128);
   for (const route of routes) {
     if (!route.count) continue;
+    for (const { label, number } of grip) if (number >= route.first && number < route.first + route.count)
+      route.issues.push('Shares virtual button ' + number + ' with ' + label + '.');
     for (const other of routes) {
       if (other === route || !other.count || route.first >= other.first + other.count ||
           other.first >= route.first + route.count) continue;
