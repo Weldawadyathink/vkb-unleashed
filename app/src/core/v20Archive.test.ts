@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import { emptyBank } from './macros';
 import { describe, expect, it } from 'vitest';
 import { unzipSync, zipSync } from 'fflate';
 import { ngExample } from '../../tests/v20Peer';
@@ -35,6 +37,56 @@ describe('portable V20 backups', () => {
       const bytes = await createNgArchive(copies, version);
       expect((await readNgArchive(blob(bytes))).copies).toEqual(copies);
     }
+  });
+
+  it('stores a stable optional macro bank together with all eight pairs and preserves version 1 without it', async () => {
+    const copies = Array.from({ length: 8 }, (_, i) => pair(i));
+    const original = emptyBank();
+    original[120] = 6;
+    const draft = original.slice();
+    const pending = createNgArchive(copies, version, draft);
+    draft[120] = 5;
+    const archive = await pending;
+    expect(archive.length).toBeLessThan(56 * 1024);
+    const loaded = await readNgArchive(blob(archive));
+    expect(loaded.macros).toEqual(original);
+    expect(loaded.copies).toEqual(copies);
+    const plain = await createNgArchive(copies, version);
+    expect((await readNgArchive(blob(plain))).macros).toBeUndefined();
+    expect(new TextDecoder().decode(unzipSync(plain)['manifest.json'])).toContain('v20-backup/1');
+  });
+
+  it('checks the format, marker, firmware, inventory and exact macro contents independently', async () => {
+    const bank = emptyBank();
+    const modern = [pair(0)];
+    const old = pair(0);
+    old.data.set([0x88, 0x19], 6);
+    await expect(createNgArchive([pair(2)], version, bank)).rejects.toThrow(/slot 0/);
+    await expect(createNgArchive(modern, version + 1, bank)).rejects.toThrow(/firmware/);
+    await expect(createNgArchive([old], 0x1988, bank)).rejects.toThrow(/modern/);
+    await expect(createNgArchive(modern, version, bank.slice(1))).rejects.toThrow(/1,024/);
+    const files = unzipSync(await createNgArchive(modern, version, bank));
+    const read = () => readNgArchive(blob(zipSync(files, { level: 0 })));
+    const hash = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
+    const meta = JSON.parse(new TextDecoder().decode(files['manifest.json']));
+    const update = () => {
+      files['manifest.json'] = new TextEncoder().encode(JSON.stringify(meta));
+      files['manifest.sha256'] = new TextEncoder().encode(hash(files['manifest.json']));
+    };
+    expect(meta.format).toBe('vkb-unleashed/v20-backup/2');
+    files['macros.mcr'][39]++;
+    await expect(read()).rejects.toThrow(/checksum mismatch in macros/);
+    files['macros.mcr'][1020] = 0;
+    meta.hashes['macros.mcr'] = hash(files['macros.mcr']); update();
+    await expect(read()).rejects.toThrow(/marker/);
+    files['macros.mcr'] = bank;
+    meta.hashes['macros.mcr'] = hash(bank);
+    meta.format = 'vkb-unleashed/v20-backup/1'; update();
+    await expect(read()).rejects.toThrow(/format/);
+    meta.format = 'vkb-unleashed/v20-backup/2';
+    delete files['macros.mcr'];
+    delete meta.hashes['macros.mcr']; update();
+    await expect(read()).rejects.toThrow(/format/);
   });
 
   it('refuses mixed controllers, repeated slots, empty inventories, and incomplete pairs', async () => {

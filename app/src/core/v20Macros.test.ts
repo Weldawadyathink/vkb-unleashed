@@ -19,6 +19,41 @@ async function setup() {
 }
 
 describe('V20 shared macro bank', () => {
+  it('includes the shared bank on request without granting write access or changing the active profile', async () => {
+    const t = new V20Peer();
+    const read = await NgRead.read(t, info, 0, idle);
+    const { copies, macros, unit } = await read.backupWithMacros(t, info, idle);
+    expect(copies.map(c => c.slot)).toEqual([0, 2, 7]);
+    expect(macros).toEqual(emptyBank());
+    expect(unit).not.toBe(await read.gameKey());
+    expect(t.bankReads).toBe(2);
+    expect(t.activations).toEqual([]);
+    expect(t.slot).toBe(0);
+    expect(read.attempted).toBe(false);
+    const draft = macros.slice(); enableBank(draft, true);
+    await expect(read.writeMacros(t, info, macros, draft, async () => {}, idle)).rejects.toThrow(/before writing/);
+    await read.backupAll(t, info, idle);
+    expect(t.bankReads).toBe(2);
+    expect(t.bankWrites).toBe(0);
+    expect(t.sentFrames).toBe(0);
+  });
+
+  it.each(['bank', 'unit', 'slot', 'profile'] as const)('stops a combined backup on %s drift', async cause => {
+    const t = new V20Peer();
+    const read = await NgRead.read(t, info, 0, idle);
+    t.bankCallback = () => {
+      if (cause === 'bank') t.bank[45]++;
+      if (cause === 'unit' && t.bankReads === 2) t.unit[2]++;
+      if (cause === 'slot') t.running = 2;
+      if (cause === 'profile') t.records.get(9216)![98]++;
+    };
+    await expect(read.backupWithMacros(t, info, idle)).rejects.toThrow(/differed|different|Slot 2|changed/);
+    expect(read.attempted).toBe(false);
+    expect(t.bankWrites).toBe(0);
+    expect(t.sentFrames).toBe(0);
+    expect(t.slot).toBe(0);
+  });
+
   it('uses plain C6/87 transfers, a separate identity for backup retention and exact readback', async () => {
     const { t, read, before, draft, write, backup } = await setup();
     expect(t.bankReads).toBe(2);
@@ -50,6 +85,7 @@ describe('V20 shared macro bank', () => {
     const reject = async (metadata: typeof info, slot: number, issue: RegExp) => {
       const read = await NgRead.read(t, metadata, slot, idle);
       await expect(read.readMacros(t, metadata, idle)).rejects.toThrow(issue);
+      await expect(read.backupWithMacros(t, metadata, idle)).rejects.toThrow(issue);
     };
     await reject(info, 2, /slot 0/);
     await reject({ ...info, multiDevice: undefined }, 0, /single-device/);

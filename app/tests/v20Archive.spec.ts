@@ -9,7 +9,7 @@ async function enter(page: Page) {
   await page.getByRole('button', { name: /USB format/ }).click();
   await page.getByRole('button', { name: /V20/ }).click();
 }
-async function read(page: Page, mismatch = false) {
+async function read(page: Page, mismatch = false, slot = 2) {
   await virtualUsb(page);
   await page.goto('/');
   await invoke(page, 'v20');
@@ -17,7 +17,7 @@ async function read(page: Page, mismatch = false) {
   await enter(page);
   await button(page, 'Choose controller').click();
   await button(page, 'Check generation').click();
-  await page.getByLabel('Profile slot').selectOption('2');
+  await page.getByLabel('Profile slot').selectOption(String(slot));
   await button(page, 'Read V20 records').click();
   await expect(button(page, 'Back up all slots')).toBeEnabled();
 }
@@ -30,6 +30,7 @@ for (const width of [1360, 390]) test('V20 stable backup to offline import and d
   await input.fill('8.6');
   await click('Back up all slots');
   await expect(page.getByRole('dialog')).toContainText('slots 0, 2');
+  await expect(page.getByLabel('Include the shared macro bank')).toHaveCount(0);
   await click('Cancel');
   expect(await invoke(page, 'v20Status')).toMatchObject({ open: false, reads: [0, 9216] });
   await click('Back up all slots');
@@ -46,6 +47,7 @@ for (const width of [1360, 390]) test('V20 stable backup to offline import and d
   await click('Save V20 backup ZIP');
   const zip = await readFile(await (await download).path());
   const files = unzipSync(zip);
+  expect(files['macros.mcr']).toBeUndefined();
   for (const slot of [0, 2]) {
     const expected = ngExample();
     expected[3083] = slot;
@@ -119,4 +121,68 @@ test('a verified all-slot ZIP survives a failure saving local copies', async ({ 
   const files = unzipSync(await readFile(await (await event).path()));
   expect(files['slot-0.bin']).toEqual(ngExample());
   expect(await invoke(page, 'v20Status')).toMatchObject({ open: false, transfers: [], sent: 0 });
+});
+
+test('V20 optional shared bank stays separate from draft, slot imports and write approval', async ({ page, browser }) => {
+  test.setTimeout(45000);
+  await page.setViewportSize({ width: 390, height: 860 });
+  await read(page, false, 0);
+  const click = (name: string) => button(page, name).click();
+  await click('Macros');
+  await page.getByLabel('Step action').selectOption('button');
+  await page.getByLabel('Joystick button').fill('25');
+  await click('Back up all slots');
+  const option = page.getByLabel('Include the shared macro bank');
+  await expect(option).not.toBeChecked();
+  await option.check();
+  await click('Cancel');
+  await click('Back up all slots');
+  await expect(option).not.toBeChecked();
+  await option.check();
+  await click('Read all slots');
+  await expect(page.getByText('Shared bank saved to Macro files.')).toBeVisible({ timeout: 15000 });
+  await expect(page.getByLabel('Joystick button')).toHaveValue('25');
+  await expect(button(page, 'Review macro write')).toBeDisabled();
+  expect(await invoke(page, 'v20Status')).toMatchObject({
+    open: false, writes: 0, sent: 0, commands: [], transfers: [], bankReads: 2, bankWrites: 0,
+  });
+  await click('Macro files');
+  await expect(page.getByRole('dialog')).toContainText('V20 backup ·');
+  await click('Close dialog');
+  const download = page.waitForEvent('download');
+  await click('Save V20 backup ZIP');
+  const buffer = await readFile(await (await download).path());
+  const files = unzipSync(buffer);
+  expect(files['macros.mcr']).toEqual(new Uint8Array(1024).fill(255).fill(0x8a, 944, 960));
+  const context = await browser.newContext({ viewport: { width: 390, height: 860 } });
+  try {
+    const other = await context.newPage();
+    await other.goto(page.url());
+    await enter(other);
+    await button(other, 'V20 library').click();
+    const load = () => other.getByLabel('Choose V20 backup ZIP').setInputFiles({ name: 'all.zip', mimeType: 'application/zip', buffer });
+    await load();
+    const review = other.getByRole('dialog', { name: 'Review V20 backup' });
+    await expect(review).toContainText('Shared macro bank');
+    expect(await review.evaluate(e => e.scrollWidth <= e.clientWidth)).toBe(true);
+    await other.screenshot({ path: 'test-results/v20-archive-macros.png' });
+    const exported = other.waitForEvent('download');
+    await button(other, 'Export .mcr').click();
+    expect(await readFile(await (await exported).path())).toEqual(Buffer.from(files['macros.mcr']));
+    await button(other, 'Save macro bank').click();
+    await expect(review).toContainText('Saved to Macro files.');
+    await button(other, 'Cancel').click();
+    await expect(other.getByText('No V20 copies saved yet.')).toBeVisible();
+    await load();
+    await button(other, 'Save macro bank').click();
+    await expect(review).toContainText('Already in Macro files.');
+    await button(other, 'Import offline copies (2)').click();
+    await expect(other.getByRole('article')).toHaveCount(2);
+    await other.getByRole('article').first().getByText('Open').click();
+    await button(other, 'Macros').click();
+    await button(other, 'Macro files').click();
+    await expect(other.locator('.bank-file')).toHaveCount(1);
+    await expect(other.locator('.bank-file')).toContainText('V20 macros ·');
+    await expect(other.locator('.bank-file')).not.toContainText('Backup');
+  } finally { await context.close(); }
 });

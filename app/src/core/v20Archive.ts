@@ -1,10 +1,13 @@
 import { unzipSync, zipSync } from 'fflate';
-import { NG_PAIR, NG_RECORD } from './block';
+import { firmwareWord, NG_PAIR, NG_RECORD } from './block';
 import { hex } from './bytes';
+import { BANK_SIZE, macroSupport, validateBank } from './macros';
 import { checkPair } from './v20';
 import type { SavedPair } from './v20Usb';
 
 const FORMAT = 'vkb-unleashed/v20-backup/1';
+const WITH_BANK = 'vkb-unleashed/v20-backup/2';
+const BANK = 'macros.mcr';
 const META = 'manifest.json', SUM = 'manifest.sha256';
 const MAX_SIZE = 56 * 1024;
 const path = (slot: number) => 'slot-' + slot + '.bin';
@@ -17,9 +20,10 @@ export interface NgArchive {
   created: number;
   version: number;
   copies: SavedPair[];
+  macros?: Uint8Array;
 }
 
-function validate(copies: readonly SavedPair[], version: number) {
+function validate(copies: readonly SavedPair[], version: number, macros?: Uint8Array) {
   if (!versionOk(version) || !copies.length || copies.length > 8) throw new Error('Invalid V20 backup inventory.');
   const global = checkPair(copies[0].data).subarray(0, NG_RECORD);
   let mask = 0;
@@ -30,19 +34,35 @@ function validate(copies: readonly SavedPair[], version: number) {
     checkPair(data);
     if (!global.every((v, i) => v === data[i])) throw new Error('The controller records in this V20 backup differ.');
   }
+  if (macros !== undefined) {
+    validateBank(macros);
+    const data = copies[0].data;
+    if (!(mask & 1) || firmwareWord(data) !== version || !macroSupport(data))
+      throw new Error('A V20 macro backup needs a matching modern firmware revision and slot 0.');
+  }
   return mask;
 }
 
 /** Raw pairs are unmodified, including the first four bytes. Keep device
  * identifiers, local restore marks and product strings out of the manifest. */
-export async function createNgArchive(copies: readonly SavedPair[], version: number) {
-  const mask = validate(copies, version);
+export async function createNgArchive(copies: readonly SavedPair[], version: number, macros?: Uint8Array) {
+  const mask = validate(copies, version, macros);
+  const format = macros ? WITH_BANK : FORMAT;
   const files: Record<string, Uint8Array> = {};
   const hashes: Record<string, string> = {};
   for (const { slot, data } of copies) files[path(slot)] = data.slice();
+  if (macros) files[BANK] = macros.slice();
   for (const [name, data] of Object.entries(files)) hashes[name] = await digest(data);
-  const meta = encode(JSON.stringify({ format: FORMAT, created: Date.now(), version, mask, hashes }, null, 2) + '\n');
-  return zipSync({ [META]: meta, [SUM]: encode(await digest(meta)), ...files }, { level: 0 });
+  const meta = encode(JSON.stringify({ format, created: Date.now(), version, mask, hashes }, null, 2) + '\n');
+  const archive = zipSync({ [META]: meta, [SUM]: encode(await digest(meta)), ...files }, { level: 0 });
+  const check = await readNgArchive(new Blob([archive.slice()]));
+  const exact = (name: string, bytes: Uint8Array) =>
+    files[name]?.length === bytes.length && files[name].every((v, i) => v === bytes[i]);
+  if (check.version !== version || check.copies.length !== Object.keys(files).length - Number(!!macros) ||
+      !check.copies.every(copy => exact(path(copy.slot), copy.data)) ||
+      (macros ? !check.macros || !exact(BANK, check.macros) : check.macros !== undefined))
+    throw new Error('Could not verify the new V20 backup ZIP.');
+  return archive;
 }
 
 function unpack(bytes: Uint8Array) {
@@ -50,8 +70,9 @@ function unpack(bytes: Uint8Array) {
   try {
     return unzipSync(bytes, { filter: ({ name, size, originalSize, compression }) => {
       const valid = name === META ? size > 0 && size <= 4096 : name === SUM ? size === 64 :
+        name === BANK ? size === BANK_SIZE :
         /^slot-[0-7]\.bin$/.test(name) && size === NG_PAIR;
-      if (!valid || compression !== 0 || size !== originalSize || seen.has(name) || seen.size >= 10)
+      if (!valid || compression !== 0 || size !== originalSize || seen.has(name) || seen.size >= 11)
         throw new Error('Invalid V20 archive member.');
       seen.add(name);
       return true;
@@ -67,7 +88,8 @@ export async function readNgArchive(file: Blob): Promise<NgArchive> {
   let meta;
   try { meta = JSON.parse(decoder.decode(data[META])); }
   catch { throw new Error('Invalid V20 backup manifest.'); }
-  if (meta?.format !== FORMAT || !Number.isSafeInteger(meta.created) || meta.created < 0 || meta.created >= 8640000000000000 ||
+  const macros = data[BANK];
+  if (meta?.format !== (macros ? WITH_BANK : FORMAT) || !Number.isSafeInteger(meta.created) || meta.created < 0 || meta.created >= 8640000000000000 ||
       !versionOk(meta.version) || !meta.hashes || typeof meta.hashes !== 'object' || Array.isArray(meta.hashes) ||
       Object.keys(meta.hashes).length !== Object.keys(data).length - 2)
     throw new Error('Unexpected V20 backup format or missing slot files.');
@@ -78,6 +100,8 @@ export async function readNgArchive(file: Blob): Promise<NgArchive> {
     if (meta.hashes[name] !== await digest(bytes)) throw new Error('V20 backup checksum mismatch in ' + name + '.');
     copies.push({ slot, data: bytes });
   }
-  if (validate(copies, meta.version) !== meta.mask) throw new Error('The V20 slot list does not match the files.');
-  return { created: meta.created, version: meta.version, copies };
+  if (macros && meta.hashes[BANK] !== await digest(macros))
+    throw new Error('V20 backup checksum mismatch in ' + BANK + '.');
+  if (validate(copies, meta.version, macros) !== meta.mask) throw new Error('The V20 slot list does not match the files.');
+  return { created: meta.created, version: meta.version, copies, macros };
 }

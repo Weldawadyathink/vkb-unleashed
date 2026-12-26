@@ -287,17 +287,45 @@ export class NgRead {
   /** Take a stable snapshot without changing the draft, writing to storage
    * on the controller, or consuming the device read needed for editing. */
   async backupAll(t: Transport, current: Capability, progress: Progress, purpose: 'archive' | 'games' = 'archive') {
+    return (await this.#snapshot(t, current, progress, purpose)).copies;
+  }
+
+  /** Backing up the shared bank never establishes a write baseline. */
+  async backupWithMacros(t: Transport, current: Capability, progress: Progress) {
+    const { copies, macros } = await this.#snapshot(t, current, progress, 'macros');
+    if (!macros) throw new Error('The shared macro bank is missing.');
+    return { copies, macros, unit: await this.#macroKey() };
+  }
+
+  async #snapshot(t: Transport, current: Capability, progress: Progress, purpose: 'archive' | 'games' | 'macros') {
     this.#checkDevice(current);
     if (purpose === 'games' && this.switchRefusal) throw new Error(this.switchRefusal);
+    if (purpose === 'macros' && this.macroRefusal) throw new Error(this.macroRefusal);
     this.#busy = true;
     try {
       const stick = new Stick(t);
-      if (purpose === 'games') await this.#requirePrimary(t, progress);
+      if (purpose !== 'archive') await this.#requirePrimary(t, progress);
       const copies = await this.#capture(stick, true, progress);
+      let macros: Uint8Array | undefined;
+      if (purpose === 'macros') {
+        progress('Reading the shared V20 macro bank…');
+        macros = await macroBank(stick);
+      }
       await this.#recheck(stick, copies, progress, true);
-      if (purpose === 'games') await this.#requirePrimary(t, progress);
-      return copies;
+      if (macros) {
+        progress('Verifying the shared V20 macro bank…');
+        if (!sameBank(macros, await macroBank(stick)))
+          throw new Error('The two macro reads differed. Repeat the backup.');
+        await this.#confirmUnit(stick);
+      }
+      if (purpose !== 'archive') await this.#requirePrimary(t, progress);
+      return { copies, macros };
     } finally { this.#busy = false; }
+  }
+
+  async #macroKey() {
+    const tag = concat(new TextEncoder().encode('VKB Unleashed V20 macros 1'), this.#unit);
+    return 'v20:' + hex(new Uint8Array(await crypto.subtle.digest('SHA-256', tag.slice())), '');
   }
 
   get macroRefusal() {
@@ -354,9 +382,7 @@ export class NgRead {
       const copies = await this.#capture(stick, true, progress);
       await verify();
       progress('Saving and checking the local macro backup…');
-      const tag = concat(new TextEncoder().encode('VKB Unleashed V20 macros 1'), this.#unit);
-      const key = 'v20:' + hex(new Uint8Array(await crypto.subtle.digest('SHA-256', tag.slice())), '');
-      await backup(expected.slice(), key);
+      await backup(expected.slice(), await this.#macroKey());
       await this.#recheck(stick, copies, progress, true);
       await verify();
       await this.#requirePrimary(t, progress);

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { BookMarked, Download, Save, Trash2 } from 'lucide-react';
 import { formatFirmware, typeId } from '../core/block';
+import { importLibrary } from '../core/library';
 import type { NgRead } from '../core/v20Usb';
 import type { NgPair } from '../core/v20';
 import { readNgArchive, type NgArchive } from '../core/v20Archive';
@@ -71,6 +72,7 @@ function Copies({ close, load, compare }: { close: () => void; load: (pair: NgPa
   const [items, list] = useState<NgEntry[]>();
   const picker = useRef<HTMLInputElement>(null);
   const [archive, review] = useState<NgArchive>();
+  const [bankResult, bankNote] = useState('');
   const [result, note] = useState('');
   const [search, change] = useState('');
   const [error, warn] = useState('');
@@ -87,6 +89,18 @@ function Copies({ close, load, compare }: { close: () => void; load: (pair: NgPa
   };
   const incoming = archive?.copies.filter(({ slot, data }) => !items?.some(item => item.slot === slot &&
     item.version === archive.version && !item.mark && identical(item, data))) ?? [];
+  async function importBank() {
+    if (!archive?.macros || busy || bankResult) return;
+    wait(true); warn('');
+    try {
+      const { created, macros } = archive;
+      const date = new Date(created).toISOString().slice(0, 16).replace('T', ' ');
+      const { added } = await importLibrary([{ type: 'macro', device: 'V20', name: 'V20 macros · ' + date + ' UTC',
+        description: '', created, updated: created, file: macros, backup: false }]);
+      bankNote(added ? 'Saved to Macro files.' : 'Already in Macro files.');
+    } catch (e) { warn(messageOf(e)); }
+    finally { wait(false); }
+  }
   async function importCopies() {
     if (!archive || busy || !incoming.length) return;
     wait(true); warn('');
@@ -107,6 +121,15 @@ function Copies({ close, load, compare }: { close: () => void; load: (pair: NgPa
       <tbody>{archive.copies.map(c => <tr key={c.slot}><td>{c.slot}</td><td>slot-{c.slot}.bin</td>
         <td>{incoming.includes(c) ? 'New copy' : 'Already imported'}</td></tr>)}</tbody>
     </table></div>
+    {archive.macros && <>
+      <h3>Shared macro bank</h3>
+      <p>Save macros.mcr separately before importing slots. Review its actions in the macro editor before using it on a controller.</p>
+      <div className="row">
+        <button className="btn" disabled={busy || !!bankResult} onClick={importBank}><Save/>Save macro bank</button>
+        <button className="btn" disabled={busy} onClick={() => download('v20-macros.mcr', archive.macros!)}><Download/>Export .mcr</button>
+        {bankResult && <small role="status">{bankResult}</small>}
+      </div>
+    </>}
     {error && <Notice kind="warn">{error}</Notice>}
     <div className="actions">
       <button className="btn" disabled={busy} onClick={() => { review(undefined); warn(''); }}>Cancel</button>
@@ -124,7 +147,7 @@ function Copies({ close, load, compare }: { close: () => void; load: (pair: NgPa
         const file = e.currentTarget.files?.[0];
         e.currentTarget.value = '';
         if (!file || busy || !items) return;
-        wait(true); warn(''); note('');
+        wait(true); warn(''); note(''); bankNote('');
         try { review(await readNgArchive(file)); }
         catch (e) { warn(messageOf(e)); }
         finally { wait(false); }

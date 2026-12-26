@@ -43,7 +43,8 @@ export function V20Write({ source, bank, macros, draft, original, changed, dirty
   const [restart, promptRestart] = useState<WebHidTransport>();
   const [returned, inspect] = useState<WebHidTransport>();
   const [requested, sent] = useState(false);
-  const [archive, store] = useState<Uint8Array>();
+  const [archive, store] = useState<{ bytes: Uint8Array; includesBank: boolean; bankSaved: boolean }>();
+  const [includeBank, selectBank] = useState(false);
   const [text, type] = useState('');
   const [risk, accept] = useState(false);
   const [progress, status] = useState('');
@@ -135,7 +136,7 @@ export function V20Write({ source, bank, macros, draft, original, changed, dirty
       else if (action === 'profile') profiles(hid);
       else if (action === 'restart') promptRestart(hid);
       else if (action === 'calibrate') calibrate(hid);
-      else offer(hid);
+      else { selectBank(false); offer(hid); }
     } catch (e) { warn(messageOf(e)); }
     finally { status(''); busy.current = false; }
   }
@@ -199,13 +200,25 @@ export function V20Write({ source, bank, macros, draft, original, changed, dirty
     status('Check the USB generation on this controller…');
     store(undefined); keep([]);
     try {
-      const raw = await withGeneration(backup, info => read.backupAll(backup, info, status));
+      const { copies: raw, macros: shared, unit } = await withGeneration(backup, async info => includeBank
+        ? read.backupWithMacros(backup, info, status)
+        : { copies: await read.backupAll(backup, info, status), macros: undefined, unit: undefined });
       if (!mounted.current) return;
       status('Preparing the V20 backup ZIP…');
-      store(await createNgArchive(raw, version));
+      const bytes = await createNgArchive(raw, version, shared);
       status('Verifying local backups…');
+      const problems: string[] = [];
+      let bankSaved = false;
       try { keep(await backupNg(device.productName, version, raw, read)); }
-      catch (e) { warn('The local copies could not be verified. Save the ZIP before closing. ' + messageOf(e)); }
+      catch (e) { problems.push('The local slot copies could not be verified. ' + messageOf(e)); }
+      if (shared) {
+        try {
+          await saveBank({ name: device.productName, unit }, shared, 'V20 backup · ' + new Date().toLocaleString(), true);
+          bankSaved = true;
+        } catch (e) { problems.push('The local macro copy could not be verified. ' + messageOf(e)); }
+      }
+      store({ bytes, includesBank: !!shared, bankSaved });
+      if (problems.length) warn(problems.join(' ') + ' Save the ZIP before closing.');
     } catch (e) { warn('Could not back up the controller. ' + messageOf(e)); }
     finally {
       await release();
@@ -282,9 +295,10 @@ export function V20Write({ source, bank, macros, draft, original, changed, dirty
       <DeviceTester device={device} close={() => test(false)}/>
     </Suspense></ToolBoundary>}
     {archive && !progress && <div className="row">
-      <button className="btn" onClick={() => download(slug(device.productName) + '-v20-backup.zip', archive, 'application/zip')}>
+      <button className="btn" onClick={() => download(slug(device.productName) + '-v20-backup.zip', archive.bytes, 'application/zip')}>
         <Download/>Save V20 backup ZIP</button>
-      <small>Original slots {read.slots.join(', ')} · Keep this copy private.</small>
+      <small>Original slots {read.slots.join(', ')} · {archive.includesBank ? 'Includes macros.mcr' : 'Slots only'} · Keep this copy private.</small>
+      {archive.bankSaved && <small>Shared bank saved to Macro files.</small>}
     </div>}
     {!read.writeRefusal && !lost && !read.attempted && calibrationReason && <p className="dim">{calibrationReason}</p>}
     {cancelled && <Notice kind="ok">Calibration cancelled. Both records match the original read.</Notice>}
@@ -317,6 +331,10 @@ export function V20Write({ source, bank, macros, draft, original, changed, dirty
       {progress ? <p role="status">{progress}</p> : <>
         <p>Read the controller and slots <b>{read.slots.join(', ')}</b> twice, save verified originals to the local V20 library and prepare a ZIP. Your draft stays as it is.</p>
         <p>The app temporarily selects each slot for transfer. It does not write or activate profiles. Leave the device connected and close other controller software.</p>
+        {read.macroRefusal ? <p className="dim">Slots only. {read.macroRefusal}</p> : <>
+          <Toggle checked={includeBank} set={selectBank} label="Include the shared macro bank"/>
+          {includeBank && <p>Read the controller’s bank twice and save it to Macro files and the ZIP. The bank may include keyboard shortcuts and personal text. Your macro draft stays unchanged.</p>}
+        </>}
         <Notice>The ZIP contains raw settings, including any calibration and personal mappings. Imported ZIPs open offline for comparison.</Notice>
         {lost && <Notice kind="warn">Controller disconnected. Read it again.</Notice>}
         <div className="actions">
