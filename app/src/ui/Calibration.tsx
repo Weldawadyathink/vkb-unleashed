@@ -1,7 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Crosshair, RotateCcw, Search, Settings2, Unplug } from 'lucide-react';
-import { calibrate, maintenance, type Maintenance } from '../maintenance';
+import { calibrate, maintenance, type CalibrationAction, type Maintenance } from '../maintenance';
 import type { Session } from '../session';
+import { WebHidTransport } from '../core/webhid';
 import { allSensors } from '../core/commands';
 import { nxtModuleScan, storedMatches, type FoundModule } from '../core/moduleScan';
 import { calibrationPlan, selectedSteps } from '../core/calibration';
@@ -67,7 +68,7 @@ export function Calibration({ session, actions, changed, stopWatching, saveMacro
     };
     if (job === 'calibrate') {
       actions.run((progress, repick, interact) => calibrate(session, { mask, device },
-        () => interact<'finish' | 'cancel'>('Calibration in progress', answer =>
+        () => interact<CalibrationAction>('Calibration in progress', answer =>
           <Calibrating session={session} mask={mask} answer={answer}/>), progress, repick),
       ({ stored, changed, action }) => complete(stored,
         action === 'cancel' ? 'Cancelled. Stored settings match the original.' :
@@ -169,7 +170,15 @@ export function Calibration({ session, actions, changed, stopWatching, saveMacro
   </>;
 }
 
-function Calibrating({ session, mask, answer }: { session: Session; mask: number; answer: (action: 'finish' | 'cancel') => void }) {
+function Calibrating({ session, mask, answer }: { session: Session; mask: number; answer: (action: CalibrationAction) => void }) {
+  useEffect(() => {
+    const t = session.transport;
+    if (!(t instanceof WebHidTransport)) return;
+    if (!t.connected) { answer('interrupted'); return; }
+    const unplug = (e: HIDConnectionEvent) => { if (e.device === t.device) answer('interrupted'); };
+    navigator.hid.addEventListener('disconnect', unplug);
+    return () => navigator.hid.removeEventListener('disconnect', unplug);
+  }, [session.transport, answer]);
   const live = useLive(session, 0, 'detailed');
   const steps = useMemo(() => selectedSteps(calibrationPlan(session.original, session.productId), mask), [session.original, session.productId, mask]);
   const [step, go] = useState(0);

@@ -60,6 +60,13 @@ describe('calibration selection', () => {
     await expect(maintenance(s, 'defaults', noop)).rejects.toThrow(/Calibration was interrupted/);
     expect(t.commands).toEqual([{ name: 'axes', arg: 0x100 }]);
   });
+  it('leaves an unplugged session blocked without issuing finish or cancel', async () => {
+    const s = await connectDemo(false, newFirmware()), t = s.transport as MockStick;
+    await expect(calibrate(s, { mask: 65535, device: 1 }, async () => 'interrupted', noop)).rejects.toThrow(/USB disconnected/);
+    expect(t.commands).toEqual([{ name: 'start', arg: 0 }]);
+    expect(s.calibrationPending).toBe(true);
+    await expect(maintenance(s, 'restart', noop)).rejects.toThrow(/Calibration was interrupted/);
+  });
   it('cancels on interaction errors and verifies the saved state before releasing the lock', async () => {
     const s = await connectDemo(false, newFirmware()), t = s.transport as MockStick;
     await expect(calibrate(s, { mask: 256, device: 1 }, async () => { throw new Error('Stopped'); }, noop)).rejects.toThrow(/Stopped/);

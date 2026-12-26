@@ -51,9 +51,10 @@ export async function maintenance(s: Session, task: Maintenance, progress: Progr
   });
 }
 
+export type CalibrationAction = 'finish' | 'cancel' | 'interrupted';
 export type CalibrateOptions = { mask: number; device: number };
 /** Keep the USB lock for the whole guided session. No other tab, game rule or write may intervene. */
-export async function calibrate(s: Session, opts: CalibrateOptions, perform: () => Promise<'finish' | 'cancel'>,
+export async function calibrate(s: Session, opts: CalibrateOptions, perform: () => Promise<CalibrationAction>,
   progress: Progress, repick?: Repick) {
   const { mask, device } = opts;
   if (!Number.isInteger(mask) || mask < 1 || mask > allSensors(s.original)) throw new Error('Select at least one axis.');
@@ -71,7 +72,7 @@ export async function calibrate(s: Session, opts: CalibrateOptions, perform: () 
       if (t.pace) await sleep(30);
     }
     await sendShort(t, token, 'start');
-    let action: 'finish' | 'cancel';
+    let action: CalibrationAction;
     try { action = await perform(); }
     catch (e) {
       await sendShort(t, token, 'cancel', device);
@@ -79,6 +80,9 @@ export async function calibrate(s: Session, opts: CalibrateOptions, perform: () 
       if (sameConfig(block, s.original)) s.calibrationPending = false;
       throw e;
     }
+    // A lost handle may already refer to a restarted device. Leave the
+    // session blocked and never send a second command to that handle.
+    if (action === 'interrupted') throw new Error('USB disconnected during calibration. Power cycle the controller and reopen the workspace. Check against your backup before continuing.');
     progress(action === 'finish' ? 'Completing calibration…' : 'Cancelling calibration…');
     if (action === 'finish') await sendShort(t, token, 'finish');
     else await sendShort(t, token, 'cancel', device);

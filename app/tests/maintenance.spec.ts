@@ -74,6 +74,26 @@ for (const width of [1440, 390]) test('Gunfighter calibration groups follow modu
   await expect(modal).toHaveCount(0);
 });
 
+test('unplugging the calibration target releases the dialog without sending a final command', async ({ page }) => {
+  await virtualUsb(page);
+  await page.goto('/?tab=calibrate');
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  await button('Connect controller').click();
+  await button('Start calibration').click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel(/understand the risks/).check();
+  await dialog.getByRole('button', { name: 'Start calibration' }).click();
+  await expect(button('Cancel calibration')).toBeVisible();
+  await invoke(page, 'lostSource');
+  await expect(button('Cancel calibration')).toBeVisible();
+  await invoke(page, 'disconnect');
+  await expect(dialog).toContainText('USB disconnected during calibration');
+  await dialog.getByRole('button', { name: 'Close', exact: true }).last().click();
+  await expect(button('Start calibration')).toBeDisabled();
+  await expect(page.getByText(/Calibration was interrupted/)).toBeVisible();
+  expect((await invoke(page, 'state')).commands.map((x: { name: string }) => x.name)).toEqual(['start']);
+});
+
 test('WebHID calibrates only sensor 16 on a simulated 2.21.4 controller', async ({ page }) => {
   await virtualUsb(page);
   await page.goto('/?tab=calibrate');
