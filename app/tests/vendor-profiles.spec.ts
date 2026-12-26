@@ -55,6 +55,13 @@ for (const { name, size, before, after } of [vendorClassic, ...vendorExtended]) 
       const stored = await applyToStick(session, expected, () => {});
       expect(stored).toEqual(expected);
 
+      // A separate Save in VKBDevCfg after reading slot 0 on the reconnected simulator.
+      if (process.env.VKB_VENDOR_XT2_READBACK) {
+        const saved = await readFile(process.env.VKB_VENDOR_XT2_READBACK);
+        expect(sha(saved)).toBe(after);
+        expect(saved).toEqual(bytes);
+      }
+
       // Local control transfer bodies from the simulated device, without
       // report IDs. Only replay the exact synthetic test on an in-memory peer.
       if (process.env.VKB_VENDOR_XT2_REPORTS) {

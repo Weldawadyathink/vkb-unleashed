@@ -64,7 +64,9 @@ VKBDevCfg-C 0.94.52 opened the edited XT2 file and sent **Set** to the simulated
 
 The first test device supplied reads only. The Windows utility reported **No new data** when it received no acknowledgement. Replaying the reports through the [in-memory controller](../app/src/core/mock.ts) verified the stored result separately.
 
-On a repeat run, the simulator returned the in-memory controller’s success reply only for that same sequence of 33 reports. The Windows utility read the reply and cleared its device list. Physical flash storage and recovery across a hardware restart still need testing.
+On a repeat run, the simulator returned the in-memory controller’s success reply only for that same sequence of 33 reports. The Windows utility read the reply and cleared its device list. The first attempt to reconnect the virtual USB interface failed. After rebinding the simulated device, VKBDevCfg found it again. Selecting it requested slot 0 and read the updated configuration in 33 reports. **Save** reproduced all 4,096 bytes of the original edited file.
+
+The simulator supplied the expected readback for this specific edit and stayed in memory through the reconnect. This checks the exchange with the Windows utility. Physical flash storage and recovery after power loss still need testing.
 
 The regression tests build the synthetic state locally and compare SHA-256 digests with those of the GUI exports. These tests check the specific formats and edits described here. They do not identify a connected controller’s generation, verify its wiring or exercise writes to physical hardware.
 
