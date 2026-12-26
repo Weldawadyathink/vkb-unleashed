@@ -242,7 +242,7 @@ select.full, input.full { width: 100%; min-width: 0; }
 .detent-track { position: relative; background: #09121b;
   margin: 28px 16px 40px; height: 56px; border-block: 1px solid var(--line-2); }
 .detent-track > i { position: absolute; height: 110%; border-left: 1px solid var(--line); }
-.detent-track > i small { position: absolute; top: 103%; transform: translateX(-50%); font-style: normal; font-size: 11px; }
+.detent-track > i small { white-space: nowrap; position: absolute; top: 103%; transform: translateX(-50%); font-style: normal; font-size: 11px; }
 .detent-track > button { position: absolute; min-width: 14px; height: 100%; transform: translateX(-50%); background: #255679; border: 1px solid #5997bd; border-radius: 4px; z-index: 1; display: grid; place-items: center; font-size: 12px; padding: 0; color: #deeeff; }
 .detent-track > button.on { background: #205b58; color: #a1fff1; border-color: var(--accent); z-index: 2; }
 .detent-track > button:hover { outline: 2px solid #cfe1f7; }

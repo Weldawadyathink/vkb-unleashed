@@ -36,7 +36,7 @@ function Rebuild({ session, current, incoming, load, cancel }: Props) {
     title={<>{firmwareText(incoming.block)} <ArrowRight size={15}/> {firmwareText(current)}</>}
     apply={next => load('Rebuilt from ' + incoming.name, next)}
     compare={next => <>
-      <Issues list={reviewIssues(current, next, detentLayout(session.productId, session.name))}/>
+      <Issues list={reviewIssues(current, next, session.offlineDetents ?? detentLayout(session.productId, session.name))}/>
       <Diff session={session} before={current} after={next}/>
     </>}/>;
 }

@@ -9,7 +9,7 @@ import { ChangedSettings } from './ChangedSettings';
 import { hexId } from './shared';
 
 type Bytes = ReturnType<typeof changesByArea>[number];
-type Props = { before: Uint8Array; after: Uint8Array; session?: Pick<Session, 'productId' | 'name'> };
+type Props = { before: Uint8Array; after: Uint8Array; session?: Pick<Session, 'productId' | 'name' | 'offlineDetents'> };
 
 // Large imports can change thousands of bytes. Mount address cells only while open.
 function ByteGroup({ before, after, group }: Props & { group: Bytes }) {
@@ -23,7 +23,7 @@ function ByteGroup({ before, after, group }: Props & { group: Bytes }) {
 }
 
 export function Diff({ before, after, session }: Props) {
-  const family = detentLayout(session?.productId, session?.name);
+  const family = session?.offlineDetents ?? detentLayout(session?.productId, session?.name);
   const groups = useMemo(() => changesByArea(before, after), [before, after]);
   const rows = useMemo(() => [
     ...changedAssignments(before, after).map(({ n, from, to }) => ({ area: 'Line ' + n, label: 'Button assignment', from, to })),

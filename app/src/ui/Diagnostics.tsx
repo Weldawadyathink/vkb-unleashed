@@ -48,7 +48,7 @@ function SlotReview({ session, target, wanted, done }: {
 }) {
   const [confirmed, confirm] = useState(false);
   const before = target.blank ? session.original : target.data;
-  const issues = reviewIssues(session.original, wanted, detentLayout(session.productId, session.name));
+  const issues = reviewIssues(session.original, wanted, session.offlineDetents ?? detentLayout(session.productId, session.name));
   const duplicate = sameConfig(session.original, wanted);
   return <>
     <p>{session.name} · Slot {target.slot} {target.blank ? 'appears empty. Comparing the draft with slot 0.' :

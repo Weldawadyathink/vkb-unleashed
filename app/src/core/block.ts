@@ -100,6 +100,8 @@ function checkSize(size: number) {
 }
 
 export async function readProfile(file: Blob): Promise<Uint8Array> {
+  if ('name' in file && typeof file.name === 'string' && /\.dtb$/i.test(file.name))
+    throw new Error('Open a .dtb detent database from Home or use the TECS file editor.');
   checkSize(file.size);
   return loadBlockFile(new Uint8Array(await file.arrayBuffer()));
 }

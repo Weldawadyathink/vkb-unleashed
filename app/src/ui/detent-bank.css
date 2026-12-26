@@ -1,0 +1,21 @@
+.dtb-page { max-width: 1180px; overflow-wrap: anywhere; }
+.dtb-cols { display: grid; grid-template-columns: minmax(240px,30%) minmax(0,1fr); gap: 18px; align-items: start; }
+.dtb-browser input[type=search] { width: 100%; margin: 10px 0; }
+.dtb-list { display: grid; gap: 4px; max-height: 57vh; overflow-y: auto; }
+.dtb-list button { display: flex; gap: 6px; justify-content: space-between; padding: 10px; text-align: left;
+  font-size: 14px; border-radius: 6px; color: var(--fg-dim); border: 1px solid transparent; }
+.dtb-list button:is(:hover,[aria-pressed=true]) { background: #192d3d; color: var(--accent); }
+.dtb-list button[aria-pressed=true] { border-color: #367b79; }
+.dtb-edit { gap: 16px; }
+.dtb-edit .panel + .panel { margin-top: 0; }
+.dtb-edit .spread { margin-bottom: 12px; }
+.dtb-edit .stack input { width: 100%; }
+.dtb-stops, .dtb-exchange { margin-top: 18px; }
+.dtb-exchange { margin-bottom: 15px; padding: 14px; overflow-wrap: anywhere; }
+.dtb-exchange .field select { width: 100%; }
+.dtb-exchange p { font-size: 14px; }
+@media (max-width: 760px) {
+  .dtb-cols { grid-template-columns: minmax(0,1fr); }
+  .dtb-list { max-height: 162px; }
+  .dtb-page > .spread > label, .dtb-page > .spread > label input { width: 100%; }
+}

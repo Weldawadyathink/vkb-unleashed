@@ -1,7 +1,8 @@
 import { outputSettings, sensorSettings, zoneBase, zoneSettings } from './axes';
 import { axisCount, BLOCK_SIZE, CLASSIC_SIZE, hasButtonExtension, hatCount, isProfileSize } from './block';
 import { curveChoice, curveMode } from './curve';
-import { detentAddresses, detentControls, ENABLED, extended, NEW_DETENTS, tecsControls, type DetentLayout } from './detents';
+import { tecsName } from './detentBank';
+import { detentAddresses, detentControls, ENABLED, extended, NEW_DETENTS, tecsControls, totalSets, type DetentLayout } from './detents';
 import { fixedAxes, idSettings, keySettings, mouseSettings, pointFields, povBase, povSettings,
   pulseSettings, SCREEN_POINTS, screenSettings, trimFields, usbSettings } from './device';
 import { encoderMultipliers, multiplierBase } from './encoder';
@@ -107,21 +108,23 @@ export function profileDifferences(before: Uint8Array, after: Uint8Array, family
     ['Downward', 'Center', 'Upward', 'Over limit'].forEach((name, j) =>
       compare(area, name + ' RGB', b => rgbValue(b, gaugeAt(i), 5 + 9 * j).join(' / ')));
   }
-  if (family !== 'unconfirmed' && before.length === BLOCK_SIZE && changed(0xb00, 0x2b2)) {
+  if (family !== 'unconfirmed' && before.length === BLOCK_SIZE &&
+      (changed(0xb00, 0x2b2) || family === 'tecsXT' && changed(0x740, 0x50))) {
     fields('Detents', [ENABLED, NEW_DETENTS, setting('Active set', 0xb0b, 0, 4, { offset: 1 })]);
     if (family === 'tecs') fields('TECS', tecsControls);
     // The same type number can mean different stops on different throttles.
     // Always leave the underlying byte rows available for an ambiguous layout.
     if (family && extended(before, family) === extended(after, family)) {
-      for (let set = 0; set < (extended(before, family) ? 16 : 10); set++) {
+      for (let set = 0; set < totalSets(before, family); set++) {
         let old: number[], current: number[];
         try { old = detentAddresses(before, set, family); current = detentAddresses(after, set, family); }
         catch { break; }
         const name = 'Set ' + (set + 1);
+        if (family === 'tecsXT') compare(name, 'Set name', b => tecsName(b, set));
         if (old.length !== current.length)
           rows.push({ area: name, label: 'Detent count', from: String(old.length), to: String(current.length) });
         current.forEach((at, i) => {
-          if (old[i] === undefined || (old[i] === at && !changed(at, 6))) return;
+          if (old[i] === undefined || (old[i] === at && !changed(at, family === 'tecsXT' ? 8 : 6))) return;
           fields(name + ' · Detent ' + (i + 1), Object.values(detentControls(before, old[i], family)),
             Object.values(detentControls(after, at, family)));
         });

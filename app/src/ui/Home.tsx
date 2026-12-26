@@ -65,6 +65,7 @@ export interface HomeProps {
   file: (name: string, block: Uint8Array) => void;
   library: () => void;
   macros: (file?: File) => void;
+  detents: (file?: File) => void;
   v20: (file?: File | 'demo') => void;
   help: () => void;
   tester: () => void;
@@ -74,7 +75,7 @@ export interface HomeProps {
   busy: string;
 }
 
-export function Home({ children, updates, hasUpdate, connect, demo, file, library, macros, v20, help, recovery, tester, busy, error, setError }: HomeProps) {
+export function Home({ children, updates, hasUpdate, connect, demo, file, library, macros, detents, v20, help, recovery, tester, busy, error, setError }: HomeProps) {
   const [devices, setDevices] = useState<HIDDevice[]>([]);
   const [choose, showDemos] = useState(false);
   const [format, selectFormat] = useState<ProfileSize | 'auto'>(BLOCK_SIZE);
@@ -141,8 +142,8 @@ export function Home({ children, updates, hasUpdate, connect, demo, file, librar
             <Gamepad2/>{device.productName.trim()} <code>{hexId(device.productId)}</code><ArrowRight/></button>)}</div>
       </section>}
       <div className="home-tools">
-        <ProfileFile className="tool-action" label={<><span><b>Open a profile</b><small>Edit .cfg and .bin files</small></span><ChevronRight/></>}
-          load={file} macro={macros} v20={v20} disabled={!!busy} onError={setError}/>
+        <ProfileFile className="tool-action" label={<><span><b>Open a profile</b><small>Edit .cfg, .bin and .dtb files</small></span><ChevronRight/></>}
+          load={file} macro={macros} detents={detents} v20={v20} disabled={!!busy} onError={setError}/>
         <button className="tool-action" onClick={library} disabled={!!busy}>
           <FolderOpen/><span><b>Profile library</b><small>Profiles and backups</small></span><ChevronRight/>
         </button>
@@ -157,6 +158,7 @@ export function Home({ children, updates, hasUpdate, connect, demo, file, librar
     <footer><span>Independent software for VKB devices</span>
       <button className="link" onClick={help}>Getting started</button>
       {canSaveSite && <button className="link" disabled={!!busy} onClick={() => showOffline(true)}>Offline use</button>}
+      <button className="link" disabled={!!busy} onClick={() => detents()}>New detent database</button>
       <button className="link" disabled={!!busy} onClick={recovery}>Firmware recovery</button>
       <a href={REPO} target="_blank" rel="noreferrer">Source code</a>
       <a href={REPO + '/tree/master/docs'} target="_blank" rel="noreferrer"><FileText size={14}/>Protocol notes</a>

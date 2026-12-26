@@ -37,7 +37,7 @@ export function Changes({ session, ed, snapshot, actions, close, discard, count 
   const file = session.source === 'file';
   const device = session.source === 'device';
   const signs = device && selectedCount ? foreignSigns(before, target) : [];
-  const issues = selectedCount ? reviewIssues(before, target, detentLayout(session.productId, session.name)) : [];
+  const issues = selectedCount ? reviewIssues(before, target, session.offlineDetents ?? detentLayout(session.productId, session.name)) : [];
   const requiresAck = device && (before.length !== BLOCK_SIZE || partial || masked || signs.length > 0 || issues.length > 0 || snapshot.experimental || snapshot.imported);
   const canWrite = !!selectedCount && !file && !refusal && !drift && (!requiresAck || confirmed);
   const choose = (bits: number) => {

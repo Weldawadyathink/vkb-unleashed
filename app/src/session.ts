@@ -25,6 +25,8 @@ export interface Session {
   /** Local contact names are separate from USB labels and profile bytes. */
   names?: ReadonlyMap<number, string>;
   layout?: LayoutHints;
+  /** A file has no USB generation details for choosing its detent format. */
+  offlineDetents?: import('./core/detents').Throttle;
   /** Untouched legacy USB read with no verified internal checksum. Offline workspaces only. */
   unverifiedRead?: Uint8Array;
   /** A slot command may have left the device addressing an alternate configuration. */

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { ArrowRight, Check, Copy, Crosshair, Plus, Trash2 } from 'lucide-react';
 import type { Editor } from '../App';
 import {
@@ -6,12 +6,16 @@ import {
   ENABLED, eventLines, extended, makeActive, measureDetent, NEW_DETENTS, readDetent, resizeSet,
   setType, tecsControls, throttleFamily, throttleTenths, typeLabels, type Throttle,
 } from '../core/detents';
+import { renameTecs, tecsName } from '../core/detentBank';
 import { u16 } from '../core/input';
 import { MockStick } from '../core/mock';
 import { outputName } from '../core/outputs';
 import type { Session } from '../session';
 import { Issues, messageOf, Modal, Notice, range, SelectField, Toggle } from './shared';
+import { DetentTrack } from './DetentTrack';
 import { SettingGroup, SettingRow } from './Settings';
+
+const BankTransfer = lazy(() => import('./DetentDatabase').then(m => ({ default: m.BankTransfer })));
 
 function sensorName(n: number) { return n === 0 ? 'Left' : 'Right'; }
 type Sample = [number, number];
@@ -51,7 +55,6 @@ function LeverView({ session, ed, family, rows, index, select }: {
   const [result, measure] = useState<ReturnType<typeof measureDetent>>();
   const [error, warn] = useState('');
   const demo = session.transport instanceof MockStick ? session.transport : undefined;
-  const labels = typeLabels(family);
   const at = rows[index];
   const enabled = at !== undefined && !!(ed.block[at] & 7);
   const clear = () => { capture(undefined); measure(undefined); warn(''); };
@@ -61,19 +64,8 @@ function LeverView({ session, ed, family, rows, index, select }: {
       {raw ? <div className="row">{raw.map((v, i) => <span className="pill" key={i}>{sensorName(i)} · {(throttleTenths(v) / 10).toFixed(1)}%</span>)}</div> :
         <small>{session.transport ? 'Waiting for sensor report 08 / 37' : 'Offline profile'}</small>}
     </div>
-    <div className="detent-track">
-      {range(11).map(i => <i key={i} style={{ left: i * 10 + '%' }}><small>{i * 10}</small></i>)}
-      {rows.map((address, i) => {
-        const row = readDetent(ed.block, address);
-        const left = Math.max(0, Math.min(100, row.position - row.width / 2));
-        const right = Math.min(100, row.position + row.width / 2);
-        return !!row.type && <button key={address} aria-label={'Select detent ' + (i + 1)}
-          className={index === i ? 'on' : ''} title={(labels[row.type] ?? 'Unknown') + ' · ' + row.position + '%'}
-          style={{ left: (left + right) / 2 + '%', width: right - left + '%' }} onClick={() => select(i)}>
-          <span>{i + 1}</span></button>;
-      })}
-      {raw?.map((v, i) => <b className={'lever-marker grip-' + i} key={i} style={{ left: throttleTenths(v) / 10 + '%' }}/>)}
-    </div>
+    <DetentTrack family={family} index={index} select={select} raw={raw}
+      rows={rows.map(at => readDetent(ed.block, at, family))}/>
     {session.transport && enabled && <div className="detent-capture">
       <div className="spread">
         <label className="row">Measure with <select value={grip} onChange={e => { choose(+e.target.value); clear(); }}>
@@ -114,7 +106,7 @@ function LeverView({ session, ed, family, rows, index, select }: {
 function DetentRow({ ed, family, at, index, remove }: {
   ed: Editor; family: Throttle; at: number; index: number; remove: () => void;
 }) {
-  const row = readDetent(ed.block, at);
+  const row = readDetent(ed.block, at, family);
   const fields = detentControls(ed.block, at, family);
   const lines = eventLines(row);
   return <section className="panel detent-row">
@@ -125,7 +117,7 @@ function DetentRow({ ed, family, at, index, remove }: {
       <SettingRow ed={ed} def={fields.position}/>
       <SettingRow ed={ed} def={fields.width}/>
       {(family === 'stecs' || row.type < 4) && <SettingRow ed={ed} def={fields.correction}/>}
-      {family === 'tecs' && <SettingRow ed={ed} def={fields.soft}/>}
+      {family !== 'stecs' && <SettingRow ed={ed} def={fields.soft}/>}
       <h3>Button output</h3>
       <SettingRow ed={ed} def={fields.event}/>
       {!!row.event && <>
@@ -138,30 +130,32 @@ function DetentRow({ ed, family, at, index, remove }: {
           </button>)}</div>}
       </>}
     </>}
-    {!row.type && <p className="dim">Choose a shape to position this detent. Off keeps the previous values for later use. Clear removes all six bytes.</p>}
+    {!row.type && <p className="dim">Choose a shape to position this detent. Off keeps the previous values for later use. {family === 'tecsXT' ? 'Clear resets known fields and preserves extra bytes.' : 'Clear removes all six bytes.'}</p>}
   </section>;
 }
 
 export function Detents({ ed, session }: { ed: Editor; session: Session }) {
   const b = ed.block;
   const detected = throttleFamily(session.productId, session.name);
-  const [layout, useLayout] = useState<Throttle>(detected ?? (NEW_DETENTS.read(b) ? 'tecs' : 'stecs'));
+  const [layout, useLayout] = useState<Throttle>(session.offlineDetents ?? detected ?? (NEW_DETENTS.read(b) ? 'tecs' : 'stecs'));
   const [more, showMore] = useState(() => activeSet(b) >= 5 || !!b.subarray(0xb10, 0xc00)
     .some((v, i) => (i >= 120 || i % 24 >= 18) && !!v));
   const [selected, pick] = useState(() => activeSet(b));
   const [row, select] = useState(0);
   const [dialog, show] = useState<'copy' | 'clear' | 'remove'>();
   const [target, destination] = useState(0);
+  const [transfer, exchange] = useState(false);
   const family = session.source === 'device' && detected ? detected : layout;
+  const wide = family === 'tecsXT';
   const variable = extended(b, family), expanded = more || family === 'tecs';
-  const sets = variable ? 16 : expanded ? 10 : 5;
+  const sets = wide ? 5 : variable ? 16 : expanded ? 10 : 5;
   const set = Math.min(selected, sets - 1);
   const types = typeLabels(family);
   const close = () => show(undefined);
   const chooseSet = (n: number) => { pick(n); select(0); };
   let rows: number[] = [], error = '', remaining = 0;
   try {
-    rows = detentAddresses(b, set, family).slice(0, variable ? 5 : expanded ? 4 : 3);
+    rows = detentAddresses(b, set, family).slice(0, variable || wide ? 5 : expanded ? 4 : 3);
     if (variable) remaining = detentPool(b).available;
   } catch (e) { error = messageOf(e); }
   const index = Math.max(0, Math.min(row, rows.length - 1)), current = rows[index];
@@ -173,21 +167,25 @@ export function Detents({ ed, session }: { ed: Editor; session: Session }) {
 
   return <>
     <div className="spread">
-      <div><h2>Throttle detents</h2><small>Active set {activeSet(b) + 1} · {family.toUpperCase()}{variable && ' · ' + remaining + ' records free'}</small></div>
+      <div><h2>Throttle detents</h2><small>Active set {activeSet(b) + 1} · {wide ? 'TECS · 0.94.52' : family.toUpperCase()}{variable && ' · ' + remaining + ' records free'}</small></div>
       <div className="row">
         <Toggle label="Enable detents" checked={!!ENABLED.read(b)} set={v => ed.edit(d => ENABLED.write(d, +v), 'static')}/>
         {session.source !== 'device' && <select aria-label="Throttle layout" value={family} onChange={e => {
-          useLayout(e.target.value as Throttle); chooseSet(0);
-        }}><option value="stecs">STECS</option><option value="tecs">TECS</option></select>}
+          const next = e.target.value as Throttle;
+          if (session.source === 'file') session.offlineDetents = next;
+          useLayout(next); chooseSet(0);
+        }}><option value="stecs">STECS</option><option value="tecs">TECS · 0.93.89</option>
+          {session.source === 'file' && <option value="tecsXT">TECS · 0.94.52</option>}</select>}
       </div>
     </div>
-    {session.source !== 'device' && <p className="dim">The layout selector chooses how to interpret the profile. It does not change the controller model.</p>}
-    {session.source !== 'device' && <p className="dim">This editor uses six-byte records. TECS uses the layout in VKBDevCfg 0.93.89.
-      Keep a separate copy of the file. The eight-byte TECS layout in 0.94.52 is incompatible.</p>}
+    {session.source !== 'device' && <p className="dim">Choose the layout used by the original utility. Changing this view leaves the bytes unchanged.
+      {' '}{wide ? 'TECS 0.94.52 uses five sets of five eight-byte records.' : 'STECS and TECS 0.93.89 use six-byte records.'}
+      {' '}The formats are incompatible. Keep a separate copy of the original.</p>}
     <section className="panel detent-sets">
       <div className="spread">
         <h3>Detent sets</h3>
-        {family === 'tecs' ? <Toggle label="Use extended table" checked={variable} disabled={variable && activeSet(b) >= 10}
+        {wide ? <button className="btn" onClick={() => exchange(true)}>Transfer .dtb</button> :
+          family === 'tecs' ? <Toggle label="Use extended table" checked={variable} disabled={variable && activeSet(b) >= 10}
           set={v => ed.edit(d => NEW_DETENTS.write(d, +v), 'static', undefined, () => chooseSet(0))}/> :
           <Toggle label="Show extra slots" checked={more} disabled={more && activeSet(b) >= 5}
             set={v => { showMore(v); chooseSet(v ? set : Math.min(4, set)); }}/>}
@@ -202,8 +200,13 @@ export function Detents({ ed, session }: { ed: Editor; session: Session }) {
         <button className="btn" disabled={!!error} onClick={() => { destination((set + 1) % sets); show('copy'); }}><Copy/>Copy set</button>
         <button className="btn ghost" disabled={!!error || !rows.length} onClick={() => show('clear')}><Trash2/>Clear set</button>
       </div>
-      {!expanded && <p className="dim">The standard view shows five sets of three. Set 1 is normally left free. Extra slots use the advanced STECS layout.</p>}
+      {family === 'stecs' && !expanded && <p className="dim">The standard view shows five sets of three. Set 1 is normally left free. Extra slots use the advanced STECS layout.</p>}
       {variable && <p className="dim">The extended table shares space for 64 detents across sets. Switching tables preserves the other table.</p>}
+      {wide && <label className="field"><span>Set name<small>Up to 15 printable ASCII characters</small></span>
+        <input aria-label="Set name" maxLength={15} value={tecsName(b, set)} onChange={e => {
+          const text = e.target.value;
+          ed.edit(d => renameTecs(d, set, text), 'static', 'detent-name/' + set);
+        }}/></label>}
       {activeSet(b) >= sets ? <Notice kind="warn">The active set is outside this view. Choose a visible set to make active or switch layouts.</Notice> :
         variable && activeSet(b) >= 10 ? <p className="dim">Make a set from 1 to 10 active before switching to the fixed table.</p> :
         family === 'stecs' && activeSet(b) >= 5 && <p className="dim">Make a set from 1 to 5 active before hiding the extra slots.</p>}
@@ -215,7 +218,7 @@ export function Detents({ ed, session }: { ed: Editor; session: Session }) {
         <section className="panel detent-list">
           <h3>Set {set + 1}</h3>
           {rows.map((at, i) => {
-            const entry = readDetent(b, at);
+            const entry = readDetent(b, at, family);
             return <button className="detent-select" key={at} aria-pressed={index === i} aria-label={'Detent ' + (i + 1)} onClick={() => select(i)}>
               <span>{i + 1}</span>
               <div><b>{types[entry.type] ?? 'Stored type ' + entry.type}</b><small>{entry.type ? entry.position + '% · Width ' + entry.width + '%' : 'No region'}</small></div>
@@ -231,10 +234,13 @@ export function Detents({ ed, session }: { ed: Editor; session: Session }) {
       <Issues list={detentWarnings(b, family, set)}/>
     </>}
     {family === 'tecs' && <SettingGroup title="TECS hardware" fields={tecsControls} ed={ed} caption="Advanced fields interpreted from the TECS controls in VKBDevCfg. Hardware response is unverified."/>}
+    {wide && transfer && <Suspense fallback={<p>Opening detent transfer…</p>}>
+      <BankTransfer ed={ed} index={set} close={() => exchange(false)}/>
+    </Suspense>}
     {dialog && <Modal title={dialog === 'copy' ? 'Copy this set' : dialog === 'clear' ? 'Clear this set?' : 'Remove this detent?'} onClose={close}>
       {dialog === 'copy' ? <>
         <SelectField label="Destination" value={target} set={destination} choices={range(sets).map(i => 'Set ' + (i + 1))}/>
-        <p>This replaces all detents in set {target + 1}, including any extra slots. Button assignments are copied exactly.</p>
+        <p>This replaces all detents in set {target + 1}, including any extra slots. {wide && 'The set name and all eight bytes of each record will be copied. '}Button assignments are copied exactly.</p>
       </> : <p>{dialog === 'clear' ? 'Remove all detents in set ' + (set + 1) + ', including any extra slots.' :
         'Remove detent ' + (index + 1) + ' and its settings from the draft.'} You can undo this edit.</p>}
       <div className="actions"><button className="btn" onClick={close}>Cancel</button>
@@ -247,10 +253,10 @@ export function Detents({ ed, session }: { ed: Editor; session: Session }) {
               const all = detentAddresses(d, set, family);
               for (let i = all.length - 1; i >= 0; i--) {
                 if (variable) resizeSet(d, set, { remove: i });
-                else clearDetent(d, all[i]);
+                else clearDetent(d, all[i], family);
               }
             } else if (variable) resizeSet(d, set, { remove: index });
-            else clearDetent(d, current);
+            else clearDetent(d, current, family);
           }, 'static', undefined, () => chooseSet(task === 'copy' ? target : set));
         }}>Apply to draft</button>
       </div>

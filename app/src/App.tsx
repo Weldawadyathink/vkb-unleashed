@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { firmwareText, formatName, isPairFile, readProfile } from './core/block';
 import { pickController, WebHidTransport } from './core/webhid';
 import { demoKey, type DemoKey } from './core/demoCatalog';
+import type { DetentFile } from './core/detentBank';
 import type { MacroSource } from './ui/useMacroDraft';
 import type { LegacyCapture, Session } from './session';
 import type { NgPair } from './core/v20';
@@ -16,6 +17,7 @@ export type { Editor, Page } from './Workspace';
 
 const AppUpdates = lazy(() => import('./ui/AppUpdates').then(m => ({ default: m.AppUpdates })));
 const Library = lazy(() => import('./ui/Profiles').then(m => ({ default: m.Library })));
+const DetentDatabase = lazy(() => import('./ui/DetentDatabase').then(m => ({ default: m.DetentDatabase })));
 const MacroHome = lazy(() => import('./ui/MacroHome').then(m => ({ default: m.MacroHome })));
 const TesterHome = lazy(() => import('./ui/Tester').then(m => ({ default: m.TesterHome })));
 const V20 = lazy(() => import('./ui/V20').then(m => ({ default: m.V20 })));
@@ -33,10 +35,11 @@ export function App() {
   const report = useCallback((id: number, status: WorkspaceStatus) => {
     setEntries(list => list.map(entry => entry.id === id ? { ...entry, ...status } : entry));
   }, []);
-  const [modal, show] = useState<'library' | 'help' | 'recovery' | 'tester' | 'macros' | 'v20' | 'games' | null>(null);
+  const [modal, show] = useState<'library' | 'help' | 'recovery' | 'tester' | 'macros' | 'dtb' | 'v20' | 'games' | null>(null);
   const [recording, setRecording] = useState<File[]>();
   const [pair, setPair] = useState<NgPair>();
   const [macro, setMacro] = useState<MacroSource>();
+  const [database, setDatabase] = useState<DetentFile>();
   const [busy, setBusy] = useState('');
   const [capture, offerLegacy] = useState<LegacyCapture>();
   const [usbPrompt, prompt] = useState<{ name: string; check: () => void; cancel: () => void }>();
@@ -119,6 +122,16 @@ export function App() {
     } catch (err) { setError(messageOf(err)); }
     finally { setBusy(''); starting.current = false; }
   };
+  const detents = async (file?: File) => {
+    if (starting.current) return;
+    starting.current = true;
+    setError(''); setBusy('Opening detents…');
+    try {
+      setDatabase(file ? await (await import('./core/detentBank')).openDetentFile(file) : undefined);
+      show('dtb'); window.scrollTo(0, 0);
+    } catch (err) { setError(messageOf(err)); }
+    finally { setBusy(''); starting.current = false; }
+  };
   const macros = async (file?: File) => {
     if (starting.current) return;
     starting.current = true;
@@ -149,6 +162,7 @@ export function App() {
       if (files.some(file => /\.(csv|vkbtest)$/i.test(file.name))) {
         setRecording(files); show('tester'); window.scrollTo(0, 0); return;
       }
+      if (/\.dtb$/i.test(f.name)) { void detents(f); return; }
       if (isPairFile(f)) { void v20(f); return; }
       if (/\.mcr$/i.test(f.name)) { void macros(f); return; }
       void start(() => readProfile(f), (tools, bytes) => tools.openFile(f.name, bytes), 'Opening profile…');
@@ -157,7 +171,7 @@ export function App() {
     return () => { window.removeEventListener('dragover', prevent); window.removeEventListener('drop', dropped); };
   }, [current, entries, modal]);
 
-  const close = () => { show(null); setMacro(undefined); setPair(undefined); setRecording(undefined); };
+  const close = () => { show(null); setMacro(undefined); setDatabase(undefined); setPair(undefined); setRecording(undefined); };
   const manageGames = () => { switchController(false); show('games'); };
   const attention = entries.some(e => e.id !== current && (e.attention || e.gone));
   return <>
@@ -200,15 +214,18 @@ export function App() {
     {modal === 'v20' && <ToolBoundary close={close}><Suspense fallback={<p role="status">Opening V20 profiles…</p>}>
       <V20 initial={pair} close={close}/>
     </Suspense></ToolBoundary>}
+    {modal === 'dtb' && <ToolBoundary close={close}><Suspense fallback={<p role="status">Opening detent database…</p>}>
+      <DetentDatabase source={database} close={close}/>
+    </Suspense></ToolBoundary>}
     {modal === 'macros' && <ToolBoundary close={close}><Suspense fallback={<p role="status">Opening macro editor…</p>}>
       <MacroHome initial={macro} close={close}/>
     </Suspense></ToolBoundary>}
     {modal === 'tester' && <ToolBoundary close={close}><Suspense fallback={<p role="status">Opening controller tester…</p>}>
       <TesterHome close={close} initial={recording}/>
     </Suspense></ToolBoundary>}
-    {current === undefined && modal !== 'tester' && modal !== 'macros' && modal !== 'v20' &&
+    {current === undefined && modal !== 'tester' && modal !== 'macros' && modal !== 'dtb' && modal !== 'v20' &&
       <Home connect={(device, size) => start(() => device ? Promise.resolve(device) : pickController(),
-        (tools, picked) => picked ? tools.connectDevice(picked, size === 'auto' ? detectFormat : size, offerLegacy) : null, 'Reading device…')} demo={demo} file={file} macros={macros} v20={v20}
+        (tools, picked) => picked ? tools.connectDevice(picked, size === 'auto' ? detectFormat : size, offerLegacy) : null, 'Reading device…')} demo={demo} file={file} macros={macros} detents={detents} v20={v20}
         updates={showUpdates} hasUpdate={!!updateState?.available}
         tester={() => { show('tester'); window.scrollTo(0, 0); }}
         library={() => show('library')} recovery={() => show('recovery')} help={() => show('help')} busy={busy} error={error} setError={setError}>

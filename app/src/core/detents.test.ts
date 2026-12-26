@@ -4,6 +4,8 @@ import {
   activeSet, clearDetent, copySet, detentAddresses, detentControls, detentLayout, detentPool, detentWarnings, ENABLED,
   eventLines, makeActive, measureDetent, NEW_DETENTS, readDetent, resizeSet, setType, tecsControls, throttleFamily, throttleTenths,
 } from './detents';
+import { readTecsSet, renameTecs, tecsName } from './detentBank';
+import { profileDifferences } from './profileDifferences';
 import { demoBlock } from './mock';
 import { reviewIssues } from './review';
 import { checkValues } from './testFields';
@@ -50,6 +52,39 @@ describe('STECS and TECS detents', () => {
     expect(() => readDetent(b, 0xd80)).toThrow();
     clearDetent(b, at);
     expect(b.slice(0xb00, 0xc00).some(Boolean)).toBe(false);
+  });
+
+  it('treats 0.94.52 profiles as five named sets of five rows independently of the legacy flag', () => {
+    const b = demoBlock();
+    b[0xb0b] = 0xf0;
+    expect(detentAddresses(b, 4, 'tecsXT')).toEqual([0xbb0, 0xbb8, 0xbc0, 0xbc8, 0xbd0]);
+    expect(() => detentAddresses(b, 5, 'tecsXT')).toThrow();
+    expect(() => readDetent(b, 0xb16, 'tecsXT')).toThrow();
+    expect(() => readDetent(b, 0xbd8, 'tecsXT')).toThrow();
+    expect(() => makeActive(b, 5, 'tecsXT')).toThrow();
+    makeActive(b, 4, 'tecsXT');
+    expect(b[0xb0b]).toBe(0xf4);
+    const at = 0xbd0;
+    b.set([0x49, 0, 0, 0, 1, 0, 0xdc, 0xa5, 0xa6, 0x63], at - 1);
+    const original = b.slice();
+    renameTecs(b, 4, 'Afterburner');
+    expect(profileDifferences(original, b, 'tecsXT')).toEqual([
+      { area: 'Set 5', label: 'Set name', from: '', to: 'Afterburner' },
+    ]);
+    setType(b, at, 'tecsXT', 4, 3);
+    const fields = detentControls(b, at, 'tecsXT');
+    fields.position.write(b, 83.7); fields.width.write(b, 12.6); fields.correction.write(b, 90);
+    fields.event.write(b, 7); fields.button.write(b, 125); fields.pulse.write(b, 1); fields.soft.write(b, 1);
+    expect([...b.slice(at - 1, at + 9)]).toEqual([0x49, 0x2b, 0xda, 0xef, 183, 253, 0xdd, 0xa5, 0xa6, 0x63]);
+    expect(readTecsSet(b, 4).records).toEqual(b.slice(at, at + 8));
+    expect(profileDifferences(original, b, 'tecsXT')).toContainEqual(
+      { area: 'Set 5 · Detent 5', label: 'Detent type', from: 'Off', to: 'V' });
+    expect(profileDifferences(original, b, 'unconfirmed')).toEqual([]);
+    copySet(b, 4, 1, 'tecsXT');
+    expect(tecsName(b, 1)).toBe('Afterburner');
+    expect(b.slice(0xb38, 0xb60)).toEqual(b.slice(0xbb0, 0xbd8));
+    clearDetent(b, at, 'tecsXT');
+    expect(b.slice(at - 1, at + 9)).toEqual(original.slice(at - 1, at + 9));
   });
 
   it('round-trips packed controls and preserves mixed header bits', () => {
