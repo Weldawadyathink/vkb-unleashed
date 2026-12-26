@@ -531,3 +531,37 @@ for (const width of [1370, 390]) test('V20 device settings and independent 32-ax
   expected.set([0x9a, 31, 0x66, 0xff, 0xf8, 0xcc], at);
   expect(Buffer.compare(data, expected)).toBe(0);
 });
+
+test('both deadzone modes keep all three axis targets and the alternate flag on each layer', async ({ page }) => {
+  const source = sample();
+  const positions = [3072 + 0x800, 3072 + 0x9e0];
+  source.buffer[3072 + 12] = 1;
+  positions.forEach(at => source.buffer.set([0x1f, 0x65, 0xfe], at));
+  await page.goto('/');
+  await page.getByLabel('Choose profile file').setInputFiles(source);
+  const field = (name: string) => page.getByLabel(name, { exact: true });
+  await button(page, 'Buttons').click();
+  await field('Advanced mapping').check();
+  for (const table of ['Physical', 'Virtual']) {
+    await button(page, table).click();
+    await field('Line').fill('1');
+    const mode = field('Deadzone selection');
+    await expect(mode).toHaveValue('7');
+    await mode.selectOption('5');
+    await expect(field('Axis 1 index')).toHaveValue('5');
+    await expect(field('Axis 2 index')).toHaveValue('19');
+    await expect(field('Axis 3 index')).toHaveValue('31');
+    await expect(field('Alternate action')).toBeChecked();
+    await field('Axis 2 index').fill('0');
+    await mode.selectOption('7');
+    await expect(field('Axis 2 index')).toHaveValue('0');
+    await expect(field('Alternate action')).toBeChecked();
+    await button(page, 'Undo').click();
+    await expect(mode).toHaveValue('5');
+  }
+  const saved = page.waitForEvent('download');
+  await page.getByRole('button', { name: /^Export/ }).click();
+  const bytes = await readFile(await (await saved).path());
+  positions.forEach(at => source.buffer.set([0x1d, 5, 0xfc], at));
+  expect(bytes.equals(source.buffer)).toBe(true);
+});

@@ -473,7 +473,7 @@ function NgFunctionEditor({ ed, table, line, select, open }: {
     {kind === 'curves' && <p className="dim">Axis 0 is off. Crv1 follows each virtual axis’s assigned curve. Crv2 uses the curve numbers stored here.</p>}
     {kind === 'cyclic' && (ed.block[at + 2] & 127) + (ed.block[at + 1] & 7) > 128 &&
       <Notice kind="warn">This range would extend past button 128.</Notice>}
-    {kind === 'dz' && (ed.block[at] & 7) === 7 && <p className="dim">The existing axis mask is preserved.</p>}
+    {kind === 'dz' && <p className="dim">Both modes share the same three axis targets. Use 0 to leave a target off.</p>}
     {table === 'contact' && <V20Encoder key={line} ed={ed} line={line} open={open} output={select}/>}
     {table === 'contact' && <V20Generator key={'gen/' + line} ed={ed} line={line}/>}
     {table === 'layer' && kind !== 'storage' && <p className="dim">Check the corresponding physical function before use. Some functions share resources across layers.</p>}
