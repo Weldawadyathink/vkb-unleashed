@@ -14,10 +14,10 @@ const get = (name, args) => execFileSync(name, args, { encoding: 'utf8' });
 
 assert.equal(process.platform, 'linux');
 assert.notEqual(process.getuid(), 0);
-for (const file of [exe, '/opt/vkb-unleashed', '/opt/vkb-unleashed/resources/app.asar', '/opt/vkb-unleashed/resources/usb-info']) {
+for (const file of ['/opt/vkb-unleashed', exe, '/opt/vkb-unleashed/resources/app.asar', '/opt/vkb-unleashed/resources/usb-info']) {
   const info = await stat(file);
-  assert.equal(info.uid, 0);
-  assert.equal(info.mode & 0o6022, 0);
+  assert.equal(info.uid, 0, file);
+  assert.equal(info.mode & 0o7777, file.endsWith('app.asar') ? 0o644 : 0o755, file);
 }
 assert.equal((await stat(entry)).ino, (await stat(exe)).ino);
 const data = await mkdtemp(path.join(tmpdir(), 'vkb-unleashed-installed-'));

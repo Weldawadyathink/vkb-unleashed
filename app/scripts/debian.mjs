@@ -51,7 +51,9 @@ try {
     'Description: VKB flight controller configuration and diagnostics',
     ' Independent desktop tool for joystick, throttle and pedal setup.', '',
   ].join('\n'));
-  execFileSync('chmod', ['-R', 'go-w', stage]);
+  // Electron Packager creates its output in a private temporary directory.
+  // Normalize installed data for regular users as well as a restrictive umask.
+  execFileSync('chmod', ['-R', 'u=rwX,go=rX', stage]);
   execFileSync('dpkg-deb', ['--build', '--root-owner-group', '-Zxz', '-z3', stage, output], { stdio: 'inherit' });
 } finally {
   await rm(stage, { recursive: true, force: true });
