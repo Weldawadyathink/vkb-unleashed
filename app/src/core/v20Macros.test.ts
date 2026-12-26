@@ -24,6 +24,7 @@ describe('V20 shared macro bank', () => {
     expect(t.bankReads).toBe(2);
     expect(before).toEqual(emptyBank());
     const expected = draft.slice();
+    draft[1019] = 0; draft[1022] = 23; // reserved bytes belong to the device
     const result = await write(async (copy, key) => {
       expect(t.bankWrites).toBe(0);
       expect(copy).toEqual(before);

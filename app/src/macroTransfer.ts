@@ -1,6 +1,6 @@
 import { rc4 } from './core/bytes';
 import { saveBank } from './core/library';
-import { BANK_SIZE, macroProblems, macroSupport, sameBank, validateBank } from './core/macros';
+import { bankForWrite, BANK_SIZE, macroProblems, macroSupport, sameBank, validateBank } from './core/macros';
 import { longWriteFrames, sleep, type Stick } from './core/protocol';
 import { exclusive, preflight, type Progress, type Session } from './session';
 
@@ -22,7 +22,8 @@ export function readMacros(session: Session) {
 
 /** VKB sends the bank as a single long write with no status transaction. Require exact readback. */
 export async function writeMacros(session: Session, original: Uint8Array, draft: Uint8Array, progress: Progress) {
-  const before = validateBank(original).slice(), next = validateBank(draft).slice();
+  const before = validateBank(original).slice();
+  const { payload: next } = bankForWrite(before, draft);
   if (sameBank(before, next)) throw new Error('No macro changes to write.');
   const { errors } = macroProblems(next, session.original);
   if (errors.length) throw new Error(errors[0]);
@@ -33,6 +34,10 @@ export async function writeMacros(session: Session, original: Uint8Array, draft:
     if (session.source === 'device') {
       progress('Saving and verifying a macro backup…');
       await saveBank(session, read, 'Before macro write · ' + new Date().toLocaleString(), true);
+      progress('Checking the macro bank after backup…');
+      assertCurrent();
+      if (!sameBank(await readMacroBank(stick, token), before))
+        throw new Error('Macros changed during the backup. Read the bank again before writing.');
     }
     progress('Writing macro bank…');
     assertCurrent();

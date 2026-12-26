@@ -28,6 +28,17 @@ export function validateBank(b: Uint8Array) {
   return b;
 }
 
+// The final four non-settings bytes may vary by controller. Carry them
+// through from the live read even when the user opened a different .mcr.
+const reservedBytes = [0x3fb, 0x3fd, 0x3fe, 0x3ff];
+export function bankForWrite(before: Uint8Array, draft: Uint8Array) {
+  validateBank(before);
+  const payload = validateBank(draft).slice();
+  const preserved = reservedBytes.filter(at => before[at] !== payload[at]);
+  for (const at of preserved) payload[at] = before[at];
+  return { payload, preserved };
+}
+
 export const enabled = (b: Uint8Array) => b[ENABLE] === 0xa5;
 export const hasLegacyMarker = (b: Uint8Array) => !enabled(b) && b[TIMES] === 0xa5;
 export const macroSupport = (profile: Uint8Array) => firmwareWord(profile) > (profile.length === NG_PAIR ? 0x1988 : 0x1986);
@@ -172,6 +183,7 @@ export function editGroup(b: Uint8Array, op: GroupEdit) {
 
 export function macroProblems(b: Uint8Array, profile?: Uint8Array) {
   const errors = new Set<string>(), warnings = new Set<string>();
+  if (b[ENABLE] !== 0xff && !enabled(b)) errors.add('Convert the older macro timing format before writing.');
   const targets = macros.map(i => {
     const links: number[] = [];
     const { next, set } = macroOptions(b, i);

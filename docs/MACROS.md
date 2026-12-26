@@ -47,6 +47,12 @@ Calls between copied rows follow their new positions and keep their repeat setti
 5. Write only to a controller whose behavior you can test safely. A profile
    write and a bank write each have their own review and verification.
 
+### Review a bank before writing
+
+The review lists changed actions, timing sets, continuations and the enable switch. When enabling a previously disabled bank, check the separate list of existing actions that will become active. For a long list, filter by macro number, action or timing. A different encoding of the same visible setting includes its original and replacement bytes.
+
+Writes keep the four reserved bytes from the live bank. If the only differences are reserved bytes, no write is needed. The original file stays as saved. After a verified write the editor shows the bank read back from the device.
+
 ## Format
 
 Static evidence comes from VKBDevCfg-C v0.93.89. Protocol tests use a

@@ -1,6 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Download, FileUp, Save, Trash2 } from 'lucide-react';
 import type { Editor } from '../App';
+import { macroDifferences } from '../core/macroDifferences';
+import { ChangedSettings } from './ChangedSettings';
 import { deleteBank, listBanks, saveBank, type MacroFile } from '../core/library';
 import {
   affectedRows, clearRow, columns, editGroup, emptyBank, enabled, isUsed, macroProblems, macros, macroSupport,
@@ -156,26 +158,34 @@ export function WriteBankDialog({ bank, session, close, before, write, disabled,
   before: Uint8Array; write: () => void;
 }) {
   const [confirmed, accept] = useState(false);
-  const b = bank.block, rows = affectedRows(before, b);
+  const changes = useMemo(() => macroDifferences(before, bank.block), [before, bank.block]);
+  const b = changes.after, rows = affectedRows(before, b);
   const { warnings, errors } = macroProblems(b, session.original);
   const sets = range(TIME_SETS).filter(i => {
     const was = timing(before, i), now = timing(b, i);
     return was.press !== now.press || was.release !== now.release;
   });
   const real = session.source === 'device';
-  return <Modal title="Review macro changes" onClose={close}>
+  return <Modal title="Review macro changes" wide onClose={close}>
     <p>Replace the full macro bank on <b>{session.name}</b>. The main profile and its button assignments stay unchanged.</p>
     {disabled && <Notice kind="warn">Controller disconnected. Reopen the controller before writing.</Notice>}
     {shared && <Notice kind="warn">V20 shares this bank across slots. All stored profiles can be affected. Checks use the controller settings you read, excluding any edits in your draft.</Notice>}
     <p>Macros will be <b>{enabled(b) ? 'enabled' : 'disabled'}</b>. {macros.filter(i => isUsed(b, i)).length} of 118 rows are in use.</p>
     {!!rows.length && <p>Changed rows · {rows.map(i => i + 1).join(', ')}</p>}
     {!!sets.length && <p>Changed timing sets · {sets.map(i => i + 1).join(', ')}</p>}
+    {!!changes.preserved.length && <Notice>The controller keeps its original values for {changes.preserved.length} reserved {changes.preserved.length === 1 ? 'byte' : 'bytes'} at {changes.preserved.map(n => '0x' + n.toString(16).toUpperCase()).join(', ')}. The imported file stays unchanged.</Notice>}
+    {changes.rows.length ? <ChangedSettings rows={changes.rows}/> : !errors.length && <Notice>No writable settings differ from the controller.</Notice>}
+    {!!changes.activating.length && <>
+      <h3>Existing actions that will become active</h3>
+      <p>Enabling the bank also activates these unchanged steps. Review them before writing.</p>
+      <ChangedSettings rows={changes.activating}/>
+    </>}
     {real && <Notice kind="warn">Experimental hardware command. A verified copy of the previous bank will be stored under Macro files. Keep USB connected until readback finishes.</Notice>}
     <Issues list={warnings}/>
     {!!errors.length && <><h3>Resolve before writing</h3><Issues list={errors}/></>}
-    {real && <Toggle checked={confirmed} set={accept} label="I have reviewed all actions and want to replace the device bank."/>}
+    {real && !!changes.rows.length && <Toggle checked={confirmed} set={accept} label="I have reviewed all actions and want to replace the device bank."/>}
     <div className="actions"><button className="btn" onClick={close}>Cancel</button>
-      <button className="btn risky" disabled={disabled || !bank.different || !!errors.length || (real && !confirmed)} onClick={write}>Write macro bank</button>
+      <button className="btn risky" disabled={disabled || !changes.rows.length || !!errors.length || (real && !confirmed)} onClick={write}>Write macro bank</button>
     </div>
   </Modal>;
 }

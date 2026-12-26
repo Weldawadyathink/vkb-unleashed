@@ -3,7 +3,7 @@ import { concat, hex } from './bytes';
 import { waitForSlot } from './activeSlot';
 import { reportedSlot } from './input';
 import { parseUnits, sendShort, type Unit } from './commands';
-import { BANK_SIZE, macroProblems, macroSupport, sameBank, validateBank } from './macros';
+import { bankForWrite, BANK_SIZE, macroProblems, macroSupport, sameBank, validateBank } from './macros';
 import type { Capability } from './metadata';
 import { CMD_READ_CPUID, CMD_READ_FLASH, CMD_WRITE_FLASH, FRAME, longWriteFrames, receiveFrame, sleep,
   STATUS_OK, Stick, WRITE_STATUS, type Transport } from './protocol';
@@ -336,9 +336,8 @@ export class NgRead {
     if (this.macroRefusal) throw new Error(this.macroRefusal);
     const expected = this.#macros;
     if (!expected || !sameBank(expected, before)) throw new Error('Read this controller’s macro bank before writing.');
-    const next = validateBank(draft).slice();
+    const { payload: next } = bankForWrite(expected, draft);
     if (sameBank(expected, next)) throw new Error('No macro changes to write.');
-    if (next[0x3fc] !== 0xff && next[0x3fc] !== 0xa5) throw new Error('Convert the older macro timing format before writing.');
     const { errors } = macroProblems(next, this.#baseline);
     if (errors.length) throw new Error(errors[0]);
     this.#busy = true;

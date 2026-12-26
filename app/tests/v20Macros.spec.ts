@@ -30,6 +30,9 @@ async function add(p: Page) {
 async function review(p: Page) {
   await btn(p, 'Review macro write').click();
   await expect(p.getByRole('dialog')).toContainText('V20 shares this bank');
+  const changes = p.getByRole('table', { name: 'Changed settings' });
+  await expect(changes).toContainText('Button 18');
+  await expect(changes).toContainText('Enabled');
   await expect(btn(p, 'Write macro bank')).toBeDisabled();
   await p.getByLabel(/I have reviewed all actions/).check();
   await btn(p, 'Write macro bank').click();

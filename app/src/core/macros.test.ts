@@ -110,6 +110,25 @@ describe('macro device transactions', () => {
     expect(t.macroWrites).toBe(0);
   });
 
+  it('refreshes the original bank after a backup and leaves reserved bytes on the device', async () => {
+    const session = await connectDemo();
+    session.source = 'device';
+    const t = session.transport as MockStick;
+    const before = await readMacros(session), next = before.slice();
+    next[1019] = 1; next[1022] = 17;
+    await expect(writeMacros(session, before, next, () => {})).rejects.toThrow('No macro changes');
+    enableBank(next, true);
+    await expect(writeMacros(session, before, next, label => {
+      if (label.includes('after backup')) t.macros[3] ^= 1;
+    })).rejects.toThrow('changed during the backup');
+    expect(t.macroWrites).toBe(0);
+    t.macros[3] ^= 1;
+    const actual = await writeMacros(session, before, next, () => {});
+    expect(actual[1020]).toBe(0xa5);
+    expect(actual[1019]).toBe(before[1019]);
+    expect(actual[1022]).toBe(before[1022]);
+    expect(t.macroWrites).toBe(1);
+  });
   it('uses C6 and 87, verifies the exact bank and keeps a recoverable copy without writing the profile', async () => {
     const session = await connectDemo();
     session.source = 'device';

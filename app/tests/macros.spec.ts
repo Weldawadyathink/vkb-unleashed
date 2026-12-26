@@ -48,6 +48,13 @@ for (const width of [1440, 390]) test('edit, transfer, compare and recover a mac
   await field('Macro number').fill('2');
   await top(/^Review/).click();
   await expect(page.getByRole('dialog')).toContainText('Circular macro chain');
+  const changes = page.getByRole('table', { name: 'Changed settings' });
+  await expect(changes).toContainText('Left Ctrl + Left Shift + P');
+  await expect(changes).toContainText('Delay · 250 ms');
+  await expect(changes).toContainText('Button 18');
+  await expect(changes).toContainText('50 ms');
+  await page.getByRole('dialog').screenshot({ path: 'test-results/macro-review-' + width + '.png' });
+  await checkWidth();
   await expect(button('Write macro bank')).toBeDisabled();
   await button('Cancel').click();
   await button('Clear step').click();
