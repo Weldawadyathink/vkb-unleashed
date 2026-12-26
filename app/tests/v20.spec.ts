@@ -7,6 +7,45 @@ import { readNgFile } from '../src/core/v20File';
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const sample = () => ({ name: 'sample.bin', mimeType: 'application/octet-stream', buffer: Buffer.from(ngExample()) });
 
+for (const width of [1440, 390]) test('assign a shared combine rule and keep FA3 and the multiplier independent at ' + width, async ({ page }) => {
+  await page.setViewportSize({ width, height: 880 });
+  await page.goto('/');
+  await page.getByLabel('Choose profile file').setInputFiles(sample());
+  const field = (name: string) => page.getByLabel(name, { exact: true });
+  const tap = (name: string) => button(page, name).click();
+  await field('Virtual axis').fill('32');
+  await field('Relative multiplier').fill('15');
+  await field('FA3 fixed value (%)').fill('45');
+  await tap('Routing');
+  await field('Combine type').selectOption('9');
+  await field('Second axis').fill('18');
+  await expect(page.getByText(/No virtual axis uses/)).toBeVisible();
+  await tap('Assign to axis 32');
+  await field('Target virtual axis').fill('7');
+  await tap('Assign to axis 7');
+  await expect(page.getByText(/No virtual axis uses/)).toHaveCount(0);
+  await expect(button(page, 'Virtual axis 7')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  await tap('Virtual axis 32');
+  await expect(field('Combine assignment')).toHaveValue('1');
+  await expect(field('Relative multiplier')).toHaveValue('15');
+  await expect(field('FA3 fixed value (%)')).toHaveValue('45');
+  await tap('Edit combine 1');
+  await tap('Virtual axis 7');
+  await field('Combine assignment').selectOption('0');
+  await expect(button(page, 'Edit combine 1')).toHaveCount(0);
+  await tap('Undo');
+  await expect(field('Combine assignment')).toHaveValue('1');
+  await tap('Compare');
+  await expect(page.getByText(/FA3 fixed value/).first()).toBeVisible();
+  const saved = page.waitForEvent('download');
+  await page.getByRole('button', { name: /^Export/ }).click();
+  const file = await readFile(await (await saved).path());
+  expect(file[3072 + 32 + 31 * 12 + 7]).toBe(0xe1);
+  expect(file[3072 + 32 + 31 * 12 + 9]).toBe(45);
+  expect(file[3072 + 32 + 6 * 12 + 7]).toBe(1);
+});
+
 for (const width of [1440, 390]) test('edit and compare two-record profiles at ' + width, async ({ page }) => {
   await page.setViewportSize({ width, height: 890 });
   await page.goto('/');

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ngExample } from '../../tests/v20Peer';
 import { checkValues, field } from './testFields';
-import { ngDifferences } from './v20';
+import { ngCombine, ngDifferences, ngVirtual, ngVirtualFields } from './v20';
 import { routingFields, routingPlan, routingRecord, routingSummary, routingTables, type RoutingTable } from './v20Routing';
 
 function editor(table: RoutingTable, index: number, b = ngExample()) {
@@ -39,6 +39,40 @@ describe('V20 axis routing', () => {
     e.set('Second axis', 32);
     expect(e.summary().issues[0]).toMatch(/same axis/);
     expect(() => e.set('Effect (%)', 100.1)).toThrow();
+  });
+
+  it('keeps the relative multiplier, combine slot and FA3 value independent on all 32 axes', () => {
+    const b = ngExample();
+    for (let i = 0; i < 32; i++) {
+      const at = 3072 + 32 + i * 12;
+      const settings = ngVirtualFields(b, i);
+      const fixed = field(settings, 'FA3 fixed value (%)');
+      const multiplier = field(settings, 'Relative multiplier');
+      const before = b.slice();
+      multiplier.write(b, 14);
+      ngCombine(i).write(b, i % 8 + 1);
+      fixed.write(b, 100 - i);
+      expect(b[at + 7]).toBe(0xd0 | (i % 8 + 1));
+      expect(b[at + 9]).toBe(100 - i);
+      expect(ngDifferences(b, before)).toEqual([at + 7, at + 9]);
+      expect(() => fixed.write(b, 101)).toThrow();
+      expect(() => ngCombine(i).write(b, 9)).toThrow();
+      ngCombine(i).write(b, 0);
+      expect(multiplier.read(b)).toBe(14);
+    }
+  });
+  it('tracks shared assignments, empty rules and reserved combine numbers', () => {
+    const e = editor('Combine', 7);
+    e.set('Second axis', 3);
+    e.set('Combine type', 9);
+    expect(routingPlan(e.b)[7].issues.join()).toMatch(/No virtual axis/);
+    ngCombine(31).write(e.b, 8); ngCombine(1).write(e.b, 8);
+    e.b[ngVirtual(0) + 7] = 15;
+    const plan = routingPlan(e.b);
+    expect(plan[7]).toMatchObject({ axes: [2, 32], issues: [] });
+    expect(plan[14].axes).toEqual([]);
+    e.set('Combine type', 0);
+    expect(routingPlan(e.b)[7].issues.join()).toMatch(/off.*2, 32/);
   });
 
   it('edits NG zone input independently and preserves the high hysteresis bit until changed', () => {

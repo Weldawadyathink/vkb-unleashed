@@ -6,7 +6,7 @@ import { draft, push } from '../core/draft';
 import type { Capability } from '../core/metadata';
 import { outputAt, outputFieldsAt, outputLabels, setOutputAt, type Output } from '../core/outputs';
 import { ngAssignedCurve } from '../core/v20Curves';
-import { checkPair, ngAdvanced, ngAxisFields, ngBinding, ngDifferences, ngLine, ngOutput,
+import { checkPair, ngAdvanced, ngAxisFields, ngBinding, ngCombine, ngDifferences, ngLine, ngOutput,
   ngVirtualFields, openPair, type NgPair as Pair } from '../core/v20';
 import { ngDemo } from '../core/v20Demo';
 import { ngSlots, NgRead } from '../core/v20Usb';
@@ -174,6 +174,7 @@ function PairEditor({ pair, source, close, back, reopen }: {
   const [error, warn] = useState('');
   const [discard, ask] = useState<'back' | 'home'>();
   const { block } = history.present;
+  const combine = ngCombine(sensor - 1).read(block);
   const original = pair.data;
   const dirty = useMemo(() => saved.some((v, i) => block[i] !== v), [saved, block]);
   const changes = useMemo(() => ngDifferences(block, original), [block, original]);
@@ -247,12 +248,15 @@ function PairEditor({ pair, source, close, back, reopen }: {
           <NumberField label="Virtual axis" min={1} max={32} value={sensor} set={selectSensor}/>
           <Settings ed={ed} fields={ngVirtualFields(block, sensor - 1)}/>
           <div className="row"><button className="btn" onClick={() => { selectCurve(ngAssignedCurve(block, sensor - 1)); show(1); }}>
-            Edit curve {ngAssignedCurve(block, sensor - 1) + 1}</button></div>
+            Edit curve {ngAssignedCurve(block, sensor - 1) + 1}</button>
+            {combine > 0 && combine <= 8 && <button className="btn" onClick={() => { chooseRoute(combine - 1); show(2); }}>
+              Edit combine {combine}</button>}</div>
         </section>
       </div>}
       {section === 1 && <V20Curves ed={ed} index={curve} choose={selectCurve} axis={n => { selectSensor(n); show(0); }}
         line={(table, n) => { startButtons({ index: n - 1, tab: table === 'contact' ? 1 : 2 }); show(3); }}/>}
       {section === 2 && <V20Routing ed={ed} selected={route} choose={chooseRoute}
+        axis={n => { selectSensor(n); show(0); }} sensor={sensor}
         open={n => { startButtons({ index: n, tab: ngAdvanced.read(block) ? 2 : 0 }); show(3); }}/>}
       {section === 3 && <Lines ed={ed} target={target}/>}
       {section === 4 && <V20Units ed={ed} inventory={source?.read.inventory}/>}

@@ -1,4 +1,5 @@
 import { combineModes, zoneFieldsAt, zoneInfoAt, zoneNames } from './axes';
+import { ngCombine } from './v20';
 import { ngGripLines } from './v20Grip';
 import { NG_PAIR, NG_RECORD } from './block';
 import { getBits, setBits } from './schema';
@@ -80,9 +81,19 @@ export function routingSummary(b: Uint8Array, table: RoutingTable, index: number
 
 export function routingPlan(b: Uint8Array) {
   const routes = routingTables.flatMap(table => Array.from({ length: 8 }, (_, index) =>
-    ({ table, index, ...routingSummary(b, table, index) })));
+    ({ table, index, ...routingSummary(b, table, index), axes: [] as number[] })));
+  // The first eight entries are the shared Combine table. The selector is
+  // one-based and values 9–15 are reserved, never indices in the Zones table.
+  for (let i = 0; i < 32; i++) {
+    const n = ngCombine(i).read(b);
+    if (n >= 1 && n <= 8) routes[n - 1].axes.push(i + 1);
+  }
   const grip = ngGripLines(b).filter(p => p.active && p.number <= 128);
   for (const route of routes) {
+    if (route.table === 'Combine') {
+      if (route.mode && !route.axes.length) route.issues.push('No virtual axis uses this combine assignment.');
+      if (!route.mode && route.axes.length) route.issues.push('This rule is off but selected by virtual axes ' + route.axes.join(', ') + '.');
+    }
     if (!route.count) continue;
     for (const { label, number } of grip) if (number >= route.first && number < route.first + route.count)
       route.issues.push('Shares virtual button ' + number + ' with ' + label + '.');

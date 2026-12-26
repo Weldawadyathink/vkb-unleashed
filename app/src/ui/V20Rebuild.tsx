@@ -44,7 +44,7 @@ function Source({ current, apply, cancel }: Props & { cancel: () => void }) {
   </>;
   return <>
     <p>Start with a Classic, XT or XT2 backup for this controller type. Review axis direction, deadzones,
-      filters, curve gains and logical outputs. The shared V20 controller record and hardware bindings stay unchanged.</p>
+      FA3 positions, filters, curve gains and logical outputs. The shared V20 controller record and hardware bindings stay unchanged.</p>
     <Notice>This is an offline conversion. The new draft cannot be sent to a controller. Keep both original files.</Notice>
     <div className="row"><ProfileFile label="Open older profile" load={open} onError={warn}/></div>
     {!!profiles.length && <label className="field">Saved profile or backup

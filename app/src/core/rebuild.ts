@@ -11,7 +11,7 @@ import { CURVE_COUNT, CURVE_POINTS, curveBase, EXT_TYPES, extDevice, logicalAxis
 import { validateValue, type Setting } from './settings';
 
 export const rebuildGroups = {
-  axes: 'Axis direction and deadzones', curves: 'Response curves', filters: 'Sensor filters', outputs: 'Joystick outputs',
+  axes: 'Axis direction and deadzones', fixed: 'FA3 fixed positions', curves: 'Response curves', filters: 'Sensor filters', outputs: 'Joystick outputs',
   shift: 'Shift destinations', timing: 'Pulse and tempo timing', keys: 'Keyboard shortcuts',
 } as const;
 export type RebuildGroup = keyof typeof rebuildGroups;

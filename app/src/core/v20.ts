@@ -40,6 +40,10 @@ const percent = { max: 25, scale: 0.1 };
 
 export const ngBinding = (index: number) => setting('Bound axis', ngAxis(index), 0, 5, { offset: 1 });
 
+const combines = ['Off', ...Array.from({ length: 8 }, (_, i) => 'Combine ' + (i + 1))];
+export const ngCombine = (index: number) => choice('Combine assignment', ngVirtual(index) + 7, 0, 4, combines,
+  { hint: 'Choose a rule from Routing → Combine. Several virtual axes can use the same rule.' });
+
 export function ngAxisFields(index: number) {
   const at = ngAxis(index);
   return [
@@ -83,6 +87,8 @@ export function ngVirtualFields(data: Uint8Array, index: number) {
     setting('Relative multiplier', at + 7, 4, 4, { offset: 1 }),
     choice('Relative response', at + 5, 4, 1, ['Linear', 'Square']),
     flag('Forced limit', at + 5, 7), flag('External device axis', at + 1, 4),
+    ngCombine(index),
+    setting('FA3 fixed value (%)', at + 9, 0, 8, { max: 100, hint: 'Position for a button configured to fix an axis in FA3 mode.' }),
   ];
 }
 

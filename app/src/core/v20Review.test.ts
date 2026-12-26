@@ -11,6 +11,17 @@ import { ngReviewIssues } from './v20Review';
 import { ngUnitFields } from './v20Units';
 
 describe('V20 review', () => {
+  it('reports unknown and inactive combine assignments and incorrect FA3 percentages', () => {
+    const before = ngExample(), b = before.slice();
+    b[ngVirtual(0) + 7] = 8;
+    b[ngVirtual(20) + 7] = 0xae;
+    b[ngVirtual(21) + 9] = 101;
+    expect(ngReviewIssues(before, b)).toEqual([
+      expect.stringMatching(/Combine 8.*off.*1/), expect.stringMatching(/Input 21.*assignment 14/), expect.stringMatching(/Input 22.*FA3/),
+    ]);
+    expect(ngReviewIssues(b, b)).toEqual([]);
+  });
+
   it('reports new cross-table conflicts, even when one side was left untouched', () => {
     const original = ngDemo().data, b = original.slice();
     field(logicFields(b, 0).output, 'Output number').write(b, 31);

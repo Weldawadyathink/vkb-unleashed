@@ -22,6 +22,7 @@ describe('convert older profile settings onto an existing offline V20 pair', () 
     old[logicalAxisBase(0) + 2] |= 16;
     old[logicalAxisBase(0) + 3] = 65;
     old[logicalAxisBase(0) + 4] = 40;
+    old[logicalAxisBase(0) + 7] = 58;
     old[curveBase(7) + 9] = 245;
     old[physicalAxisBase(0) + 4] = 7;
     setLogicalButton(old, 127, 31);
@@ -33,6 +34,7 @@ describe('convert older profile settings onto an existing offline V20 pair', () 
     expect(plan.result[ngAxis(0) + 1]).toBe(129);
     expect(plan.result[ngVirtual(0) + 3]).toBe(65);
     expect(plan.result[ngVirtual(0) + 4]).toBe(40);
+    expect(plan.result[ngVirtual(0) + 9]).toBe(58);
     expect(plan.result[ngVirtual(0) + 2]).toBe(100);
     expect(plan.result[ngCurve(7) + 9]).toBe(245);
     expect(plan.result[ngOutput(127)]).toBe(0x9e);
@@ -42,6 +44,15 @@ describe('convert older profile settings onto an existing offline V20 pair', () 
     old.fill(0); target.fill(0);
     expect(plan.apply(onlyLast)).toEqual(expected);
     expect(() => plan.apply(new Set([-1]))).toThrow();
+  });
+
+  it('does not offer FA3 changes on shared input records or values over 100%', () => {
+    const target = ngDemo().data, old = demoBlock();
+    old[logicalAxisBase(0) + 7] = 101;
+    expect(migrate(target, old).skipped.join()).toMatch(/FA3.*range/);
+    old[logicalAxisBase(0) + 7] = 60;
+    target[ngAxis(31)] = 32;
+    expect(migrate(target, old).result[ngVirtual(0) + 9]).toBe(0);
   });
 
   it('refuses corrupted, unrelated or unrecognized files', () => {

@@ -4,7 +4,7 @@ import { destination, logicBase, logicOutputCount } from './logic';
 import { logicGraph } from './logicGraph';
 import { moduleWarnings, portWarnings } from './modules';
 import { outputAt } from './outputs';
-import { ngAdvanced, ngCurve, ngLayer, ngOutput, ngVirtual } from './v20';
+import { ngAdvanced, ngCombine, ngCurve, ngLayer, ngOutput, ngVirtual } from './v20';
 import { describeNgCurve, ngCurveUses } from './v20Curves';
 import { ngFunction } from './v20Buttons';
 import { encoderPair, encoderWarnings } from './v20Encoder';
@@ -52,6 +52,9 @@ function conflicts(b: Uint8Array) {
   for (let i = 0; i < 4; i++) report('Hat ' + (i + 1), povWarnings(b, i));
   for (let i = 0; i < 32; i++) {
     const at = ngVirtual(i);
+    const combine = ngCombine(i).read(b);
+    if (combine > 8) issues.add('Input ' + (i + 1) + ' · Combine assignment ' + combine + ' is unrecognized.');
+    if (b[at + 9] > 100) issues.add('Input ' + (i + 1) + ' · FA3 fixed value exceeds 100%.');
     if ((b[at + 5] & 64) && (b[at + 3] === i || b[at + 3] >= 32))
       issues.add('Input ' + (i + 1) + ' · Choose a different axis from 1 to 32 for the circular deadzone.');
   }

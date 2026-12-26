@@ -49,10 +49,12 @@ export function planNgRebuild(current: Uint8Array, source: Uint8Array) {
     const input = ngVirtual(i);
     if (old.sensor !== i || uses[i] !== 1 || ((base[input + 1] ^ source[physicalAxisBase(i) + 1]) & 16) ||
       !!(base[input + 5] & 1) !== !!(source[from + 6] & 128)) {
-      skipped.push(label + 'Use a direct unshared binding with matching input and motion for deadzones and filters.');
+      skipped.push(label + 'Use a direct unshared binding with matching input and motion for deadzones, FA3 and filters.');
       continue;
     }
     const processing = ngVirtualFields(base, i);
+    const fixedPosition = 'FA3 fixed value (%)';
+    setting('fixed', label, named(processing, fixedPosition), named(original.motion, fixedPosition));
     if (partner(source, i) !== null || base[input + 5] & 64)
       skipped.push(label + 'Check circular deadzones manually.');
     else setting('axes', label, named(processing, 'Low deadzone (%)'), named(original.deadzones, 'Deadzone, centre / low (%)'));
