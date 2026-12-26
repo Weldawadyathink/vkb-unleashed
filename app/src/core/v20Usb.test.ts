@@ -239,3 +239,89 @@ describe('independent V20 all-slot backups', () => {
     expect(t.sentFrames).toBe(0);
   });
 });
+
+describe('V20 restart and persistent settings', () => {
+  it('rechecks identity, metadata and settings, then sends exactly one plain restart', async () => {
+    const { read, t, write } = await setup();
+    expect(read.canRestart).toBe(true);
+    await expect(read.compareRestart(t, info, ignore)).rejects.toThrow(/no completed/);
+    await expect(read.restart(t, { ...info, version: 0x2211 }, ignore)).rejects.toThrow(/USB details/);
+    t.unit[2]++;
+    await expect(read.restart(t, info, ignore)).rejects.toThrow(/different controller/);
+    t.unit[2]--;
+    t.records.get(9216)![121]++;
+    await expect(read.restart(t, info, ignore)).rejects.toThrow(/slot 2 changed/);
+    t.records.get(9216)![121]--;
+    expect(t.restarts).toBe(0);
+    const pending = read.restart(t, info, ignore);
+    await expect(write()).rejects.toThrow(/another write/);
+    await pending;
+    expect(t.restarts).toBe(1);
+    expect(t.writes).toEqual([]);
+    expect(read.canRestart).toBe(false);
+    await expect(read.restart(t, info, ignore)).rejects.toThrow(/before restarting/);
+    await expect(write()).rejects.toThrow(/another write/);
+    const refreshed = await read.compareRestart(t, info, ignore);
+    expect(refreshed.comparisons.map(c => c.match)).toEqual([true]);
+    expect(refreshed.read.attempted).toBe(false);
+    expect(refreshed.read.original).toEqual(read.original);
+    expect(t.slot).toBe(0);
+  });
+
+  it('retains the exact target across a manual reboot, draft edits, failed picks and a second check', async () => {
+    const { read, t, draft, write } = await setup();
+    const original = draft.slice();
+    await write();
+    draft.fill(255);
+    expect(read.canCompare).toBe(true);
+    const other = new V20Peer();
+    other.unit[0]++;
+    await expect(read.compareRestart(other, info, ignore)).rejects.toThrow(/different controller/);
+    expect(other.selected).toEqual([]);
+    await expect(read.compareRestart(t, { ...info, slots: 1 }, ignore)).rejects.toThrow(/USB details/);
+    const result = await read.compareRestart(t, info, ignore);
+    expect(result.comparisons[0].expected).toEqual(original);
+    result.comparisons[0].expected[0]++;
+    result.comparisons[0].actual[0]++;
+    expect(result.read.original).toEqual(original);
+    const again = await read.compareRestart(t, info, ignore);
+    expect(again.comparisons.map(c => c.match)).toEqual([true]);
+    expect(t.restarts).toBe(0);
+  });
+
+  it('protects and checks all affected slots after a shared write, including a lost alternate', async () => {
+    const { read, t, draft, write } = await setup();
+    draft[29] = 100;
+    await write();
+    expect(read.canRestart).toBe(true);
+    t.records.get(24576)![38]++;
+    await expect(read.restart(t, info, ignore)).rejects.toThrow(/slot 7 changed/);
+    expect(t.restarts).toBe(0);
+    t.records.get(24576)![38]--;
+    await read.restart(t, info, ignore);
+    t.records.get(24576)![38]++;
+    const result = await read.compareRestart(t, info, ignore);
+    expect(result.comparisons.map(c => [c.slot, c.match])).toEqual([[0, true], [2, true], [7, false]]);
+    expect(result.read.original).toEqual(draft);
+    expect(t.writes).toEqual([0, 9216]);
+    expect(t.slot).toBe(0);
+    await expect(read.compareRestart(t, info, message => {
+      if (message.startsWith('Verifying slot 2 · Reading profile')) t.records.get(9216)![41]++;
+    })).rejects.toThrow(/slot 2 changed/);
+  });
+
+  it('does not restart after a failed write or repeat a restart with uncertain delivery', async () => {
+    const { t, read, write } = await setup();
+    t.refuseFrame = 12;
+    await expect(write()).rejects.toThrow(/incomplete/);
+    expect(read.canRestart || read.canCompare).toBe(false);
+    await expect(read.restart(t, info, ignore)).rejects.toThrow(/before restarting/);
+    expect(t.restarts).toBe(0);
+    const fresh = await setup();
+    fresh.t.onRestart = () => { throw new Error('Interrupted'); };
+    await expect(fresh.read.restart(fresh.t, info, ignore)).rejects.toThrow(/Interrupted/);
+    await expect(fresh.read.restart(fresh.t, info, ignore)).rejects.toThrow(/before restarting/);
+    expect(fresh.t.restarts).toBe(1);
+    expect(fresh.read.canCompare).toBe(true);
+  });
+});

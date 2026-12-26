@@ -114,9 +114,15 @@ Object.defineProperty(navigator, 'hid', { configurable: true, value: Object.assi
 }) });
 Object.assign(window, { usbTest: {
   features: () => features,
-  v20: () => { pair = new V20Peer(); },
-  v20Status: () => ({ open: normal.opened, writes: stick.writes, reads: pair?.reads, selectors: pair?.selected, unitReads: pair?.inventoryReads,
-    commands: stick.commands, sent: pair?.sentFrames, transfers: pair?.writes }),
+  v20: () => {
+    pair = new V20Peer();
+    pair.onRestart = () => {
+      disconnect(normal);
+      setTimeout(() => connect(normal), 340);
+    };
+  },
+  v20Status: () => ({ open: normal.opened, connected: connected.includes(normal), writes: stick.writes, reads: pair?.reads, selectors: pair?.selected, unitReads: pair?.inventoryReads,
+    commands: stick.commands, restarts: pair?.restarts, sent: pair?.sentFrames, transfers: pair?.writes }),
   v20Inventory: (invalid: boolean) => {
     pair!.inventory.set([0xfe, 0xff, 0xff], 0); // prefix only
     pair!.inventory.set([2, 0x43, 0], 8);

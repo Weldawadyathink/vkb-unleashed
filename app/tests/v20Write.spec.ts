@@ -252,3 +252,83 @@ test('a new Boolean feedback loop appears in the live confirmation before any tr
   await expect(dialog).toHaveCount(0);
   expect(await state(page)).toMatchObject({ open: false, sent: 0, transfers: [] });
 });
+
+async function reboot(page: Page) {
+  await button(page, 'Restart controller').click();
+  await expect(button(page, 'Restart now')).toBeDisabled();
+  await page.getByLabel(/I am ready to interrupt/).check();
+  await button(page, 'Restart now').click();
+  await expect(button(page, 'Check after restart')).toBeVisible();
+  await expect.poll(() => state(page)).toMatchObject({ connected: true, restarts: 1 });
+}
+
+async function verify(page: Page) {
+  await button(page, 'Check after restart').click();
+  await button(page, 'Verify stored settings').click();
+}
+
+test('V20 restart verifies shared and alternate storage on the same device and opens a clean editor', async ({ page }) => {
+  await edit(page, true);
+  await approve(page, true);
+  await button(page, 'Write and verify').click();
+  await expect(page.getByText(/Both records matched/)).toBeVisible({ timeout: 13000 });
+  await expect(button(page, 'Check after restart')).toHaveCount(0);
+  await reboot(page);
+  await invoke(page, 'cancel');
+  await button(page, 'Check after restart').click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await invoke(page, 'other');
+  await button(page, 'Check after restart').click();
+  await expect(page.getByRole('alert')).toContainText('different USB product');
+  await verify(page);
+  await expect(page.getByText(/All checked records match.*Slots 0, 2/)).toBeVisible();
+  await button(page, 'Open fresh read').click();
+  await expect(button(page, 'Review write')).toBeDisabled();
+  await expect(button(page, 'Undo')).toBeDisabled();
+  await expect(label(page, 'Anti-deadzone (%)')).toHaveValue('9.7');
+  await button(page, 'Device').click();
+  await expect(label(page, 'Logical buttons')).toHaveValue('96');
+  expect(await state(page)).toMatchObject({ restarts: 1, transfers: [0, 9216], open: false });
+});
+
+test('V20 restart keeps an unsaved draft separate, detects differences and refuses a swapped unit', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 830 });
+  await edit(page);
+  await button(page, 'Restart controller').click();
+  await button(page, 'Cancel').click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(await state(page)).toMatchObject({ sent: 0, open: false, restarts: 0 });
+  await reboot(page);
+  await invoke(page, 'v20Drift');
+  await verify(page);
+  await expect(page.getByText(/Stored settings differ/)).toBeVisible();
+  await expect(button(page, 'Open fresh read')).toBeDisabled();
+  await expect(page.locator('dialog .ng-changes')).toContainText('0x015');
+  expect(await page.locator('dialog').evaluate(el => el.scrollWidth)).toBeLessThanOrEqual(390);
+  await page.screenshot({ path: 'test-results/v20-return.png' });
+  const save = page.waitForEvent('download');
+  await button(page, 'Save returned .bin').click();
+  const raw = await readFile(await (await save).path());
+  expect(raw[0x15]).toBe(1);
+  expect(raw[3072 + 419]).toBe(0);
+  await button(page, 'Return to draft').click();
+  await expect(label(page, 'Anti-deadzone (%)')).toHaveValue('9.7');
+  await invoke(page, 'v20Swap');
+  await verify(page);
+  await expect(page.getByText(/different controller/)).toBeVisible();
+  await expect(button(page, 'Open fresh read')).toHaveCount(0);
+  expect(await state(page)).toMatchObject({ sent: 0, open: false, restarts: 1 });
+});
+
+test('V20 verification is also available after writing and manually cycling the controller', async ({ page }) => {
+  await edit(page);
+  await approve(page);
+  await button(page, 'Write and verify').click();
+  await expect(page.getByText(/Both records matched/)).toBeVisible({ timeout: 13000 });
+  await invoke(page, 'disconnect');
+  await invoke(page, 'reconnect');
+  await verify(page);
+  await expect(page.getByText(/All checked records match.*Slots 2/)).toBeVisible();
+  await button(page, 'Return to draft').click();
+  expect(await state(page)).toMatchObject({ restarts: 0, transfers: [9216], open: false });
+});

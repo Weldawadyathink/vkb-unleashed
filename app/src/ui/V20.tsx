@@ -53,6 +53,7 @@ function PairFile({ label, load, error, disabled }: {
 
 export function V20({ initial, close }: { initial?: Pair; close: () => void }) {
   const [pair, open] = useState(initial);
+  const [generation, refresh] = useState(0);
   const [source, bind] = useState<V20Connection>();
   const [hid, connect] = useState<WebHidTransport>();
   const [info, describe] = useState<Capability>();
@@ -112,7 +113,11 @@ export function V20({ initial, close }: { initial?: Pair; close: () => void }) {
     finally { status(''); busy.current = false; }
   }
 
-  if (pair) return <PairEditor pair={pair} source={source} close={close} back={() => { bind(undefined); open(undefined); warn(''); }}/>;
+  if (pair) return <PairEditor key={generation} pair={pair} source={source} close={close}
+    reopen={next => {
+      bind(next); open({ name: next.device.productName + ' · slot ' + next.read.slot, data: next.read.original });
+      refresh(n => n + 1);
+    }} back={() => { bind(undefined); open(undefined); warn(''); }}/>;
   return <>
     <header className="workspace-bar">
       <button className="icon-btn" disabled={!!progress} aria-label="Back to home" onClick={close}><ArrowLeft/></button>
@@ -151,7 +156,9 @@ export function V20({ initial, close }: { initial?: Pair; close: () => void }) {
   </>;
 }
 
-function PairEditor({ pair, source, close, back }: { pair: Pair; source?: V20Connection; close: () => void; back: () => void }) {
+function PairEditor({ pair, source, close, back, reopen }: {
+  pair: Pair; source?: V20Connection; close: () => void; back: () => void; reopen: (next: V20Connection) => void;
+}) {
   const [history, update] = useState(() => draft(checkPair(pair.data)));
   const [saved, mark] = useState(pair.data);
   const [section, show] = useState(0);
@@ -221,7 +228,7 @@ function PairEditor({ pair, source, close, back }: { pair: Pair; source?: V20Con
         Offline example with invented values. Keep it off real hardware. Try the two-button chord in{' '}
         <button className="link" onClick={() => { selectRecord(0); show(7); }}>Boolean record 1</button>, then follow its LED rule.
         {' '}Axis 3 also drives four <button className="link" onClick={() => { chooseRoute(8); show(2); }}>button zones</button>.
-      </Notice> : source ? <V20Write source={source} draft={block} original={original} changed={!!changes.length}
+      </Notice> : source ? <V20Write source={source} dirty={dirty} reopen={reopen} draft={block} original={original} changed={!!changes.length}
         saved={() => mark(block)}><Differences data={block} baseline={original} warnings={false}/></V20Write> :
         <Notice>Offline V20 draft. {pair.header ? 'Both .cfg checksums passed when opened.' : 'Raw records have no verified file checksum.'} Export keeps the {format} format. Experimental .cfg export replaces the first four controller bytes with a file checksum. Raw .bin export keeps those bytes as opened. Keep the original and match the NG firmware revision.</Notice>}
       {error && <Notice kind="warn">{error}</Notice>}

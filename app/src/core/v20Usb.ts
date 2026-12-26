@@ -14,9 +14,9 @@ export function ngSlots(info: Capability) {
   return Array.from({ length: 8 }, (_, i) => i).filter(n => ((info.slots ?? 1) & (1 << n)) !== 0);
 }
 
-function selector(slot: number) {
+function command(code: 0 | 0x17 | 0x19, argument = 0) {
   const frame = new Uint8Array(FRAME);
-  frame.set([0xa5, 0x5a, 0x17, slot]);
+  frame.set([0xa5, 0x5a, code, argument]);
   return frame;
 }
 
@@ -35,7 +35,7 @@ async function identify(stick: Stick) {
 }
 
 async function select(t: Transport, slot: number) {
-  await t.send(selector(slot));
+  await t.send(command(0x17, slot));
   if (t.pace) await sleep(50);
 }
 
@@ -63,9 +63,7 @@ async function readSlot(stick: Stick, slot: number, progress: Progress) {
 /** Get_UNITS_CFG is a plain short request followed by the checksummed
  * 80-byte unit list. It does not run the separate find/auto-config commands. */
 async function readUnits(stick: Stick) {
-  const frame = new Uint8Array(FRAME);
-  frame.set([0xa5, 0x5a, 0x19, 0]);
-  await stick.transport.send(frame);
+  await stick.transport.send(command(0x19));
   if (stick.transport.pace) await sleep(50);
   return parseUnits(await stick.longRead(0x19, 80));
 }
@@ -101,6 +99,10 @@ export class NgRead {
   readonly refusal: string;
   #busy = false;
   #sent = false;
+  #restartSent = false;
+  #expected?: SavedPair[];
+  get canRestart() { return !this.writeRefusal && !this.#restartSent && (!this.#sent || !!this.#expected); }
+  get canCompare() { return !!this.#expected; }
   get writeRefusal() {
     return this.refusal || (firmwareWord(this.#baseline) !== this.#info.version
       ? 'The stored revision differs from USB firmware. Check for a pending upgrade or reset before writing.' : '');
@@ -142,9 +144,9 @@ export class NgRead {
     }
   }
 
-  #checkDevice(current: Capability) {
+  #checkDevice(current: Capability, afterWrite = false) {
     if (this.refusal) throw new Error(this.refusal);
-    if (this.#busy || this.#sent) throw new Error('Read the controller again before another write or backup.');
+    if (this.#busy || (this.#sent && !afterWrite)) throw new Error('Read the controller again before another write or backup.');
     if (!sameDevice(this.#info, current) || !ngSlots(current).includes(this.slot))
       throw new Error('USB details or stored profiles have changed. Read the controller again.');
   }
@@ -194,6 +196,49 @@ export class NgRead {
     } finally { this.#busy = false; }
   }
 
+  /** Restart is a separate, explicit action. A fully acknowledged write
+   * may restart once. A failed transfer must never be followed by a command. */
+  async restart(t: Transport, current: Capability, progress: Progress) {
+    this.#checkDevice(current, true);
+    if (!this.canRestart) throw new Error(this.writeRefusal || 'Read the controller again before restarting.');
+    this.#busy = true;
+    try {
+      const expected = this.#expected ?? [{ slot: this.slot, data: this.#baseline }];
+      progress('Checking the controller before restart…');
+      await this.#recheck(new Stick(t), expected, progress, true);
+      progress('Restarting the controller…');
+      this.#expected = expected;
+      this.#sent = this.#restartSent = true;
+      await t.send(command(0));
+    } finally { this.#busy = false; }
+  }
+
+  /** Compare the device that returned after a disconnect against an immutable
+   * snapshot. A shared write can also affect slots other than the edited one. */
+  async compareRestart(t: Transport, current: Capability, progress: Progress) {
+    this.#checkDevice(current, true);
+    if (!this.#expected) throw new Error('There is no completed V20 transfer to check.');
+    this.#busy = true;
+    try {
+      const stick = new Stick(t);
+      progress('Checking the returning controller…');
+      await this.#confirmUnit(stick);
+      const copies: SavedPair[] = [];
+      const comparisons = [];
+      for (const { slot, data } of this.#expected) {
+        const actual = await readSlot(stick, slot, progress);
+        if (copies.length && !same(copies[0].data.subarray(0, NG_RECORD), actual.subarray(0, NG_RECORD)))
+          throw new Error('The shared controller record changed between slots. Read the controller again.');
+        copies.push({ slot, data: actual });
+        comparisons.push({ slot, expected: data.slice(), actual: actual.slice(), match: same(data, actual) });
+      }
+      await this.#recheck(stick, copies, progress, true);
+      const selected = copies.find(pair => pair.slot === this.slot)!;
+      const read = new NgRead(this.slot, current, this.#unit, selected.data);
+      return { read, comparisons };
+    } finally { this.#busy = false; }
+  }
+
   async write(t: Transport, current: Capability, draft: Uint8Array, backup: NgBackup, progress: Progress) {
     this.#checkDevice(current);
     if (this.writeRefusal) throw new Error(this.writeRefusal);
@@ -232,6 +277,10 @@ export class NgRead {
         // A selector could become payload in a broken, incomplete long write.
         if (!sending) await restore(t, this.slot);
       }
+      // Preserve the post-write image only after the selector was restored.
+      this.#expected = copies.map(({ slot, data }) => ({
+        slot, data: slot === this.slot ? target : concat(target.subarray(0, NG_RECORD), data.subarray(NG_RECORD)),
+      }));
     } catch (error) {
       if (!this.#sent) throw error;
       throw new Error('The write may be incomplete. ' + (error instanceof Error ? error.message : String(error)) +

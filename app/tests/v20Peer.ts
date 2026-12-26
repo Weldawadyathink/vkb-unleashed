@@ -18,6 +18,8 @@ export function ngExample() {
 export class V20Peer implements Transport {
   pace = 0;
   slot = 0;
+  restarts = 0;
+  onRestart?: () => void;
   corrupt = false;
   duplicate = false;
   refuseRestore = false;
@@ -72,6 +74,11 @@ export class V20Peer implements Transport {
     if (this.incoming) return this.accept(data);
     if (data[0] !== 0xa5) throw new Error('Wrong V20 frame.');
     if (data[1] === 0x5a) {
+      if (!data.subarray(2).some(Boolean) && this.slot === 0) {
+        this.restarts++;
+        this.onRestart?.();
+        return;
+      }
       if (data[2] === 0x19 && !data.subarray(3).some(Boolean)) {
         if (this.slot !== 0 || this.requestedInventory) throw new Error('Bad unit inventory selector');
         this.requestedInventory = true;

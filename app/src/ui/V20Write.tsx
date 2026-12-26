@@ -6,9 +6,10 @@ import { backupNg, type NgEntry } from '../core/v20Library';
 import { ngReviewIssues } from '../core/v20Review';
 import { ngWritePlan } from '../core/v20Areas';
 import { type NgRead } from '../core/v20Usb';
-import { grantedSticks, openGranted, type WebHidTransport } from '../core/webhid';
+import { grantedSticks, openGranted, requestStick, type WebHidTransport } from '../core/webhid';
 import { download, slug } from '../session';
 import { withGeneration } from '../usbMetadata';
+import { V20Return } from './V20Return';
 import { ToolBoundary } from './ToolBoundary';
 import { Issues, messageOf, Modal, Notice, Toggle } from './shared';
 
@@ -17,13 +18,17 @@ export type V20Connection = { device: HIDDevice; version: number; read: NgRead }
 const byteCount = (count: number) => count + ' changed byte' + (count === 1 ? '' : 's');
 type Review = ReturnType<typeof ngWritePlan> & { hid: WebHidTransport; target: Uint8Array; issues: string[] };
 
-export function V20Write({ source, draft, original, changed, saved, children }: {
+export function V20Write({ source, draft, original, changed, dirty, saved, reopen, children }: {
+  dirty: boolean; reopen: (next: V20Connection) => void;
   source: V20Connection; draft: Uint8Array; original: Uint8Array; changed: boolean; saved: () => void; children: ReactNode;
 }) {
   const { device, version, read } = source;
   const [review, show] = useState<Review>();
   const [testing, test] = useState(false);
   const [backup, offer] = useState<WebHidTransport>();
+  const [restart, promptRestart] = useState<WebHidTransport>();
+  const [returned, inspect] = useState<WebHidTransport>();
+  const [requested, sent] = useState(false);
   const [archive, store] = useState<Uint8Array>();
   const [text, type] = useState('');
   const [risk, accept] = useState(false);
@@ -56,7 +61,7 @@ export function V20Write({ source, draft, original, changed, saved, children }: 
   async function release() {
     await handle.current?.close();
     handle.current = undefined;
-    show(undefined); offer(undefined);
+    show(undefined); offer(undefined); promptRestart(undefined); inspect(undefined);
   }
 
   async function cancel() {
@@ -66,19 +71,52 @@ export function V20Write({ source, draft, original, changed, saved, children }: 
     finally { busy.current = false; }
   }
 
-  async function prepare(forBackup: boolean) {
-    if (busy.current || read.attempted || lost) return;
+  async function prepare(action: 'backup' | 'write' | 'restart') {
+    if (busy.current || lost || (action === 'restart' ? !read.canRestart : read.attempted)) return;
     busy.current = true;
     warn(''); status('Checking USB access…'); type(''); accept(false);
     try {
       const target = draft.slice();
-      const plan = forBackup ? undefined : { ...ngWritePlan(original, target), issues: ngReviewIssues(original, target) };
+      const plan = action !== 'write' ? undefined : { ...ngWritePlan(original, target), issues: ngReviewIssues(original, target) };
       const matches = (await grantedSticks()).filter(d => d.productId === device.productId);
       if (matches.length !== 1 || matches[0] !== device) throw new Error('Reconnect just the original controller and read it again.');
       const hid = handle.current = await openGranted(device);
       if (!mounted.current) await release();
       else if (plan) show({ hid, target, ...plan });
+      else if (action === 'restart') promptRestart(hid);
       else offer(hid);
+    } catch (e) { warn(messageOf(e)); }
+    finally { status(''); busy.current = false; }
+  }
+
+  async function restartDevice() {
+    if (!restart || busy.current || lost || !read.canRestart || !risk) return;
+    busy.current = true;
+    status('Checking USB details…');
+    try {
+      await withGeneration(restart, info => read.restart(restart, info, status));
+      sent(true);
+    } catch (e) {
+      warn((read.canRestart ? 'No restart command was sent. ' : 'Restart delivery is uncertain. Check after reconnecting. ') + messageOf(e));
+    } finally {
+      await release();
+      status(''); busy.current = false;
+    }
+  }
+
+  async function reconnect() {
+    if (!lost || !read.canCompare || busy.current) return;
+    busy.current = true;
+    warn(''); status('Choose the returning controller…');
+    try {
+      const hid = await requestStick();
+      if (!hid) return;
+      handle.current = hid;
+      if (!mounted.current) await release();
+      else if (hid.productId !== device.productId) {
+        await release();
+        warn('A different USB product was selected. Choose the original model.');
+      } else inspect(hid);
     } catch (e) { warn(messageOf(e)); }
     finally { status(''); busy.current = false; }
   }
@@ -125,7 +163,9 @@ export function V20Write({ source, draft, original, changed, saved, children }: 
   return <>
     <div className="spread ng-source">
       <div><b>USB read · {formatFirmware(version)}</b>
-        <p className="dim">{read.attempted ? 'Read again to start another device edit.' :
+        <p className="dim">{read.canCompare && lost ? 'USB disconnected. Wait for the controller to return, then check the stored settings.' :
+          requested ? 'Waiting for a USB disconnect. If necessary, restart the controller manually.' :
+          read.attempted ? 'Read again to start another device edit.' :
           lost ? 'Controller disconnected. Export your draft and read the controller again.' :
           read.writeRefusal || 'Only this controller and slot are eligible. Keep a raw .bin of the original.'}</p></div>
       <div className="row">
@@ -133,9 +173,11 @@ export function V20Write({ source, draft, original, changed, saved, children }: 
           download(slug(device.productName) + '-v20-slot-' + read.slot + '-original.bin', original)}><Download/>Original .bin</button>
         {!lost && <button className="btn" disabled={!!progress} onClick={() => test(true)}>Test inputs</button>}
         {!read.refusal && !lost && !read.attempted && <button className="btn" disabled={!!progress}
-          onClick={() => prepare(true)}>Back up all slots</button>}
+          onClick={() => prepare('backup')}>Back up all slots</button>}
+        {read.canRestart && !lost && <button className="btn" disabled={!!progress} onClick={() => prepare('restart')}>Restart controller</button>}
+        {read.canCompare && lost && <button className="btn primary" disabled={!!progress} onClick={reconnect}>Check after restart</button>}
         {!read.writeRefusal && !lost && !read.attempted && <button className="btn primary"
-          disabled={!changed || !!progress} onClick={() => prepare(false)}><Usb/>Review write</button>}
+          disabled={!changed || !!progress} onClick={() => prepare('write')}><Usb/>Review write</button>}
       </div>
     </div>
     {testing && <ToolBoundary><Suspense fallback={<Modal title="Test controller inputs" onClose={() => test(false)}><p>Opening tester…</p></Modal>}>
@@ -146,10 +188,23 @@ export function V20Write({ source, draft, original, changed, saved, children }: 
         <Download/>Save V20 backup ZIP</button>
       <small>Original slots {read.slots.join(', ')} · Keep this copy private.</small>
     </div>}
-    {verified && <Notice kind="ok">Both records matched the draft immediately after writing. Restart the controller manually, then read it again to check persistence. The app did not activate another slot.</Notice>}
+    {verified && <Notice kind="ok">Both records matched the draft immediately after writing. Check again after restarting to confirm persistence. The app did not activate another slot.</Notice>}
     {error && <Notice kind="warn">{error}</Notice>}
     {!!copies.length && !progress && <p className="dim">Original records saved to the V20 library for {copies.length === 1 ? 'slot' : 'slots'} {copies.map(c => c.slot).join(', ')}.</p>}
-    {backup ? <Modal title="Back up all V20 slots" locked={!!progress} onClose={cancel}>
+    {returned ? <V20Return source={source} hid={returned} close={cancel} reopen={reopen} dirty={dirty}/> :
+      restart ? <Modal title="Restart V20 controller" locked={!!progress} onClose={cancel}>
+        {progress ? <p role="status">{progress}</p> : <>
+          <h3>{device.productName} · {formatFirmware(version)}</h3>
+          <Notice kind="warn">Experimental. A restart interrupts controller input and can activate stored settings. Stop games and close other controller utilities first.</Notice>
+          <p>The app will check the unit and stored records, then request a restart. Your draft stays open. No draft changes will be written. Choose the controller again after it returns to verify the records.</p>
+          <Toggle label="I am ready to interrupt controller input." checked={risk} set={accept}/>
+          {lost && <Notice kind="warn">USB disconnected. Read the controller again.</Notice>}
+          <div className="actions">
+            <button className="btn" onClick={cancel}>Cancel</button>
+            <button className="btn risky" disabled={!risk || lost} onClick={restartDevice}>Restart now</button>
+          </div>
+        </>}
+      </Modal> : backup ? <Modal title="Back up all V20 slots" locked={!!progress} onClose={cancel}>
       {progress ? <p role="status">{progress}</p> : <>
         <p>Read the controller and slots <b>{read.slots.join(', ')}</b> twice, save verified originals to the local V20 library and prepare a ZIP. Your draft stays as it is.</p>
         <p>The app temporarily selects each slot for transfer. It does not write or activate profiles. Leave the device connected and close other controller software.</p>
@@ -182,6 +237,6 @@ export function V20Write({ source, draft, original, changed, saved, children }: 
           <button className="btn risky" disabled={!ready} onClick={write}>Write and verify</button>
         </div>
       </>}
-    </Modal> : progress && <Modal title="Review V20 write" locked onClose={() => {}}><p role="status">{progress}</p></Modal>}
+    </Modal> : progress && <Modal title="Connecting to controller" locked onClose={() => {}}><p role="status">{progress}</p></Modal>}
   </>;
 }
