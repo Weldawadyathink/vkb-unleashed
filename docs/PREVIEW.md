@@ -1,15 +1,18 @@
 VKB Unleashed is an independent preview for VKB flight controllers. [Try it in your browser](https://weldawadyathink.github.io/vkb-unleashed/) or download a desktop archive below. Both versions support profiles, the control map, assignments, curves, detents, macros, lighting, calibration, diagnostics, T-Link and testing. Desktop adds process-based game profiles and direct PDF export.
 
-### What’s new in 0.6
+### What’s new in 0.7
 
-* **USB format → Detect from USB** checks the generation before loading controller settings. **Diagnostics → [Run read-only checks](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/CHECKS.md)** verifies repeated reads and a profile round trip. Preview a local report before sharing it.
-* Review changes by setting name, with old and new values. Inspect the underlying bytes for unrecognized data. Large comparisons now load in smaller groups.
-* [Edit and transfer desktop game rules](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/PROFILES.md#transfer-game-rules) between computers. Imported rules start disabled. Check the profile or review the destination slot before enabling one.
-* [Classic Boolean functions](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/BUTTONS.md#boolean-logic) now use the two-line editor. **Reset line** also detects encoder changes that affect only the second half of a pair.
-* [Trimmer and relative axis buttons](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/BUTTONS.md#control-an-axis-with-a-button) distinguish signed trim, incremental mode, upper axis numbers, custom multipliers and dual target positions.
-* [AUX controls](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/BUTTONS.md#auxiliary-axes) identify inversion, Split reverse, Switch zero and Switch off. Newer firmware adds G8 repeat timing and axis-controlled attenuation. Retired functions remain in existing profiles.
-* The experimental [V20 editor](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/V20.md) supports two-record `.cfg` and `.bin` files, physical and virtual buttons, shifts and the 24-unit table. V20 USB access stays read-only. The file format needs validation with a real controller.
-* **Updating from 0.4 or 0.5?** Choose **App updates → Include preview releases → Check for updates → Download and verify**. [Install the archive manually](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/UPDATES.md) after finishing any controller operations. Versions before 0.4 need a manual download.
+* Give switches and contacts [local names](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/CONTROL-MAPS.md#give-controls-local-names) by pressing them. Review and transfer the names between computers without changing the controller profile.
+* [Trace Boolean connections](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/BUTTONS.md#boolean-logic), test truth tables and preview a copy, move or swap. Check the new warnings for loops, overlapping outputs and missing references. The editor also corrects several input positions, counter modes and timing options.
+* [Build longer keyboard macros](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/MACROS.md#build-a-keyboard-sequence) with measured pauses or manual shortcuts. The builder links rows, flags existing uses and previews the duration. **Undo** reverses the entire edit.
+* [Host modifiers](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/ZLINK.md#send-modifiers-from-the-computer) in Z-Link send Shift and SubShift to a single controller. Use on-screen switches and focused keys. Desktop adds optional [local simulator input](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/ZLINK.md#local-simulator-input-on-desktop) for one session. Any program on the same computer can send modifiers while this option is running.
+* [Mini-stick switches](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/BUTTONS.md#mini-stick-switching) adapt to the profile firmware. Hats have separate vertical and horizontal inversion. The control map better protects custom assignments, paired encoder contacts and lines used by LED events.
+* The experimental [V20 file editor](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/V20.md) adds paired encoders, generators, axis routing, zones, thresholds, more button functions, USB settings and four hats. V20 hardware access remains read-only.
+* On the web, [save a verified offline copy](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/OFFLINE.md) to use the editor without a network connection. Close the app’s tabs after saving your work to activate an available web update.
+
+### Updating an existing desktop app
+
+In 0.4 through 0.6, choose **App updates → Include preview releases → Check for updates → Download and verify**. You can enable a daily check. [Install the archive manually](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/UPDATES.md) after finishing controller operations. Versions before 0.4 need a manual download.
 
 ### Also included
 
