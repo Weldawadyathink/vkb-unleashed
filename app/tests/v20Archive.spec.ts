@@ -160,7 +160,13 @@ test('V20 optional shared bank stays separate from draft, slot imports and write
     await other.goto(page.url());
     await enter(other);
     await button(other, 'V20 library').click();
-    const load = () => other.getByLabel('Choose V20 backup ZIP').setInputFiles({ name: 'all.zip', mimeType: 'application/zip', buffer });
+    // Go through the button. The hidden input exists before IndexedDB
+    // supplies the local copies needed to check for duplicate imports.
+    const load = async () => {
+      const picker = other.waitForEvent('filechooser');
+      await button(other, 'Open V20 backup ZIP').click();
+      await (await picker).setFiles({ name: 'all.zip', mimeType: 'application/zip', buffer });
+    };
     await load();
     const review = other.getByRole('dialog', { name: 'Review V20 backup' });
     await expect(review).toContainText('Shared macro bank');
