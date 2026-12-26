@@ -92,6 +92,8 @@ Matching is case-insensitive. Move rules up to give them priority. An optional e
 
 Use [Run in background](../docs/PROFILES.md#run-in-the-background) during detection or an active controller link. Desktop 0.16 adds tray and Session menu shortcuts to show the app and stop each activity.
 
+On Windows, desktop 0.19 reads Unicode executable names in the current sign-in session. A failed or incomplete scan stops detection so an empty result cannot trigger an exit rule. Other signed-in sessions do not count. Rules match by name, so check for launchers or unrelated programs with the same name.
+
 On Linux, use the native executable name or the Windows game’s `.exe` name for Wine or Proton. Detection checks the signed-in user’s executable names. For `.exe` rules, it also checks the first process argument of recognized Wine loaders when available. Some launchers hide or change that name. Verify the match before enabling automatic writes. File paths and process lists stay out of the saved rules.
 
 Use the [controller switcher](../docs/PROFILES.md#switch-controllers) to open another controller. [Manage game detection](../docs/PROFILES.md#start-game-detection-on-several-controllers) checks and starts several controllers together. The desktop app shares process scans across controllers and handles matching actions in sequence. Closing a workspace stops its own watcher.

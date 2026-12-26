@@ -2,7 +2,7 @@ import { packager } from '@electron/packager';
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
-import { buildHelper } from './native.mjs';
+import { buildHelpers } from './native.mjs';
 import { runtimeDownload, withNetworkRetry } from './electron-download.mjs';
 
 const manifest = JSON.parse(await readFile('package.json', 'utf8'));
@@ -18,12 +18,12 @@ for (const asset of ['dist', 'electron', 'build/icon.png', ...tray]) {
   await cp(asset, path.join(dir, asset), { recursive: true });
 }
 const { name, productName, version, main, license, author, description } = manifest;
-const helper = await buildHelper(platform, arch);
+const helpers = await buildHelpers(platform, arch);
 await writeFile(path.join(dir, 'package.json'), JSON.stringify({ name, productName, version, main, license, author, description }));
 const electronVersion = manifest.devDependencies.electron;
 const download = runtimeDownload(electronVersion, platform, arch, process.env.electron_config_cache);
 const [out] = await withNetworkRetry(() => packager({
-  dir, platform, arch, out: 'release', overwrite: true, asar: true, prune: false, extraResource: [helper],
+  dir, platform, arch, out: 'release', overwrite: true, asar: true, prune: false, extraResource: helpers,
   appBundleId: 'io.github.weldawadyathink.vkbunleashed',
   electronVersion, download, name: productName,
   icon: path.resolve('build/icon'), executableName: 'VKB Unleashed', appVersion: version,

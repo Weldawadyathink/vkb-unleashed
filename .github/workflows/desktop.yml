@@ -124,6 +124,7 @@ jobs:
             unzip -tq "$root-windows-$arch.zip"
             unzip -Z1 "$root-windows-$arch.zip" > "$RUNNER_TEMP/windows.txt"
             grep -Fx "VKB Unleashed-win32-$arch/VKB Unleashed.exe" "$RUNNER_TEMP/windows.txt"
+            grep -Fx "VKB Unleashed-win32-$arch/resources/game-names.exe" "$RUNNER_TEMP/windows.txt"
             unzip -tq "$root-macos-$arch.zip"
             unzip -Z1 "$root-macos-$arch.zip" > "$RUNNER_TEMP/macos.txt"
             grep -Fx "VKB Unleashed.app/Contents/MacOS/VKB Unleashed" "$RUNNER_TEMP/macos.txt"

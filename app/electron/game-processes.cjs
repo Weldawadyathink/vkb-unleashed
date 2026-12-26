@@ -69,13 +69,13 @@ async function linuxNames(output, includeWine, lookup = wineProcess) {
   return names;
 }
 
-async function snapshot(names, platform = process.platform, run = execute) {
+async function snapshot(names, platform = process.platform, run = execute, directory = path.resolve(__dirname, '../build')) {
   const win = platform === 'win32', mac = platform === 'darwin';
-  const command = win ? path.win32.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tasklist.exe')
+  const command = win ? path.win32.join(directory, 'game-names.exe')
     : mac ? '/bin/ps' : '/usr/bin/ps';
-  const args = win ? ['/fo', 'csv', '/nh'] : mac ? ['-axww', '-o', 'comm=']
+  const args = win ? [] : mac ? ['-axww', '-o', 'comm=']
     : ['-u', String(process.getuid()), '-ww', '-o', 'pid=,exe='];
-  const { stdout } = await run(command, args, limits);
+  const { stdout } = await run(command, args, win ? { ...limits, encoding: 'buffer' } : limits);
   const found = win || mac ? processNames(stdout, platform) : await linuxNames(stdout, names.some(name => /\.exe$/i.test(name)));
   // At least the running app itself should be visible. An unreadable process
   // listing must never fire a rule for all games closing.

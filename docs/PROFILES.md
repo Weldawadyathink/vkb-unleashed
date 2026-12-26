@@ -53,6 +53,8 @@ Each selection can contain up to 4,096 matching files. Checking, importing and e
 
 ## Start game detection on several controllers
 
+Windows desktop 0.19 checks the current Windows session and supports executable names in any language. The [Windows process listing](https://learn.microsoft.com/en-us/windows/win32/api/wtsapi32/nf-wtsapi32-wtsenumerateprocessesw) runs locally. Only matches for the executable names in your rules go to the interface. Test each rule while the game is open. A failed scan stops detection without applying the exit rule.
+
 Desktop builds from 0.9 have a shared game setup screen. Open each controller once and configure **Game profiles** on each. Test the game name while the game is running. This check does not activate a slot or write to a controller.
 
 1. Choose **Switch controller → Manage game detection**, or use **Manage game detection** on the home screen. Only open controllers with at least one enabled game rule appear.

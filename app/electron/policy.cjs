@@ -38,10 +38,18 @@ function hidOptions(devices) {
 
 function processNames(output, platform) {
   const found = new Set();
-  for (const line of output.split(/\r?\n/)) {
-    const name = platform === 'win32'
-      ? /^"([^"]+)","\d+",/.exec(line.trim())?.[1]
-      : line.trim().split('/').pop();
+  if (platform === 'win32') {
+    // Require a complete UTF-16LE list with an extra NUL. A truncated read
+    // cannot count as evidence that a running game has closed.
+    if (!Buffer.isBuffer(output) || output.length % 2) return found;
+    const list = output.toString('utf16le');
+    if (!list.endsWith('\0\0')) return found;
+    for (const name of list.slice(0, -2).split('\0')) {
+      if (!name || name.includes('/') || name.includes('\\')) return new Set();
+      if (validRequest([name])) found.add(name.toLowerCase());
+    }
+  } else for (const line of output.split(/\r?\n/)) {
+    const name = line.trim().split('/').pop();
     if (name && name !== '-') found.add(name.toLowerCase());
   }
   return found;

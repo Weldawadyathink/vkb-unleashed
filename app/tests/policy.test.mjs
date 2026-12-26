@@ -30,7 +30,10 @@ test('native picker filters other USB vendors and duplicate interfaces', () => {
 });
 
 test('game matcher uses executable names and preserves spaces', () => {
-  assert.deepEqual([...processNames('"DCS.exe","1054","Console","1","1,892 K"\r\n', 'win32')], ['dcs.exe']);
+  const names = Buffer.from('DCS.exe\0Über 模拟.exe\0\0', 'utf16le');
+  assert.deepEqual([...processNames(names, 'win32')], ['dcs.exe', 'über 模拟.exe']);
+  for (const bad of [names.subarray(0, -1), names.subarray(0, -2), Buffer.from('DCS.exe\0C:\\foo.exe\0\0', 'utf16le')])
+    assert.equal(processNames(bad, 'win32').size, 0);
   assert.deepEqual([...processNames('  /Applications/X-Plane 12.app/Contents/MacOS/X-Plane\n', 'darwin')], ['x-plane']);
   assert.deepEqual([...processNames('/usr/bin/Steam\n/home/u/game client\n', 'linux')], ['steam', 'game client']);
   assert.ok(validRequest(['War Thunder', 'FlightSimulator.exe']));

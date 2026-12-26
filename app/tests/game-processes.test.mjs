@@ -109,3 +109,19 @@ test('one timer and one process snapshot serve all armed controllers, rejecting 
   stop();
   assert.equal(timers.size, 0);
 });
+
+test('Windows reads complete Unicode names with no arguments, paths, or game filters on the command line', async () => {
+  const title = '模拟飞行 Épreuve.exe';
+  const request = [title, 'Unknown.exe'];
+  const result = await running(request, names => snapshot(names, 'win32', async (command, args, options) => {
+    assert.equal(command, 'C:\\VKB\\resources\\game-names.exe');
+    assert.deepEqual(args, []);
+    assert.equal(options.encoding, 'buffer');
+    assert.equal(options.shell, undefined);
+    assert.ok(options.windowsHide);
+    return { stdout: Buffer.from('game-names.exe\0other.exe\0模拟飞行 épreuve.exe\0\0', 'utf16le') };
+  }, 'C:\\VKB\\resources'));
+  assert.deepEqual(result, [title]);
+  await assert.rejects(snapshot(request, 'win32', async () =>
+    ({ stdout: Buffer.from('game-names.exe\0模拟飞行', 'utf16le') })), /visible/);
+});

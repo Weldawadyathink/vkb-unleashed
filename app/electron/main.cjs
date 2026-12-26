@@ -3,7 +3,7 @@
 const { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, powerSaveBlocker, protocol, session, shell, Tray } = require('electron');
 const path = require('node:path');
 const { readFile } = require('node:fs/promises');
-const { pickedGame, running, gameWatches } = require('./game-processes.cjs');
+const { pickedGame, running, snapshot, gameWatches } = require('./game-processes.cjs');
 const { HOME, VENDOR, LINKS, isUnleashed, assetPath, hidOptions, validRequest } = require('./policy.cjs');
 const { backgroundControls } = require('./background.cjs');
 const { modifierInput } = require('./modifier-input.cjs');
@@ -14,6 +14,8 @@ protocol.registerSchemesAsPrivileged([{ scheme: 'vkb', privileges: { standard: t
 app.setName('VKB Unleashed');
 
 const root = path.join(__dirname, '..', 'dist');
+const helpers = app.isPackaged ? process.resourcesPath : path.resolve(__dirname, '../build');
+const scanGames = names => snapshot(names, process.platform, undefined, helpers);
 const mime = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.svg': 'image/svg+xml',
   '.woff2': 'font/woff2', '.png': 'image/png', '.webp': 'image/webp', '.txt': 'text/plain' };
 
@@ -39,8 +41,7 @@ function trusted(frame) {
 function configureDevices(ses) {
   // Remember the selected product only in this window. The renderer verifies the physical UID after a reboot.
   const granted = new Set();
-  ipcMain.handle('device:strings', readStrings(app.isPackaged ? process.resourcesPath : path.resolve(__dirname, '../build'),
-    granted, trusted));
+  ipcMain.handle('device:strings', readStrings(helpers, granted, trusted));
   ses.setPermissionCheckHandler((contents, permission, origin, details) =>
     permission === 'hid' && contents === mainWindow?.webContents && isUnleashed(details.securityOrigin || origin));
   ses.setPermissionRequestHandler((contents, permission, callback, details) => {
@@ -95,7 +96,7 @@ const sessions = backgroundControls({
   },
 });
 const { stop: stopWatching, watch: watchGames, pause: pauseGames } =
-  gameWatches(trusted, { count: sessions.games });
+  gameWatches(trusted, { count: sessions.games, scan: scanGames });
 
 let receiver, modifierMode = false;
 function stopModifierInput() {
@@ -175,7 +176,7 @@ function ready() {
   });
   ipcMain.handle('games:running', (event, names) => {
     if (!trusted(event.senderFrame) || !validRequest(names)) throw new Error('Invalid game request.');
-    return running(names);
+    return running(names, scanGames);
   });
   ipcMain.on('session:attention', (event, needed) => {
     if (trusted(event.senderFrame) && typeof needed === 'boolean') sessions.attention(needed);
