@@ -186,7 +186,9 @@ export class MockStick implements Transport {
         l(BUS_INPUT, data);
       }
       if (this.bus) {
-        const status = new Uint8Array(63); status[0] = 5; status[17] = 1; l(8, status);
+        const status = new Uint8Array(63);
+        status.set([5, 1, 1, 1, 1]); status[17] = 1;
+        l(8, status);
       }
     }
   }
@@ -215,7 +217,7 @@ export class MockStick implements Transport {
 
   private short(data: Uint8Array) {
     const names: Record<number, Short> = { 0: 'restart', 1: 'defaults', 2: 'start', 3: 'finish', 4: 'cancel',
-      20: 'sections', 21: 'axes', 22: 'statistics', 23: 'profile', 25: 'units', 59: 'enterBoot', 85: 'confirmBoot' };
+      17: 'sensorLevels', 20: 'sections', 21: 'axes', 22: 'statistics', 23: 'profile', 25: 'units', 59: 'enterBoot', 85: 'confirmBoot' };
     const extended = data[1] === 0x15;
     const name = extended ? 'axes' : names[data[2]], arg = extended ? data[2] | (data[3] << 8) : data[3];
     const expected = name === 'axes' ? calibrationSelection(this.flash, this.token, arg) : shortFrame(this.token, name, arg);
@@ -223,6 +225,11 @@ export class MockStick implements Transport {
     this.commands.push({ name, arg });
     this.out = [];
     this.afterCpuid = false;
+    if (name === 'sensorLevels') {
+      const f = new Uint8Array(FRAME);
+      f.set([0x5a, 0xa5, 0x88, 1, 1, 1, 1]);
+      this.out = [f];
+    }
     if (name === 'statistics') { this.status(0x0516a55a); this.bus = true; this.report(); }
     if (name === 'profile') {
       const n = arg & 7;

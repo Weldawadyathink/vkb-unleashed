@@ -68,13 +68,16 @@ export function parseInput(data: Uint8Array, reports: number, after: Uint8Array 
   };
 }
 
+/** Both MaRS levels and module error percentages reserve zero for a missing sample. */
+export const errorLevel = (value: number) => value ? value - 1 : null;
+
 export function serviceReport(data: Uint8Array) {
   switch (data[0]) {
     case 5:
       if (data.length < 25) return;
       return {
-        type: 'bus' as const, sensors: Array.from(data.subarray(1, 9)),
-        modules: Array.from(data.subarray(17, 25), n => n ? n - 1 : null),
+        type: 'bus' as const, sensors: Array.from(data.subarray(1, 9), errorLevel),
+        modules: Array.from(data.subarray(17, 25), errorLevel),
       };
     case 0x13:
       if (data.length < 3 || data[2] > 30 || data.length < data[2] * 2 + 3) return;

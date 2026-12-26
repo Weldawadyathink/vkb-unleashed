@@ -430,3 +430,8 @@ dialog:has(.name-actions) { scroll-padding-block: 74px; }
   .build-strokes .row { gap: 2px; }
   .build-strokes input { width: 74px; }
 }
+
+.bus-statistics .pill.high { color: #ffb7b7; background: #491f26; }
+.bus-statistics > :is(.table-scroll,.notice,.spread) + *, .bus-statistics > div + .spread, .bus-statistics > p + div { margin-top: 12px; }
+.bus-statistics > .table-scroll + small { display: block; }
+.bus-statistics b + .row { margin: 10px 0 18px; font-size: 13px; gap: 14px; }

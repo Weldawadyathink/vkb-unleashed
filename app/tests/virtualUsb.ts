@@ -150,6 +150,14 @@ Object.assign(window, { usbTest: {
   active: () => ({ reported: stick.activeSlot, startup: stick.startupSlot, selector: stick.slot, writes: stick.writes }),
   drift: () => { stick.flash[0x60] ^= 1; stick.flash = withFixedCrc(stick.flash); },
   version: reportVersion,
+  streamErrors: (enabled: boolean) => { stick.bus = enabled; },
+  errorBurst: () => {
+    const packet = new Uint8Array(63);
+    packet.set([5, 51]); packet[17] = 64;
+    normal.dispatchEvent(event('inputreport', { reportId: 8, data: view(packet) }));
+    packet.set([5, 1]); packet[17] = 1;
+    normal.dispatchEvent(event('inputreport', { reportId: 8, data: view(packet) }));
+  },
   nextSize: (size: number) => { sizeAfterInstall = size; },
   nextVersion: (version: number) => { versionAfterInstall = version; },
   bootMode: () => { disconnect(normal); connect(loader); },

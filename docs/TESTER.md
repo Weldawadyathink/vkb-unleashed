@@ -39,6 +39,16 @@ The mean, shortest and longest interval, jitter and count of gaps of at least 50
 
 Pause and resume, or move away from the tab, without introducing a long gap into the timing measurements. The next reading starts a fresh interval. Timing measures arrivals at this app. Changes in host scheduling, time precision, display refresh and devices that only report changes can all affect the numbers. A long gap alone does not establish packet loss or the USB polling rate.
 
+## Sensor and bus errors
+
+For a connected configuration workspace, open **Diagnostics → Sensor and bus errors**. To experiment without hardware use the [Gladiator demo](https://weldawadyathink.github.io/vkb-unleashed/?demo&tab=diagnostics).
+
+* **Read sensors once** asks for eight MaRS sensor levels. Some firmware may only support the live statistics stream. The one-time sample stays visible for comparison.
+* **Request statistics** enables the controller’s statistics stream. Firmware may continue sending reports until the next restart, even if you close this panel. The view warns when the last statistics report is more than 2.5 seconds old.
+* **Latest** shows the most recent report. **Peak** includes brief spikes between screen updates. **Average** uses all readings since you opened Diagnostics or chose **Reset statistics**. Resetting clears the local statistics and leaves the controller running.
+
+A dash indicates no reading. A displayed zero means no errors reported. Sensor levels are scores, while module bus errors are percentages. The color bands mirror the vendor utility. A sensor level under 9 is green, 9 to 49 is amber, and 50 or above is red. Treat these as diagnostic clues. Verify the device, ports and cabling before changing a profile.
+
 ## Interpretation
 
 The [WebHID specification](https://wicg.github.io/webhid/index.html) defines each top-level collection's report items as a flattened view. The tester counts nested items once. It supports little-endian absolute fields of up to 32 bits including signed and unaligned values, up to 32 axes, 256 buttons and 16 hats. It shows opaque vendor payloads as bytes. It skips ambiguous duplicate input report IDs, malformed lengths, arrays and padding when decoding game controls. USB report counts exclude headers. Chart data uses a fixed-size ring and display updates are rate-limited independently of incoming reports.

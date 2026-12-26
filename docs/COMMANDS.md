@@ -104,6 +104,8 @@ sites only:
   byte 5 are shown in `Form30`. Arg `0x20 + N`: `Sleep(10)`, 3 reads 100 ms apart expecting
   `5A 19`.
 
+**Sensor levels.** The one-time `0x11` command and the `0x08` service report with subtype `0x05` both pass raw values to `Show_MaRS_ErrorLevel`. In 0.93.89 (`0x00424D18`) and 0.94.52 (`0x00425AB4`) zero displays a dash. A nonzero value is displayed minus one. `Set_LED_State` at `0x00424CC8` uses the *raw* value for color bands. Unleashed performs one read for the single-sample command and requires all three prefix bytes `5A A5 88`. This stricter one-time reply check still needs hardware testing. The service stream decodes eight levels at offsets 1–8 after stripping the report ID.
+
 ### Handlers that cannot be reached from the UI
 
 - **Orphans** (no form binding, no code reference): the three `ButtonMAP_AXIS` handlers,

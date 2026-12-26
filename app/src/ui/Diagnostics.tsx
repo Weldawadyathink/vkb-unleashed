@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Check, Download, Radio, Search } from 'lucide-react';
+import { Check, Download, Search } from 'lucide-react';
 import type { Editor } from '../App';
 import { BLOCK_SIZE, blockCrcOk, cfgEncrypt, firmwareText, firmwareWord, typeId } from '../core/block';
 import { hex } from '../core/bytes';
@@ -7,9 +7,9 @@ import { reportSummary, unitTypes, type Unit } from '../core/commands';
 import { throttleFamily } from '../core/detents';
 import { foreignSigns } from '../core/identity';
 import { reviewIssues } from '../core/review';
-import { extDevice } from '../core/schema';
+import { Bus } from './BusStatistics';
 import { WebHidTransport } from '../core/webhid';
-import { compareRam, enableStatistics, getUnits, inspectModule, readSlot } from '../maintenance';
+import { compareRam, getUnits, inspectModule, readSlot } from '../maintenance';
 import { download, sameConfig, slug, type Session } from '../session';
 import { slotWriteRefusal, writeSlot, type SlotSnapshot } from '../slots';
 import { canReadStrings, readMetadata } from '../usbMetadata';
@@ -19,7 +19,6 @@ import { activeRestriction } from '../core/activeSlot';
 import { ActiveProfile } from './ActiveProfile';
 import { ControllerCheck } from './ControllerCheck';
 import { Recovery } from './Recovery';
-import { useLive } from './useLive';
 import { hexId, Issues, Modal, Notice, NumberField, range, Toggle } from './shared';
 import type { DeviceActions } from './operations';
 
@@ -39,29 +38,6 @@ export function HidView({ device }: { device: HIDDevice }) {
       <td>0x{hexId(r.id, 2)}</td><td>{r.bytes}</td><td>{r.items}</td>
     </tr>)}</tbody></table></div>
     {!reports.length && <p className="dim">No reports exposed for this interface.</p>}
-  </section>;
-}
-
-function Bus({ session, actions }: { session: Session; actions: DeviceActions }) {
-  const live = useLive(session, 0, 'detailed');
-  const stats = live?.monitor.service.bus;
-  const [requested, setRequested] = useState(false);
-  const sensors = live?.monitor.service.sensors;
-  const encoders = live?.monitor.service.encoders;
-  return <section className="panel">
-    <div className="spread"><h2>Sensor and bus errors</h2>
-      <button className="btn" onClick={() => actions.run(() => enableStatistics(session), () => setRequested(true))}><Radio/>Request statistics</button>
-    </div>
-    <p className="dim">Requests the device’s error stream. Firmware may continue reporting until the next restart. An empty module reading means it wasn’t polled.</p>
-    {stats ? <div className="table-scroll"><table className="lines"><thead><tr>
-      <th>Channel</th><th>Sensor error level</th><th>Module</th><th>Bus errors</th>{sensors && <th>Raw position</th>}
-    </tr></thead><tbody>{range(8).map(i => <tr key={i}>
-      <td>{i + 1}</td><td><span className={'pill ' + (stats.sensors[i] ? 'warn' : 'ok')}>{stats.sensors[i]}</span></td>
-      <td>{extDevice(session.original, i).name}</td>
-      <td>{stats.modules[i] === null ? '—' : stats.modules[i] + '%'}</td>
-      {sensors && <td className="mono">{sensors.values[i]}</td>}</tr>)}</tbody></table></div>
-      : requested && <Notice>Request acknowledged. Waiting for service report 0x08, subtype 0x05.</Notice>}
-    {encoders && <p>Encoder positions <code>{encoders.values.join(' · ')}</code></p>}
   </section>;
 }
 

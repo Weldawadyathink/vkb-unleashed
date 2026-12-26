@@ -54,7 +54,7 @@ export function Reports({ live }: { live: LiveState }) {
       <p className="dim">Encoders and raw sensors appear when the device supplies them. To request bus and sensor error statistics, use Diagnostics.</p>
       {service.encoders && <p>Encoder positions <code>{service.encoders.values.join(' · ')}</code> · sequence {service.encoders.sequence}</p>}
       {service.sensors && <p>Raw sensors <code>{service.sensors.values.join(' · ')}</code></p>}
-      {service.bus && <p>Sensor error levels <code>{service.bus.sensors.join(' · ')}</code></p>}
+      {service.bus && <p>Sensor error levels <code>{service.bus.sensors.map(n => n ?? '—').join(' · ')}</code></p>}
       {keyboard && <p>Keyboard modifiers <code>0x{hexId(keyboard.bytes[0], 2)}</code> · keys <code>{hex(keyboard.bytes.slice(1, 17).filter(Boolean)) || 'None'}</code></p>}
       {consumer && consumer.bytes.length >= 2 && <p>Consumer usage <code>0x{hexId(u16(consumer.bytes, 0))}</code></p>}
     </section>

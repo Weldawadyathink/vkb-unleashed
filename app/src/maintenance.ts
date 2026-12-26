@@ -1,9 +1,9 @@
 import { firmwareWord } from './core/block';
 import { allSensors, calibrationSelection, parseUnits, sendShort, waitForReply } from './core/commands';
 import { nxtModuleScan, parseModuleScan } from './core/moduleScan';
-import { u16 } from './core/input';
+import { errorLevel, u16 } from './core/input';
 import { scgConfiguration, scgModule } from './core/scg';
-import { sleep } from './core/protocol';
+import { receiveFrame, sleep } from './core/protocol';
 import { stecsInserts, stecsLayout } from './core/stecs';
 import { knownSlots, prepareRecovery } from './recovery';
 import { afterRestart, backUp, exclusive, preflight, readDevice, sameConfig, type Session, type Progress, type Repick } from './session';
@@ -90,6 +90,19 @@ export async function calibrate(s: Session, opts: CalibrateOptions, perform: () 
     s.calibrationPending = false;
     s.checked = { at: new Date(), how: 'check', ok: true };
     return { stored, changed, action };
+  });
+}
+
+/** Timer8Timer takes a single sample. Require all three status bytes before displaying data. */
+export function readSensorLevels(s: Session) {
+  return exclusive(s, async () => {
+    const { token, stick } = await preflight(s);
+    await sendShort(stick.transport, token, 'sensorLevels');
+    if (stick.transport.pace) await sleep(16);
+    const reply = await receiveFrame(stick.transport);
+    if (reply[0] !== 0x5a || reply[1] !== 0xa5 || reply[2] !== 0x88)
+      throw new Error('No matching sensor reply. Try Request statistics if your firmware supports streaming.');
+    return Array.from(reply.subarray(3, 11), errorLevel);
   });
 }
 

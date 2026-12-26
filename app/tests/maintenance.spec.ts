@@ -131,3 +131,36 @@ for (const demo of [true, false]) test('NXT inspection restarts without applying
     commands: [{ name: 'units', arg: 0x30 }, { name: 'restart', arg: 0 }], writes: 0, open: true,
   });
 });
+
+test('sensor sampling, fast peaks, stream interruption and reset over WebHID', async ({ page }) => {
+  await virtualUsb(page);
+  await page.goto('/?tab=diagnostics');
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  await button('Connect controller').click();
+  await button('Read sensors once').click();
+  const panel = page.locator('.bus-statistics');
+  const sample = panel.getByText('One-time sample').locator('..');
+  await expect(sample.locator('.pill')).toHaveText(['0', '0', '0', '0', '—', '—', '—', '—']);
+  await expect(panel.getByRole('table')).toHaveCount(0);
+  await button('Request statistics').click();
+  const first = panel.getByRole('row').nth(1);
+  await expect(first.getByRole('cell').nth(1)).toHaveText('0');
+  await invoke(page, 'streamErrors', false);
+  await invoke(page, 'errorBurst');
+  await panel.getByRole('button', { name: 'Peak', exact: true }).click();
+  await expect(first.getByRole('cell')).toHaveText(['1', '50 high', 'SCG', '63%']);
+  await panel.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: 'test-results/sensor-stats.png' });
+  await panel.getByRole('button', { name: 'Latest' }).click();
+  await expect(first.getByRole('cell').nth(1)).toHaveText('0');
+  await expect(panel.getByText(/No new statistics/)).toBeVisible({ timeout: 6000 });
+  await panel.getByRole('button', { name: 'Reset statistics' }).click();
+  await expect(panel.getByText(/Waiting for service/)).toBeVisible();
+  await invoke(page, 'streamErrors', true);
+  await expect(first.getByRole('cell').nth(1)).toHaveText('0');
+  await panel.getByRole('button', { name: 'Average' }).click();
+  await expect(first.getByRole('cell')).toHaveText(['1', '0', 'SCG', '0%']);
+  expect(await invoke(page, 'state')).toMatchObject({
+    commands: [{ name: 'sensorLevels', arg: 0 }, { name: 'statistics', arg: 5 }], writes: 0,
+  });
+});

@@ -6,7 +6,7 @@ import { u16 } from './input';
 // V0.93.89 TMainForm::ShortCMD, see docs/COMMANDS.md. Names constrain what the UI can send.
 const commands = {
   restart: 0x00, defaults: 0x01, start: 0x02, finish: 0x03, cancel: 0x04,
-  sections: 0x14, axes: 0x15, statistics: 0x16, profile: 0x17, units: 0x19,
+  sensorLevels: 0x11, sections: 0x14, axes: 0x15, statistics: 0x16, profile: 0x17, units: 0x19,
   enterBoot: 0x3b, confirmBoot: 0x55,
 } as const;
 export type Short = keyof typeof commands;
