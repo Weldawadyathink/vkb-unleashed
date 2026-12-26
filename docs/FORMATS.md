@@ -48,6 +48,14 @@ Keep the device name, firmware, USB generation and file size when reporting an i
 
 ## Evidence
 
+### Windows utility interoperability
+
+VKBDevCfg-C 0.94.52 running under Wine [read a simulated USB controller](COMMANDS.md#transfer-selector-in-the-simulator) and saved a 1,024-byte Classic profile. Unleashed opened it and exported an identical file. Comparing the decoded settings to the synthetic input showed just three changes. The vendor utility set the folding trigger’s Armed and Fire thresholds and the brake threshold to 1 from 0. Both features were disabled. Unleashed preserves the incoming values when a file is opened and saved without edits.
+
+The regression test builds the synthetic state locally, sets those three thresholds and compares the export with the SHA-256 digest of the file from the vendor utility. This checks a specific file format. It does not establish the format of an actual EVO or verify a write to any physical device.
+
+### Reference files and device formats
+
 The Windows configuration utility v0.93.89 chooses 0x400, 0x800 or 0x1000 bytes for single-block NJoy32 devices in `GetDeviceProperty` (0x00504B74). The same generation branch controls the read (0x0041133C), write (0x0041015C) and file save (0x00413B20). The physical and logical button tables start at 0x10C and 0x20C in all three. See [USB generation flags](COMMANDS.md) and [file layout](CFG-FILE-FORMAT.md).
 
 Validation used nine [Gladiator](http://ftp.vkb-sim.pro/Profiles/Gladiator/) and five [BlackBox](http://ftp.vkb-sim.pro/Profiles/BlackBox/) profiles from VKB’s 2016–2017 archive as well as [two NXT and one NJoy32 XT PRO profile](https://github.com/JDLuke/starcitizen/tree/f118c27aeb3f428b390c0435ae8c7d0e4e9b7986/data/vkb) and eleven 4,096-byte profiles. All 28 profiles opened and exported byte for byte in the browser. The nine Gladiator examples matched the published counts for axes, buttons and hats. The first two bytes vary among 1,024-byte profiles, which also include type 0x0C and 0x0F examples. The 4,096-byte files cover [Gladiator EVO](https://github.com/codejnki/x4_vkb), [mouse control](https://github.com/Kyle-B/mw5-vkb-configs), [stick and throttle](https://github.com/Nywed01/arma-reforger-hotas-blank-preset), [dual-stick modifiers](https://github.com/Aurelius-Draco/sc-5-data-guides) and [Gunfighter MCG Ultimate differential brakes](https://github.com/roharkness/vkbconfig). The Gunfighter file reports 2.11.8 internally and has a variable prefix, type `0C` and marker `FF`. Two [Gladiator EVO OT and NXT examples](https://github.com/Chadarius/sc-config/tree/46eab20fce28e65563edb201e8406cd810dd9d23/Profiles/dual-vkb) report 2.12.2 with prefixes `2F 2F` and `BE B3`, type `11` and marker `FF`. Unleashed accepts the variable prefix on these two types of 2.x XT2 profile and requires all four bytes to match the connected controller before transfer.
