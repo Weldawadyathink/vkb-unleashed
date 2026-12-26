@@ -1,15 +1,15 @@
 import { useState } from 'react';
-import { Keyboard, MousePointer2, RotateCcw, Usb } from 'lucide-react';
+import { Keyboard, MousePointer2, Usb } from 'lucide-react';
 import type { Editor } from '../App';
 import type { Session } from '../session';
 import {
-  fixedAxes, idSettings, keyboardMode, keySettings, mouseSettings, pointFields, povBase, POV_OUTPUTS,
-  povOutput, povSettings, POV_TYPES, povWarnings, pulseSettings, restoreRange, SCREEN_POINTS, screenSettings, trimSettings, usbSettings,
+  fixedAxes, idSettings, keyboardMode, keySettings, mouseSettings, pointFields, pulseSettings,
+  SCREEN_POINTS, screenSettings, trimSettings, usbSettings,
 } from '../core/device';
-import { CLASSIC_SIZE, hatCount } from '../core/block';
+import { CLASSIC_SIZE } from '../core/block';
 import { outputOf } from '../core/outputs';
 import { flag } from '../core/settings';
-import { hex } from '../core/bytes';
+import { Hats } from './Hats';
 import { Sections, SettingGroup, SettingRow, Settings } from './Settings';
 import { Modules, Ports } from './Modules';
 import { Overview } from './Overview';
@@ -30,7 +30,7 @@ export function Device({ ed, session }: { ed: Editor; session: Session }) {
       <SettingGroup title="Trimming & limits" ed={ed} fields={trimSettings}/>
       <SettingGroup title="Fixed axes" ed={ed} fields={fixedAxes(ed.block)}/>
     </div>}
-    {tab === 2 && <Hats ed={ed} select={select}/>}
+    {tab === 2 && <Hats ed={ed} select={select} buttons={() => ed.go('buttons')}/>}
     {tab === 3 && <Mouse ed={ed} select={select}/>}
     {tab === 4 && <Modules ed={ed}/>}
     {tab === 5 && <Ports ed={ed}/>}
@@ -64,38 +64,6 @@ function USB({ ed }: { ed: Editor }) {
       {!!(b[0x17] & 1) && <Notice kind="warn">Review system commands before writing. Connected devices may issue power commands immediately.</Notice>}
     </section>
   </div>;
-}
-
-function Hats({ ed, select }: { ed: Editor; select: (n: number) => void }) {
-  const [index, pick] = useState(0);
-  const b = ed.block, at = povBase(index), type = b[at] & 7, mode = povOutput(b, index);
-  const { main, axes } = povSettings(b, index);
-  const count = b[0x1e] & 7;
-  const changed = b.subarray(at, at + 4).some((v, n) => ed.original[at + n] !== v);
-  return <>
-    <div className="spread">
-      <Sections names={range(hatCount(b)).map(i => 'Hat ' + (i + 1))} label="Hat record" selected={index} select={pick}/>
-      <small>{POV_TYPES[type] ?? 'Stored type ' + type} → {POV_OUTPUTS[mode] ?? 'Stored mode ' + mode}</small>
-    </div>
-    {index >= count && mode === 0 && <Notice>This hat is beyond the {count} reported over USB. Adjust <button className="link" onClick={() => select(0)}>POV hats</button> to expose it.</Notice>}
-    {povWarnings(b, index).map(m => <Notice key={m} kind="warn">{m} <button className="link" onClick={() => select(mode === 4 || mode === 5 ? 3 : 0)}>Open settings</button></Notice>)}
-    <div className="settings-grid" key={index}>
-      <section className="panel">
-        <h3>Hat {index + 1} output</h3>
-        <Settings ed={ed} fields={main}/>
-        {type === 0 && <p className="dim">Route four directional contacts to this hat by selecting POV switch in <button className="link" onClick={() => ed.go('buttons')}>Buttons</button>.</p>}
-        {!!(b[at + 2] & 128) && <p className="dim">Assign a mini-stick switch to activate this hat from a button.</p>}
-        <div className="binary-summary"><code>{hex(b.subarray(at, at + 4))}</code>
-          <button className="btn ghost" disabled={!changed} onClick={() => ed.edit(d => restoreRange(d, ed.original, at, 4))}><RotateCcw/>Reset hat</button></div>
-      </section>
-      <section className="panel">
-        <h3>Axis binding</h3>
-        {type === 0 && <p className="dim">A discrete hat uses physical buttons. Stored mini-stick settings remain available.</p>}
-        {index > 1 && <p className="dim">Some controllers support analog mini-sticks only on hats 1 and 2.</p>}
-        <Settings ed={ed} fields={axes}/>
-      </section>
-    </div>
-  </>;
 }
 
 function Mouse({ ed, select }: { ed: Editor; select: (n: number) => void }) {

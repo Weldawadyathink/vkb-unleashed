@@ -61,7 +61,7 @@ describe('controller and interface settings', () => {
     expect(povBase(2)).toBe(0x600);
     expect(() => povBase(4)).toThrow();
     const main = (label: string, value: number) => field(povSettings(b, 0).main, label).write(b, value);
-    expect(povSettings(b, 0).axes.map(f => f.read(b))).toEqual([1, 1, 5, 6, 0, 50, 0]);
+    expect(povSettings(b, 0).axes.map(f => f.read(b))).toEqual([1, 1, 5, 0, 6, 0, 50, 0]);
     main('Hat output', 4);
     expect(povOutput(b, 0)).toBe(4);
     expect(field(povSettings(b, 0).axes, 'Dead zone (%)').read(b)).toBe(10);

@@ -255,19 +255,23 @@ Evidence: POV record dispatcher `0x0067A55C` (control IDs 0x105–0x11F; the
 record pointer is computed in the instructions at `0x006837E8`–`0x00683886`);
 the page is `TabSheetPOVActivate` (`0x004FC9A8`); `POVChange` (`0x0042CFFC`).
 
-Confidence: field positions **high**; the meaning of the type and mode *values*
-**low** (no value-to-name table was mapped). Bit 3 of byte 0 is not covered.
+The two axis selectors are labelled vertical and horizontal in the widget constructor.
+Each has an inversion control. Output indices correspond to POV, virtual buttons,
+logical buttons, numpad, relative mouse, absolute mouse and keyboard. The last
+choice depends on firmware. These are static observations. See [V20](V20.md)
+for the six-byte variant.
 
 | Byte | Bits | Field | ctl | Notes |
 |---|---|---|---|---|
 | 0 | 0–2 | POV Type (0–6) | 0x10C | Types 4, 5 and 6 force the 3-bit mode to 0 (`POVChange`). |
-| 0 | 4 | Inversion | 0x10A | |
+| 0 | 3 | Invert vertical | 0x109 | |
+| 0 | 4 | Invert horizontal | 0x10A | |
 | 0 | 5–6 | Virtual Controller − 1 | 0x105 | Spin 1–4. |
 | 0 | 7 | "2-axes mode" | 0x106 | |
-| 1 | 0–2 | X axis − 1 | 0x107 | |
-| 1 | 3–5 | Y axis − 1 | 0x108 | |
+| 1 | 0–2 | Vertical axis − 1 | 0x107 | |
+| 1 | 3–5 | Horizontal axis − 1 | 0x108 | |
 | 1 bits 6–7, 2 bit 5 (shifted left by 2) | 3 bits | mode / output (Buttons … Numpad … Mouse) | 0x11B | `POVChange`: mode 3 warns "POV tracked as Numpad, but virtual keyboard is not activated" if `block[0x00B] & 4` is 0; modes 4 and 5 warn "Virtual Mouse is not activated" if `block[0x02A] & 3` is 0. |
-| 2 | 0–3 | deadband (DZ), value − 4 | 0x10B | For types 4 and 5; other types take another branch. Partly decoded. |
+| 2 | 0–3 | deadband (DZ), value − 4 | 0x10B | For output modes 4 and 5, add 4 to get the percentage. For other outputs multiply that result by 5. |
 | 2 | 4 | Deadband type | 0x11A | |
 | 2 | 6 | combo / "Lock" checkbox | 0x119 / 0x11D | Both controls bind the same bit. |
 | 2 | 7 | Active mode | 0x11C | |
@@ -275,8 +279,8 @@ Confidence: field positions **high**; the meaning of the type and mode *values*
 | 3 | 7 | "Center" | 0x10E | |
 
 Real block: POV 0 is `82 2C C6 7F` — type 2, virtual controller 1, 2-axes
-mode on, X = axis 5, Y = axis 6, byte 2 `0xC6`. POV 1 is `A0 0A 86 7F` — type 0,
-virtual controller 2, 2-axes mode on, X = axis 3, Y = axis 2. The header's
+mode on, vertical axis 5, horizontal axis 6, byte 2 `0xC6`. POV 1 is `A0 0A 86 7F` — type 0,
+virtual controller 2, 2-axes mode on, vertical axis 3, horizontal axis 2. The header's
 `#POV` is 1 although both records are filled in.
 
 ### 2.3 `0x31C`–`0x32F`

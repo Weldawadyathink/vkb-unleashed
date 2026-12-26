@@ -16,6 +16,7 @@ import { requestStick, webHidAvailable, type WebHidTransport } from '../core/web
 import { download, slug, usbLock } from '../session';
 import { readGeneration } from '../usbMetadata';
 import { V20Generator } from './V20Generator';
+import { V20Device } from './V20Device';
 import { V20Encoder } from './V20Encoder';
 import { V20Routing } from './V20Routing';
 import { V20Units } from './V20Units';
@@ -198,7 +199,7 @@ function PairEditor({ pair, close, back }: { pair: Pair; close: () => void; back
       </div>
       <Notice>Offline V20 draft. {pair.header ? 'Both .cfg checksums passed when opened.' : 'Raw records have no verified file checksum.'} Export keeps the {format} format. Experimental .cfg export replaces the first four controller bytes with a file checksum. Raw .bin export keeps those bytes as opened. Keep the original and match the NG firmware revision.</Notice>
       {error && <Notice kind="warn">{error}</Notice>}
-      <Sections names={['Axes', 'Curves', 'Routing', 'Buttons', 'Units', 'Compare']} label="V20 tools" selected={section}
+      <Sections names={['Axes', 'Curves', 'Routing', 'Buttons', 'Units', 'Device', 'Compare']} label="V20 tools" selected={section}
         select={n => { startButtons(undefined); show(n); }}/>
       {section === 0 && <div className="cols">
         <section className="panel">
@@ -223,7 +224,8 @@ function PairEditor({ pair, close, back }: { pair: Pair; close: () => void; back
         open={n => { startButtons(n); show(3); }}/>}
       {section === 3 && <Lines ed={ed} target={target}/>}
       {section === 4 && <V20Units ed={ed}/>}
-      {section === 5 && <section className="panel">
+      {section === 5 && <V20Device ed={ed} buttons={() => { startButtons(undefined); show(3); }}/>}
+      {section === 6 && <section className="panel">
         <div className="spread"><h2>Compare with {compare?.name ?? 'the original'}</h2>
           <div className="row"><PairFile label="Compare file" load={p => { choose(p); warn(''); }} error={warn}/>
             {compare && <button className="btn" onClick={() => choose(undefined)}>Use original</button>}</div>

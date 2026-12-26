@@ -1,4 +1,4 @@
-import { CLASSIC_SIZE, firmwareWord, hatCount } from './block';
+import { CLASSIC_SIZE, firmwareWord, hatCount, NG_PAIR, NG_RECORD } from './block';
 import { setBits } from './schema';
 import { boundedIndex, choice, computed, flag, setting, verified, type Setting } from './settings';
 
@@ -12,10 +12,11 @@ export const keyboardMode = computed('Virtual keyboard', b => (b[0xb] & 4) ? 1 +
 }, { choices: ['Off', 'Classic', 'Modified'], hint: 'Classic supports chords. Modified sends the last key pressed.' });
 
 export const virtualBus = flag('Virtual bus over USB', 0x13, 5, { ...verified, hint: 'Enables additional status reports' });
-export const virtualEncoders = flag('External encoder virtualization', 0x327, 4,
+const externalEncoders = (at: number) => flag('External encoder virtualization', at, 4,
   { hint: 'Use with the virtual bus for MobiFlight encoder events' });
+export const virtualEncoders = externalEncoders(0x327);
 export const usbSettings = (b: Uint8Array) => [
-  setting('User profile ID', 0x1b, 0, 8),
+  ...(b.length === NG_PAIR ? [] : [setting('User profile ID', 0x1b, 0, 8)]),
   setting('Logical buttons', 0x1d, 0, 8, { max: 128 }),
   setting('POV hats', 0x1e, 0, 3, { max: hatCount(b), ...verified }),
   choice('Virtual controllers', 0x1e, 3, 3, ['None', '1', '2', '3']),
@@ -24,7 +25,7 @@ export const usbSettings = (b: Uint8Array) => [
   setting('Start delay', 0x1a, 0, 2),
   flag('Eco mode', 0xb, 4),
   virtualBus,
-  ...(firmwareWord(b) >= 0x2185 ? [virtualEncoders] : []),
+  ...(firmwareWord(b) >= 0x2185 ? [b.length === NG_PAIR ? externalEncoders(0x24) : virtualEncoders] : []),
 ];
 
 export const idSettings = [
@@ -32,45 +33,64 @@ export const idSettings = [
   setting('Product ID bias', 0xf, 6, 2),
 ];
 
-export const keySettings = [
+const keyBasics = [
   flag('Logical mapping', 0xb, 3, { hint: 'Enables key mapping on the logical layer' }),
   keyboardMode,
-  flag('Extended keys F13–F24', 0x10, 7),
-  choice('Modifier delay', 0x327, 0, 4, ms([0, 10, 20, 30, 40, 50, 75, 100])),
+];
+const keyInterfaces = [
   flag('Multimedia controls', 0x17, 1, verified),
   flag('System controls', 0x17, 0, { hint: 'May allow a button to sleep or power off the computer' }),
 ];
+const modifierDelay = (at: number) => choice('Modifier delay', at, 0, 4, ms([0, 10, 20, 30, 40, 50, 75, 100]));
+export const keySettings = [
+  ...keyBasics,
+  flag('Extended keys F13–F24', 0x10, 7),
+  modifierDelay(0x327),
+  ...keyInterfaces,
+];
+export const ngKeySettings = [...keyBasics, modifierDelay(0x24), ...keyInterfaces];
 export const globalShift = flag('Global Shift', 0x1a, 2);
 export const globalSub = flag('Global SubShift', 0x1a, 3);
-export const pulseSettings = [
+const pulseTime = [
   choice('Tempo threshold', 0x1a, 4, 3, ms(TEMPO), verified),
   setting('Toggle pulse (ms)', 0x14, 0, 8, verified),
   setting('Encoder pulse (ms)', 0x15, 0, 8),
   setting('Generator pulse (ms)', 0x16, 0, 8, verified),
+];
+export const ngPulseSettings = [...pulseTime, globalShift, globalSub];
+export const pulseSettings = [
+  ...pulseTime,
   choice('Generator multiplier', 0xf, 2, 2, ['×1', '×10', '×100']),
   globalShift, globalSub,
 ];
 
-export const trimSettings = [
-  choice('Trim time', 0x327, 5, 3, ms([0, 50, 100, 150, 200, 300, 500, 1000])),
+const trimming = (ng: boolean) => [
+  choice('Trim time', ng ? 0x25 : 0x327, ng ? 0 : 5, 3, ms([0, 50, 100, 150, 200, 300, 500, 1000])),
   choice('Trimmer mode', 0x1f, 7, 1, ['Time', 'Rate']),
   choice('Mixing curve', 0xb, 5, 1, ['Linear', 'S-curve']),
-  choice('Trimmer auto rate', 0x10, 0, 3, ['1:1', '1:2', '1:4', '1:8', '2:1', '4:1', '8:1', '16:1']),
+  ...(!ng ? [choice('Trimmer auto rate', 0x10, 0, 3, ['1:1', '1:2', '1:4', '1:8', '2:1', '4:1', '8:1', '16:1'])] : []),
   flag('Dynamic filter', 0xb, 6),
-  choice('Forced limit mode', 0xe, 4, 2, ['Static', 'Dynamic', 'Double tap']),
+  choice('Forced limit mode', ng ? 0x10 : 0xe, 4, 2, ['Static', 'Dynamic', 'Double tap']),
 ];
+export const trimSettings = trimming(false);
+export const ngTrimSettings = trimming(true);
 
+const faTransitions = Array.from({ length: 4 }, (_, i) => choice('FA' + i + ' transition', 0x18, 4 + 3 * i, 3, transition));
+const rateSettings = [
+  choice('Dual rate', 0x13, 2, 3, ['1:2', '1:3', '1:4', '2:3', '3:4']),
+  choice('Dual-rate transition', 0x1c, 4, 3, transition),
+];
+export const ngFixSettings = [...rateSettings, ...faTransitions];
 const faRelease = choice('FA0 release', 0x5e0, 0, 3, ms([0, 300, 400, 500, 600, 700, 800, 1000]));
 export const fixSettings = [
   flag('Enable fixed axes', 0x13, 1),
-  choice('Dual rate', 0x13, 2, 3, ['1:2', '1:3', '1:4', '2:3', '3:4']),
-  choice('Dual-rate transition', 0x1c, 4, 3, transition),
+  ...rateSettings,
   computed('FA0 mode', b => (b[0x1a] >> 7) | ((b[0xf] & 16) >> 3), (b, n) => {
     setBits(b, 0x1a, 7, 1, n & 1);
     setBits(b, 0xf, 4, 1, n >> 1);
   }, { choices: ['M1', 'M2', 'M3', 'M4'] }),
   faRelease,
-  ...Array.from({ length: 4 }, (_, i) => choice('FA' + i + ' transition', 0x18, 4 + 3 * i, 3, transition)),
+  ...faTransitions,
 ];
 
 export const fixedAxes = (b: Uint8Array) => b.length === CLASSIC_SIZE ? fixSettings.filter(f => f !== faRelease) : fixSettings;
@@ -82,6 +102,15 @@ export const mouseSettings = [
   setting('Relative speed', 0x2a, 5, 3),
   setting('Response curve', 0x2c, 0, 4, { max: 8, hint: '0 disables curve binding' }),
   flag('Forced limit', 0x2a, 4),
+];
+// V20 assigns different control IDs for the optional mouse fields.
+export const ngMouseSettings = [
+  choice('Mouse mode', 0x34, 0, 2, MOUSE_MODES),
+  choice('Activation', 0x34, 2, 1, ['On/off button', 'Always on']),
+  setting('Screen width (px)', 0x3a, 0, 12),
+  setting('Screen height (px)', 0x3b, 4, 12),
+  setting('Point 1 X', 0x37, 0, 12),
+  setting('Point 1 Y', 0x38, 4, 12),
 ];
 export const screenSettings = [
   setting('Screen width (px)', 0x30, 0, 12),
@@ -101,61 +130,75 @@ export function pointFields(index: number) {
 export const POV_TYPES = ['Discrete', '4-way hat', '8-way hat', '6-way shifter', 'High resolution', 'Analog', '13-bit axis'];
 export const POV_OUTPUTS = ['POV', 'Buttons V', 'Buttons L', 'Numpad', 'Relative mouse', 'Absolute mouse', 'Keyboard'];
 export const povBase = (i: number) => boundedIndex(i, 4) < 2 ? 0x34 + 4 * i : 0x600 + 4 * (i - 2);
+// V20 stores four six-byte records before the axis combination table. Earlier
+// formats use four bytes, with the second pair of hats in the extension.
+export function hatRecord(b: Uint8Array, index: number) {
+  const ng = b.length === NG_PAIR;
+  boundedIndex(index, hatCount(b));
+  const at = ng ? NG_RECORD + 0x270 + 6 * index : povBase(index);
+  return { at, ng, size: ng ? 6 : 4, flags: at + (ng ? 3 : 2), target: at + (ng ? 4 : 3) };
+}
+
 export function povOutput(b: Uint8Array, i: number) {
-  const at = povBase(i);
+  const { at, ng } = hatRecord(b, i);
+  if (ng) return (b[at + 2] >> 2 & 3) | (b[at + 3] & 2) << 1;
   return b[at + 1] >> 6 | (b[at + 2] & 32) >> 3;
 }
-function writeMode(b: Uint8Array, at: number, n: number) {
-  setBits(b, at + 1, 6, 2, n & 3);
-  setBits(b, at + 2, 5, 1, n >> 2);
-}
+
 export function povSettings(b: Uint8Array, i: number) {
-  const at = povBase(i), mode = povOutput(b, i), type = b[at] & 7;
+  const { at, flags, target, ng } = hatRecord(b, i);
+  const mode = povOutput(b, i), type = b[at] & 7;
+  const writeMode = (d: Uint8Array, n: number) => {
+    setBits(d, flags - 1, ng ? 2 : 6, 2, n & 3);
+    setBits(d, flags, ng ? 1 : 5, 1, n >> 2);
+  };
   const main: Setting[] = [computed('POV type', d => d[at] & 7, (d, n) => {
     setBits(d, at, 0, 3, n);
     if (n >= 4) {
       setBits(d, at, 7, 1, 0);
-      writeMode(d, at, 0);
+      writeMode(d, 0);
     }
   }, { choices: POV_TYPES })];
   if (type < 4) main.push(computed('Hat output', d => povOutput(d, i), (d, n) => {
-    writeMode(d, at, n);
+    writeMode(d, n);
     // Do not turn an unused first-line marker into six simultaneously held modifiers.
-    if (n === 3 && (d[at + 3] & 127) === 127) d[at + 3] = 128;
-    if (n === 6 && (d[at + 3] & 127) > 1) d[at + 3] &= 128;
+    if (n === 3 && (d[target] & 127) === 127) d[target] = 128;
+    if (n === 6 && (d[target] & 127) > 1) d[target] &= 128;
   }, { choices: firmwareWord(b) > 0x2188 ? POV_OUTPUTS :
     firmwareWord(b) === 0x2188 ? [...POV_OUTPUTS.slice(0, 6), 'WASD'] : POV_OUTPUTS.slice(0, 6) }));
-  main.push(choice('POV activation', at + 2, 7, 1, ['Always', 'On/off button']));
-  if (mode === 1 || mode === 2) main.push(setting('First button', at + 3, 0, 7, { offset: 1 }),
-    choice('Diagonal buttons', at + 2, 6, 1, ['Sequential', 'Simultaneous']));
+  main.push(choice('POV activation', flags, ng ? 3 : 7, 1, ['Always', 'On/off button']));
+  if (mode === 1 || mode === 2) main.push(setting('First button', target, 0, 7, { offset: 1 }),
+    choice('Diagonal buttons', flags, ng ? 2 : 6, 1, ['Sequential', 'Simultaneous']));
   else if (mode === 3) {
-    main.push(choice('Center position', at + 3, 7, 1, ['Numpad 5', 'None']),
-      choice('Modifier mode', at + 3, 6, 1, ['Ctrl / Shift / Alt', 'Function key']));
-    if (b[at + 3] & 64) main.push(setting('Function key', at + 3, 0, 5, { offset: 1, max: 24 }));
+    main.push(choice('Center position', target, 7, 1, ['Numpad 5', 'None']),
+      choice('Modifier mode', target, 6, 1, ['Ctrl / Shift / Alt', 'Function key']));
+    if (b[target] & 64) main.push(setting('Function key', target, 0, 5, { offset: 1, max: 24 }));
     else ['Left Ctrl', 'Left Shift', 'Left Alt', 'Right Ctrl', 'Right Shift', 'Right Alt'].forEach((name, bit) =>
-      main.push(flag(name, at + 3, bit)));
-  } else if (mode === 6 && firmwareWord(b) > 0x2188) main.push(choice('Direction keys', at + 3, 0, 7, ['WASD', 'Arrows']));
+      main.push(flag(name, target, bit)));
+  } else if (mode === 6 && firmwareWord(b) > 0x2188) main.push(choice('Direction keys', target, 0, 7, ['WASD', 'Arrows']));
   const axes: Setting[] = [setting('Virtual controller', at, 5, 2, { offset: 1 })];
   if (type < 4) axes.push(flag('Two axes', at, 7));
-  axes.push(setting('X axis', at + 1, 0, 3, { offset: 1 }));
-  if (b[at] & 128) axes.push(setting('Y axis', at + 1, 3, 3, { offset: 1 }));
-  axes.push(flag('Invert', at, 4));
+  const bits = ng ? 5 : 3;
+  axes.push(setting('Vertical axis', at + 1, 0, bits, { offset: 1 }), flag('Invert vertical', at, 3));
+  if (b[at] & 128) axes.push(setting('Horizontal axis', at + 1, bits, bits, { offset: 1 }));
+  axes.push(flag('Invert horizontal', at, 4));
   // 0067A55C tests the split output selector for these two branches, not the POV type.
   const mouse = mode === 4 || mode === 5;
-  axes.push(setting('Dead zone (%)', at + 2, 0, 4, { offset: 4, scale: mouse ? 1 : 5 }),
-    choice('Dead zone shape', at + 2, 4, 1, ['Cross', 'Circle']));
-  if (type >= 4) axes.push(flag('Lock', at + 2, 6));
+  axes.push(setting('Dead zone (%)', at + 2, ng ? 4 : 0, 4, { offset: 4, scale: mouse ? 1 : 5 }),
+    choice('Dead zone shape', flags, ng ? 0 : 4, 1, ['Cross', 'Circle']));
+  if (type >= 4) axes.push(flag('Lock', flags, ng ? 2 : 6));
   return { main, axes };
 }
 
 export function povWarnings(b: Uint8Array, i: number) {
-  const mode = povOutput(b, i), mouse = b[0x2a] & 3;
+  const { at, ng, target } = hatRecord(b, i);
+  const mode = povOutput(b, i), mouse = b[ng ? 0x34 : 0x2a] & 3;
   const issues: string[] = [];
   if ((mode === 3 || mode === 6) && !(b[0xb] & 4)) issues.push('Enable the virtual keyboard under USB & keys.');
   if ((mode === 4 && !(mouse & 1)) || (mode === 5 && !(mouse & 2))) issues.push('Enable a matching virtual mouse mode.');
   if (mode === 1 || mode === 2) {
-    const n = [4, 4, 8, 6][b[povBase(i)] & 7] ?? 1;
-    if ((b[povBase(i) + 3] & 127) + n > 128) issues.push('The button range extends past line 128.');
+    const n = [4, 4, 8, 6][b[at] & 7] ?? 1;
+    if ((b[target] & 127) + n > 128) issues.push('The button range extends past line 128.');
   }
   return issues;
 }
