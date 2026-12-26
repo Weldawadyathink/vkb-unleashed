@@ -1,6 +1,6 @@
 # Lighting
 
-Open **Lighting** in a Classic, XT or XT2 workspace. You can preview colors and edit a profile offline. Use a controller with the correct hardware to check actual colors, numbering and timing. For V20 use [Create a lighting rule](V20.md#create-a-lighting-rule).
+Open **Lighting** in a Classic, XT or XT2 workspace. You can preview colors and edit a profile offline. Use a controller with the correct hardware to check actual colors, numbering and timing. For V20 use [Create a lighting rule](V20.md#create-a-lighting-rule) or [Test V20 lights](V20.md#test-v20-lights).
 
 ## Classic lighting
 

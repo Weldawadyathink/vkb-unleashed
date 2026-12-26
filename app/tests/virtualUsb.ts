@@ -125,7 +125,7 @@ Object.assign(window, { usbTest: {
       setTimeout(() => connect(normal), 340);
     };
   },
-  v20Status: () => ({ bankReads: pair?.bankReads, bankWrites: pair?.bankWrites, open: normal.opened, connected: connected.includes(normal), writes: stick.writes, reads: pair?.reads, selectors: pair?.selected, unitReads: pair?.inventoryReads,
+  v20Status: () => ({ lamps: pair?.lamps, bankReads: pair?.bankReads, bankWrites: pair?.bankWrites, open: normal.opened, connected: connected.includes(normal), writes: stick.writes, reads: pair?.reads, selectors: pair?.selected, unitReads: pair?.inventoryReads,
     activations: pair?.activations, commands: stick.commands, restarts: pair?.restarts, calibration: pair?.calibration, sent: pair?.sentFrames, transfers: pair?.writes }),
   v20Inventory: (invalid: boolean) => {
     pair!.inventory.set([0xfe, 0xff, 0xff], 0); // prefix only

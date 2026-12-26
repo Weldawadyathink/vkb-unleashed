@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import type { Editor } from '../App';
+import type { Lamp } from '../core/lighting';
 import { ngLightLink, ngLights } from '../core/v20Lighting';
 import { ChannelGrid, LedRules } from './LedRules';
 import { V20Clipboard, type NgClipboards } from './V20Clipboard';
 import { Sections } from './Settings';
 import { useWatchedLines, V20Activity, type V20Watch } from './V20Watch';
 
-export function V20Lighting({ ed, clips, initial, openLogic, watch, slot, editButton }: V20Watch & {
+export function V20Lighting({ ed, clips, initial, openLogic, watch, slot, editButton, test }: V20Watch & {
+  test?: (lamp: Lamp) => void;
   clips: NgClipboards;
   editButton: (index: number, tab: number) => void;
   ed: Pick<Editor, 'block' | 'original' | 'edit'>; initial: number; openLogic: (index: number) => void;
@@ -18,8 +20,9 @@ export function V20Lighting({ ed, clips, initial, openLogic, watch, slot, editBu
   const table = section ? 'profile' : 'controller';
   return <>
     {watch && <V20Activity live={live} slot={slot} open={editButton}/>}
-    <div className="ng-mode">
+    <div className="ng-mode spread">
       <Sections names={['Shared rules', 'Profile rules', 'Hardware']} label="V20 lighting" selected={section} select={select}/>
+      {test && <button className="btn" onClick={() => test({ led: 0, c1: [0, 4, 3], c2: [0, 0, 6], mode: 1, colorMode: 0 })}>Test lights</button>}
     </div>
     {section === 2 ? <>
       <p className="intro">Shared across all slots. Channel selections affect the preview and color presets for both rule lists. Changing a channel keeps the stored colors intact.</p>
@@ -31,7 +34,7 @@ export function V20Lighting({ ed, clips, initial, openLogic, watch, slot, editBu
       {watch && <p className="dim">{matching
         ? 'Highlights compare reported inputs with the draft conditions. The controller keeps its installed lighting.'
         : 'Rule highlights pause until the running profile matches this slot.'}</p>}
-      <LedRules key={table}
+      <LedRules key={table} test={test}
         clipboard={(index, select) => <V20Clipboard area={table} scope={clips} ed={ed} index={index} select={select}/>}
         live={matching ? live : null} openLine={editButton} ed={{ ...ed, index: link.table === table ? link.index : 0 }} table={table} openLogic={openLogic}/>
     </>}

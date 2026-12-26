@@ -26,6 +26,7 @@ import { readGeneration } from '../usbMetadata';
 import { SaveV20, V20Library } from './V20Library';
 import { V20Write, type V20Connection } from './V20Write';
 import { useWatchedLines, V20Activity, V20Logic, type V20Watch } from './V20Watch';
+import type { Lamp } from '../core/lighting';
 import { ngClipboards, V20Clipboard, type NgClipboards } from './V20Clipboard';
 import { V20Lighting } from './V20Lighting';
 import { V20Generator } from './V20Generator';
@@ -188,6 +189,7 @@ function PairEditor({ pair, source, close, back, reopen }: {
   const [target, startButtons] = useState<{ index: number; tab: number }>();
   const [record, selectRecord] = useState(0);
   const [light, selectLight] = useState(0);
+  const [lamp, testLamp] = useState<Lamp>();
   const [axis, selectAxis] = useState(1);
   const [sensor, selectSensor] = useState(1);
   const [curve, selectCurve] = useState(0);
@@ -261,7 +263,7 @@ function PairEditor({ pair, source, close, back, reopen }: {
         Offline example with invented values. Keep it off real hardware. Try the two-button chord in{' '}
         <button className="link" onClick={() => { selectRecord(0); show(7); }}>Boolean record 1</button>, then follow its LED rule.
         {' '}Axis 3 also drives four <button className="link" onClick={() => { chooseRoute(8); show(2); }}>button zones</button>.
-      </Notice> : source ? <V20Write source={source} watchHere={section === 3 || section === 6 || section === 7 || sheetPage} watch={watch} setWatch={setWatch}
+      </Notice> : source ? <V20Write source={source} lamp={lamp} closeLamp={() => testLamp(undefined)} watchHere={section === 3 || section === 6 || section === 7 || sheetPage} watch={watch} setWatch={setWatch}
         bank={bank} macros={macros} dirty={unsaved} reopen={reopen} draft={block} original={original} changed={!!changes.length}
         saved={() => mark(block)}><Differences data={block} baseline={original} warnings={false}/></V20Write> :
         <Notice>Offline V20 draft. {pair.header ? 'Both .cfg checksums passed when opened.' : 'Raw records have no verified file checksum.'} Export keeps the {format} format. Experimental .cfg export replaces the first four controller bytes with a file checksum. Raw .bin export keeps those bytes as opened. Keep the original and match the NG firmware revision.</Notice>}
@@ -309,6 +311,7 @@ function PairEditor({ pair, source, close, back, reopen }: {
       {section === 5 && <V20Device ed={ed} buttons={() => { startButtons(undefined); show(3); }}
         contact={index => { startButtons({ index, tab: 1 }); show(3); }}/>}
       {section === 6 && <V20Lighting ed={ed} clips={clips} initial={light} watch={watch} slot={source?.read.slot} editButton={editButton}
+        test={source && !watch && !source.read.lightRefusal ? testLamp : undefined}
         openLogic={n => { selectRecord(n); show(7); }}/>}
       {section === 7 && <V20Logic ed={{ ...ed, openLight: id => { selectLight(id); show(6); } }} watch={watch} slot={source?.read.slot}
         index={record} select={selectRecord}

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Lightbulb, Plus, RotateCcw, Trash2 } from 'lucide-react';
+import { Plus, RotateCcw, Trash2 } from 'lucide-react';
 import type { Editor } from '../App';
 import { CLASSIC_SIZE, firmwareWord } from '../core/block';
 import { hex } from '../core/bytes';
@@ -9,14 +9,14 @@ import {
   createGauge, gaugeAt, gaugeSettings, ledFrame, lightingSettings,
   rgbValue, setRgb, type Lamp,
 } from '../core/lighting';
-import { LED_COLOR_MODES, LED_MODES } from '../core/schema';
+import { LampTest } from './LampTest';
 import { exclusive, pendingOperation, type Session } from '../session';
 import type { DeviceActions } from './operations';
 import { ChannelGrid, LedRules, Preview } from './LedRules';
 import { RecordClipboard } from './RecordClipboard';
 import { Color } from './Color';
 import { Sections, Settings } from './Settings';
-import { Modal, Notice, NumberField, range, SelectField } from './shared';
+import { Modal, Notice, range } from './shared';
 
 type Testing = { session: Session; actions: DeviceActions };
 type View = Testing & { ed: Editor; live: LiveState | null };
@@ -41,7 +41,8 @@ export function Leds(props: View) {
       clipboard={(index, select) => <RecordClipboard area="leds" ed={props.ed} index={index} select={select}/>}/>}
     {tools[tab].id === 'gauges' && <Gauges ed={props.ed}/>}
     {tools[tab].id === 'hardware' && (classic ? <ChannelGrid ed={props.ed}/> : <Hardware ed={props.ed}/>)}
-    {tools[tab].id === 'test' && <LampTest {...props}/>}
+    {tools[tab].id === 'test' && <LampTest block={props.ed.block}
+      send={props.session.transport ? (lights, done) => send(props, lights, done) : undefined}/>}
     {test && <Modal title={'Test LED ' + test.led} onClose={() => preview(undefined)}>
       <Preview lamp={test} b={props.ed.block}/>
       <Notice>This sends only the selected lighting effect. Profile changes stay in the editor. The controller may ignore its saved rules for this LED until you reconnect or restart.</Notice>
@@ -106,37 +107,4 @@ function Hardware({ ed }: { ed: Editor }) {
     </section>
     <ChannelGrid ed={ed}/>
   </div>;
-}
-
-function LampTest({ ed, session, actions }: View) {
-  const [lamp, set] = useState<Lamp>({ led: 10, c1: [0, 4, 3], c2: [0, 0, 6], mode: 1, colorMode: 0 });
-  const [count, length] = useState(1);
-  const [sent, remember] = useState<Lamp[]>([]);
-  const change = (patch: Partial<Lamp>) => set(prev => ({ ...prev, ...patch }));
-  const preview = (off = false) => {
-    const lights = off ? sent.map(s => ({ ...s, mode: 0 })) : range(count).map(i => ({ ...lamp, led: lamp.led + i }));
-    send({ session, actions }, lights, () => remember(off ? [] : lights));
-  };
-  return <>
-    <Notice>Tests are temporary and do not edit your profile. Tested LEDs may ignore their saved rules until the controller restarts. Blinking modes can flash rapidly.</Notice>
-    <div className="settings-grid">
-      <section className="panel">
-        <h3>Temporary light test</h3>
-        <Preview b={ed.block} lamp={lamp}/>
-        <NumberField label="First LED" min={0} max={127} value={lamp.led} set={led => { change({ led }); length(Math.min(count, 128 - led)); }}/>
-        <NumberField label="LED count" min={1} max={Math.min(30, 128 - lamp.led)} value={count} set={length}/>
-        <SelectField label="Light mode" value={lamp.mode} set={mode => change({ mode })} choices={LED_MODES.slice(0, 6)}/>
-        <SelectField label="Color mode" value={lamp.colorMode} set={colorMode => change({ colorMode })} choices={LED_COLOR_MODES.slice(0, 7)}/>
-        <div className="row">
-          <button className="btn primary" disabled={!session.transport} onClick={() => preview()}><Lightbulb/>Send test</button>
-          <button className="btn" disabled={!sent.length} onClick={() => preview(true)}>Turn off last test</button>
-        </div>
-        {!session.transport && <p className="dim">Open a controller to send test colors.</p>}
-        {!!sent.length && <p className="dim">Last test · {sent.map(l => l.led).join(', ')}</p>}
-      </section>
-      <section className="panel">
-        {(['c1', 'c2'] as const).map((key, n) => <Color key={key} name={'Color ' + (n + 1)} value={lamp[key]} set={v => change({ [key]: v })}/>)}
-      </section>
-    </div>
-  </>;
 }

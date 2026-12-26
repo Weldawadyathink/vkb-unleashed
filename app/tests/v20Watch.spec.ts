@@ -171,3 +171,46 @@ for (const width of [1440, 390]) test('V20 highlights reported inputs for each l
   expect(await invoke(page, 'features')).toBe(before);
   expect(await state(page)).toMatchObject({ open: false, commands: [], writes: 0, transfers: [], sent: 0 });
 });
+
+for (const width of [1440, 390]) test('V20 temporary LED tests confirm the original device and leave both records alone at ' + width, async ({ page }) => {
+  await page.setViewportSize({ width, height: 940 });
+  await open(page, 'Lighting');
+  const click = (name: string) => button(page, name).click();
+  const dialog = page.getByRole('dialog', { name: 'Test V20 lights' });
+  const field = (name: string) => dialog.getByLabel(name, { exact: true });
+  await expect(button(page, 'Test lights')).toHaveCount(0);
+  await click('Stop watching');
+  await click('Test lights');
+  await field('First LED').fill('126');
+  await field('LED count').fill('2');
+  const before = await state(page);
+  await expect(dialog.getByText(/Blinking modes can flash rapidly/)).toBeVisible();
+  expect(before.lamps).toEqual([]);
+  await click('Send test');
+  await expect(dialog).toContainText('Last test · 126, 127');
+  expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await page.screenshot({ path: 'test-results/leds-v20-test-' + width + '.png' });
+  const first = (await state(page)).lamps;
+  expect(first).toEqual([[165, 10, 0, 0, 0, 0, 2, 126, 224, 0, 7, 127, 224, 0, 7]]);
+  await click('Turn off last test');
+  await expect(dialog.getByText(/Last test ·/)).toHaveCount(0);
+  expect((await state(page)).lamps[1]).toEqual([165, 10, 0, 0, 0, 0, 2, 126, 224, 0, 3, 127, 224, 0, 3]);
+  await click('Close dialog');
+  await expect(button(page, 'Review write')).toBeDisabled();
+  await click('Add rule');
+  await page.getByLabel('LED number', { exact: true }).fill('18');
+  await click('Test this effect');
+  await expect(field('First LED')).toHaveValue('18');
+  await invoke(page, 'v20Swap');
+  await click('Send test');
+  await expect(dialog.getByRole('alert')).toContainText('different controller');
+  await click('Close dialog');
+  await click('Undo');
+  await expect(page.getByLabel('LED number', { exact: true })).toHaveValue('0');
+  await click('Undo');
+  await expect(button(page, 'Review write')).toBeDisabled();
+  const after = await state(page);
+  expect(after.lamps).toHaveLength(2);
+  expect(after).toMatchObject({ open: false, transfers: [], sent: 0, commands: [],
+    reads: before.reads, selectors: before.selectors, writes: 0 });
+});

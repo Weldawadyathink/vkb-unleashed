@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { V20Peer } from '../../tests/v20Peer';
+import type { Lamp } from './lighting';
 import { capabilities } from './metadata';
 import { ngWritePlan } from './v20Areas';
 import { NgRead, type NgBackup } from './v20Usb';
@@ -15,6 +16,45 @@ async function setup(slot = 2) {
   const write = (backup = ok) => read.write(t, info, draft, backup, ignore);
   return { t, read, draft, write };
 }
+
+describe('V20 runtime lighting', () => {
+  const lamp = (): Lamp => ({ led: 12, c1: [0, 0, 0], c2: [3, 0, 0], mode: 1, colorMode: 1 });
+
+  it('sends the temporary feature report to the original unit without selecting or writing a slot', async () => {
+    const { t, read, write } = await setup();
+    const before = read.original, selected = [...t.selected], reads = [...t.reads];
+    const lights = [lamp()];
+    const running = read.testLights(t, info, lights, ignore);
+    lights[0].c1.fill(7);
+    await expect(write()).rejects.toThrow(/another write/);
+    await running;
+    expect(t.lamps).toEqual([[0xa5, 10, 0, 0, 0, 0, 1, 12, 0, 6, 36]]);
+    expect(t.writes).toEqual([]);
+    expect(t.selected).toEqual(selected);
+    expect(t.reads).toEqual(reads);
+    expect(read.original).toEqual(before);
+    expect(read.attempted).toBe(false);
+    await write();
+    expect(read.lightRefusal).toMatch(/Read/);
+    await expect(read.testLights(t, info, lights, ignore)).rejects.toThrow();
+    expect(t.lamps).toHaveLength(1);
+  });
+
+  it('declines invalid addresses, duplicate lights, changed USB details, swapped units and mixed firmware', async () => {
+    const { t, read } = await setup();
+    const light = lamp();
+    await expect(read.testLights(t, info, [{ ...light, led: 128 }], ignore)).rejects.toThrow();
+    await expect(read.testLights(t, info, [light, light], ignore)).rejects.toThrow(/once/);
+    await expect(read.testLights(t, { ...info, version: 0x220b }, [light], ignore)).rejects.toThrow(/USB details/);
+    t.unit[4]++;
+    await expect(read.testLights(t, info, [light], ignore)).rejects.toThrow(/different controller/);
+    t.records.get(0)![6]--;
+    const newer = await NgRead.read(t, info, 2, ignore);
+    expect(newer.lightRefusal).toMatch(/revision/);
+    await expect(newer.testLights(t, info, [light], ignore)).rejects.toThrow(/revision/);
+    expect(t.lamps).toEqual([]);
+  });
+});
 
 describe('V20 EEPROM transfers', () => {
   it.each([0, 2, 7])('writes only the edited profile in slot %i, with status, exact readback and selector cleanup', async slot => {

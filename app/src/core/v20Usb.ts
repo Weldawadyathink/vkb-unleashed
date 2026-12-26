@@ -3,6 +3,7 @@ import { concat, hex } from './bytes';
 import { waitForSlot } from './activeSlot';
 import { reportedSlot } from './input';
 import { parseUnits, sendShort, type Unit } from './commands';
+import { ledFrame, type Lamp } from './lighting';
 import { bankForWrite, BANK_SIZE, macroProblems, macroSupport, sameBank, validateBank } from './macros';
 import type { Capability } from './metadata';
 import { CMD_READ_CPUID, CMD_READ_FLASH, CMD_WRITE_FLASH, FRAME, longWriteFrames, receiveFrame, sleep,
@@ -145,6 +146,25 @@ export class NgRead {
       !this.slots.includes(0) || this.slots.length < 2 ? 'Switching needs a primary profile and at least one alternate.' :
       this.#sent ? 'Read the controller again before switching.' : '');
   }
+  get lightRefusal() {
+    return this.#revisionIssue || (this.#sent || this.#restartSent ? 'Read the controller again to test the lights.' : '');
+  }
+
+  /** The runtime LED report addresses the unit directly. It never selects a
+   * transfer slot, writes either record or authorizes a later operation. */
+  async testLights(t: Transport, current: Capability, lights: readonly Lamp[], progress: Progress) {
+    this.#checkDevice(current);
+    if (this.lightRefusal) throw new Error(this.lightRefusal);
+    const frame = ledFrame(lights, this.#info.version);
+    this.#busy = true;
+    try {
+      progress('Confirming the original controller…');
+      await this.#confirmUnit(new Stick(t));
+      progress('Sending temporary light test…');
+      await t.send(frame);
+    } finally { this.#busy = false; }
+  }
+
   get writeRefusal() {
     return this.#revisionIssue || (this.#uncertain ? this.slots.length > 1 ? 'Running profile unconfirmed. Check the active slot before continuing.' :
       'The running slot differs from USB inventory. Read the controller again.' :

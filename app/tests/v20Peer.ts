@@ -33,6 +33,7 @@ export class V20Peer implements Transport {
   name = 'Gladiator EVO';
   connected = true;
   readonly calibration: number[] = [];
+  readonly lamps: number[][] = [];
   private calibrating = false;
   restarts = 0;
   onRestart?: () => void;
@@ -102,6 +103,13 @@ export class V20Peer implements Transport {
     if (data.length !== 128 || this.responses.length) throw new Error('Incomplete or premature V20 frame');
     if (this.incoming) return this.accept(data);
     if (data[0] !== 0xa5) throw new Error('Wrong V20 frame.');
+    if (data[1] === 0x0a) {
+      const count = data[6], end = 7 + count * 4;
+      if (count < 1 || count > 30 || data.subarray(end).some(Boolean) || this.incoming || this.calibrating)
+        throw new Error('Unexpected V20 lighting command.');
+      this.lamps.push([...data.slice(0, end)]);
+      return;
+    }
     if (data[1] === 0x5a) {
       if (data[2] >= 2 && data[2] <= 4 && this.slot === 0 && !data.subarray(4).some(Boolean)) {
         if (data[3] !== +(data[2] === 4) || (data[2] === 2) === this.calibrating)

@@ -1,5 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Download, Usb } from 'lucide-react';
+import { LampTest } from './LampTest';
+import type { Lamp } from '../core/lighting';
 import { saveBank } from '../core/library';
 import type { RunV20Check } from './ControllerCheck';
 import type { MacroDraft } from './useMacroDraft';
@@ -28,7 +30,8 @@ export type V20Connection = { device: HIDDevice; version: number; read: NgRead }
 const byteCount = (count: number) => count + ' changed byte' + (count === 1 ? '' : 's');
 type Review = ReturnType<typeof ngWritePlan> & { hid: WebHidTransport; target: Uint8Array; issues: string[] };
 
-export function V20Write({ source, bank, macros, watchHere, watch, setWatch, draft, original, changed, dirty, saved, reopen, children }: {
+export function V20Write({ source, lamp, closeLamp, bank, macros, watchHere, watch, setWatch, draft, original, changed, dirty, saved, reopen, children }: {
+  lamp?: Lamp; closeLamp: () => void;
   bank: MacroDraft; macros: boolean;
   watchHere: boolean; watch?: WebHidTransport; setWatch: (hid?: WebHidTransport) => void;
   dirty: boolean; reopen: (next: V20Connection) => void;
@@ -53,6 +56,7 @@ export function V20Write({ source, bank, macros, watchHere, watch, setWatch, dra
   const [risk, accept] = useState(false);
   const [progress, status] = useState('');
   const [macroMessage, notify] = useState('');
+  const [lightError, warnLight] = useState('');
   const [error, warn] = useState('');
   const [lost, disconnected] = useState(false);
   const [verified, finish] = useState(false);
@@ -110,6 +114,22 @@ export function V20Write({ source, bank, macros, watchHere, watch, setWatch, dra
     const matches = (await grantedSticks()).filter(d => d.productId === device.productId);
     if (matches.length !== 1 || matches[0] !== device) throw new Error('Reconnect just the original controller and read it again.');
     return handle.current = await openGranted(device);
+  }
+
+  async function sendLights(lights: Lamp[], done: () => void) {
+    if (!lamp || watch || busy.current || lost || !mounted.current) return;
+    busy.current = true;
+    warnLight(''); status('Checking USB access…');
+    try {
+      const hid = await openOriginal();
+      if (!mounted.current || !hid.connected) throw new Error('USB disconnected before the test.');
+      await withGeneration(hid, info => read.testLights(hid, info, lights, status));
+      done();
+    } catch (e) { warnLight(messageOf(e)); }
+    finally {
+      await release();
+      status(''); busy.current = false;
+    }
   }
 
   async function transferBank(mode: 'read' | 'write', keepDraft = false) {
@@ -318,6 +338,17 @@ export function V20Write({ source, bank, macros, watchHere, watch, setWatch, dra
           disabled={!changed || !!progress} onClick={() => prepare('write')}><Usb/>Review write</button>}
       </div>
     </div>
+    {lamp && <Modal title="Test V20 lights" wide locked={!!progress} onClose={() => {
+      if (busy.current) return;
+      warnLight(''); closeLamp();
+    }}>
+      <p>Send colors to {device.productName}. The light test applies to the hardware regardless of which profile is running.
+        Check the address before sending. There is no visual confirmation from the controller.</p>
+      <LampTest block={draft} initial={lamp} send={sendLights} disabled={!!progress || lost || !!read.lightRefusal}/>
+      {progress && <p role="status">{progress}</p>}
+      {(lost || read.lightRefusal || lightError) &&
+        <Notice kind="warn">{lost ? 'Controller disconnected. Read it again before testing.' : read.lightRefusal || lightError}</Notice>}
+    </Modal>}
     {macros && !lost && !read.attempted && (read.macroRefusal ?
       <p className="dim">{read.macroRefusal}</p> :
       <div className="row">
