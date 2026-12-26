@@ -24,6 +24,18 @@ describe('primitives, against published check values', () => {
     expect(crc32Stm32(text('43218765'))).toBe(0x49e3c2fb);
     expect(crc32Stm32(new Uint8Array(4))).toBe(0xc704dd7b);
   });
+  it('matches the bitwise STM32 reference on unaligned and partial input views', () => {
+    const bytes = Uint8Array.from({ length: 6217 }, (_, i) => (i * 23 + (i >>> 5)) & 255);
+    for (const offset of [0, 1, 7]) for (const size of [0, 2, 4, 7, 63, 256, 1024, 2048, 3072, 4096, 6144, 6208]) {
+      const view = bytes.subarray(offset, offset + size);
+      let expected = 0xffffffff;
+      for (let at = 0; at + 4 <= view.length; at += 4) {
+        expected ^= view[at] | view[at + 1] << 8 | view[at + 2] << 16 | view[at + 3] << 24;
+        for (let k = 0; k < 32; k++) expected = (expected << 1) ^ ((expected & 0x80000000) ? 0x04c11db7 : 0);
+      }
+      expect(crc32Stm32(view)).toBe(expected >>> 0);
+    }
+  });
   it('RC4', () => expect(hex(rc4(text('Plaintext'), text('Key')), '')).toBe('bbf316e8d940af0ad3'));
 });
 

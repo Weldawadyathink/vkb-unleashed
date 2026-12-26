@@ -105,3 +105,33 @@ describe('portable local library', () => {
     expect((await listBanks()).some(p => p.name.startsWith('Abort'))).toBe(false);
   });
 });
+
+it('indexes numbered names across digit widths while keeping different notes and bytes', () => {
+  const name = 'X'.repeat(115) + '✈️🚀X';
+  expect(name.length).toBe(120);
+  const source = item(name);
+  const incoming = Array.from({ length: 111 }, (_, i) => ({ ...source, description: 'Variant ' + i }));
+  const first = mergePlan([], incoming);
+  expect(first.renamed).toBe(110);
+  expect(first.items[1].name).toBe('X'.repeat(115) + '✈ (2)');
+  expect(first.items[9].name).toBe('X'.repeat(115) + ' (10)');
+  expect(first.items[99].name).toBe('X'.repeat(114) + ' (100)');
+  expect(mergePlan(first.items, incoming.slice().reverse())).toEqual({ items: [], skipped: 111, renamed: 0 });
+  const changed = incoming.map(row => ({ ...row, file: row.file.slice() }));
+  changed[5].file[150] ^= 1;
+  const edited = mergePlan(first.items, changed);
+  expect(edited.renamed).toEqual(1);
+  expect(edited.items[0].name).toBe('X'.repeat(114) + ' (112)');
+  expect(edited.skipped).toBe(110);
+});
+
+it('only numbers real conflicts and never splits a surrogate pair at a suffix', () => {
+  const a = item('B'.repeat(115) + '🚀xyz'), b = { ...a, description: 'New' };
+  const result = mergePlan([a], [b, b]);
+  expect(result.items.map(i => i.name)).toEqual(['B'.repeat(115) + ' (2)']);
+  expect(result.skipped).toBe(1);
+  const distinct = Array.from({ length: 140 }, (_, i) => ({ ...a, name: 'Aircraft ' + i }));
+  expect(mergePlan([], distinct).items).toHaveLength(140);
+  expect(mergePlan(distinct, distinct.map(t => ({ ...t, name: t.name.toUpperCase() }))).skipped).toBe(140);
+  expect(mergePlan([item('Foo'), item('Foo (12)')], [{ ...item('foo'), description: 'Unrelated' }]).renamed).toBe(1);
+});

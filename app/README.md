@@ -15,6 +15,7 @@ Run from this directory using Node.js 24. Install dependencies with `npm ci`. Bu
 | `npm run preview` | Local preview of the most recent build |
 | `npx playwright install chromium` | Browser for the UI tests |
 | `npm run test:e2e` | Playwright tests against the built renderer |
+| `npm run benchmark:library` | Checksum and merge timings with 4,096 synthetic profiles, including repeated names and duplicate content |
 | `npm run benchmark:inputs` | Median processing time per synthetic joystick report with and without CSV capture, excluding USB and UI rendering |
 | `npm run native` | Build and self-test the read-only USB string reader |
 | `npm run desktop` | Build and launch Electron |

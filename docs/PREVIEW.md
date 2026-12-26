@@ -1,14 +1,13 @@
 VKB Unleashed is an independent preview for VKB flight controllers. [Try it in your browser](https://weldawadyathink.github.io/vkb-unleashed/) or download a desktop build below. Both versions support profiles, the control map, assignments, curves, detents, macros, lighting, calibration, diagnostics, T-Link and testing. Desktop adds process-based game profiles and direct PDF export.
 
-### What’s new in 0.18
+### What’s new in 0.19
 
-* **USB connections** — If a transfer times out, the app closes the session and waits for pending USB work to finish or the device to disconnect. Keep your draft open and use **Review → Reconnect** to verify stored settings against the original controller. Check [firmware recovery](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/FIRMWARE.md) if an update was interrupted.
-* **USB interfaces** — [Inspect authorized VKB devices](https://weldawadyathink.github.io/vkb-unleashed/?usb) without opening a controller or sending reports. The app checks full report sizes for configuration, recovery and link output. [Open a saved descriptor](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/TESTER.md#inspect-usb-interfaces) offline. New JSON exports omit names and item strings.
-* **Profile backups** — Open a VKB `.bak` directly or compare it with the current profile. Save an edited copy as a `.cfg`. Browser tests now cover [28 real profiles and two backups](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/FORMATS.md#evidence), including a 2,048-byte XT PRO example.
-* **Controller tester** — [Filter virtual joysticks](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/TESTER.md#multiple-joystick-reports) by report ID. The tester distinguishes repeated axis, button and hat names in live readings, replay and event exports. USB mode handles up to 512 buttons. If one input stream stops, its trace leaves a gap.
-* **Gunfighter and pedals** — Open early XT2 BlackBox, Gladiator NXT and EVO OT files with a variable header prefix. [Set up differential braking with an existing grip lever](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/LINK.md#use-a-brake-lever), including brake outputs 9–16 on a configured virtual controller. This mode leaves calibration and buttons untouched.
-* **Linked controllers** — Use [two open workspaces](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/ZLINK.md#reuse-an-open-controller) for T-Link or Z-Link. [Check a saved controller pair](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/ZLINK.md#check-a-saved-controller-pair) from VKB-Link.ini or zLink2.ini and export the four model fields.
-* **Button assignments** — [Follow Shift, ButtonS, ButtonX and ButtonM](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/BUTTONS.md#follow-a-modifier-to-its-output) to their output lines and inspect modal switch references. If you used automatic Shift assignments before 0.17, check for [overlapping destinations](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/BUTTONS.md#shared-output-lines).
+* **Move a collection of profiles** — In **Profile library → Transfer library → Import**, [select a folder or individual files](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/PROFILES.md#bring-in-vkb-files-from-a-folder). Preview Classic, XT and XT2 profiles, backups and macro banks. Choose **Select VKB files** for compressed profile downloads, including 14 public VKB examples checked against the originals.
+* **V20 library** — [Move V20 copies between computers](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/V20.md#transfer-a-v20-library) in a separate ZIP or open several V20 files together. Imported copies are for offline editing and comparison. They cannot authorize controller restores.
+* **Button assignments** — [Follow V20 Shift and SubShift combinations](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/V20.md#follow-a-modified-button) to the affected virtual function or logical output. Trace a destination back to its contacts and check for unreachable lines.
+* **Input monitor** — See [high-resolution POV angles](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/TESTER.md#high-resolution-pov-hats) and raw values. Export the USB layout with a capture and open both in Replay.
+* **Windows game rules** — Match Unicode game names in the current Windows session. A failed process scan stops game detection without applying the exit rule.
+* **Large libraries** — Faster controller checksums and duplicate checks. The importer compares the original bytes before skipping a copy.
 
 ### Check older V20 profiles
 
@@ -17,7 +16,7 @@ VKB Unleashed is an independent preview for VKB flight controllers. [Try it in y
 
 ### Updating an existing desktop app
 
-In 0.4 through 0.17, choose **App updates → Include preview releases → Check for updates → Download and verify**. You can enable a daily check. [Install the archive manually](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/UPDATES.md) after finishing controller operations. Versions before 0.4 need a manual download. To switch from a Linux archive to the Debian package, download the matching `.deb` below.
+In 0.4 through 0.18, choose **App updates → Include preview releases → Check for updates → Download and verify**. You can enable a daily check. [Install the archive manually](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/UPDATES.md) after finishing controller operations. Versions before 0.4 need a manual download. To switch from a Linux archive to the Debian package, download the matching `.deb` below.
 
 ### Also included
 

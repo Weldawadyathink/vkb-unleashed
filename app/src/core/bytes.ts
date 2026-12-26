@@ -11,15 +11,24 @@ export function crc16(data: Uint8Array): number {
   return crc;
 }
 
+// Process one byte at a time. One lookup table covers the bit shifts for
+// all the profile and device records, including the library transfer worker.
+const stm32Table = new Uint32Array(256);
+for (let i = 0; i < stm32Table.length; i++) {
+  let word = i << 24;
+  for (let bit = 0; bit < 8; bit++) word = (word << 1) ^ ((word & 0x80000000) ? 0x04c11db7 : 0);
+  stm32Table[i] = word;
+}
+
 /** The STM32 hardware CRC: poly 0x04C11DB7, init 0xFFFFFFFF, LE words fed MSB first, no final xor. */
 export function crc32Stm32(data: Uint8Array): number {
   const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
   let crc = 0xffffffff;
   for (let i = 0; i + 4 <= data.length; i += 4) {
-    crc = (crc ^ view.getUint32(i, true)) >>> 0;
-    for (let k = 0; k < 32; k++) crc = (crc & 0x80000000 ? (crc << 1) ^ 0x04c11db7 : crc << 1) >>> 0;
+    crc ^= view.getUint32(i, true);
+    for (let b = 0; b < 4; b++) crc = (crc << 8) ^ stm32Table[crc >>> 24];
   }
-  return crc;
+  return crc >>> 0;
 }
 
 /** RC4. Returns a new array; the input is not modified. */

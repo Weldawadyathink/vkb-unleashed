@@ -88,41 +88,83 @@ export async function readArchive<F>(schema: ArchiveFormat<F>, file: Blob) {
 export function mergeCopies<T extends { file: Uint8Array; name: string }>(
   current: T[], incoming: T[], group: (item: T) => string, attributes: (item: T) => unknown[],
 ) {
-  const used = new Set<string>();
+  // Look up the name first. Looking at every existing file, even to hash it,
+  // makes adding a single new profile depend on the size of the library.
+  type Bucket = { copies: T[]; byContent?: Map<string, T[]> };
+  const used = new Map<string, Bucket>();
+  const aliases = new Map<number, Map<string, Bucket>>();
   const next = new Map<string, number>();
-  const existing = new Map<string, T[]>();
-  const contentKey = (item: T) => JSON.stringify([group(item), ...attributes(item), item.file.length, crc32Stm32(item.file)]);
-  const numbered = (name: string, n: number) => {
-    const suffix = ' (' + n + ')';
-    return name.slice(0, 120 - suffix.length).replace(/[\ud800-\udbff]$/, '').trimEnd() + suffix;
-  };
+  const stem = (name: string, width: number) =>
+    name.slice(0, 120 - width).replace(/[\ud800-\udbff]$/, '').trimEnd();
   const key = (item: T, name: string) => group(item) + '/' + name.toLowerCase();
+  const computed = new WeakMap<Uint8Array, number>();
+  const fingerprint = (file: Uint8Array) => {
+    const known = computed.get(file);
+    if (known !== undefined) return known;
+    const value = crc32Stm32(file);
+    computed.set(file, value);
+    return value;
+  };
+  const contentKey = (item: T) => JSON.stringify([fingerprint(item.file), item.file.length, ...attributes(item)]);
+  const index = (map: Map<string, T[]>, item: T) => {
+    const content = contentKey(item);
+    const list = map.get(content);
+    if (list) list.push(item);
+    else map.set(content, [item]);
+  };
+  const append = (map: Map<string, Bucket>, k: string, item: T) => {
+    const bucket = map.get(k);
+    if (!bucket) { map.set(k, { copies: [item] }); return; }
+    bucket.copies.push(item);
+    if (bucket.byContent) index(bucket.byContent, item);
+  };
   const add = (item: T) => {
-    used.add(key(item, item.name));
-    const k = contentKey(item);
-    const bucket = existing.get(k);
-    if (bucket) bucket.push(item);
-    else existing.set(k, [item]);
+    append(used, key(item, item.name), item);
+    const suffix = / \(([1-9]\d*)\)$/.exec(item.name);
+    if (!suffix) return;
+    // A long profile name loses a different number of characters at (10),
+    // (100), etc. Index the exact stem saved for each suffix width.
+    const width = suffix[0].length;
+    let names = aliases.get(width);
+    if (!names) aliases.set(width, names = new Map());
+    append(names, key(item, item.name.slice(0, -width)), item);
+  };
+  const contains = (bucket: Bucket, item: T) => {
+    if (!bucket.byContent && bucket.copies.length >= 8) {
+      bucket.byContent = new Map();
+      for (const previous of bucket.copies) index(bucket.byContent, previous);
+    }
+    const candidates = bucket.byContent ? bucket.byContent.get(contentKey(item)) : bucket.copies;
+    if (!candidates) return false;
+    // A checksum only narrows the search. Require identical metadata and bytes.
+    const details = attributes(item);
+    return candidates.some(other => {
+      if (other.file.length !== item.file.length || attributes(other).some((v, i) => v !== details[i])) return false;
+      for (let i = 0; i < other.file.length; i++) if (other.file[i] !== item.file[i]) return false;
+      return true;
+    });
   };
   current.forEach(add);
   const items: T[] = [];
   let renamed = 0;
-  for (const item of incoming) {
+  nextItem: for (const item of incoming) {
     let name = item.name;
     const k = key(item, name);
-    if (used.has(k)) {
-      // A fast bucket narrows possible duplicates. Always compare every byte
-      // before skipping, including a previously numbered copy of this item.
-      if (existing.get(contentKey(item))?.some(other => {
-        const number = / \((\d+)\)$/.exec(other.name);
-        const match = key(other, other.name) === k || (number && key(item, numbered(name, +number[1])) === key(other, other.name));
-        return match && other.file.every((v, i) => v === item.file[i]);
-      })) continue;
+    const direct = used.get(k);
+    if (direct) {
+      if (contains(direct, item)) continue;
+      for (const [width, names] of aliases) {
+        const alternate = names.get(key(item, stem(item.name, width)));
+        if (alternate && contains(alternate, item)) continue nextItem;
+      }
       let n = next.get(k) ?? 2;
-      do { name = numbered(item.name, n++); } while (used.has(key(item, name)));
+      do {
+        const suffix = ' (' + n++ + ')';
+        name = stem(item.name, suffix.length) + suffix;
+      } while (used.has(key(item, name)));
       next.set(k, n);
+      renamed++;
     }
-    if (name !== item.name) renamed++;
     const copy = { ...item, name };
     add(copy);
     items.push(copy);
