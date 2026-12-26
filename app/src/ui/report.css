@@ -39,6 +39,9 @@
   .device-report tr { break-inside: avoid; }
   .device-report .lines :is(td,th) { padding: 1.5mm 1mm; border-bottom: .25mm solid #c2ccd4; }
   .device-report td small { max-width: 56mm; font-size: 7.5pt; color: #435467 !important; }
-  .device-report .lines .link { padding: 0; }
+  .device-report .lines .link { padding: 0; text-align: left; }
+  .device-report .lines :is(th,td):first-child, .device-report .lines :is(th,td):first-child .link,
+  .device-report .lines th:nth-last-child(-n+2) { white-space: nowrap; }
+  .device-report .lines :is(th,td):first-child { width: 9mm; }
   .device-report .table-scroll + p { margin-top: 3mm; }
 }

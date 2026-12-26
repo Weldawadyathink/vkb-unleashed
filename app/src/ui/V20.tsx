@@ -35,6 +35,7 @@ import { Sections, Settings } from './Settings';
 import { Differences, RestoreV20, type Comparison } from './V20Compare';
 import { hexId, messageOf, Modal, Notice, NumberField, range, Toggle } from './shared';
 
+const V20Report = lazy(() => import('./V20Report').then(m => ({ default: m.V20Report })));
 const Macros = lazy(() => import('./Macros').then(m => ({ default: m.Macros })));
 type Editable = Pick<Editor, 'block' | 'original' | 'edit'>;
 
@@ -246,8 +247,14 @@ function PairEditor({ pair, source, close, back, reopen }: {
         saved={() => mark(block)}><Differences data={block} baseline={original} warnings={false}/></V20Write> :
         <Notice>Offline V20 draft. {pair.header ? 'Both .cfg checksums passed when opened.' : 'Raw records have no verified file checksum.'} Export keeps the {format} format. Experimental .cfg export replaces the first four controller bytes with a file checksum. Raw .bin export keeps those bytes as opened. Keep the original and match the NG firmware revision.</Notice>}
       {error && <Notice kind="warn">{error}</Notice>}
-      <Sections names={['Axes', 'Curves', 'Routing', 'Buttons', 'Units', 'Device', 'Lighting', 'Boolean', 'Compare', 'Macros']} label="V20 tools" selected={section}
+      <Sections names={['Axes', 'Curves', 'Routing', 'Buttons', 'Units', 'Device', 'Lighting', 'Boolean', 'Compare', 'Macros', 'Report']} label="V20 tools" selected={section}
         select={n => { startButtons(undefined); selectLight(0); show(n); }}/>
+      {section === 10 && <ToolBoundary><Suspense fallback={<p>Preparing report…</p>}>
+        <V20Report name={pair.name} block={block} original={original} source={source ? 'device' : pair.demo ? 'demo' : 'file'}
+          editButton={(index, tab) => { startButtons({ index, tab }); show(3); }}
+          editAxis={index => { selectAxis(index + 1); selectSensor(ngBinding(index).read(block)); show(0); }}
+          editRule={index => { selectRecord(index); show(7); }}/>
+      </Suspense></ToolBoundary>}
       {section === 0 && <div className="cols">
         <section className="panel">
           <h2>Logical output</h2>

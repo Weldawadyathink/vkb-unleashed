@@ -1,6 +1,6 @@
 import { assignments } from './assignments';
 import { partner } from './axes';
-import { axisCount, CLASSIC_SIZE, firmwareText } from './block';
+import { axisCount, CLASSIC_SIZE, firmwareText, NG_PAIR } from './block';
 import { rowSends, type Sends } from './chart';
 import { curveOn, curveSlot } from './curve';
 import { axisInfo } from './input';
@@ -13,7 +13,7 @@ import type { Control } from './wiring';
 export type Scope = 'used' | 'edited' | 'all';
 
 const route = (line: number, send: Sends) => send.via !== line ? send.text + ' (line ' + send.via + ')' : send.text;
-function settings(b: Uint8Array, fields: Setting[]) {
+export function describeSettings(b: Uint8Array, fields: Setting[]) {
   return fields.map(f => {
     const value = f.read(b);
     if (f.toggle) return value ? f.label : '';
@@ -21,7 +21,7 @@ function settings(b: Uint8Array, fields: Setting[]) {
   }).filter(Boolean).join(' · ');
 }
 
-const differs = (b: Uint8Array, stored: Uint8Array, at: number, size: number) =>
+export const differs = (b: Uint8Array, stored: Uint8Array, at: number, size: number) =>
   b.subarray(at, at + size).some((v, i) => v !== stored[at + i]);
 
 /** Describe the saved mapping itself. Advanced functions are rules, not predictions of live timing. */
@@ -36,7 +36,7 @@ export function deviceReport(name: string, b: Uint8Array, stored: Uint8Array, co
     return { number, control: wired?.name ?? '', source: wired?.owner ?? '', active, changed,
       physical: owner === i ? job : fn.kind + ' · pair ' + (owner + 1),
       logical: output, normal, shift1: shifted(1), shift2: shifted(2),
-      details: owner !== i ? '' : fn.plain ? fn.detail : settings(b, physicalSettings(b, owner)) || fn.detail,
+      details: owner !== i ? '' : fn.plain ? fn.detail : describeSettings(b, physicalSettings(b, owner)) || fn.detail,
     };
   });
   const axes = Array.from({ length: axisCount(b) }, (_, i) => {
@@ -56,17 +56,26 @@ export function deviceReport(name: string, b: Uint8Array, stored: Uint8Array, co
       curve: !valid ? 'Unavailable' : !curveOn(b, source) ? 'Off' : index === null ? 'Unassigned' : 'Curve ' + (index + 1),
     };
   });
-  const logic = Array.from({ length: b.length === CLASSIC_SIZE ? 0 : LOGIC_COUNT }, (_, i) => {
+  return { name, firmware: firmwareText(b), buttons, axes, logic: reportLogic(b, stored) };
+}
+
+export function reportLogic(b: Uint8Array, stored: Uint8Array) {
+  return Array.from({ length: b.length === CLASSIC_SIZE ? 0 : LOGIC_COUNT }, (_, i) => {
     const op = logicType(b, i);
-    const changed = differs(b, stored, logicBase(i), 8) || differs(b, stored, logicExtension(i), 4);
+    const changed = differs(b, stored, logicBase(i, b), 8) ||
+      b.length !== NG_PAIR && differs(b, stored, logicExtension(i), 4);
     const fields = op && op < OPERATIONS.length ? logicFields(b, i) : null;
     return { number: i + 1, active: !!op || changed, changed, operation: OPERATIONS[op] ?? 'Operation ' + op,
-      input: fields ? settings(b, fields.fields) : '', output: op ? logicTarget(b, i) : '',
-      options: fields ? settings(b, [...fields.output.filter(f => f.label !== 'Output layer' && f.label !== 'Output number'), ...fields.pulse, ...fields.group]) : '' };
+      input: fields ? describeSettings(b, fields.fields) : '', output: op ? logicTarget(b, i) : '',
+      options: fields ? describeSettings(b, [...fields.output.filter(f => f.label !== 'Output layer' && f.label !== 'Output number'), ...fields.pulse, ...fields.group]) : '' };
   });
-  return { name, firmware: firmwareText(b), buttons, axes, logic };
 }
-export type DeviceReport = ReturnType<typeof deviceReport>;
+
+type StandardReport = ReturnType<typeof deviceReport>;
+export type DeviceReport = Omit<StandardReport, 'buttons'> & {
+  format?: 'V20';
+  buttons: Array<StandardReport['buttons'][number] & { virtual?: string }>;
+};
 
 type ReportSection = 'buttons' | 'axes' | 'logic';
 export const REPORT_SECTIONS: Record<ReportSection, string> = { buttons: 'Buttons', axes: 'Axes', logic: 'Boolean logic' };
@@ -76,7 +85,7 @@ export function filterReport(report: DeviceReport, scope: Scope, query: string, 
   const matches = (row: { number: number; changed: boolean; active: boolean }) =>
     (scope === 'all' || (scope === 'edited' ? row.changed : row.active)) &&
     (!term || Object.values(row).some(v => typeof v !== 'boolean' && String(v).toLowerCase().includes(term)));
-  return { name: report.name, firmware: report.firmware,
+  return { name: report.name, firmware: report.firmware, format: report.format,
     buttons: sections.includes('buttons') ? report.buttons.filter(matches) : [],
     axes: sections.includes('axes') ? report.axes.filter(matches) : [],
     logic: sections.includes('logic') ? report.logic.filter(matches) : [],
@@ -100,5 +109,9 @@ export function reportCsv(report: DeviceReport) {
     r.precision, r.deadzone, r.anti, r.curve, '', r.changed ? 'Yes' : '']);
   for (const r of report.logic) rows.push(['Boolean', r.number, '', r.input, r.operation, r.output,
     '', '', '', '', '', '', '', r.options, r.changed ? 'Yes' : '']);
+  if (report.format === 'V20') {
+    // Retain the established column order for standard controllers.
+    rows.forEach((r, i) => r.splice(5, 0, !i ? 'Virtual function' : report.buttons[i - 1]?.virtual ?? ''));
+  }
   return '\ufeff' + rows.map(r => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
 }

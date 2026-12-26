@@ -16,7 +16,7 @@ import { ngLight, ngLightSettings, ngLights, type NgLightTable } from './v20Ligh
 import { routingFields, routingRecord, routingTables } from './v20Routing';
 import { ngUnitAddress, ngUnitFields } from './v20Units';
 
-function buttonFields(b: Uint8Array, table: NgTable, index: number) {
+export function ngRecordSettings(b: Uint8Array, table: NgTable, index: number) {
   const fn = ngFunction(b, table, index);
   if (table === 'contact') {
     if (fn === 'genF') return generatorFields(b, index);
@@ -117,7 +117,7 @@ export function ngNamedChanges(before: Uint8Array, after: Uint8Array) {
     const gen = virtual && [before, after].some(b => ngFunction(b, 'contact', i) === 'genF');
     const buttons = (area: string, table: NgTable) => {
       compare(area, 'Function', b => ngLabel(ngFunction(b, table, i)));
-      fields(area, buttonFields(before, table, i), buttonFields(after, table, i));
+      fields(area, ngRecordSettings(before, table, i), ngRecordSettings(after, table, i));
     };
     if (physical || encoder || gen) buttons('Physical ' + (i + 1), 'contact');
     if (virtual) buttons('Virtual ' + (i + 1), 'layer');
