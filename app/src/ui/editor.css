@@ -326,3 +326,8 @@ dialog:has(.tune-rows) { scroll-padding-block: 72px; }
 .ng-mode .field { min-height: 36px; }
 .ng-lines code { font-size: 11px; white-space: nowrap; }
 .ng-lines span { min-width: 0; }
+
+.logic-groups > div { display: flex; flex-wrap: wrap; gap: 6px; }
+.logic-groups button { flex: 1 1 28px; min-height: 34px; border-radius: 6px; font-size: 13px; font-weight: 650; border: 1px solid var(--line); }
+.logic-groups button:is(:hover,[aria-pressed=true]) { background: var(--bg-3); border-color: currentColor; }
+.logic-groups button[aria-pressed=true] { box-shadow: inset 0 -3px currentColor; }

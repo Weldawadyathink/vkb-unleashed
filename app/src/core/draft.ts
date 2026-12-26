@@ -1,4 +1,5 @@
-import { axisCount, firmwareWord, withFixedCrc, writeRefusal } from './block';
+import { axisCount, withFixedCrc, writeRefusal } from './block';
+import { copyLogicExtension, LOGIC_COUNT } from './logic';
 import { physicalAxisBase, REGIONS } from './schema';
 
 export interface Snapshot {
@@ -66,15 +67,9 @@ export function importSettings(current: Uint8Array, incoming: Uint8Array, mode: 
     for (const r of REGIONS) {
       if (r.start >= copy.length) continue;
       if (mode.some(p => p === r.group) || (r.start === 0x900 && mode.includes('buttons'))) {
-        // Each four-byte Boolean extension has other, still unknown fields. Import only
-        // the pulse enable/scale/time bits and the mode on firmware that supports it.
+        // Keep unknown bits in each four-byte Boolean extension local.
         if (r.start === 0x6ba) {
-          const version = firmwareWord(current);
-          const mask = version >= 0x2185 ? 0xff : 0x9f;
-          if (version >= 0x2170) for (let at = r.start; at <= r.end; at += 4) {
-            copy[at] = (current[at] & 7) | (incoming[at] & 0xf8);
-            copy[at + 1] = (current[at + 1] & ~mask) | (incoming[at + 1] & mask);
-          }
+          for (let i = 0; i < LOGIC_COUNT; i++) copyLogicExtension(copy, i, incoming);
           continue;
         }
         copy.set(incoming.subarray(r.start, r.end + 1), r.start);

@@ -62,7 +62,7 @@ export function deviceReport(name: string, b: Uint8Array, stored: Uint8Array, co
     const fields = op && op < OPERATIONS.length ? logicFields(b, i) : null;
     return { number: i + 1, active: !!op || changed, changed, operation: OPERATIONS[op] ?? 'Operation ' + op,
       input: fields ? settings(b, fields.fields) : '', output: op ? logicTarget(b, i) : '',
-      options: fields ? settings(b, [...fields.output.filter(f => f.label !== 'Output layer' && f.label !== 'Output number'), ...fields.pulse]) : '' };
+      options: fields ? settings(b, [...fields.output.filter(f => f.label !== 'Output layer' && f.label !== 'Output number'), ...fields.pulse, ...fields.group]) : '' };
   });
   return { name, firmware: firmwareText(b), buttons, axes, logic };
 }

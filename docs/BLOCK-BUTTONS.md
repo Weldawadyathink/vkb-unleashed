@@ -484,12 +484,31 @@ the stick (§11a).
 | r7 | 0–2 | inputs are edge-triggered | static |
 | r7 | 3, 4–5 | counter options | static |
 
-For the comparators and axis-to-buttons, r0 is an axis (bits 0–4, minus one)
-with a hysteresis index in bits 5–6, and r1 and r2 are thresholds in percent.
+The record stores the top, bottom and middle pins of the diagram in that order.
+The editor and the diagram renderer in VKBDevCfg both select the **third**
+operand (r2, layer in r4–r5 bits 6–8, invert r5 bit 4) for a one-input
+jumper. The sample in §11a set r0. Its constant output cannot establish which
+pin the firmware used. Test r2 on hardware before relying on the jumper.
+D uses data, reset, clock. JK uses J, K, clock. Both clock inputs are dynamic.
+See [standard logic](https://www.njoy32.vkb-sim.pro/home/boolean/standard-logic).
 
-The extension at `0x6BA + 4k`: bit 3 of its first byte enables a pulse, bits
-4–5 scale it (×1 to ×1000), and a time in ms sits across the first two bytes.
-*Static.*
+Additional layouts from static analysis of the configurator and its element display:
+
+| Operation | Parameters |
+| --- | --- |
+| M counter | r0 direction, r1 reset, r2 count. With r7 bit 3 set, r0 counts down and r2 counts up. r6 bits 3–6 hold the modulus minus 2 (2–16), bit 7 selects Multi. r7 bits 4–5 select standard, no overload or auto reverse. Split inputs from 2.19.C disable auto reverse. |
+| Comparator 1 and 2 | r0 bits 0–4 axis minus one and 5–6 hysteresis index. r4 bits 0–1 select Virtual, Logical or Trimmer. r1 first threshold in percent, r2 second threshold on Comparator 2 only. r5 bits 3 and 4 specify direction on a virtual axis. |
+| Modal switch | r0 starting source minus one. r4 bits 0–2 use cyclic switch in place of LED event. r1 positions minus one (1–8), r5 bit 3 neutral position. r2 shift source minus one, r4–r5 bits 6–8 select Off then Physical through Boolean. r6 bits 3–6 select switch number minus one (1–4). |
+| Axis to buttons | Axis and hysteresis as above. r1 is the zone count, not a percentage. The tested editor accepts 0–15. r4–r5 bits 6–8 choose Edge 1, Edge 2 or Zone. |
+| Function generator | r4 bits 0–2 waveform. The editor reads r0 and r1 plus one as amplitude and bias. The middle input enables the waveform. Verify the generator on hardware. |
+
+The extension at `0x6BA + 4k` holds timing from firmware 2.17.3.
+Bit 3 of the first byte enables timing and bits 4–5 scale it (×1 to ×1000).
+Bits 6–12 store the low seven milliseconds bits and bit 15 stores the high bit.
+The second byte's bits 5–6 select pulse or delay from 2.18.5. The last byte's
+bits 5–7 store a color group minus one. Selective button imports and record
+edits preserve the other extension bits. See [Boolean settings](https://www.njoy32.vkb-sim.pro/home/boolean)
+and [firmware history](https://www.njoy32.vkb-sim.pro/home/whats-new).
 
 The stick reports the state of the first records live: see report `0x0C` in
 [`COMMANDS.md`](COMMANDS.md) §5.

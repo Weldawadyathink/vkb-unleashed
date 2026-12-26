@@ -3,6 +3,7 @@ import { zoneInfo } from './axes';
 import { CLASSIC_SIZE, firmwareWord, hasButtonExtension as hasExtension, hatCount } from './block';
 import { gripLines } from './grip';
 import { inlineFields } from './inlineLogic';
+import { LOGIC_COUNT, logicBase, logicOutputCount, logicSignals, logicType } from './logic';
 import { boundedIndex, choice, computed, flag, packed, setting, verified, type Setting } from './settings';
 import { getBits, logicalEntry, physicalEntry, physicalFunction, setBits } from './schema';
 
@@ -296,11 +297,10 @@ export function referencedLines(b: Uint8Array) {
   for (const { active, line } of [...gripLines(b, 'trigger'), ...gripLines(b, 'brake')]) if (active) mark(line);
   for (let i = 0; i < 16; i++) if (getBits(b, 0x20, i, 1)) mark(1 + 8 * i, 8);
   if (b.length === CLASSIC_SIZE) return used;
-  for (let i = 0; i < 30; i++) {
-    const at = 0x4f0 + 8 * i;
-    if (!getBits(b, at + 5, 6, 5)) continue;
-    for (let j = 0; j < 3; j++) if (getBits(b, at + 4, 3 * j, 3) < 4) mark(b[at + j] + 1);
-    mark(b[at + 3] + 1, getBits(b, at + 6, 3, 2) + 1);
+  for (let i = 0; i < LOGIC_COUNT; i++) {
+    if (!logicType(b, i)) continue;
+    for (const s of logicSignals(b, i)) if (s.layer < 4) mark(s.number, s.width);
+    mark(b[logicBase(i) + 3] + 1, logicOutputCount(b, i));
   }
   return used;
 }

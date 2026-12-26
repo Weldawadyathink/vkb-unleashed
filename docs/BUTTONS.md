@@ -28,6 +28,15 @@ Choose **AUX axes**. **Swap** exchanges the source and target. **Remap** duplica
 
 **XT and XT2** have a **Boolean logic** tab for their separate table. Choose a function, its input layers and numbers, then the output layer and number. Review any affected virtual lines and logical outputs.
 
+For a chord, choose **AND · 2** and set the two **Physical** contact numbers. Select a **Virtual** output, then assign the destination under **Assignments**. A rule with **No output** can still feed another record or LED event. Select a **Color group** to mark records that work together. Timing is available from 2.17.3. The displayed total includes the multiplier. Delay mode needs 2.18.5.
+
+- A [jumper](https://www.njoy32.vkb-sim.pro/home/boolean/standard-logic) copies the selected signal. Check **Invert result** to reverse it. If you created a jumper in an earlier preview, recheck the input. The editor now uses the middle pin in the vendor diagram.
+- A [comparator](https://www.njoy32.vkb-sim.pro/home/boolean/comparators) monitors an axis relative to one or two thresholds. Use [Axis to buttons](https://www.njoy32.vkb-sim.pro/home/boolean/axis-2-buttons) to divide travel into zones. **Edge 1** uses two directions. **Edge 2** and **Zone** use a line per zone. The editor follows the configurator’s limit of 15 zones.
+- A [modal switch](https://www.njoy32.vkb-sim.pro/home/boolean/modal-switch) gives a position selector a number from 1 to 4. Choose the same number in a ButtonM assignment. Up to eight consecutive inputs define the positions. **Neutral position** leaves the first unmodified.
+- An [M counter](https://www.njoy32.vkb-sim.pro/home/boolean/m-counter) can drive a single wrap signal or multiple lines. **Separate count inputs** requires 2.19.C and gives you a count-down input and a count-up input. Enabling it changes auto reverse to no overload.
+
+These advanced records need device tests. See the [input and timing layout](BLOCK-BUTTONS.md#6-boolean-functions) for evidence and limits.
+
 On **Classic** profiles, choose **Assignments → Physical function → Boolean · Classic**. This older format reserves two adjacent physical lines within the same group of eight contacts. It can start on lines 7 and 15. Lines 8 and 16 are at the end of a group and cannot start a pair. Confirm the pair before entering the operation. AND, OR, XOR, RS and RT combine two operands. CMP uses numeric operands with limits of 32 and 100. JMP uses a physical or virtual destination. The first operand can also use Shift or SubShift.
 
 Each half keeps a separate logical output. Select the second half to edit its output, or follow **Edit line** to change the Boolean function. **Reset line** on the first half restores the physical pair and the first line’s original output. The Classic layout is based on static analysis and needs hardware tests.

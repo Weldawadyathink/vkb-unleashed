@@ -318,7 +318,7 @@ export const REGIONS: Region[] = [
   { start: 0x4f0, end: 0x5df, name: 'Boolean functions', group: 'buttons' },
   { start: 0x5e0, end: 0x619, name: 'More options, POV 2–3', group: 'options' },
   { start: 0x61a, end: 0x6b9, name: 'Axes 8–15, curve numbers', group: 'axes' },
-  { start: 0x6ba, end: 0x731, name: 'Boolean timing extensions', group: 'buttons' },
+  { start: 0x6ba, end: 0x731, name: 'Boolean timing and groups', group: 'buttons' },
   { start: 0x732, end: 0x78f, name: 'Not decoded', group: 'unknown' },
   { start: 0x790, end: 0x7cf, name: 'Trimmer sources', group: 'axes' },
   { start: 0x7d0, end: 0x7ff, name: 'LED gauges', group: 'leds' },
