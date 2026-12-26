@@ -8,7 +8,8 @@ export { knownSlots };
 
 type Controller = Awaited<ReturnType<typeof preflight>>;
 
-async function collect(s: Session, controller: Controller, progress: Progress, includeMacros: boolean) {
+/** Caller owns the controller lock and has verified this unit. */
+export async function captureRecovery(s: Session, controller: Controller, progress: Progress, includeMacros: boolean) {
   if (!s.productId) throw new Error('Reconnect to identify the controller.');
   const profiles = await collectSlots(s, controller, progress);
   let macros: Uint8Array | undefined;
@@ -23,6 +24,13 @@ async function collect(s: Session, controller: Controller, progress: Progress, i
     name: s.name, productId: s.productId, created: new Date().toISOString(), simulated: s.source === 'demo',
     inventory: knownSlots(s) !== undefined, profiles, macros,
   };
+  controller.assertCurrent();
+  return backup;
+}
+
+async function collect(s: Session, controller: Controller, progress: Progress, includeMacros: boolean) {
+  const backup = await captureRecovery(s, controller, progress, includeMacros);
+  const { profiles, macros } = backup;
   progress('Checking the backup archive…');
   const bytes = await createArchive(backup);
   const verified = await readArchive(new Blob([bytes as BlobPart]));

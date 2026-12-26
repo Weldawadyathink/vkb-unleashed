@@ -1,5 +1,5 @@
 .dual-sticks { width: min(1440px, 100%); margin: auto; padding: 20px clamp(14px, 3vw, 44px) 40px; }
-.dual-sticks header { margin: 20px 0; padding-top: 20px; border-top: 1px solid var(--line); }
+.dual-sticks > header { margin: 20px 0; padding-top: 20px; border-top: 1px solid var(--line); }
 .dual-sticks h1 { font-size: clamp(24px, 3vw, 32px); }
 .dual-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(12px, 2vw, 28px); }
 .dual-hand { min-width: 0; padding: clamp(12px, 1.5vw, 24px); border: 1px solid var(--line); border-radius: 15px; background: var(--bg-2); overflow-wrap: anywhere; }
@@ -7,7 +7,7 @@
 .dual-hand h3 { font-size: 15px; margin-bottom: 7px; }
 .dual-hand > .spread > b { color: var(--fg-dim); font-weight: 500; }
 .dual-hand select { min-width: 0; max-width: 100%; }
-.dual-meta { display: flex; justify-content: space-between; gap: 10px; color: var(--fg-faint); font-size: 13px; margin: 5px 0 15px; }
+.dual-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 10px; color: var(--fg-faint); font-size: 13px; margin: 5px 0 15px; }
 .dual-panel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(118px, 25%); gap: 14px; align-items: center; }
 .dual-panel .compact-stick { max-width: 418px; }
 .dual-panel .compact-stick svg { display: block; width: 100%; }
@@ -24,6 +24,9 @@
 .dual-readings b, .dual-readings .link { min-height: 23px; text-align: left; font-weight: 550; color: var(--accent); }
 .dual-readings svg { vertical-align: middle; }
 .dual-contacts { margin-top: 14px; display: grid; gap: 3px; }
+.dual-contacts p { margin: 0 0 6px; font-size: 13px; }
+.dual-contact-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+.dual-contact-row > .btn { margin-left: 5px; font-size: 13px; padding: 6px 10px; }
 .dual-contact { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) auto; gap: 10px; align-items: center; text-align: left; padding: 8px 10px; border-radius: 6px; background: var(--bg); font-size: 13px; }
 .dual-contact > span:nth-child(2), .dual-contact svg { color: var(--fg-dim); }
 .dual-contact small { color: var(--accent-2); display: block; }
@@ -52,3 +55,6 @@
 .contact-grid span { background: var(--bg); padding: 6px 9px; font-size: 13px; border-radius: 6px; }
 .contact-grid small { display: block; color: var(--fg-dim); }
 .contact-grid .checked small { color: var(--accent); }
+
+.pair-inventory { padding: 12px; background: var(--bg-2); border: 1px solid var(--line); border-radius: 10px; overflow-wrap: anywhere; }
+.pair-inventory .spread { margin-top: 8px; gap: 8px; font-size: 13px; color: var(--fg-dim); }

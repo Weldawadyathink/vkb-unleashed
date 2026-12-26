@@ -1,10 +1,12 @@
 import { lazy, memo, Suspense, useMemo, useState } from 'react';
 import { zipSync } from 'fflate';
-import { ArrowLeft, ChevronRight, Download, NotebookText, RotateCcw } from 'lucide-react';
+import { ArrowLeft, ChevronRight, Download, HardDriveDownload, NotebookText, RotateCcw } from 'lucide-react';
 import { blockCrcOk, cfgEncrypt } from '../core/block';
 import { activeRestriction } from '../core/activeSlot';
 import { bindingRows, layerAction, LAYERS, type BindingRow } from '../core/bindings';
 import { gladiatorChart, lineOf, type GroupDef } from '../core/chart';
+import { gripLabel, premium } from '../core/gladiator';
+import { MockStick } from '../core/mock';
 import { axisInfo } from '../core/input';
 import { deviceReport } from '../core/report';
 import { wiring, type Control } from '../core/wiring';
@@ -18,6 +20,7 @@ import { useLive } from './useLive';
 import { pairedSources, type OpenWorkspace } from './WorkspaceList';
 import './dual-sticks.css';
 
+const PairedBackup = lazy(() => import('./PairedBackup'));
 const DualSheet = lazy(() => import('./DualSheet'));
 
 const sources = { demo: 'Simulated input', file: 'Offline files', device: 'USB controllers' };
@@ -30,6 +33,7 @@ export default function DualSticks({ entries, initial, resume, chosen, choose }:
   choose: (source: Source, hand: Hand, id: number) => void;
   entries: OpenWorkspace[]; initial?: Source; resume: Resume;
 }) {
+  const [backup, setBackup] = useState(false);
   const [preview, display] = useState<OpenWorkspace[]>();
   const [preferred, setPreferred] = useState(initial);
   const [reset, setReset] = useState(0);
@@ -79,9 +83,14 @@ export default function DualSticks({ entries, initial, resume, chosen, choose }:
           <NotebookText/>Both binding sheets</button>}
         {source && <button className="btn" onClick={save} disabled={!canExport}
           title="Two original .cfg files, without draft edits, other slots or macros"><Download/>Save originals (ZIP)</button>}
+        {source && source !== 'file' && <button className="btn" onClick={() => setBackup(true)}
+          disabled={!canExport || sticks.some(s => s.entry.gone)}><HardDriveDownload/>Back up both sticks</button>}
         {source && source !== 'file' && <button className="btn" onClick={() => setReset(n => n + 1)}><RotateCcw/>Reset readings</button>}
       </div>
     </header>
+    {backup && source && <Suspense fallback={<p role="status">Opening backup…</p>}>
+      <PairedBackup close={() => setBackup(false)} entries={{ left: sticks[0].entry, right: sticks[1].entry }}/>
+    </Suspense>}
     {error && <Notice kind="warn">{error}</Notice>}
     {!source ? <Notice>Both workspaces need a recognized Gladiator grip from the same source. Open one left and one right controller, two profiles, or the paired demo.</Notice> : <>
       <div className="dual-grid">
@@ -127,18 +136,26 @@ function Stick({ entry, resume, reset }: { entry: OpenWorkspace; resume: Resume;
   const buttons = live ? [...live.buttons].map(b => 'B' + b).concat(
     live.hatLabels.flatMap((label, i) => label && label !== 'Centre' && label !== '—' ? ['Hat ' + (i + 1) + ' ' + label] : [])) : [];
   const open: typeof jump = (page, n) => { jump(page, n); resume(entry.id); };
+  const sim = source === 'demo' && session.transport instanceof MockStick ? session.transport : null;
+  const instruction = contactTip(selected.id, second);
   const contact = (row: BindingRow) => {
     const note = layerAction(sheet(), row, layer);
-    return <button key={row.number} className={'dual-contact' + (held?.has(row.number) ? ' held' : '')}
-      onClick={() => open('buttons', row.number - 1)} disabled={busy}>
-      <span>{row.number} · {row.control}</span>
-      <span>{row.routes[layer].output}{note.action && <small>{note.review && 'Review · '}{note.action}</small>}</span>
-      <ChevronRight size={15}/>
-    </button>;
+    const down = held?.has(row.number);
+    return <div key={row.number} className="dual-contact-row">
+      <button className={'dual-contact' + (down ? ' held' : '')}
+        onClick={() => open('buttons', row.number - 1)} disabled={busy}>
+        <span>{row.number} · {row.control}</span>
+        <span>{row.routes[layer].output}{note.action && <small>{note.review && 'Review · '}{note.action}</small>}</span>
+        <ChevronRight size={15}/>
+      </button>
+      {sim && <button className="btn" disabled={paused || down || !live?.tail} onClick={() => sim.tap(row.number)}
+        aria-label={'Tap ' + hand + ' contact ' + row.number + ' ' + row.control} title="Simulate a press and release">Tap</button>}
+    </div>;
   };
   return <>
     <div className="dual-meta">
       <span>{mount === 'omni' ? 'Omni adapter' : mount ? 'Upright' : 'Mount unknown'}</span>
+      <span>Diagram · {second ? 'NXT' : 'NXT EVO'} · {gripLabel(layout?.gladiator ?? premium)}</span>
       <span>{gone ? 'Disconnected' : busy ? 'Busy' : offline ? 'Offline' : restriction ? 'Paused' :
         !live ? 'Waiting for input' : live.tail ? LAYERS[layer] : 'USB outputs only'}</span>
     </div>
@@ -170,6 +187,7 @@ function Stick({ entry, resume, reset }: { entry: OpenWorkspace; resume: Resume;
     </div>}
     <div className="dual-contacts">
       <h3>{selected.title}</h3>
+      {instruction && <p className="dim">{instruction}</p>}
       {selected.rows.map(r => {
         const line = lineOf(controls, r.key);
         const row = line && lines.get(line);
@@ -187,6 +205,14 @@ function Stick({ entry, resume, reset }: { entry: OpenWorkspace; resume: Resume;
     </div>
     {source === 'demo' && !paused && <DemoPad session={session}/>}
   </>;
+}
+
+function contactTip(group: string, second: boolean) {
+  if (group === 'sw1' && !second)
+    return 'Move the spring-loaded switch up and down. Let it return to centre after each movement.';
+  if (group === 'en' || group === 'sw1') return 'Turn the rotary encoder in both directions. A step can change both contacts.';
+  if (group === 'rapid') return 'Push the extra trigger up and pull it down. Release it between directions.';
+  if (group === 'trigger') return 'Squeeze through the first and second stages, then release fully.';
 }
 
 // Motion can redraw both diagrams every frame. Rebuild the checklist only

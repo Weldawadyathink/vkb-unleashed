@@ -207,7 +207,7 @@ export function Home({ children, updates, hasUpdate, connect, demo, dualDemo, fi
       <p className="dim">Explore the editor with sample profiles. The V20 example is offline. The other demos simulate input. Keep these examples off real hardware.</p>
       <div className="demo-choices">
         <button className="tool-action" onClick={() => { showDemos(false); dualDemo(); }}>
-          <span><b>Dual Gladiators</b><small>Two upright Space Combat grips · test both hands together</small></span><ChevronRight/>
+          <span><b>Dual Gladiators</b><small>Two upright NXT EVOs · Premium Space Combat grips</small></span><ChevronRight/>
         </button>
         {demoKeys.map(key => <button key={key} className="tool-action"
           onClick={() => { showDemos(false); demo(key); }}>

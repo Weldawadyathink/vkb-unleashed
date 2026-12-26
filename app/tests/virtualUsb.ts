@@ -169,6 +169,7 @@ Object.assign(window, { usbTest: {
   v20BankDrift: () => { pair!.bank[7] ^= 1; },
   v20BadReadback: () => { pair!.badReadback = true; },
   disconnect: () => disconnect(normal), reconnect: () => connect(normal),
+  pairStatus: () => [source, stick].map(({ commands, slot, writes, macroWrites }) => ({ commands, slot, writes, macroWrites })),
   leftGrip: () => { source.flash[0x332] = 0x49; source.flash = withFixedCrc(source.flash); },
   other: () => { connect(second); next = second; },
   busSetup: () => {
@@ -253,7 +254,8 @@ const descriptors = {
     if (stringMode === 'fail') throw new Error('USB string read interrupted');
     if (!n) return { status: 'ok', data: view(Uint8Array.of(4, 3, 9, 4)) };
     let mask = pair ? pairMask : 1;
-    for (const slot of stick.slots.keys()) mask |= 1 << slot;
+    const target = this.productId === second.productId ? source : stick;
+    for (const slot of target.slots.keys()) mask |= 1 << slot;
     const values: Record<number, string> = { 7: stringMode === 'unlinked' ? 'Other' : 'T-Link', 8: 'NJoy32', 10: '*2', 12: pair ? 'V20 Test' : stick.flash.length === 4096 ? 'XT2' : stick.flash.length === 2048 ? 'XT' : 'Classic', 15: stringMode === 'multi' ? 'MD+' : 'MD-', 19: '#01' + mask.toString(16).padStart(2, '0'), 20: '00000190Cruise',
       101: 'B#10 Fire missiles', 104: 'B#57 Engine start', 105: 'Unknown', 106: 'B#128 ' + 'X'.repeat(90) };
     values[14] = 'Mk3';
@@ -267,15 +269,18 @@ const descriptors = {
     return { status: 'ok', data: view(Uint8Array.from(data)) };
   },
 };
+const leftDescriptors = { ...descriptors, productId: second.productId };
 Object.defineProperty(navigator, 'usb', { configurable: true, value: {
   async requestDevice({ filters }: { filters: { vendorId: number; productId: number }[] }) {
-    if (filters.length !== 1 || filters[0].vendorId !== 0x231d || filters[0].productId !== 0x200)
+    const left = connected.includes(second) && filters[0]?.productId === second.productId;
+    if (filters.length !== 1 || filters[0].vendorId !== 0x231d || (!left && filters[0].productId !== 0x200))
       throw new Error('Expected a device-specific filter.');
     if (stringMode === 'cancel') throw new DOMException('', 'NotFoundError');
     if (stringMode === 'other') return { ...descriptors, productId: 0x201 };
-    return descriptors;
+    return left ? leftDescriptors : descriptors;
   },
-  getDevices: async () => stringMode === 'two' ? [descriptors, { ...descriptors }] : [descriptors],
+  getDevices: async () => stringMode === 'two' ? [descriptors, { ...descriptors }] :
+    connected.includes(second) ? [descriptors, leftDescriptors] : [descriptors],
 } });
 Object.assign(window, { stringTest: {
   mode: (mode: string) => { stringMode = mode; },

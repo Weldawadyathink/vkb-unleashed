@@ -143,6 +143,14 @@ export class MockStick implements Transport {
     };
   }
 
+  /** Two consecutive input reports. Keep any other held contacts and modifiers. */
+  tap(line: number) {
+    if (!Number.isInteger(line) || line < 1 || line > 128 || this.held.has(line)) return;
+    this.held.add(line);
+    try { this.report(); }
+    finally { this.held.delete(line); this.report(); }
+  }
+
   /** Synthetic contacts and simple shift/button mappings, never an emulation of firmware timing. */
   report() {
     if (!this.listeners.size || Date.now() < this.downUntil) return;

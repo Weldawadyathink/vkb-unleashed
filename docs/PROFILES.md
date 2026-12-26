@@ -63,6 +63,17 @@ On the start screen, select both profile files together or drop a **Save origina
 
 The app looks for opposite configured Space Combat grips, even if the filenames disagree. This opens two new offline workspaces. It keeps the original files, library, existing workspaces and connected controllers unchanged. Use **Save profile** in an editor to keep a copy. The [paired view](CONTROL-MAPS.md#dual-gladiators) remembers your workspace choices while the app stays open.
 
+## Back up both Gladiators
+
+**Save originals (ZIP)** keeps a quick copy of the two profiles already open. For a fresh read of both connected controllers, use **Dual Gladiators → Back up both sticks**. You can rehearse this with the [paired demo](https://weldawadyathink.github.io/vkb-unleashed/?demo=dual). Demo backups contain synthetic profiles.
+
+1. Close other controller utilities and check the selected left and right workspaces. Return both controllers to slot 0. Keep both connected until the read finishes.
+2. Choose **Read left inventory** and **Read right inventory** when available. Review the slot numbers for each hand. If a list is unavailable, you can explicitly limit that stick to its primary profile. You may need the desktop app to access USB strings.
+3. Choose whether to include supported macro banks. Keep this archive private. Macros can include typed text.
+4. Choose **Read and verify both**. The app checks both controllers, reads each reported slot in turn and returns its transfer selector to the primary. If a controller changes or a read fails, there is no partial ZIP. Check the named controller in its workspace before trying again.
+5. Review the copies, then choose **Save library ZIP**. This omits draft edits, binding sheets and game rules. Saving the ZIP leaves both controllers and local libraries unchanged.
+6. Open the ZIP from Home. **Import selected copies** adds profile backups and macro files to your local library. To open just the two primary profiles offline, choose **Deselect matching**, filter for `Slot 0`, choose **Select matching**, then **Open in Dual Gladiators**.
+
 ## Bring in VKB files from a folder
 
 1. Open **Profile library → Transfer library → Import**. Choose **Select VKB files** or, in browsers that support it, **Select folder**. Folder selection includes subfolders. Select a specific VKB folder so the app has access only to the files you intend to share with it.

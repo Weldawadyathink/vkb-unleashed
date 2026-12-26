@@ -24,13 +24,15 @@ Use [Binding sheets](BINDINGS.md#print-and-share) for a printable panel with gam
 
 ## Dual Gladiators
 
-[Try two upright Space Combat grips](https://weldawadyathink.github.io/vkb-unleashed/?demo=dual). In **Demo controls**, hold the left trigger and press **A2** on the right. Each diagram lights independently.
+[Try two upright NXT EVOs with Premium Space Combat grips](https://weldawadyathink.github.io/vkb-unleashed/?demo=dual). Choose a diagram label, then **Tap** a contact to simulate a press and release. The last press and contact checklist remember short taps. Use **Demo controls** to hold the left trigger and press **A2** on the right. Each diagram lights independently.
+
+For a pair like the demo, check **Diagram · NXT EVO · Premium** under each hand. In **Grip & base**, choose **NXT EVO** if a custom profile suggests an original NXT. Squeeze the main trigger through both stages. Move the extra rapid-fire trigger in each direction and release it. Try **SW1** up and down, letting the spring-loaded switch return to centre. Turn the **DIAL** rotary encoder in both directions. One step may change both contacts. The small throttle wheel on the base is separate from the grip mount. Both sticks can remain upright.
 
 1. Connect one Gladiator. Open **Switch controller → Open another** and connect the second. You can also open two profile files this way.
 2. Choose **Switch controller → Dual Gladiators**. The app checks all eight module slots for the configured grip. Two left grips, two right grips or conflicting grip records do not make a pair. Files, demos and USB sessions stay in separate groups. Select the desired workspace if several fit one side.
 3. Move the sticks and press a button on each hand. Look for the current axis values, measured minimum and maximum, USB buttons and last physical press. **Reset readings** clears the measurements for both hands. Physical contacts require an extended joystick report. An active alternate slot pauses its side until you return to slot 0.
 4. Select a diagram marker to inspect its assignments. An axis, contact or last press opens the matching editor. Use **Switch controller** to return to the pair. The display uses the last read or opened profile on each side. Each editor keeps its own draft, history and calibration.
-5. **Save originals (ZIP)** downloads the two original profiles as left and right `.cfg` files. It leaves out other slots, macros, game notes and draft edits. Use a [controller backup](PROFILES.md) on each stick to include other slots and the macro bank.
+5. **Save originals (ZIP)** downloads the two original profiles as left and right `.cfg` files. It leaves out other slots, macros, game notes and draft edits. Choose [Back up both sticks](PROFILES.md#back-up-both-gladiators) to read the current profiles from both controllers, including reported slots and optional macro banks.
 6. Open that ZIP from the home screen and choose **Open in Dual Gladiators** to restore the pair as new offline workspaces. You can also select two profiles from a larger batch or the library. Verify the selected hands when several workspaces are open.
 7. **Both binding sheets** opens a [combined game reference](BINDINGS.md#both-gladiator-binding-sheets). Edit actions and export one landscape page with separate layers for the left and right hands.
 
@@ -48,7 +50,7 @@ Checks restart when you reset, leave the paired view, change the selected worksp
 
 Choose **Grip & base** in the control map or under either stick in Dual Gladiators. The initial diagram assumes the [Premium grip](https://flightsimcontrols.com/product/gladiator-evo-space-combat-edition/). Select **Standard** for the A1 four-way hat, C1 button and no rapid-fire trigger. Set the three components individually after swapping parts. A1’s analogue click and the physical hat push use different lines. Check the line that lights up on your own stick.
 
-The [original NXT and NXT EVO](https://flightsimcontrols.com/2022/03/10/gladiator-evo-is-available-for-pre-order/) have different base controls. **From profile** suggests two dials when encoder assignments start on lines 1 and 3. Otherwise the diagram shows a dial and a switch. Remapped controls can give the wrong suggestion. Choose your actual base to override it.
+The [original NXT and NXT EVO](https://flightsimcontrols.com/2022/03/10/gladiator-evo-is-available-for-pre-order/) have different base controls. **From profile** suggests two dials when encoder assignments start on lines 1 and 3. Otherwise the diagram shows a rotary encoder and a spring-loaded switch. Remapped controls can give the wrong suggestion. Choose your actual base to override it.
 
 The setting changes diagram labels, visible contacts, axis shortcuts and illustrated binding sheets. The outline stays the same. **All controls** retains every assignment. Choosing a different layout leaves the controller, calibration and profile file unchanged. The app remembers the choice locally per controller and per demo. Offline choices last until the workspace closes.
 

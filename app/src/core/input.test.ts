@@ -116,6 +116,25 @@ describe('input monitor', () => {
     expect(inspectValue(b, -1, 2, true, true)).toBeUndefined();
   });
 
+  it('taps a single EVO switch contact without releasing a held trigger or leaving a pressed line behind', async () => {
+    const m = new ReportMonitor(), stick = new MockStick();
+    const off = stick.onInput((id, data) => m.accept(id, data));
+    try {
+      stick.held.add(10);
+      stick.report();
+      const before = m.joystickCount;
+      for (const n of [0, -1, 3.5, 10, 129, NaN]) stick.tap(n);
+      expect(m.joystickCount).toBe(before);
+      stick.tap(3);
+      expect(m.joystickCount).toBe(before + 2);
+      expect(m.contactEdges[2]).toBe(3);
+      expect(m.contactEdges[9]).toBe(1);
+      expect(m.lastPress?.control).toBe(3);
+      expect([...stick.held]).toEqual([10]);
+      expect([...m.snapshot().lines]).toEqual([10]);
+    } finally { off(); await stick.close(); }
+  });
+
   it('simulates inputs on demand and stops updates on unsubscribe', async () => {
     const m = new ReportMonitor(), stick = new MockStick();
     const off = stick.onInput((id, data) => m.accept(id, data));

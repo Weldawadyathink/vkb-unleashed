@@ -253,11 +253,11 @@ export function Workspace({ id, initial, workspaces, visible, attention, pauseGa
   const gladiator = useMemo<WorkspaceStatus['gladiator']>(() => {
     const grip = pairedGrip(session.original, session.productId);
     if (!grip) return;
-    return { ...grip, setGladiator, sheet: () => pairTools.current.bindings.sheet,
+    return { ...grip, refresh, setGladiator, sheet: () => pairTools.current.bindings.sheet,
       diagram: () => ({ block: pairTools.current.block, controls: pairTools.current.controls,
         dirty: pairTools.current.bindings.dirty, apply: next => pairTools.current.bindings.edit(next) }),
       jump: (target, n) => pairTools.current.go(target, n) };
-  }, [session.original, session.productId, setGladiator]);
+  }, [session.original, session.productId, refresh, setGladiator]);
   const profileChanged = count > 0;
   useEffect(() => {
     onStatus(id, { session, gladiator, dirty, gone, busy, profileChanged, games: legacy ? undefined : games.control, armed: games.armed, gameStatus: games.summary, attention: games.attention || operationAlert });

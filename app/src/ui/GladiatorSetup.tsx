@@ -20,11 +20,11 @@ export function GladiatorSetup({ session, set, disabled }: {
         <label className="ifield"><span>Base controls</span>
           <select value={draft.base} onChange={e => edit({ ...draft, base: e.target.value as GladiatorParts['base'] })}>
             <option value="auto">From profile · {inferred}</option>
-            <option value="evo">NXT EVO · switch + dial</option>
-            <option value="nxt">Original NXT · two dials</option>
+            <option value="evo">NXT EVO · switch + encoder</option>
+            <option value="nxt">Original NXT · two encoders</option>
           </select>
         </label>
-        <p className="dim">Two encoder assignments on lines 1–4 suggest an original NXT. Choose the physical base if your assignments differ.</p>
+        <p className="dim">The EVO has one rotary encoder and a spring-loaded switch. Two encoder assignments on lines 1–4 suggest an original NXT. Choose the physical base if your assignments differ.</p>
         <div className="row">
           <b>Space Combat grip</b>
           {[standard, premium].map(preset => <button key={gripLabel(preset)}

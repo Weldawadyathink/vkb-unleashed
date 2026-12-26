@@ -4,7 +4,7 @@ An independent web and desktop configurator for VKB flight controllers. Edit a l
 
 [Open the web app](https://weldawadyathink.github.io/vkb-unleashed/) · [Download for Apple Silicon](https://github.com/Weldawadyathink/vkb-unleashed/releases/download/v0.22.0/VKB-Unleashed-0.22.0-macos-arm64.zip) · [Choose a desktop download](https://weldawadyathink.github.io/vkb-unleashed/?downloads) · [All releases](https://github.com/Weldawadyathink/vkb-unleashed/releases) · [Research and pilot’s guide](https://weldawadyathink.github.io/vkb-unleashed/guide/)
 
-[Try two upright Gladiators together](https://weldawadyathink.github.io/vkb-unleashed/?demo=dual) · [Connect a left and right Space Combat grip](docs/CONTROL-MAPS.md#dual-gladiators)
+[Try two upright Gladiators together](https://weldawadyathink.github.io/vkb-unleashed/?demo=dual) · [Connect a left and right Space Combat grip](docs/CONTROL-MAPS.md#dual-gladiators) · [Back up both sticks](docs/PROFILES.md#back-up-both-gladiators)
 
 > **Before writing to a controller with onboard profiles**
 > Use an updated copy of the web app or desktop 0.24 or later. With an older build, a previous USB session could leave a spare slot selected. A write intended for the primary could replace the spare, even if both had identical settings. [Check your profiles and backups](docs/PROFILES.md#check-the-primary-before-writing).
