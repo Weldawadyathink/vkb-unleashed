@@ -75,8 +75,18 @@ try {
   assert.equal(offline.checked, 0);
   assert.match(offline.error, /GitHub/);
   await win.getByRole('button', { name: 'Close dialog' }).click();
+  const openGuide = () => instance.evaluate(({ Menu }) => Menu.getApplicationMenu().getMenuItemById('show-guide').click());
+  await openGuide();
+  const guide = win.getByRole('dialog', { name: 'Help' });
+  await guide.getByLabel('Search help').fill('Install the verified download');
+  await guide.getByLabel('Search help').press('Enter');
+  await guide.locator('h3[data-current]').filter({ hasText: 'Install the verified download' }).waitFor({ timeout: 6000 });
+  await guide.getByRole('button', { name: 'Close dialog' }).click();
   await win.getByRole('button', { name: /Controller tester/ }).click();
   await win.getByRole('button', { name: 'Choose USB device' }).waitFor({ timeout: 6000 });
+  await openGuide();
+  await guide.locator('h3[data-current]').filter({ hasText: 'Controller tester' }).waitFor({ timeout: 6000 });
+  await guide.getByRole('button', { name: 'Close dialog' }).click();
   // Verify the replay worker also runs under the packaged custom protocol and CSP.
   await win.getByLabel('Choose input recording').setInputFiles({ name: 'flight.csv', mimeType: 'text/csv',
     buffer: Buffer.from('time_ms,source,axes,button_levels\n0,Gamepad,0 1,0\n10,Gamepad,0.5 -1,1') });

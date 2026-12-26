@@ -35,6 +35,12 @@ Publish the contents of `dist/` at a directory URL on HTTPS. Deploy the folder a
 
 The production browser app registers a service worker only when the user saves a copy. The build records the final app files before copying the independent guide. The worker uses an all-or-nothing cache install, waits for existing tabs and keeps caches separate per deployment path. The Vite dev server and Electron do not offer this action. `tests/offline.spec.ts` checks a cold offline launch, repair, removal, a corrupt deployment and update timing across two tabs.
 
+## In-app help
+
+The editor opens the relevant section with **F1** or **Help**. The desktop Help menu uses the same action. The build reads the guides listed in [guide.ts](src/core/guide.ts) from the repository’s `docs` directory. [handbook.ts](scripts/handbook.ts) uses a Markdown lexer at build time. The lazy [reader](src/ui/Handbook.tsx) renders text and supported elements without inserting HTML. Web offline storage and the desktop package include the reader and its index. Search terms stay local. External citations are available through **Online references**.
+
+Update the matching guide when a tool changes. [Guide tests](src/core/guide.test.ts) check internal links, tool destinations and search ranking. Use `npm run test:e2e -- help.spec.ts offline.spec.ts` to exercise narrow screens, keyboard navigation and offline help.
+
 ## Linux installation
 
 Use the [Debian or Ubuntu package instructions](../docs/LINUX.md) on systems with restricted user namespaces. `npm run deb` after `npm run package` requires Linux and `dpkg-deb`. The app uses the namespace sandbox on supported installations. Playwright's default Electron launch can mask a sandbox startup failure. Use `xvfb-run -a node tests/installed-linux.mjs` after installing a local build. Set `UNLEASHED_EXE=/opt/vkb-unleashed/vkb-unleashed` and `UNLEASHED_REQUIRE_SANDBOX=1` for the installed desktop tests.

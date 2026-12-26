@@ -1,3 +1,4 @@
+import { HelpButton } from './Help';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowLeft, ArrowUp, Copy, Download, Plus, Trash2 } from 'lucide-react';
 import type { Editor } from '../App';
@@ -122,6 +123,7 @@ export function DetentDatabase({ source, close }: { source?: DetentFile; close: 
     <header className="workspace-bar">
       <button className="icon-btn" aria-label="Back to home" onClick={() => dirty ? ask('close') : close()}><ArrowLeft/></button>
       <h1>Detent database</h1>
+      <HelpButton start="DETENTS#manage-a-tecs-database"/>
       <HistoryButtons history={history} step={step}/>
       <button className="btn primary" onClick={exportBank}><Download/>Export .dtb</button>
     </header>

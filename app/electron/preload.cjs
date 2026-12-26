@@ -33,6 +33,11 @@ contextBridge.exposeInMainWorld('unleashed', {
   },
   attention: needed => ipcRenderer.send('session:attention', needed),
   background: () => ipcRenderer.invoke('session:background'),
+  onHelp(callback) {
+    const show = () => callback();
+    ipcRenderer.on('help:show', show);
+    return () => ipcRenderer.removeListener('help:show', show);
+  },
   onStopLink(callback) {
     const stop = () => callback();
     ipcRenderer.on('link:stop', stop);

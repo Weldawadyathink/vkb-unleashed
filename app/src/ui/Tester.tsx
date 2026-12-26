@@ -1,3 +1,4 @@
+import { HelpButton } from './Help';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Circle, Download, Gamepad2, Pause, Play, RotateCcw, Usb, Volume2 } from 'lucide-react';
 import { hex } from '../core/bytes';
@@ -144,7 +145,8 @@ export function TesterHome({ close, initial }: { close: () => void; initial?: Fi
   };
   return <div className="home input-lab">
     <header className="home-nav"><div>
-      <Brand/><button type="button" className="btn subtle" onClick={back}><ArrowLeft/>{current || replay || comparing ? 'Controllers' : 'Home'}</button>
+      <Brand/><HelpButton start={comparing ? 'TESTER#compare-controllers' : replay ? 'TESTER#replay-a-recording' : 'TESTER'}/>
+      <button type="button" className="btn subtle" onClick={back}><ArrowLeft/>{current || replay || comparing ? 'Controllers' : 'Home'}</button>
     </div></header>
     <main>
       <div className="spread">

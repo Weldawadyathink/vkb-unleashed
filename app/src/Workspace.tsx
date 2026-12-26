@@ -13,7 +13,8 @@ import { chartFits } from './core/chart';
 import type { Confidence } from './core/schema';
 import type { WorkspaceStatus } from './ui/WorkspaceList';
 import { Brand } from './ui/Home';
-import { Help } from './ui/Help';
+import { Help, useHelpKey } from './ui/Help';
+import { workspaceHelp } from './core/helpTopics';
 import { ToolBoundary } from './ui/ToolBoundary';
 import { Library, SaveProfile } from './ui/Profiles';
 import { useOperation, type DeviceActions } from './ui/operations';
@@ -246,6 +247,9 @@ export function Workspace({ id, initial, visible, attention, pauseGames, updates
   useEditorKeys({ guard: dirty || busy, save: saveCurrent, step: historyStep, busy: !visible || !!(open || pending || dialog),
     escape: () => showNav(false) });
 
+  const openHelp = () => { showNav(false); show('help'); };
+  useHelpKey(visible && !busy && !open && !dialog && !pauseGames, openHelp);
+
   if (!visible) return dialog;
   return <div className="unleashed">
     {nav && <button className="nav-cover" aria-label="Close navigation" onClick={() => showNav(false)}/>}
@@ -270,7 +274,7 @@ export function Workspace({ id, initial, visible, attention, pauseGames, updates
       <div className="side-end">
         {updates && <button onClick={() => { showNav(false); updates(); }}><HardDriveDownload/>App updates
           {hasUpdate && <span className="pill ok">New</span>}</button>}
-        <button onClick={() => { showNav(false); show('help'); }}><CircleHelp/>Help</button>
+        <button onClick={openHelp} title="Help (F1)" disabled={busy}><CircleHelp/>Help</button>
         <button onClick={() => { showNav(false); if (dirty) show('leave'); else void disconnect(); }}><ArrowLeft/>{leaveLabel}</button>
       </div>
     </aside>
@@ -319,7 +323,7 @@ export function Workspace({ id, initial, visible, attention, pauseGames, updates
       </main>
     </div>
     {notice && <div className="toast" role="status"><Check/>{notice}<button className="icon-btn" aria-label="Dismiss notification" onClick={() => notify('')}><X/></button></div>}
-    {open === 'help' && <Help close={close}/>}
+    {open === 'help' && <Help close={close} start={workspaceHelp[page]}/>}
     {open === 'names' && <ToolBoundary close={close}>
       <Suspense fallback={<Modal title="Control names" onClose={close}><p>Opening names…</p></Modal>}>
         {namesState === 'loading' ? <Modal title="Control names" onClose={close}><p>Reading saved names…</p></Modal> :

@@ -9,15 +9,31 @@ Starting with desktop 0.15, the [release files](https://github.com/Weldawadyathi
 1. Save all drafts and quit any running desktop copy.
 2. Open the downloaded file with the system package manager. From its download folder you can also use `sudo apt install ./VKB-Unleashed-0.15.0-linux-x64.deb`, substituting the exact filename. Installation requires administrator access.
 3. Start **VKB Unleashed** from the applications menu or run `vkb-unleashed` as your regular user.
-4. Reconnect the controller to apply the new HID access rule. On a desktop with systemd-logind the active local session gets access to VKB HID interfaces. Reading optional USB strings may also require the [separate USB device rule](../app/README.md#linux-device-permissions). No devices are reset during installation.
+4. Reconnect the controller to apply the new HID access rule. On a desktop with systemd-logind the active local session gets access to VKB HID interfaces. Reading optional USB strings may also require the [separate USB device rule](#linux-usb-access). No devices are reset during installation.
 
 Use **App updates** to check for a later package. **Download and verify** puts the matching `.deb` in Downloads. Quit the app and use the system package manager again. The installer does not configure a repository, add an autostart service or change controller settings. `sudo apt remove vkb-unleashed` removes the installed program. Your local library and preferences remain in your account.
 
 ## Portable archives
 
-Extract the complete `.tar.gz` and open the **VKB Unleashed** executable inside it. Use the [device access instructions](../app/README.md#linux-device-permissions) if needed. Portable updates download a new archive. Keep each version together in its own directory.
+Extract the complete `.tar.gz` and open the **VKB Unleashed** executable inside it. Use the [device access instructions](#linux-usb-access) if needed. Portable updates download a new archive. Keep each version together in its own directory.
 
 **Ubuntu 24.04 can refuse to start an extracted Electron app.** We reproduced this with the 0.14 ARM64 release using a normal launch. The message can mention a misconfigured SUID sandbox helper or a failure to create a namespace. Use the Debian package on supported systems or the web app. Do not disable the sandbox, turn off system-wide restrictions or make an extracted helper setuid.
+
+## Linux USB access
+
+The Debian package includes a rule for VKB HID devices. If you use the portable app or a browser and lack access, an administrator can add this line to `/etc/udev/rules.d/70-vkb.rules` on desktops with systemd-logind.
+
+```udev
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="231d", TAG+="uaccess"
+```
+
+Run `sudo udevadm control --reload-rules`, then reconnect the controller. Open the application as your normal user.
+
+For optional [USB labels and slot information](PROFILES.md#read-optional-usb-strings), the following extra rule grants the active local session raw access to VKB USB devices. Add it only if you need this feature. Reload and reconnect again after changing the file.
+
+```udev
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="231d", TAG+="uaccess"
+```
 
 ## How the package handles sandboxing
 

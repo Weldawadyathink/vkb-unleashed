@@ -1,6 +1,6 @@
 # Updating VKB Unleashed
 
-Desktop 0.4 and later can find and verify a new app archive. If you have an older version, [choose a download](https://weldawadyathink.github.io/vkb-unleashed/?downloads) for the first upgrade. The [web app](https://weldawadyathink.github.io/vkb-unleashed/) loads the current web build when you reload it. If you enabled [offline use](OFFLINE.md), save your work and close all tabs of the app to activate a downloaded update.
+Desktop 0.4 and later can find and verify a new app package. If you have an older version, [choose a download](https://weldawadyathink.github.io/vkb-unleashed/?downloads) for the first upgrade. The [web app](https://weldawadyathink.github.io/vkb-unleashed/) loads the current web build when you reload it. If you enabled [offline use](OFFLINE.md), save your work and close all tabs of the app to activate a downloaded update.
 
 ## Check for a new desktop version
 
@@ -17,7 +17,7 @@ Finish controller transfers, save any drafts and quit the old version first. Kee
 
 * **macOS** — Move the extracted VKB Unleashed.app to Applications. Check that you have the right architecture before you replace the previous copy.
 * **Windows** — Open VKB Unleashed.exe from the new folder. Keep the other files in that folder with it.
-* **Linux** — The [Debian package](LINUX.md) checks for a matching `.deb`. Open it with your package manager after quitting. The portable version checks for a `.tar.gz`. Open the executable from the extracted folder. See [Linux device permissions](../app/README.md#linux-device-permissions) for USB access.
+* **Linux** — The [Debian package](LINUX.md) checks for a matching `.deb`. Open it with your package manager after quitting. The portable version checks for a `.tar.gz`. Open the executable from the extracted folder. See [Linux device permissions](LINUX.md#linux-usb-access) for USB access.
 
 You can confirm the new version in **App updates**. Your local library stays in your operating system user account. Keep the old folder until you have confirmed the new version works.
 
@@ -25,6 +25,6 @@ You can confirm the new version in **App updates**. Your local library stays in 
 
 Checks query the public [GitHub Releases](https://github.com/Weldawadyathink/vkb-unleashed/releases) API. The app sends no controller data, game list or profiles. GitHub receives normal connection metadata such as an IP address. Settings, the last check times and a small release summary stay on this computer. Clearing them resets automatic checking to off. Opening release notes uses your default browser.
 
-The desktop app checks the byte count and SHA-256 digest against the GitHub release asset before giving the archive its final extension. A missing digest or a mismatch blocks the download from being offered as verified. This detects damaged transfers. It still relies on the GitHub project and release pipeline. The preview archives have no publisher signature. Mac apps have an ad hoc signature and no Apple notarization. Your operating system may block the application.
+The desktop app checks the byte count and SHA-256 digest against the GitHub release asset before giving the package its final extension. A missing digest or a mismatch blocks the download from being offered as verified. This detects damaged transfers. It still relies on the GitHub project and release pipeline. The preview packages have no publisher signature. Mac apps have an ad hoc signature and no Apple notarization. Your operating system may block the application.
 
-If the service is offline or the matching archive is missing, use **GitHub Releases** to review the published files and compare the appropriate entry in `SHA256SUMS.txt`. App updates are separate from [controller firmware](FIRMWARE.md).
+If the service is offline or the matching package is missing, use **GitHub Releases** to review the published files and compare the appropriate entry in `SHA256SUMS.txt`. App updates are separate from [controller firmware](FIRMWARE.md).

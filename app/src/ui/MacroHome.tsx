@@ -1,3 +1,4 @@
+import { HelpButton } from './Help';
 import { useEffect, useState } from 'react';
 import { ArrowLeft, Check, Save, X } from 'lucide-react';
 import { HistoryButtons, useEditorKeys } from './EditorTools';
@@ -21,6 +22,7 @@ export function MacroHome({ initial, close }: { initial?: MacroSource; close: ()
     <header className="workspace-bar">
       <button className="icon-btn" aria-label="Back to home" onClick={() => bank.dirty ? ask(true) : close()}><ArrowLeft/></button>
       <h1>Macro editor</h1>
+      <HelpButton start="MACROS#work-offline"/>
       <HistoryButtons history={bank.history} step={bank.step}/>
       <button className="btn primary" onClick={save}><Save/>Save bank</button>
     </header>

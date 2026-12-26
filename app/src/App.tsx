@@ -7,7 +7,7 @@ import type { MacroSource } from './ui/useMacroDraft';
 import type { LegacyCapture, Session } from './session';
 import type { NgPair } from './core/v20';
 import type { Capability } from './core/metadata';
-import { Help } from './ui/Help';
+import { Help, useHelpKey } from './ui/Help';
 import { Home } from './ui/Home';
 import { WorkspaceList, type OpenWorkspace, type WorkspaceStatus } from './ui/WorkspaceList';
 import { messageOf, Modal } from './ui/shared';
@@ -61,6 +61,8 @@ export function App() {
     updates.get().then(value => { if (current) setUpdateState(value); }).catch(() => {});
     return () => { current = false; off(); };
   }, [updates]);
+
+  useHelpKey(current === undefined && !busy && !modal, () => show('help'));
 
   function resume(id?: number) {
     show(null); setError(''); switchController(false); select(id);

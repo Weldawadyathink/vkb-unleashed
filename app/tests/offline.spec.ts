@@ -35,6 +35,13 @@ test('offline use is opt-in, supports cold starts and keeps profiles separate fr
   const next = await context.newPage();
   await next.goto('/?demo&tab=buttons');
   await expect(next.getByLabel('Physical function', { exact: true })).toBeVisible();
+  await next.keyboard.press('F1');
+  const guide = next.getByRole('dialog', { name: 'Help' });
+  await expect(guide.getByRole('heading', { name: 'Button assignments' })).toBeVisible();
+  await guide.getByLabel('Search help').fill('Guided calibration');
+  await guide.getByLabel('Search help').press('Enter');
+  await expect(guide.getByLabel('Jump to section')).toHaveValue('AXES#guided-calibration');
+  await button(next, 'Close dialog').click();
   await button(next, 'Save profile').click();
   await next.getByLabel('Profile name').fill('Unplugged');
   await button(next, 'Save to library').click();

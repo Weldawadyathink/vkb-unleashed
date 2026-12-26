@@ -1,7 +1,7 @@
 {
   "name": "vkb-unleashed",
   "private": true,
-  "version": "0.15.0",
+  "version": "0.16.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -40,6 +40,7 @@
     "electron": "45.8.2",
     "fake-indexeddb": "^6.2.9",
     "jpeg-js": "^0.4.4",
+    "marked": "18.4.4",
     "pngjs": "^7.0.0",
     "typescript": "~6.0.0",
     "vite": "^8.4.6",

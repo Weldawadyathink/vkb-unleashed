@@ -1,6 +1,7 @@
 interface Window {
   unleashed?: {
     updates?: DesktopUpdates;
+    onHelp?: (callback: () => void) => () => void;
     platform: 'linux' | 'darwin' | 'win32';
     reportPdf?: () => Promise<Uint8Array>;
     usbStrings?: (product: number, mode: 'info' | 'labels') => Promise<{ version: number; values: Record<number, string> }>;

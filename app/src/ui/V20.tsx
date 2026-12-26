@@ -1,3 +1,5 @@
+import { HelpButton } from './Help';
+import { v20Help } from '../core/helpTopics';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Download, FileUp, Usb } from 'lucide-react';
 import type { Editor } from '../App';
@@ -130,6 +132,7 @@ export function V20({ initial, close }: { initial?: Pair; close: () => void }) {
     <header className="workspace-bar">
       <button className="icon-btn" disabled={!!progress} aria-label="Back to home" onClick={close}><ArrowLeft/></button>
       <h1>V20 profiles</h1>
+      <HelpButton start="V20#read-and-back-up-a-controller" disabled={!!progress}/>
     </header>
     <main className="work-page v20-page">
       <Notice kind="warn">For experimental NJoy32 Next Generation controllers only. This tool reads two 3,072-byte records. Hardware writes are experimental and require a live read, automatic backup and explicit confirmation. Files open offline.</Notice>
@@ -232,6 +235,7 @@ function PairEditor({ pair, source, close, back, reopen }: {
     <header className="workspace-bar">
       <button className="icon-btn" aria-label="Back to home" onClick={() => exit('home')}><ArrowLeft/></button>
       <h1>V20 profiles</h1>
+      <HelpButton start={v20Help[section]}/>
       <HistoryButtons history={sheetPage ? bindings.history : macros ? bank.history : history} step={currentStep}/>
       {sheetPage ? <>
         <button className="btn primary" onClick={saveSheet}>Save sheet</button>

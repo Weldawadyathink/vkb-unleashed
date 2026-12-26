@@ -224,9 +224,14 @@ function ready() {
     { role: 'fileMenu' }, { role: 'editMenu' },
     { label: 'View', submenu: [{ role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { role: 'togglefullscreen' }] },
     { role: 'windowMenu' }, { label: 'Session', submenu: sessions.items() },
-    { label: 'Help', submenu: [{ label: 'App Updates…', click() {
-      if (mainWindow && trusted(mainWindow.webContents.mainFrame)) mainWindow.webContents.send('updates:show');
-    } }] },
+    { label: 'Help', submenu: [
+      { id: 'show-guide', label: 'VKB Unleashed Help', click() {
+        if (mainWindow && trusted(mainWindow.webContents.mainFrame)) mainWindow.webContents.send('help:show');
+      } },
+      { label: 'App Updates…', click() {
+        if (mainWindow && trusted(mainWindow.webContents.mainFrame)) mainWindow.webContents.send('updates:show');
+      } },
+    ] },
   ]));
   createWindow();
   app.on('activate', () => { if (!mainWindow) createWindow(); else sessions.show(); });
