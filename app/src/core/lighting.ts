@@ -178,6 +178,10 @@ export function ledFrame(lamps: readonly Lamp[], version: number, reserved = [0,
 export function matchesInput(e: LedEvent, input: import('./input').LiveState | null) {
   if (!input || e.empty) return;
   const n = e.param;
+  // An invalid source isn't an idle signal. In particular inversion must
+  // never turn an out-of-range line into an "Input active" highlight.
+  if (e.type >= 5 && e.type <= 7 && (n < 1 || n > 128) || e.type === 20 && (n < 1 || n > 30) ||
+      e.type === 11 && n > 7) return;
   let active: boolean | undefined;
   switch (e.type) {
     case 2:

@@ -1,16 +1,45 @@
 import { describe, expect, it } from 'vitest';
 import { fromHex } from './bytes';
 import { demoBlock, MockStick } from './mock';
+import { ReportMonitor } from './input';
 import { FRAME } from './protocol';
 import { getBits, LED_EVENT_TYPES, ledEvent, setBits } from './schema';
 import { logicBase, setLogicType } from './logic';
 import {
   channelMask, createGauge, eventAt, eventSettings, gaugeAt, gaugeSettings, ledCount,
-  ledFrame, lightingSettings, maskColor, moveEvent, newEvent, rgbValue, setRgb, type Lamp,
+  ledFrame, lightingSettings, maskColor, matchesInput, moveEvent, newEvent, rgbValue, setRgb, type Lamp,
 } from './lighting';
 import { checkValues, field } from './testFields';
 
 describe('LED rules', () => {
+  it('uses only reported, valid condition inputs including inverted states', () => {
+    const monitor = new ReportMonitor();
+    const data = new Uint8Array(63);
+    const event = { ...ledEvent(demoBlock(), 0), empty: false };
+    const match = (type: number, param: number, inverted = false) =>
+      matchesInput({ ...event, type, param, inverted }, monitor.snapshot());
+    data[47] = 1;
+    monitor.accept(1, data);
+    expect(match(5, 1, true)).toBeUndefined();
+    data[46] = 0xa5;
+    data[44] = 5;
+    monitor.accept(1, data);
+    expect(match(5, 1)).toBe(true);
+    expect(match(2, 0)).toBe(true);
+    expect(match(2, 1)).toBe(false);
+    expect(match(11, 1)).toBe(true);
+    expect(match(11, 0)).toBe(false);
+    expect(match(6, 4, true)).toBeUndefined();
+    const map = new Uint8Array(48);
+    map[0] = 8; map[31] = 128; map[35] = 32;
+    monitor.accept(12, map);
+    expect(match(6, 4)).toBe(true);
+    expect(match(7, 128)).toBe(true);
+    expect(match(7, 128, true)).toBe(false);
+    expect(match(20, 30)).toBe(true);
+    for (const [type, param] of [[5, 0], [6, 129], [7, 255], [11, 8], [20, 31], [20, 0]])
+      expect(match(type, param, true)).toBeUndefined();
+  });
   it('round trips all triggers, operand ranges, effect modes and packed colors', () => {
     const b = demoBlock();
     b[0x4f0] = 99;

@@ -38,10 +38,11 @@ export function Preview({ lamp, b }: { lamp: Lamp; b: Uint8Array }) {
   </div>;
 }
 
-export function LedRules({ ed, live = null, test, clipboard, table, openLogic }: {
+export function LedRules({ ed, live = null, test, clipboard, table, openLogic, openLine }: {
   ed: Pick<Editor, 'block' | 'original' | 'edit' | 'index'>; table?: NgLightTable;
   live?: LiveState | null; test?: (e: LedEvent) => void;
   openLogic?: (record: number) => void;
+  openLine?: (index: number, tab: number) => void;
   clipboard?: (index: number, select: (index: number) => void) => ReactNode;
 }) {
   const b = ed.block;
@@ -56,6 +57,7 @@ export function LedRules({ ed, live = null, test, clipboard, table, openLogic }:
   }, [index]);
   const events = useMemo(() => range(count).map(i => table ? ngLight(b, table, i) : ledEvent(b, i)), [b, table, count]);
   const e = events[index], { at } = e;
+  const last = live?.monitor.lastPress?.control;
   const fields = table ? ngLightSettings(b, table, index) : eventSettings(b, index);
   const create = (d: Uint8Array, i: number, clone?: number) =>
     table ? createNgLight(d, table, i, clone) : newEvent(d, i, clone);
@@ -115,6 +117,11 @@ export function LedRules({ ed, live = null, test, clipboard, table, openLogic }:
             <h3>Condition {matchesInput(e, live) !== undefined &&
               <span className={'pill ' + (matchesInput(e, live) ? 'ok' : '')}>{matchesInput(e, live) ? 'Input active' : 'Idle'}</span>}</h3>
             <Settings ed={ed} fields={fields.source}/>
+            {openLine && e.type >= 5 && e.type <= 7 && e.param >= 1 && e.param <= 128 &&
+              <button className="link" onClick={() => openLine(e.param - 1, [1, 2, 0][e.type - 5])}>
+                Open {['physical contact', 'virtual line', 'logical line'][e.type - 5]} {e.param}</button>}
+            {e.type === 5 && !!last && last !== e.param &&
+              <button className="btn" onClick={() => ed.edit(d => fields.source[1].write(d, last), 'static')}>Use last contact {last}</button>}
             {openLogic && e.type === 20 && e.param >= 1 && e.param <= 30 && <button className="link" onClick={() => openLogic(e.param - 1)}>Open Boolean record {e.param}</button>}
             {!!priority.length && <p className="dim">{table ? 'Later rules on LED' : 'Higher priority on LED'} {e.led} · {priority.map(p => p.index + 1).join(', ')}</p>}
             <h3>Output</h3>

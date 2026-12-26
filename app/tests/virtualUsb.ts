@@ -39,6 +39,7 @@ class Device extends EventTarget {
   collections;
   peer: MockStick | VirtualLoader;
   off?: () => void;
+  layerOverride?: Uint8Array;
   constructor(name: string, peer: MockStick | VirtualLoader, pid: number) {
     super(); this.peer = peer; this.productId = pid; this.productName = name;
     const app = peer instanceof MockStick;
@@ -49,7 +50,7 @@ class Device extends EventTarget {
     if (!connected.includes(this)) throw new Error('Not connected.');
     this.opened = true;
     if (this.peer instanceof MockStick) this.off = this.peer.onInput((reportId, data) =>
-      this.dispatchEvent(event('inputreport', { reportId, data: view(data) })));
+      this.dispatchEvent(event('inputreport', { reportId, data: view(reportId === 12 && this.layerOverride || data) })));
   }
   async close() { this.off?.(); this.opened = false; }
   check(id: number, expected = 89) {
@@ -138,13 +139,14 @@ Object.assign(window, { usbTest: {
   },
   v20Active: (slot: number) => { pair!.running = stick.activeSlot = slot; stick.report(); },
   v20Lights: (enabled: boolean) => {
-    normal.off?.(); normal.off = undefined;
+    // Override just the layer map. Slot and physical updates still arrive on report 1.
     const data = new Uint8Array(63);
     if (enabled) {
       data[5] = 1 << 6; // virtual 47
       data[16 + 15] = 128; // logical 128
       data[32] = 1; // Boolean 1
     }
+    normal.layerOverride = enabled ? data : undefined;
     normal.dispatchEvent(event('inputreport', { reportId: 12, data: view(data) }));
   },
   v20Swap: () => { pair!.unit[0]++; },
