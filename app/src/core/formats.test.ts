@@ -98,8 +98,8 @@ describe.each([CLASSIC_SIZE, XT_SIZE])('legacy transport with %i bytes', size =>
     const t = s.transport as MockStick;
     const next = s.original.slice(); next[0x21e] ^= 2;
     await expect(new Stick(t, size).writeBlock(t.token, demoBlock())).rejects.toThrow(/Invalid block/);
-    await expect(applyToStick(s, next, noop, undefined, 'game')).rejects.toThrow(/Automatic/);
-    await expect(applyToStick(s, next, noop, undefined, 'manual', 8)).rejects.toThrow(/XT2/);
+    await expect(applyToStick(s, next, noop, undefined, { confirmGame: async () => true })).rejects.toThrow(/Automatic/);
+    await expect(applyToStick(s, next, noop, undefined, { mask: 8 })).rejects.toThrow(/XT2/);
     expect(() => readSlot(s, 2)).toThrow(/unavailable/);
     await readMetadata(s, 'info');
     s.capability = { ...s.capability!, generation: 'XT2' };

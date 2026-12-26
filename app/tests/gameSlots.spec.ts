@@ -4,10 +4,12 @@ import { invoke, virtualUsb } from './usbFixture';
 test('desktop watches a game and switches a virtual WebHID controller with no flash writes', async ({ page }) => {
   await virtualUsb(page);
   await page.addInitScript(() => {
+    let current: string[] = [];
     Object.assign(window, { unleashed: {
+      running: async () => current,
       platform: 'linux',
       watch: (_names: string[], callback: (matches: string[]) => void) => {
-        const report = (event: Event) => callback((event as CustomEvent).detail);
+        const report = (event: Event) => callback(current = (event as CustomEvent).detail);
         window.addEventListener('games', report);
         return () => window.removeEventListener('games', report);
       },

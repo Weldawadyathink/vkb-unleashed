@@ -33,11 +33,11 @@ export async function checkGameSlots(s: Session, rules: GameRule[], progress: Pr
   }
 
   // Rebooting, re-reading device info or adopting another baseline invalidates this verification.
-  return (current: Session, rule: SlotRule, progress: Progress, stillWanted: () => boolean) => {
+  return (current: Session, rule: SlotRule, progress: Progress, stillWanted: () => boolean | Promise<boolean>) => {
     const sameSession = () => current.unit === unit && current.transport === transport &&
       current.capability === capability && current.original === original && verified.get(rule.slot) === rule.fingerprint;
     if (!sameSession()) throw new Error('The controller session changed. Verify the onboard slots and restart game detection.');
-    return switchSlot(current, rule.slot, 'temporary', progress, () => sameSession() && stillWanted());
+    return switchSlot(current, rule.slot, 'temporary', progress, async () => await stillWanted() && sameSession());
   };
 }
 

@@ -84,7 +84,7 @@ export function Changes({ session, ed, snapshot, actions, close, discard, count 
         <button className="btn ghost" onClick={discard}><RotateCcw/>{partial ? 'Discard all edits' : 'Discard changes'}</button>
         <button className="btn" disabled={!selectedCount} onClick={() => download(profileName(session), cfgEncrypt(target))}><Download/>{partial ? 'Export selection' : 'Export .cfg'}</button>
         {!file && <button disabled={!canWrite} className="btn primary" onClick={() => actions.run(
-          (p, r) => applyToStick(session, target, p, r, 'manual', masked ? mask : DEVICE_SECTIONS),
+          (p, r) => applyToStick(session, target, p, r, { mask: masked ? mask : DEVICE_SECTIONS }),
           block => actions.replace(block, partial ? 'Selected settings verified. Other edits remain in your draft.' :
             'Written and verified after restart.', partial))}><CheckCheck/>{device ? 'Write to controller' : 'Write to demo'}</button>}
       </div>

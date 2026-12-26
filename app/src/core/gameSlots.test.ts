@@ -61,7 +61,8 @@ describe('onboard game rules', () => {
     const { s, t, rule } = await setup();
     const activate = await checkGameSlots(s, [rule], idle);
     t.commands.length = 0;
-    await expect(activate(s, rule, idle, () => false)).rejects.toThrow('game changed');
+    await expect(activate(s, rule, idle, async () => false)).rejects.toThrow('game changed');
+    await expect(activate(s, rule, idle, async () => { throw new Error('Scan unavailable'); })).rejects.toThrow('Scan unavailable');
     await readMetadata(s, 'info');
     expect(() => activate(s, rule, idle, () => true)).toThrow('session changed');
     expect(t.commands).toEqual([]);

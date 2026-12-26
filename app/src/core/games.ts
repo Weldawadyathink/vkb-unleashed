@@ -42,14 +42,20 @@ export function validateRules(rules: GameRule[]) {
 
 export const ruleName = (r: GameRule) => r.game || 'When games close';
 
+/** Priority is always determined by the controller's rules, including the
+ * last snapshot taken immediately before a hardware action. */
+export function firstGame(rules: GameRule[], running: string[]) {
+  const names = new Set(running.map(s => s.toLowerCase()));
+  return rules.find(r => r.enabled && r.game && names.has(r.game.toLowerCase())) ?? null;
+}
+
 /** Ignore one-off process snapshots, keep priority deterministic and never fire on idle startup. */
 export function matcher(rules: GameRule[]) {
   const ordered = validateRules(rules).filter(r => r.enabled);
   const exit = ordered.find(r => !r.game);
   let last: GameRule | null = null, active: GameRule | null = null;
   return (running: string[]): { rule: GameRule | null } | undefined => {
-    const names = new Set(running.map(s => s.toLowerCase()));
-    const match = ordered.find(r => r.game && names.has(r.game.toLowerCase())) ?? null;
+    const match = firstGame(ordered, running);
     if (last !== match) { last = match; return; }
     if (match === active) return;
     active = match;

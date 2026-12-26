@@ -83,8 +83,8 @@ describe('write scope', () => {
   it('refuses excluded edits and automatic masks before enabling a partial transfer', async () => {
     const s = await connectDemo(), t = s.transport as MockStick;
     const d = edit(s.original, 0xbc, 0x10c);
-    for (const n of [0, 4, 8, 0.5, 0x100]) await expect(applyToStick(s, d, noop, undefined, 'manual', n)).rejects.toThrow(/mask/);
-    await expect(applyToStick(s, d, noop, undefined, 'game', 12)).rejects.toThrow(/mask/);
+    for (const n of [0, 4, 8, 0.5, 0x100]) await expect(applyToStick(s, d, noop, undefined, { mask: n })).rejects.toThrow(/mask/);
+    await expect(applyToStick(s, d, noop, undefined, { confirmGame: async () => true, mask: 12 })).rejects.toThrow(/mask/);
     expect(t.commands).toEqual([]);
     expect(t.writes).toBe(0);
   });
@@ -94,7 +94,7 @@ describe('write scope', () => {
     const receive = t.receive.bind(t);
     t.receive = async () => t.sectionMask === 4 ? new Uint8Array(128) : receive();
     const d = edit(s.original, 0xbc);
-    await expect(applyToStick(s, d, noop, undefined, 'manual', 4)).rejects.toThrow(/acknowledgement/);
+    await expect(applyToStick(s, d, noop, undefined, { mask: 4 })).rejects.toThrow(/acknowledgement/);
     expect(t.writes).toBe(0);
     expect(s.checked?.ok).toBe(false);
     expect(s.maskPending).toBe(true);

@@ -1,14 +1,32 @@
 import 'fake-indexeddb/auto';
 import { describe, it, expect } from 'vitest';
-import { connectDemo } from '../session';
+import type { MockStick } from './mock';
+import { applyToStick, connectDemo } from '../session';
 import { withFixedCrc } from './block';
-import { matcher, forGame, validateRules, needsReview, type LibraryRule, WRITE_INTERVAL } from './games';
+import { firstGame, matcher, forGame, validateRules, needsReview, type LibraryRule, WRITE_INTERVAL } from './games';
 import { loadRules, saveProfile, storeRules, updateProfile } from './library';
 
 const rule = (game: string, profile = 'p1'): LibraryRule => ({ game, enabled: true, automatic: false, profile, version: 100 });
 const one = rule('DCS.exe'), two = rule('X-Plane'), exit = rule('');
 
 describe('game switching', () => {
+  it('performs a fresh priority check after the backup, with no write on cancellation or process errors', async () => {
+    const s = await connectDemo();
+    const t = s.transport as MockStick;
+    const target = t.flash.slice();
+    target[0x20c] ^= 8;
+    const steps: string[] = [];
+    const write = (confirmGame: () => Promise<boolean>) =>
+      applyToStick(s, withFixedCrc(target), p => steps.push(p), undefined, { confirmGame });
+    await expect(write(async () => firstGame([one, two], ['X-Plane', 'DCS.exe']) === two)).rejects.toThrow('game changed');
+    expect(steps.at(-2)).toMatch(/recovery copy/);
+    expect(steps.at(-1)).toMatch(/Confirming the game/);
+    await expect(write(async () => { throw new Error('Scan unavailable'); })).rejects.toThrow('Scan unavailable');
+    await expect(write(async () => { s.unit = 'other'; return true; })).rejects.toThrow('controller changed');
+    expect(t.writes).toBe(0);
+    expect(s.checked?.ok).toBe(true);
+  });
+
   it('matches after two observations, orders rules, handles exits and never writes on idle startup', () => {
     const sample = matcher([one, two, exit]);
     for (const names of [[], [], ['DCS.exe'], [], ['X-Plane']]) expect(sample(names)).toBeUndefined();

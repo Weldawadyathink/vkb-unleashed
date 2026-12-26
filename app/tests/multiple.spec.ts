@@ -103,7 +103,7 @@ test('two USB workspaces share no owner, including picker reuse, link setup and 
 test('a single game start activates reviewed slots on two controllers in turn', async ({ page }) => {
   await page.addInitScript(() => {
     Object.assign(window, { unleashed: {
-      platform: 'linux',
+      platform: 'linux', running: async () => ['Simulator'],
       watch: (_names: string[], callback: (matches: string[]) => void) => {
         const report = () => callback(['Simulator']);
         window.addEventListener('match-game', report);

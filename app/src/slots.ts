@@ -163,7 +163,7 @@ export function checkActiveSlot(s: Session) {
 
 /** VKB-Link 0.8.2 Set_Profile_N. This changes the running profile independently of the
  * plain 0x17 read/write selector. Never substitute a full configuration write. */
-export function switchSlot(s: Session, slot: number, mode: SwitchMode, progress: Progress, stillWanted = () => true) {
+export function switchSlot(s: Session, slot: number, mode: SwitchMode, progress: Progress, stillWanted?: () => boolean | Promise<boolean>) {
   return exclusive(s, async () => {
     const refusal = switchRefusal(s, slot);
     if (refusal) throw new Error(refusal);
@@ -181,10 +181,13 @@ export function switchSlot(s: Session, slot: number, mode: SwitchMode, progress:
       throw new Error('The primary profile changed. Check the controller before switching.');
     }
     if (t.pace) await sleep(1000);
+    if (stillWanted) {
+      progress('Confirming the game is still matched…');
+      if (!await stillWanted()) throw new Error('The game changed before the slot command. No switch was sent.');
+    }
     if (s.transport !== t || status.reported !== before) throw new Error('The active controller or slot changed during the check.');
     const issue = switchRefusal(s, slot);
     if (issue) throw new Error(issue);
-    if (!stillWanted()) throw new Error('The game changed before the slot command. No switch was sent.');
     progress('Waiting for slot ' + slot + ' in the live joystick report…');
     status.uncertain = true;
     await sendShort(t, token, 'profile', (mode === 'temporary' ? 0x50 : 0xa0) | slot);

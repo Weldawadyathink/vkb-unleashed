@@ -42,17 +42,18 @@ test('edit, undo, save, reopen offline, compare and export a controller profile'
   await expect(page.getByRole('heading', { name: 'Compare and load' })).toBeVisible();
 });
 
-test('game rule switches to a verified profile, only after arming and two matches', async ({ page }) => {
-  await page.addInitScript(() => {
+for (const closed of [false, true]) test(closed ? 'a game closing during preflight leaves settings and cooldown alone' :
+  'game rule switches to a verified profile, only after arming and two matches', async ({ page }) => {
+  await page.addInitScript(noLongerRunning => {
     Object.assign(window, { unleashed: {
-      platform: 'linux',
+      platform: 'linux', running: async () => noLongerRunning ? [] : ['Simulator'],
       watch: (_names: string[], callback: (matches: string[]) => void) => {
         const report = () => callback(['Simulator']);
         window.addEventListener('match-game', report);
         return () => window.removeEventListener('match-game', report);
       },
     } });
-  });
+  }, closed);
   await page.goto('/?demo');
   await save(page, 'Flight');
   await edit(page, '62');
@@ -72,9 +73,16 @@ test('game rule switches to a verified profile, only after arming and two matche
   await match();
   await expect(page.getByText('Waiting for a matching game.')).toBeVisible();
   await match();
-  await expect(page.getByText('Simulator · Flight is active.')).toBeVisible();
-  await page.getByRole('button', { name: 'Stop watching' }).click();
+  if (closed) {
+    await expect(page.getByRole('dialog')).toContainText('No settings were written.');
+    await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Start watching' })).toBeVisible();
+  } else {
+    await expect(page.getByText('Simulator · Flight is active.')).toBeVisible();
+    await page.getByRole('button', { name: 'Stop watching' }).click();
+  }
+  expect(await page.evaluate(() => Object.keys(localStorage).some(s => s.startsWith('vkb-unleashed:last-game-write:')))).toBe(!closed);
   await page.getByRole('button', { name: 'Control map' }).click();
   await page.getByRole('button', { name: 'List', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Main trigger first stage, Button 1', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Main trigger first stage, Button ' + (closed ? 62 : 1), exact: true })).toBeVisible();
 });

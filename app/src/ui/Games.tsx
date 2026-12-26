@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, ArrowRightLeft, FolderOpen, Gamepad2, Pause, Pencil, Play, Plus, ScanSearch, Trash2 } from 'lucide-react';
-import { forGame, matcher, MAX_RULES, needsReview, ruleName, validGameName, validateRules, type GameRule, type SlotRule } from '../core/games';
+import { firstGame, forGame, matcher, MAX_RULES, needsReview, ruleName, validGameName, validateRules, type GameRule, type SlotRule } from '../core/games';
 import { activeRestriction } from '../core/activeSlot';
 import { checkGameSlots, reviewGameSlot, type SlotReview, type VerifiedSlots } from '../gameSlots';
 import { switchRefusal } from '../slots';
@@ -87,10 +87,17 @@ export function useGames(options: Options) {
 
   useEffect(() => {
     if (!armed || !unit || !window.unleashed) return;
+    const desktop = window.unleashed;
+    const names = rules.filter(r => r.enabled && r.game).map(r => r.game);
     const detect = matcher(rules);
     let serial = 0, cancelled = false;
     const fail = (error: string) => { stop(); setError(error); };
     const match = async (r: GameRule, cycle: number) => {
+      const confirmGame = async () => {
+        if (cancelled || cycle !== serial) return false;
+        const active = firstGame(rules, await desktop.running(names));
+        return !cancelled && cycle === serial && (r.game ? active === r : !active);
+      };
       if (r.slot !== undefined) {
         const state = current.current;
         const { session: s, actions } = state;
@@ -101,7 +108,7 @@ export function useGames(options: Options) {
         setOffer(undefined);
         if (reason) { setStatus(ruleName(r) + ' · Skipped slot switch. ' + reason); return; }
         setStatus('Selecting slot ' + r.slot + '…');
-        await actions.run(progress => allowed(s, r, progress, () => !cancelled && cycle === serial && permits.current === allowed),
+        await actions.run(progress => allowed(s, r, progress, async () => await confirmGame() && permits.current === allowed),
           () => { if (!cancelled && cycle === serial) setStatus(ruleName(r) + ' · Slot ' + r.slot + ' is active.'); }, fail);
         return;
       }
@@ -124,18 +131,21 @@ export function useGames(options: Options) {
         setStatus(name + ' is ready for review.');
         return;
       }
-      // This marker is written before USB I/O so even a failed write cannot cause a tight retry loop.
-      localStorage.setItem(cooldown, String(Date.now()));
       setStatus('Applying ' + name + '…');
-      await actions.run((progress, repick) => applyToStick(s, next, progress, repick, 'game'), stored => {
+      await actions.run((progress, repick) => applyToStick(s, next, progress, repick, { confirmGame: async () => {
+        if (!await confirmGame()) return false;
+        // A cancelled match does not consume the cooldown. A failed write does.
+        localStorage.setItem(cooldown, String(Date.now()));
+        return true;
+      } }), stored => {
         actions.replace(stored, p.name + ' loaded and verified.');
         if (!cancelled && cycle === serial) setStatus(name + ' is active.');
       }, fail);
     };
-    const unsubscribe = window.unleashed.watch(rules.filter(r => r.enabled && r.game).map(r => r.game), names => {
+    const unsubscribe = desktop.watch(names, running => {
       if (cancelled) return;
-      if (!names) return fail('Process detection stopped. Check system permissions and try again.');
-      const event = detect(names);
+      if (!running) return fail('Process detection stopped. Check system permissions and try again.');
+      const event = detect(running);
       if (!event) return;
       serial++;
       if (!event.rule) { setOffer(undefined); setStatus('Waiting for a matching game.'); return; }

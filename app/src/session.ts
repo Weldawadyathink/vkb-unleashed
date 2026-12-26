@@ -208,15 +208,15 @@ export async function backUp(session: Session, reason: string) {
 }
 
 export async function applyToStick(session: Session, next: Uint8Array, progress: Progress, repick?: Repick,
-  reason: 'manual' | 'game' = 'manual', mask = DEVICE_SECTIONS): Promise<Uint8Array> {
+  { confirmGame, mask = DEVICE_SECTIONS }: { confirmGame?: () => Promise<boolean>; mask?: number } = {}): Promise<Uint8Array> {
   const refusal = transferRefusal(session.original, next);
   if (refusal) throw new Error(refusal);
-  if (reason === 'game' && session.original.length !== BLOCK_SIZE) throw new Error('Automatic switching requires an XT2 profile.');
+  if (confirmGame && session.original.length !== BLOCK_SIZE) throw new Error('Automatic switching requires an XT2 profile.');
   if (session.maskPending) throw new Error('A previous section mask is unconfirmed. Restart and reconnect before writing.');
   const wanted = withFixedCrc(next);
   if (sameConfig(wanted, session.original)) throw new Error('No changes to write.');
   if (mask !== DEVICE_SECTIONS) {
-    if (session.original.length !== BLOCK_SIZE || !Number.isInteger(mask) || mask < 1 || mask > 254 || reason !== 'manual' ||
+    if (session.original.length !== BLOCK_SIZE || !Number.isInteger(mask) || mask < 1 || mask > 254 || confirmGame ||
       (session.capability?.generation && !session.capability.generation.startsWith('XT2')))
       throw new Error('Invalid XT2 partial-write mask.');
     if (firmwareMask(session.original, wanted) & ~mask)
@@ -224,10 +224,19 @@ export async function applyToStick(session: Session, next: Uint8Array, progress:
   }
   return exclusive(session, async () => {
     progress('Checking the controller and current settings…');
+    const { original, unit: expectedUnit } = session;
     const { stick, token, unit } = await preflight(session);
     progress('Saving a recovery copy…');
-    if (reason === 'game' && session.source === 'device') await saveBackup(session, session.original, 'Before game switch');
+    if (confirmGame && session.source === 'device') await saveBackup(session, session.original, 'Before game switch');
     else await backUp(session, 'Before write');
+    if (confirmGame) {
+      progress('Confirming the game is still matched…');
+      if (!await confirmGame()) throw new Error('The game changed during the check. No settings were written.');
+    }
+    if (session.transport !== stick.transport || session.unit !== expectedUnit || session.original !== original)
+      throw new Error('The controller changed during the check. No settings were written.');
+    const restriction = activeRestriction(stick.transport);
+    if (restriction) throw new Error(restriction);
     session.checked = { at: new Date(), how: 'write', ok: false };
     if (mask !== DEVICE_SECTIONS) {
       progress('Confirming the section mask…');
