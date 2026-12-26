@@ -5,6 +5,7 @@ import { cfgEncrypt, loadBlockFile, withFixedCrc } from './block';
 import { setButton } from './chart';
 import { setCurveShape } from './curve';
 import { quickAxes } from './quickSetup';
+import { changesByArea } from './draft';
 import { gripControls } from './grip';
 import { demoBlock } from './mock';
 import { setLogicalButton } from './schema';
@@ -21,6 +22,10 @@ function simulateSave(size: number, expected: string) {
       threshold.write(b, 1);
     }
   }
+  expect(changesByArea(demoBlock().slice(0, size), b)).toEqual([
+    { name: 'Folding trigger', start: 0x31c, offsets: [0x31c, 0x322] },
+    { name: 'Brake lever', start: 0x328, offsets: [0x329] },
+  ]);
   const file = cfgEncrypt(b);
   expect(createHash('sha256').update(file).digest('hex')).toBe(expected);
   const imported = loadBlockFile(file);

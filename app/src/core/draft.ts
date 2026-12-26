@@ -87,9 +87,8 @@ export function importSettings(current: Uint8Array, incoming: Uint8Array, mode: 
         copy.set(incoming.subarray(LED_EVENTS_AT, LED_EVENTS_AT + ledCount(current) * LED_EVENT_SIZE), LED_EVENTS_AT);
         continue;
       }
-      // Only key delay, encoder reporting and trim timing are global here.
-      // Grip-specific fields are handled below.
-      if (r.start === 0x31c) { copy[0x327] = incoming[0x327]; continue; }
+      // Copy only known grip fields, with the firmware-specific masks below.
+      if (r.start === 0x31c || r.start === 0x328) continue;
       // Keep unknown bits in each four-byte Boolean extension local.
       if (r.start === 0x6ba) {
         for (let i = 0; i < LOGIC_COUNT; i++) copyLogicExtension(copy, i, incoming);

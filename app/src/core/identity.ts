@@ -1,8 +1,8 @@
 // Telling one stick's configuration from another's.
 //
-// A profile carries no name or serial number, and sticks of one family share a type id. Two things in the
-// block do belong to a particular stick: the calibration its sensors were measured with, and the grip or
-// module it has attached.
+// A user-configured serial number is not a hardware identifier. Sticks of one
+// family share a type ID. Compare the sensor calibration and attached modules
+// to catch possible mismatches, without treating a match as proof of identity.
 import { axisCount } from './block';
 import { extDevice, physicalAxisBase } from './schema';
 
