@@ -234,8 +234,9 @@ export function physicalSettings(b: Uint8Array, i: number, original = b): Settin
   return fields;
 }
 
-/** Lines referenced indirectly still matter even with FF FF in both main tables. Returned numbers are 1-based. */
-export function referencedLines(b: Uint8Array) {
+/** Lines referenced indirectly still matter even with FF FF in both main tables. Returned numbers are 1-based.
+ * 'routes' leaves out the modules' own contact registers when checking for secondary uses of a wired line. */
+export function referencedLines(b: Uint8Array, scope: 'all' | 'routes' = 'all') {
   const used = new Set<number>();
   let switches: ReturnType<typeof modalSwitches> | undefined;
   const mark = (line: number, count = 1) => {
@@ -280,7 +281,7 @@ export function referencedLines(b: Uint8Array) {
     const { first, length } = zoneInfo(b, i);
     if (length) mark(first, length);
     const module = 0x330 + i * 16;
-    if (b[module + 2] & 31) mark(8 * ((b[module + 4] & 15 || 16) - 1) + 1, 8 * getBits(b, module + 4, 4, 5));
+    if (scope === 'all' && (b[module + 2] & 31)) mark(8 * ((b[module + 4] & 15 || 16) - 1) + 1, 8 * getBits(b, module + 4, 4, 5));
   }
   for (let i = 0; i < hatCount(b); i++) {
     const range = povButtonRange(b, i);

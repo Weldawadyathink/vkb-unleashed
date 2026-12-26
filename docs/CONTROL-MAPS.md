@@ -38,6 +38,14 @@ For a pair like the demo, check **Diagram · NXT EVO · Premium** under each han
 
 An offline profile does not identify the mount. Check the physical controls before relying on labels. Each hand needs its own calibration. To match response curves without moving that calibration, [copy just the gains](AXES.md#copy-a-curve-between-sticks).
 
+### Compare controls
+
+Open **Compare controls** in Dual Gladiators to see the button outputs from both **current drafts**. Choose Normal, Shift 1 or Shift 2. **Differences only** includes controls that are missing or cannot be matched. Names can differ on your sticks. The app matches each contact within the installed part, even if the line numbers differ. A mini-stick and a four-way hat, or a spring-loaded switch and a second encoder, stay separate. Select either side of a row to open its button editor.
+
+To match button numbers, choose **Normal** and select the direction under **Copy buttons**. Check the desired differences and choose **Review copy**. The preview lists the old and new numbers and warns about shared outputs. Loading the selection changes the receiving draft in one undo step. Check game bindings and test before writing. The other editor and both controllers stay unchanged.
+
+Copying needs matching controller type, header, format and firmware, logical mapping and a single ordinary joystick button on each contact. It leaves Shift destinations, calibration, grip records, lighting, game notes and other settings in place. A Shift layer that follows the normal button will use its new number. Lines used by other settings can require individual editing. The comparison shows contact outputs only. It cannot verify physical wiring, timing, macros or game actions.
+
 ### Check both grips
 
 Open **Contact check** under each diagram with the pair connected, or use **Demo controls** to try it on the simulated sticks. Leave the controls at rest and choose **Reset readings**. Exercise both stages of each trigger, move hats in all directions and turn dials both ways. The summary counts physical contacts that switched both on and off after the first sample. A quick tap counts even if the screen only shows the released state.

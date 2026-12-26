@@ -1,6 +1,6 @@
 import { lazy, memo, Suspense, useMemo, useState } from 'react';
 import { zipSync } from 'fflate';
-import { ArrowLeft, ChevronRight, Download, HardDriveDownload, NotebookText, RotateCcw } from 'lucide-react';
+import { ArrowLeft, ChevronRight, Columns2, Download, HardDriveDownload, NotebookText, RotateCcw } from 'lucide-react';
 import { blockCrcOk, cfgEncrypt } from '../core/block';
 import { activeRestriction } from '../core/activeSlot';
 import { bindingRows, layerAction, LAYERS, type BindingRow } from '../core/bindings';
@@ -20,6 +20,7 @@ import { useLive } from './useLive';
 import { pairedSources, type OpenWorkspace } from './WorkspaceList';
 import './dual-sticks.css';
 
+const CompareContacts = lazy(() => import('./CompareContacts'));
 const PairedBackup = lazy(() => import('./PairedBackup'));
 const DualSheet = lazy(() => import('./DualSheet'));
 
@@ -34,6 +35,7 @@ export default function DualSticks({ entries, initial, resume, chosen, choose }:
   entries: OpenWorkspace[]; initial?: Source; resume: Resume;
 }) {
   const [backup, setBackup] = useState(false);
+  const [comparing, compare] = useState(false);
   const [preview, display] = useState<OpenWorkspace[]>();
   const [preferred, setPreferred] = useState(initial);
   const [reset, setReset] = useState(0);
@@ -60,6 +62,11 @@ export default function DualSticks({ entries, initial, resume, chosen, choose }:
       download(prefix + 'dual-gladiators-' + date + '.zip', zipSync(files, { level: 0 }), 'application/zip');
     } catch (e) { warn(messageOf(e)); }
   }
+  if (comparing && source) return <Suspense fallback={<p role="status">Preparing contacts…</p>}>
+    <CompareContacts key={sticks.map(s => s.entry.id).join('-')} entries={{ left: sticks[0].entry, right: sticks[1].entry }}
+      close={() => { compare(false); window.scrollTo(0, 0); }}
+      open={(entry, line) => { entry.gladiator!.jump('buttons', line - 1); resume(entry.id); }}/>
+  </Suspense>;
   if (preview) return <Suspense fallback={<p role="status">Preparing both binding sheets…</p>}>
     <DualSheet entries={preview} close={() => { display(undefined); window.scrollTo(0, 0); }}
       open={entry => { entry.gladiator!.jump('bindings'); resume(entry.id); }}/>
@@ -78,6 +85,8 @@ export default function DualSticks({ entries, initial, resume, chosen, choose }:
         {available.length > 1 && <select aria-label="Controller source" value={source} onChange={e => setPreferred(e.target.value as Source)}>
           {available.map(s => <option key={s} value={s}>{sources[s]}</option>)}
         </select>}
+        {source && <button className="btn" disabled={sticks.some(s => s.entry.busy)}
+          onClick={() => { compare(true); window.scrollTo(0, 0); }}><Columns2/>Compare controls</button>}
         {source && <button className="btn" disabled={sticks.some(s => s.entry.busy)}
           onClick={() => { display(sticks.map(s => s.entry)); window.scrollTo(0, 0); }}>
           <NotebookText/>Both binding sheets</button>}

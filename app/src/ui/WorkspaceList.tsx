@@ -8,6 +8,7 @@ export interface WorkspaceStatus {
     hand: 'left' | 'right';
     mount: 'standard' | 'omni' | null;
     refresh: () => void;
+    stage: (before: Uint8Array, next: Uint8Array) => boolean;
     setGladiator: (parts: import('../core/gladiator').GladiatorParts) => boolean;
     sheet: () => import('../core/bindings').Sheet;
     diagram: () => {

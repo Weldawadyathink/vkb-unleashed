@@ -79,7 +79,7 @@ export function gladiatorChart(block: Uint8Array, parts: GladiatorParts = premiu
 }
 
 /** True when this configuration is one the chart can draw: every control it names is wired somewhere. */
-export function chartFits(controls: Map<number, Control>): boolean {
+export function chartFits(controls: ReadonlyMap<number, Control>): boolean {
   const keys = new Set([...controls.values()].map((c) => c.key));
   return keys.has('a1.push') && premiumGroups.every((g) => g.rows.every((r) => keys.has(r.key)));
 }
