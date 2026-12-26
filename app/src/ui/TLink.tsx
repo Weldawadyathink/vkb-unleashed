@@ -113,7 +113,9 @@ export function TLink({ ed, session, actions, changed, workspaces }: {
         } catch (e) { warn(messageOf(e)); }
       }}><Save/>Save routing</button>
     </div>
-    {refusal && <Notice kind="warn">{refusal}</Notice>}
+    {session.source === 'file' ?
+      <Notice>You can set up brakes in this draft. Connect a compatible controller to send live T-Link input.</Notice> :
+      refusal && <Notice kind="warn">{refusal}</Notice>}
     <div className="settings-grid link-control">
       {routes.map((r, i) => {
         const name = LINK_LABELS[i], line = linkLine(register, r.target);
@@ -151,7 +153,7 @@ export function TLink({ ed, session, actions, changed, workspaces }: {
       try { update(routeBrake(config, line)); warn(''); }
       catch (e) { warn(messageOf(e)); }
     }}/>
-    {changed &&
+    {changed && session.source !== 'file' &&
       <Notice>Starting a link uses stored controller settings. The draft takes effect after a verified write.</Notice>}
     {usePad && <section className="panel">
       <h3>Gamepad input</h3>

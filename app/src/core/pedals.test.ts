@@ -79,6 +79,56 @@ describe('T-Rudder axes and virtual brake routes', () => {
     reject(d => d.set([0x49, 255], physicalEntry(1)), /already has/);
     reject(d => d.set([0x80, 23], physicalEntry(1)), /already has/);
   });
+  it('keeps lever calibration and buttons untouched on a BrakeV pair in the second bank', () => {
+    const b = blank();
+    b[0x1e] = 9;
+    b.set([0x17, 7, 11, 30, 10, 0, 0, 0], logicalAxisBase(7));
+    b.set([0x37, 3, 10, 0, 0, 0x2e, 8, 0], logicalAxisBase(8));
+    b.set([0x37, 4, 10, 0, 0, 0xae, 8, 0], logicalAxisBase(9));
+    b.set([0xb6, 2, 11, 30, 10, 0, 0, 0], logicalAxisBase(6));
+    b.set([0, 0, 0, 0x80, 172, 175, 17, 4], physicalAxisBase(7));
+    const before = b.slice();
+    const plan = pedalDefaults(b, 9);
+    expect(plan).toEqual({ yaw: 6, drive: 7, minus: 8, plus: 9, mode: 5, threshold: 8, axisInput: true, line: 9 });
+    expect(planPedals(b, plan)).toMatchObject({ changed: false, detected: true });
+    const shifted = planPedals(b, { ...plan, minus: 9, plus: 8, threshold: 19, mode: 7 });
+    const expected = b.slice();
+    expected.set([0xbe, 19], logicalAxisBase(8) + 5);
+    expected.set([0x3e, 19], logicalAxisBase(9) + 5);
+    expect(shifted.next).toEqual(expected);
+    expect(b).toEqual(before);
+    expect(() => planPedals(b, { ...plan, axisInput: false })).toThrow(/Virtual/);
+    expect(() => planPedals(b, { ...plan, precision: 15 })).toThrow(/precision/);
+    expect(() => planPedals(b, { ...plan, yaw: 8 })).toThrow();
+    expect(() => planPedals(b.slice(0, CLASSIC_SIZE), plan)).toThrow();
+    b.set([0x37, 5, 10, 0, 0, 0xae, 8, 0], logicalAxisBase(10));
+    expect(brakePairs(b)).toHaveLength(2);
+    expect(() => planPedals(b, plan)).toThrow(/share an output/);
+  });
+
+  it('uses spare outputs without hiding a visible lever or activating another virtual controller', () => {
+    const b = blank(), plan = { ...base, line: 2, drive: 7, minus: 8, plus: 9, axisInput: true };
+    b.set([0x37, 7, 11, 30, 10, 0, 0, 0], logicalAxisBase(7));
+    for (const i of [8, 9]) b.set([i, i - 5, 12, 10, 10, 0, 0, 0], logicalAxisBase(i));
+    b[0x1e] = 1;
+    expect(() => planPedals(b, plan)).toThrow(/virtual controller/);
+    b[0x1e] |= 8;
+    expect(() => planPedals(b, plan)).toThrow(/hidden/);
+    b[logicalAxisBase(7)] = 0x17;
+    const before = b.slice();
+    const target = planPedals(b, plan);
+    expect(target.detected).toBe(false);
+    expect(brakePairs(target.next)).toEqual([{ ...base, drive: 7, minus: 8, plus: 9 }]);
+    expect(brakeLines(target.next, 7)).toEqual([]);
+    const expected = before.slice();
+    expected.set([0x37, 3, 12, 0, 0, 0x28, 8, 0], logicalAxisBase(8));
+    expected.set([0x37, 4, 12, 0, 0, 0xa8, 8, 0], logicalAxisBase(9));
+    expect(target.next).toEqual(expected);
+    expect(b).toEqual(before);
+    b[logicalAxisBase(8) + 1] = 4;
+    expect(() => planPedals(b, plan)).toThrow(/HID usage/);
+  });
+
   it('checks all button banks and ignores a byte in the middle of a two-line assignment', () => {
     const { stock: b } = demoProfile('rudder');
     b[physicalEntry(0) + 1] |= 128;
@@ -112,5 +162,19 @@ if (directory) for (const name of readdirSync(directory).filter(n => /(?:TRDR-Br
     const detected = pedalDefaults(b, 1);
     expect(detected).toEqual({ drive: 3, yaw: 6, minus: 5, plus: 7, mode: 5, threshold: 8, line: name.includes('T-Link') ? 121 : 7 });
     expect(planPedals(b, detected).next).toEqual(b);
+  });
+}
+
+const gripFile = 'VKBsim Gunfighter MCG Ultimate Differential Braking.cfg';
+if (directory && readdirSync(directory).includes(gripFile)) {
+  it('recognizes the Gunfighter MCG Ultimate lever and keeps both virtual brakes unchanged', () => {
+    const b = loadBlockFile(new Uint8Array(readFileSync(join(directory, gripFile))));
+    const setup = pedalDefaults(b, 1);
+    expect(setup).toMatchObject({ drive: 7, minus: 8, plus: 9, yaw: 6, mode: 5, threshold: 8, axisInput: true });
+    expect(planPedals(b, setup).next).toEqual(b);
+    const changed = planPedals(b, { ...setup, threshold: 12 }).next;
+    const expected = b.slice();
+    expected[0x620] = expected[0x628] = 12;
+    expect(changed).toEqual(expected);
   });
 }

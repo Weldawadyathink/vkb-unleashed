@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { ArrowLeftRight, SlidersHorizontal } from 'lucide-react';
 import type { Editor } from '../App';
+import { axisCount } from '../core/block';
 import { axisInfo } from '../core/input';
 import { linkLine, type LinkConfig } from '../core/link';
 import { brakeLines, brakeModes, brakePairs, brakePreview, pedalDefaults, planPedals, type PedalSetup } from '../core/pedals';
@@ -22,7 +23,7 @@ export function PedalControls({ ed, config, route }: { ed: Editor; config: LinkC
   return <section className="panel">
     <div className="spread">
       <div><h3>Differential brakes</h3>
-        <p className="dim">Use one button and the rudder axis to control two toe brakes.</p>
+        <p className="dim">Combine a button or an existing brake axis with the rudder to control two toe brakes.</p>
       </div>
       <button className="btn" onClick={() => show(true)}><SlidersHorizontal/>Set up brakes</button>
     </div>
@@ -32,9 +33,9 @@ export function PedalControls({ ed, config, route }: { ed: Editor; config: LinkC
       {p.lines.length ? p.lines.map(line => line === brake
         ? <span key={line} className="pill ok">Brake line {line}</span>
         : <button className="link" key={line} onClick={() => route(line)}>Route brake to line {line}</button>)
-        : <small>No Auto + brake line found</small>}
+        : <small>{inputType(ed.block, p.drive)} input · no Auto + button</small>}
     </div>)}
-    {pairs.length > 0 && !pairs.some(p => p.lines.includes(brake)) &&
+    {pairs.some(p => p.lines.length) && !pairs.some(p => p.lines.includes(brake)) &&
       <p className="dim">The selected brake target on line {brake} does not control the detected pair in the draft.</p>}
     {open && <Setup ed={ed} brake={brake} precision={precision} close={() => show(false)}/>}
   </section>;
@@ -44,7 +45,7 @@ function Setup({ ed, brake, precision, close }: { ed: Editor; brake: number; pre
   const b = ed.block;
   const [config, set] = useState(() => pedalDefaults(b, brake));
   const change = (fields: Partial<PedalSetup>) => set(s => ({ ...s, ...fields }));
-  const axes = range(8).map(i => {
+  const axes = range(axisCount(b)).map(i => {
     const a = axisInfo(b, i);
     return (i + 1) + ' · ' + a.name + ' · ' + (a.enabled ? a.visible ? 'Active' : 'Hidden' : 'Off');
   });
@@ -52,9 +53,14 @@ function Setup({ ed, brake, precision, close }: { ed: Editor; brake: number; pre
   let result, problem;
   try { result = planPedals(b, config); } catch (err) { problem = messageOf(err); }
   return <Modal title="Differential brake setup" onClose={close} wide>
-    <p>Choose a centred yaw output. For a new pair, choose a spare Virtual sensor and two unused outputs. Existing pairs keep their trim speed, inversion and deadzones.</p>
+    <p>Choose a centred yaw axis and two brake outputs. Existing pairs keep their inversion and deadzones.</p>
+    <Toggle label="Use an existing brake axis" checked={!!config.axisInput}
+      set={axisInput => change({ axisInput, precision: undefined })}/>
+    <p className="dim">{config.axisInput
+      ? 'Select a hidden, non-centred input such as a grip lever. Only the two output settings change. No button or T-Link session is needed.'
+      : 'For a new pair, choose a spare Virtual sensor and two unused outputs. A button drives the brake input.'}</p>
     <div className="pedal-fields">
-      <SelectField label="Yaw axis" value={config.yaw} set={yaw => change({ yaw })} choices={axes}/>
+      <SelectField label="Yaw axis" value={config.yaw} set={yaw => change({ yaw })} choices={axes.slice(0, 8)}/>
       <SelectField label="Hidden input" value={config.drive} set={drive => change({ drive })} choices={sensors}/>
       <SelectField label="Minus brake" value={config.minus} set={minus => change({ minus })} choices={axes}/>
       <SelectField label="Plus brake" value={config.plus} set={plus => change({ plus })} choices={axes}/>
@@ -66,18 +72,20 @@ function Setup({ ed, brake, precision, close }: { ed: Editor; brake: number; pre
       <small>{modeDetails[config.mode - 5]}</small>
     </div>
     <Preview config={config} axes={axes}/>
-    <div className="pedal-fields">
-      <NumberField label="Brake line" min={1} max={128} value={config.line} set={line => change({ line })}/>
-      <Toggle label={'Switch yaw curve on precision line ' + precision} checked={config.precision !== undefined}
-        set={on => change({ precision: on ? precision : undefined })}/>
-    </div>
-    <p className="dim">Line {config.line} · {ed.controls.get(config.line)?.name ?? physicalFunction(b, config.line - 1).kind} → Auto + on input {config.drive + 1}. A new brake uses a 64× trim multiplier. Check the yaw response curve separately.</p>
-    {config.line !== brake && <Notice>The local T-Link route still sends to line {brake}. Choose the detected line after applying the draft if you want to use T-Link.</Notice>}
+    {!config.axisInput && <>
+      <div className="pedal-fields">
+        <NumberField label="Brake line" min={1} max={128} value={config.line} set={line => change({ line })}/>
+        <Toggle label={'Switch yaw curve on precision line ' + precision} checked={config.precision !== undefined}
+          set={on => change({ precision: on ? precision : undefined })}/>
+      </div>
+      <p className="dim">Line {config.line} · {ed.controls.get(config.line)?.name ?? physicalFunction(b, config.line - 1).kind} → Auto + on input {config.drive + 1}. A new brake uses a 64× trim multiplier. Check the yaw response curve separately.</p>
+      {config.line !== brake && <Notice>The local T-Link route still sends to line {brake}. Choose the detected line after applying the draft if you want to use T-Link.</Notice>}
+    </>}
     {problem && <Notice kind="warn">{problem}</Notice>}
     {result && <>
       <Issues list={result.warnings}/>
       {!result.changed ? <Notice kind="ok">The draft already matches this setup.</Notice> :
-        <Notice>{result.detected ? 'Updates the existing brake pair.' : 'Enables two visible, non-centred outputs with zero end deadzones and one hidden trim input.'} Check all uses of these axes and buttons before writing. Sensor calibration stays unchanged.</Notice>}
+        <Notice>{result.detected ? 'Updates the existing brake pair.' : config.axisInput ? 'Enables two visible outputs with zero end deadzones for this input.' : 'Enables two visible, non-centred outputs with zero end deadzones and one hidden trim input.'} Check all uses of these axes and buttons before writing. Sensor calibration stays unchanged.</Notice>}
     </>}
     <div className="actions">
       <button className="btn" onClick={close}>Cancel</button>
@@ -95,7 +103,7 @@ function Preview({ config, axes }: { config: PedalSetup; axes: string[] }) {
   return <section className="pedal-preview" aria-label="Brake preview">
     <div className="spread">
       <strong>Preview</strong>
-      <Toggle label="Brake pressed" checked={pressed} set={press}/>
+      <Toggle label={config.axisInput ? 'Brake fully applied' : 'Brake pressed'} checked={pressed} set={press}/>
       <button className="link" onClick={() => turn(0)}>Centre yaw</button>
     </div>
     <label>Yaw {yaw}%<input type="range" aria-label="Preview yaw" value={yaw} min={-100} max={100} onChange={e => turn(+e.target.value)}/></label>
