@@ -4,7 +4,7 @@ import type { Transport } from '../src/core/protocol';
 /** A narrow wire peer using explicit addresses, independent of the editor layout helpers. */
 export function ngExample() {
   const data = new Uint8Array(6144);
-  data[8] = 17;
+  data.set([0x0c, 0x22, 17, 0xa0], 6);
   for (let i = 0; i < 32; i++) {
     data[3072 + 416 + i * 4] = 32 + i;
     data[3072 + 417 + i * 4] = 1;

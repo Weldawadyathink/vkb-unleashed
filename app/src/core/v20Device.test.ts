@@ -1,16 +1,36 @@
 import { describe, expect, it } from 'vitest';
-import { NG_PAIR, NG_RECORD } from './block';
+import { firmwareWord, NG_PAIR, NG_RECORD, typeId } from './block';
 import { hatRecord, ngFixSettings, ngKeySettings, ngMouseSettings, ngPulseSettings, ngTrimSettings, povOutput, povSettings, povWarnings, usbSettings } from './device';
+import { maxMacro } from './outputs';
 import { demoBlock } from './mock';
 import { checkValues, field } from './testFields';
 
 function sample() {
   const b = new Uint8Array(NG_PAIR);
-  b.set([0x0c, 0x22], 8);
+  b.set([0x0c, 0x22, 0x11, 0xa1], 6);
   return b;
 }
 
 describe('controller record and hat routing', () => {
+  it('uses the NG firmware word for USB, direction-key and macro options even with a nonzero marker', () => {
+    const b = sample();
+    expect(typeId(b)).toBe(0x11);
+    expect(firmwareWord(b)).toBe(0x220c);
+    expect(field(usbSettings(b), 'Minimum polling rate (Hz)')).toBeDefined();
+    expect(field(usbSettings(b), 'External encoder virtualization')).toBeDefined();
+    expect(field(povSettings(b, 0).main, 'Hat output').choices?.[6]).toBeDefined();
+    expect(maxMacro(b)).toBe(118);
+    b.set([0x90, 0x19], 6);
+    expect(firmwareWord(b)).toBe(0x1990);
+    expect(usbSettings(b).some(s => /Minimum polling|External encoder/.test(s.label))).toBe(false);
+    expect(field(povSettings(b, 0).main, 'Hat output').choices?.[6]).toBeUndefined();
+    expect(maxMacro(b)).toBe(32);
+    const xt2 = demoBlock();
+    xt2.set([0xfe, 0xca, 0x39, 0x21], 6);
+    expect(typeId(xt2)).toBe(xt2[2]);
+    expect(firmwareWord(xt2)).toBe(0x2139);
+  });
+
   it('keeps V20 global fields inside the controller record and validates every visible option', () => {
     const b = sample();
     const all = [...usbSettings(b), ...ngFixSettings, ...ngKeySettings, ...ngPulseSettings, ...ngMouseSettings, ...ngTrimSettings];

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Download, FileUp, Usb } from 'lucide-react';
 import type { Editor } from '../App';
+import { firmwareText, firmwareWord, typeId } from '../core/block';
 import { draft, push } from '../core/draft';
 import type { Capability } from '../core/metadata';
 import { outputAt, outputFieldsAt, outputLabels, setOutputAt, type Output } from '../core/outputs';
@@ -26,7 +27,7 @@ import { V20Units } from './V20Units';
 import { HistoryButtons, useEditorKeys, type Step } from './EditorTools';
 import { Sections, Settings } from './Settings';
 import { Differences, RestoreV20, type Comparison } from './V20Compare';
-import { messageOf, Modal, Notice, NumberField, range, Toggle } from './shared';
+import { hexId, messageOf, Modal, Notice, NumberField, range, Toggle } from './shared';
 
 type Editable = Pick<Editor, 'block' | 'original' | 'edit'>;
 
@@ -200,13 +201,15 @@ function PairEditor({ pair, source, close, back }: { pair: Pair; source?: V20Con
     </header>
     <main className="work-page v20-page">
       <div className="spread"><div><h2>{pair.name}</h2>
-        <small>6,144 bytes · {changes.length} changed{dirty ? ' · Unsaved' : ''}</small></div>
+        <small>6,144 bytes · Type 0x{hexId(typeId(block), 2)}{firmwareWord(block) > 0 && firmwareWord(block) !== 0xffff && ' · Firmware ' + firmwareText(block)} · {changes.length} changed{dirty ? ' · Unsaved' : ''}</small></div>
         <div className="row">
           <SaveV20 source={source?.read} pair={{ ...pair, data: block }} saved={() => { mark(block); warn(''); }}/>
           <button className="btn" onClick={() => saveFile(other)}><Download/>Save as {other}</button>
           <button className="btn" onClick={() => exit('back')}>Open another pair</button>
         </div>
       </div>
+      {source && firmwareWord(block) !== source.version &&
+        <Notice kind="warn">The stored revision differs from the USB firmware. Check for a pending upgrade or reset before editing or writing.</Notice>}
       {source ? <V20Write source={source} draft={block} original={original} changed={!!changes.length}
         saved={() => mark(block)}><Differences data={block} baseline={original}/></V20Write> :
         <Notice>Offline V20 draft. {pair.header ? 'Both .cfg checksums passed when opened.' : 'Raw records have no verified file checksum.'} Export keeps the {format} format. Experimental .cfg export replaces the first four controller bytes with a file checksum. Raw .bin export keeps those bytes as opened. Keep the original and match the NG firmware revision.</Notice>}

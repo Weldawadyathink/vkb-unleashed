@@ -400,6 +400,7 @@ for (const width of [1370, 390]) test('V20 device settings and independent 32-ax
   const field = (name: string) => page.getByLabel(name, { exact: true });
   const click = (name: string) => button(page, name).click();
   await click('Device');
+  await expect(page.getByText(/Type 0x11 · Firmware 2\.20\.C/)).toBeVisible();
   await field('Logical buttons').fill('128');
   await field('POV hats').fill('4');
   await field('Virtual keyboard').selectOption('2');

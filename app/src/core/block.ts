@@ -42,8 +42,13 @@ export function looksLikeBlock(b: Uint8Array) {
   return (b.length === CLASSIC_SIZE || b.length === XT_SIZE) &&
     b[2] > 0 && b[2] !== 0xff && (b[9] >>> 4 === 1 || b[9] >>> 4 === 2);
 }
-export const typeId = (block: Uint8Array) => block[2];
-export const firmwareWord = (block: Uint8Array) => block[8] | (block[9] << 8);
+// Both versions of the NG converter move type 2 → 8 and firmware 8–9 → 6–7.
+// Type and the adjacent marker must never be used for V20 version checks.
+export const typeId = (block: Uint8Array) => block[block.length === NG_PAIR ? 8 : 2];
+export function firmwareWord(block: Uint8Array) {
+  const at = block.length === NG_PAIR ? 6 : 8;
+  return block[at] | (block[at + 1] << 8);
+}
 export const hasButtonExtension = (b: Uint8Array) => b.length === BLOCK_SIZE && firmwareWord(b) >= 0x2130;
 export function firmwareText(block: Uint8Array): string {
   return formatFirmware(firmwareWord(block));

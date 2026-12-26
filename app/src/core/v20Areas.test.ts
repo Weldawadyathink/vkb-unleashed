@@ -41,7 +41,7 @@ it('restores table sections separately while preserving reserved bits across bot
 
 it('the write masks cover the live metadata, route and axis controls including split fields', () => {
   const b = ngExample();
-  b[9] = 0x22;
+  b[7] = 0x22;
   const defs = [...ngFixSettings, ...ngKeySettings, ...ngMouseSettings, ...ngPulseSettings, ...ngTrimSettings,
     ...usbSettings(b), ...chainSettings(true), ...matrixSettings, ...ngSystemAddress, ...spiSettings(b),
     ...ngAxisFields(31), ...ngVirtualFields(b, 31), ...Object.values(ngUnitFields(23)),
