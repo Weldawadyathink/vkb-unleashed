@@ -19,12 +19,22 @@ One physical controller can expose several interfaces. If an interface lists onl
 4. Start **Capture**, reproduce a problem and stop. Save the CSV before resetting, leaving the tester or closing the window. Captures stay in memory and stop at 10,000 samples. USB files contain raw input bytes. Gamepad files contain sampled axes and button levels. The final state and capture remain available after unplugging.
 5. In **USB reports**, **Export descriptor** saves the product name, IDs and collections in JSON. It leaves out HID item strings and recorded data. Check what you share, especially raw reports.
 
+## Save plots and events
+
+In **Axis plots**, choose the time window and axes. **Pause** freezes a live test. In replay, pause at the end of the section you want to share.
+
+* **Save plot PNG** exports the selected traces, X/Y plot, reference marker if set, and a table of readings. The graph covers the selected window. Statistics include all samples since reset or the beginning of the replay. The table shows USB readings in controller units and Gamepad levels in the range −1 to 1.
+* **Save traces CSV** exports normalized travel for the selected traces. Times are milliseconds from the first input. A single controller uses channel 1. The plot samples up to 60 times per second and breaks the line across gaps longer than 160 ms. For full-rate USB input, use **Capture**.
+* In **Event log**, choose **Save events CSV** to save the latest 256 changes in chronological order. The log includes release durations in milliseconds.
+
+These exports omit controller names, device identifiers, file names and raw reports. Review movements and button numbers before sharing. A saved PNG or traces CSV cannot be opened as a recording. Use **Save replay** to preserve interactive playback.
+
 ## Compare controllers
 
 Choose **Compare controllers** in the tester. Add a stick, throttle or pedals from the Gamepad and USB lists. Each source gets a number and color. Choose a second source to close the picker, then **Add controller** to add more. Up to eight sources can share the view. A single physical controller may appear in both lists, and the USB list can include several interfaces from the same controller.
 
 - Select **Trace** on each card. The graph aligns the selected axes using the computer’s clock. Each trace covers its own input range, with 0% at the bottom. A gap in delivery can leave a gap in the trace. The graph cannot measure the input latency of the controller itself.
-- Use **Pause all** to freeze the comparison. **Save traces CSV** exports the selected window with the same time origin as the event log. The axis number is the position in the source’s list. Travel is normalized to a percentage. These points are sampled for plotting at up to 60 Hz. Use the individual controller’s **Capture** tool when you need raw USB packets.
+- Use **Pause all** to freeze the comparison. **Save plot PNG** creates a chart and table indexed by channel number. **Save traces CSV** exports the selected window with the same time origin as the event log. The axis number is the position in the source’s list. Travel is normalized to a percentage. These points are sampled for plotting at up to 60 Hz. Use the individual controller’s **Capture** tool when you need raw USB packets.
 - Inspect held buttons and hats, or expand **All axis readings**. The USB path reads each input report. Gamepad polls once per display frame while visible. Reset with the controls at rest to start a fresh set of measurements.
 - The event table shows the latest 256 transitions across the listed controllers. **Save events CSV** exports them in time order with a source number and type. The file contains button and hat activity. It omits product names and USB identifiers. Keep a note of which source number belongs to each device.
 - Disconnecting one device keeps its last measurements visible and leaves the others running. Remove that card before selecting its replacement. **Reset measurements** clears the log and removes disconnected sources. Save events before resetting, removing a controller or leaving this view.

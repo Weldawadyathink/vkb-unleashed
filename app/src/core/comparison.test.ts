@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { combinedEvents, comparisonCsv, comparisonTrace, traceCsv } from './comparison';
+import { combinedEvents, comparisonCsv, comparisonTrace, positionTrace, traceCsv } from './comparison';
 import { Tester } from './tester';
 
 const pad = (x = 0, held = false) => ({ axes: [x], buttons: [{ pressed: held, value: +held }] });
@@ -43,6 +43,9 @@ describe('simultaneous controller measurements', () => {
     a.gamepad(pad(0.5), 1500);
     b.gamepad(pad(0.5), 1500);
     b.gamepad(pad(1), 1600);
+    expect(positionTrace(a, 0, 0, 1000)).toBe('M0,0L57,57M170,170');
+    expect(positionTrace(a, 0, 0, 100)).toBe('M170,170');
+    expect(positionTrace(a, 0, 1, 1000)).toBe('');
     expect(comparisonTrace(a, 0, 2000, 1000)).toBe('M0,260L90,195M450,65');
     expect(comparisonTrace(b, 0, 2000, 1000)).toBe('M450,65L540,0');
     expect(comparisonTrace(a, 0, 2000, 600)).toBe('M150,65');

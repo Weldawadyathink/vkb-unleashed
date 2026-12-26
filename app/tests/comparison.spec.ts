@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
+import { savePlot } from './traceImage';
 import { invoke, virtualUsb } from './usbFixture';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
@@ -45,6 +46,7 @@ for (const width of [1410, 390]) test('simultaneous USB controllers, short taps,
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.screenshot({ path: 'test-results/controller-comparison-' + width + '.png', fullPage: true });
   await button(page, 'Pause all').click();
+  await savePlot(page, 'comparison', 2, 'compare-' + width);
   const traceDownload = page.waitForEvent('download');
   await button(page, 'Save traces CSV').click();
   const traces = await readFile(await (await traceDownload).path(), 'utf-8');

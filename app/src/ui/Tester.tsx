@@ -2,6 +2,8 @@ import { HelpButton } from './Help';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Circle, Download, Gamepad2, Pause, Play, RotateCcw, Usb, Volume2 } from 'lucide-react';
 import { hex } from '../core/bytes';
+import { combinedEvents, comparisonCsv, comparisonTrace, positionTrace } from '../core/comparison';
+import { TraceDownloads } from './TraceDownloads';
 import { saveReplay, type ReplayCursor } from '../core/replay';
 import { MAX_RECORDS, Tester, type ReportFormat } from '../core/tester';
 import { bounded, webHidAvailable } from '../core/webhid';
@@ -309,26 +311,20 @@ function Controls({ test: t, reports }: { test: Tester; reports: () => void }) {
   </div>;
 }
 
-function Plots({ test: t }: { test: Tester }) {
+function Plots({ test: t, replay }: { test: Tester; replay?: boolean }) {
   const [x, setX] = useState(0), [y, setY] = useState(Math.min(1, t.axes.length - 1));
   const [duration, seconds] = useState(5);
   const [reference, mark] = useState<number[]>();
   const [lines, select] = useState(() => new Set([x, y]));
   const [all, full] = useState(false);
   if (!t.axes.length) return <Notice>No axes are described by this interface.</Notice>;
-  const trail: string[] = [];
   const names = t.axes.map((a, i) => i + 1 + ' · ' + a.name);
   const raw = t.source === 'USB';
   const ax = t.axes[x], ay = t.axes[y];
-  t.trace(duration * 1000, x, y, (_, a, b) => trail.push(Math.round(a * 226) + ',' + Math.round(b * 226)));
   const plotted = all ? [...lines] : [...new Set([x, y])];
-  const colour = (i: number) => palette[i % palette.length];
-  const paths = plotted.map(i => {
-    const path: string[] = [];
-    t.trace(duration * 1000, i, i, (age, value) =>
-      path.push(Math.round(900 - age * 0.9 / duration) + ',' + Math.round((1 - value) * 260)));
-    return <polyline key={i} points={path.join(' ')} fill="none" stroke={colour(i)} strokeWidth="1.6" vectorEffect="non-scaling-stroke"/>;
-  });
+  const traces = plotted.map((axis, index) => ({ axis, reader: t, channel: 1, colour: palette[index] }));
+  const paths = traces.map(({ axis, colour }) => <path key={axis} d={comparisonTrace(t, axis, t.last, duration * 1000)}
+    fill="none" stroke={colour} strokeWidth="1.6" vectorEffect="non-scaling-stroke"/>);
   return <>
     <div className="monitor-axes">
       <section className="panel history-plot">
@@ -340,7 +336,7 @@ function Plots({ test: t }: { test: Tester }) {
           <path d="M0 0H900 M0 65H900 M0 130H900 M0 195H900 M0 260H900 M180 0V260M360 0V260M540 0V260M720 0V260" className="grid"/>
           {paths}
         </svg>
-        <div className="row plot-key">{plotted.map(i => <b key={i} style={{ color: colour(i) }}>{names[i]}</b>)}</div>
+        <div className="row plot-key">{traces.map(({ axis, colour }) => <b key={axis} style={{ color: colour }}>{names[axis]}</b>)}</div>
         <Toggle label="Choose traces independently" checked={all} set={on => { full(on); if (on) select(new Set([x, y])); }}/>
         {all && <div className="row plot-key">{names.map((name, i) =>
           <Toggle key={i} label={name} checked={lines.has(i)} disabled={!lines.has(i) && lines.size >= 8}
@@ -355,8 +351,8 @@ function Plots({ test: t }: { test: Tester }) {
           <rect className="scope" width="226" height="226"/>
           <path className="grid" d="M0 113H226 M113 0V226"/>
           <circle className="grid" cx="113" cy="113" r="112"/><circle className="grid" cx="113" cy="113" r="56"/>
-          <polyline points={trail.join(' ')} fill="none" stroke="var(--accent-2)" strokeWidth="1.3"/>
-          {reference && <circle cx={ax.fraction(reference[x]) * 226} cy={ay.fraction(reference[y]) * 226}
+          <path d={positionTrace(t, x, y, duration * 1000)} fill="none" stroke="var(--accent-2)" strokeWidth="1.3"/>
+          {reference && Number.isFinite(reference[x]) && Number.isFinite(reference[y]) && <circle cx={ax.fraction(reference[x]) * 226} cy={ay.fraction(reference[y]) * 226}
             r="8" stroke="#ffbc82" fill="none" strokeWidth="2"/>}
           {!!ax.count && !!ay.count && <circle cx={ax.fraction() * 226} cy={ay.fraction() * 226} r="5" fill="var(--accent)"/>}
         </svg>
@@ -365,7 +361,12 @@ function Plots({ test: t }: { test: Tester }) {
     </div>
     <section className="panel travel-stats">
       <div className="spread"><h2>Travel and stability</h2>
-        <button className="btn" disabled={!t.frames} onClick={() => mark(t.axes.map(a => a.value))}>Mark reference</button>
+        <div className="row">
+          <button className="btn compact" disabled={!t.axes.some(a => a.count)} onClick={() =>
+            mark(t.axes.map(a => a.count ? a.value : NaN))}>Mark reference</button>
+          <TraceDownloads traces={traces} now={t.last} origin={t.firstSample} seconds={duration}
+            replay={replay} plane={{ reader: t, x, y, reference }}/>
+        </div>
       </div>
       <p className="dim">Mark the current position to track deviation. For jitter, reset the test with the controller at rest.</p>
       <div className="table-scroll"><table className="lines"><thead>
@@ -385,7 +386,12 @@ function Plots({ test: t }: { test: Tester }) {
 function EventLog({ test: t }: { test: Tester }) {
   const events = t.recent();
   return <section className="panel">
-    <div className="spread"><h2>Button and hat events</h2><small>Newest first · Last 256 changes</small></div>
+    <div className="spread"><h2>Button and hat events</h2><small>Newest first · Last 256 changes</small>
+      <button className="btn compact" disabled={!events.length} onClick={() => {
+        const csv = comparisonCsv(combinedEvents([{ channel: 1, reader: t }], t.firstSample));
+        download('controller-events.csv', new TextEncoder().encode(csv), 'text/csv');
+      }}><Download/>Save events CSV</button>
+    </div>
     {!events.length ? <p className="dim">Press a button to start the log.</p> :
       <div className="table-scroll"><table className="lines"><thead>
         <tr><th>Time</th><th>Control</th><th>Event</th><th>Held</th></tr>
@@ -404,7 +410,7 @@ function PlaybackViews({ player, playing }: { player: ReplayCursor; playing: boo
   return <>
     <div className="spread"><Sections label="Replay tools" names={names} selected={view} select={show}/></div>
     {view === 0 && <Controls test={t} reports={() => show(3)}/>}
-    {view === 1 && <Plots test={t}/>}
+    {view === 1 && <Plots test={t} replay/>}
     {view === 2 && <EventLog test={t}/>}
     {view === 3 && t.source === 'USB' && <Inventory reader={t} formats={player.capture.formats}/>}
     {view === 4 && player.monitor && <Reports live={player.monitor.snapshot()}/>}

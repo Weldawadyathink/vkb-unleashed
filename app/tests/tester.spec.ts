@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
+import { savePlot } from './traceImage';
 import { invoke, virtualUsb } from './usbFixture';
 
 async function open(page: Page, width: number) {
@@ -44,11 +45,22 @@ for (const width of [1440, 390]) test('USB-only inspection, sampling and unplug 
   await button('Mark reference').click();
   await page.getByLabel('Choose traces independently').check();
   await page.getByLabel('3 · Z', { exact: true }).check();
-  await expect(page.getByRole('img', { name: 'Input history' }).locator('polyline')).toHaveCount(3);
+  await expect(page.getByRole('img', { name: 'Input history' }).locator('path[stroke]')).toHaveCount(3);
+  await savePlot(page, 'axes', 3, 'usb-' + width);
+  const plotted = page.waitForEvent('download');
+  await button('Save traces CSV').click();
+  const points = await readFile(await (await plotted).path(), 'utf8');
+  expect(points).toContain(',1,USB,3,25.006');
+  expect(points).not.toMatch(/Gladiator|,USB,4,/);
   await check();
   await button('Resume').click();
   await button('Event log').click();
   await expect(page.locator('tbody')).toContainText('Release');
+  const log = page.waitForEvent('download');
+  await button('Save events CSV').click();
+  const events = await readFile(await (await log).path(), 'utf8');
+  expect(events).toMatch(/,1,USB,Button 1,Press,\r\n.*?,1,USB,Button 1,Release,\d/);
+  expect(events).not.toMatch(/Gladiator|hex_data/);
   await button('USB reports').click();
   await expect(page.getByRole('table')).toContainText('0x59');
   await check();
@@ -89,6 +101,14 @@ test('gamepad without WebHID tracks analog levels, handles idle and resets', asy
   await button('Timing').click();
   await expect(page.getByText('Game input sampling', { exact: true })).toBeVisible();
   await expect(page.getByLabel('Timing report')).toHaveCount(0);
+  await button('Axis plots').click();
+  await savePlot(page, 'axes', 2, 'gamepad');
+  await page.getByLabel('Choose traces independently').check();
+  await page.getByLabel('1 · Axis 1', { exact: true }).uncheck();
+  await page.getByLabel('2 · Axis 2', { exact: true }).uncheck();
+  await expect(button('Save traces CSV')).toBeDisabled();
+  await expect(button('Save plot PNG')).toBeDisabled();
+  await button('Timing').click();
   await expect(button('Export intervals')).toBeEnabled();
   await button('Reset test').click();
   await page.evaluate(() => { (window as any).pad.connected = false; });

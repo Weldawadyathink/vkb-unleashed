@@ -34,6 +34,17 @@ export function comparisonTrace(reader: Tester, axis: number, now: number, ms: n
   return path;
 }
 
+/** Keep a positioning pause from looking like a fast sweep through the centre. */
+export function positionTrace(reader: Tester, x: number, y: number, ms: number) {
+  let path = '', lastAge = Infinity;
+  if (!reader.axes[x]?.count || !reader.axes[y]?.count || !Number.isFinite(ms) || ms <= 0) return path;
+  reader.trace(ms, x, y, (age, a, b) => {
+    path += (lastAge - age > 160 ? 'M' : 'L') + Math.round(a * 226) + ',' + Math.round(b * 226);
+    lastAge = age;
+  });
+  return path;
+}
+
 /** Export only the visible downsampled series, keeping the same time
  * origin as the event log. Concurrent sources need not sample in lockstep. */
 export function traceCsv(sources: readonly (Source & { axis: number })[], origin: number, now: number, ms: number) {

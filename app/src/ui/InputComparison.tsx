@@ -1,6 +1,7 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { Download, Pause, Play, RotateCcw, Usb, X } from 'lucide-react';
-import { combinedEvents, comparisonCsv, comparisonTrace, traceCsv } from '../core/comparison';
+import { combinedEvents, comparisonCsv, comparisonTrace } from '../core/comparison';
+import { TraceDownloads } from './TraceDownloads';
 import { Tester } from '../core/tester';
 import { download } from '../session';
 import { eligible, getPad, openTester, padTest, pickTestInterface, released, type Active, type Game } from '../testerDevice';
@@ -190,12 +191,9 @@ export function InputComparison({ pads, devices, usb }: { pads: Game[]; devices:
         <div className="spread">
           <div className="row plot-key">{rows.map(r => <b key={r.channel} style={{ color: colour(r) }}>
             {r.channel} · {r.session.reader.axes[r.axis]?.name ?? 'No axis'}</b>)}</div>
-          <button className="btn compact" disabled={!rows.some(r => r.session.reader.axes[r.axis]?.count &&
-            clock - r.session.reader.last < seconds * 1000)} onClick={() => {
-            const csv = traceCsv(rows.map(r => ({ channel: r.channel, reader: r.session.reader, axis: r.axis })),
-              origin, clock, seconds * 1000);
-            download('controller-traces.csv', new TextEncoder().encode(csv), 'text/csv');
-          }}><Download/>Save traces CSV</button>
+          <TraceDownloads origin={origin} now={clock} seconds={seconds} traces={rows.map(r => ({
+            channel: r.channel, reader: r.session.reader, axis: r.axis, colour: colour(r),
+          }))}/>
         </div>
         <small>Each trace uses its reported range, from 0% at the bottom to 100% at the top. Timing reflects local delivery.</small>
       </section>

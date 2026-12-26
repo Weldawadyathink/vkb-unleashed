@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
+import { savePlot } from './traceImage';
 import { invoke, virtualUsb } from './usbFixture';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
@@ -40,6 +41,8 @@ for (const width of [1440, 390]) test('offline USB replay, short presses, rewind
   await button(page, 'Play').click();
   await expect(button(page, 'Replay')).toBeEnabled();
   await expect(x).toHaveAttribute('aria-valuenow', '136');
+  await button(page, 'Axis plots').click();
+  await savePlot(page, 'axes', 1, 'replay-' + width);
   await button(page, 'Event log').click();
   await expect(page.getByRole('table')).toContainText('50.0 ms');
   await button(page, 'Timing').click();
@@ -116,4 +119,37 @@ test('opens a dropped CSV directly from Home and releases it after returning to 
   await button(page, 'Home').click();
   await page.getByRole('button', { name: /Controller tester/ }).click();
   await expect(button(page, 'Open recording')).toBeEnabled();
+});
+
+test('a saved plot includes only selected traces and separates movement across delivery gaps', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 850 });
+  await start(page);
+  const records = Array.from({ length: 201 }, (_, n) => {
+    const t = n / 100 * Math.PI * 2;
+    const axes = [Math.sin(t), Math.cos(t), ...Array.from({ length: 7 }, (_, i) => (2 + i) * Math.sin(t / 2) / 10)];
+    return [n * 20 + (n >= 100 ? 400 : 0), 'Gamepad', axes.map(a => a.toFixed(5)).join(' '), 0].join(',');
+  });
+  await input(page).setInputFiles(file('motion.csv', ['time_ms,source,axes,button_levels', ...records].join('\n')));
+  await button(page, 'Last sample').click();
+  await button(page, 'Axis plots').click();
+  await page.getByLabel('Choose traces independently').check();
+  for (const i of [3, 4, 5, 6, 7, 9]) await page.getByLabel(i + ' · Axis ' + i, { exact: true }).check();
+  await expect(page.getByLabel('8 · Axis 8', { exact: true })).toBeDisabled();
+  const lines = page.getByRole('img', { name: 'Input history' }).locator('path[stroke]');
+  expect(new Set(await lines.evaluateAll(paths => paths.map(path => path.getAttribute('stroke')))).size).toBe(8);
+  await expect(lines.first()).toHaveAttribute('d', /M.+L.+M.+L/);
+  await expect(page.getByRole('img', { name: 'Stick position' }).locator('path[stroke]')).toHaveAttribute('d', /M.+L.+M.+L/);
+  await savePlot(page, 'axes', 8, 'sweep');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+  const plotted = page.waitForEvent('download');
+  await button(page, 'Save traces CSV').click();
+  const traces = await readFile(await (await plotted).path(), 'utf8');
+  expect(traces).toContain('4400.000,1,Gamepad,9,50.0000');
+  expect(traces).not.toContain(',Gamepad,8,');
+  await button(page, '2 s').click();
+  await expect(lines.first()).toHaveAttribute('d', /^M[^M]+$/);
+  await page.evaluate(() => { HTMLCanvasElement.prototype.toBlob = cb => cb(null); });
+  await button(page, 'Save plot PNG').click();
+  await expect(page.getByText(/Could not encode/)).toBeVisible();
+  await expect(button(page, 'Save traces CSV')).toBeEnabled();
 });
