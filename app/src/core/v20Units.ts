@@ -27,14 +27,18 @@ const resources = [
 ] as const;
 export type UnitChange = { unit: number; resource: typeof resources[number][0]; count: number; from: number; to: number };
 
-/** Sequential assignment as in TForm27::btn_BindClick, without modifying
- * unused binding fields, unknown units or any profile records. */
-export function ngAllocation(data: Uint8Array) {
+/** Independent numbering follows TForm27::btn_BindClick. UnitsAutoCfg
+ * instead makes room for each encoder before the unit's normal buttons.
+ * Both previews leave the profile and unused binding fields alone. */
+export function ngAllocation(data: Uint8Array, reserveEncoders = false) {
   if (data.length !== NG_PAIR) throw new Error('Open a complete V20 pair to edit unit bindings.');
   const next = data.slice();
   const totals = { axes: 0, buttons: 0, encoders: 0 };
   const occupied = { axes: new Map<number, number>(), buttons: new Map<number, number>(), encoders: new Map<number, number>() };
   const changes: UnitChange[] = [];
+  const pairs: { unit: number; encoder: number; first: number }[] = [];
+  const gaps: number[] = [];
+  let contacts = 0;
   const warnings = new Set<string>(), blockers = new Set<string>();
   const units = Array.from({ length: ngUnitCount }, (_, i) => {
     const fields = ngUnitFields(i);
@@ -44,6 +48,14 @@ export function ngAllocation(data: Uint8Array) {
     const ranges: string[] = [];
     if (!type) return { unit, name, type, ranges };
     if (!unitTypes[type]) blockers.add('Unit ' + unit + ' has an unknown type. Keep its assignments intact.');
+    if (reserveEncoders) {
+      const count = fields.encoders.read(data);
+      if (count && (contacts & 1)) gaps.push(++contacts);
+      for (let n = 0; n < count; n++) {
+        pairs.push({ unit, encoder: totals.encoders + n + 1, first: contacts + 1 });
+        contacts += 2;
+      }
+    }
     for (const [key, start, limit] of resources) {
       const count = fields[key].read(data);
       if (!count) continue;
@@ -55,17 +67,20 @@ export function ngAllocation(data: Uint8Array) {
         if (other) warnings.add('Units ' + other + ' and ' + unit + ' share ' + key + '.');
         else occupied[key].set(n, unit);
       }
-      const to = totals[key] + 1;
+      const to = (key === 'buttons' ? contacts : totals[key]) + 1;
       totals[key] += count;
+      if (key === 'buttons') contacts += count;
       if (totals[key] > limit) blockers.add('The selected units need more than ' + limit + ' ' + key + '. Reduce the counts first.');
-      else if (from !== to) {
+      else if (from !== to && to + count - 1 <= limit) {
         fields[start].write(next, to);
         changes.push({ unit, resource: key, count, from, to });
       }
     }
     return { unit, name, type, ranges };
   });
-  return { units, totals, warnings: [...warnings], blockers: [...blockers], changes, next: blockers.size ? null : next };
+  if (reserveEncoders && contacts > 128)
+    blockers.add('These buttons, encoder pairs and alignment gaps need ' + contacts + ' contacts. The limit is 128.');
+  return { units, totals, contacts, pairs, gaps, warnings: [...warnings], blockers: [...blockers], changes, next: blockers.size ? null : next };
 }
 
 /** Compare the separate Get UNITS triples with the stored eight-byte slots.

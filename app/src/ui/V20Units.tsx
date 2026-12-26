@@ -4,6 +4,7 @@ import type { Editor } from '../App';
 import { hex } from '../core/bytes';
 import { unitTypes, type Unit } from '../core/commands';
 import { ngAllocation, ngUnitAddress, ngUnitFields } from '../core/v20Units';
+import { V20UnitEncoders } from './V20UnitEncoders';
 import { V20Inventory } from './V20Inventory';
 import { SettingRow, Settings } from './Settings';
 import { Issues, Modal } from './shared';
@@ -14,6 +15,7 @@ const abbreviations = ['—', 'Gen', 'Pot', 'Enc', 'SW8', 'Btn', 'Tgl', 'LED', '
 export function V20Units({ ed, inventory }: { ed: Editable; inventory?: readonly Unit[] }) {
   const [index, select] = useState(0);
   const [review, show] = useState(false);
+  const [encoders, planEncoders] = useState(false);
   const data = ed.block;
   const plan = useMemo(() => ngAllocation(data), [data]);
   const { units, warnings, blockers, totals, changes, next } = plan;
@@ -41,7 +43,9 @@ export function V20Units({ ed, inventory }: { ed: Editable; inventory?: readonly
         <p className="dim">{totals.axes} / 32 axes · {totals.buttons} / 128 buttons · {totals.encoders} / 32 encoders</p>
         <Issues list={[...blockers, ...warnings]}/>
         {active.length > 0 && <>
-          <div className="row"><button className="btn" disabled={!next || !changes.length} onClick={() => show(true)}>Review sequential bindings</button></div>
+          <div className="row"><button className="btn" disabled={!next || !changes.length} onClick={() => show(true)}>Review sequential bindings</button>
+            {totals.encoders > 0 && <button className="btn" onClick={() => planEncoders(true)}>Plan encoder contacts</button>}
+          </div>
           <div className="table-scroll"><table className="lines">
             <thead><tr><th>Unit</th><th>Current bindings</th></tr></thead>
             <tbody>{active.map(u => <tr key={u.unit}>
@@ -75,6 +79,8 @@ export function V20Units({ ed, inventory }: { ed: Editable; inventory?: readonly
           </>}
       </section>
     </div>
+    {encoders && <V20UnitEncoders data={data} close={() => planEncoders(false)}
+      apply={b => { ed.edit(draft => draft.set(b), 'static'); planEncoders(false); }}/>}
     {review && next && <Modal title="Review sequential bindings" onClose={() => show(false)}>
       <p>Number axes, buttons and encoders independently, starting at 1 in unit order. Existing profile assignments keep their numbers. Check the affected inputs after renumbering.</p>
       <div className="table-scroll"><table className="lines">
