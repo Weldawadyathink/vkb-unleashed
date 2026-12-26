@@ -1,16 +1,19 @@
-import { useEffect, useRef, useState } from 'react';
-import { ArrowDown, ArrowRightLeft, ArrowUp, Pause, Pencil, Play, Plus, Trash2 } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ArrowDown, ArrowRightLeft, ArrowUp, House, Pause, Pencil, Play, Plus, Trash2 } from 'lucide-react';
 import { MAX_RULES, ruleName, validGameName, type SlotRule } from '../core/games';
 import { loadRules, storeRules } from '../core/library';
 import type { NgRead } from '../core/v20Usb';
 import { gameSlotIssue, reviewV20Games, slotRules, watchV20Games, type V20GameReview, type V20GameRun } from '../v20Games';
+import type { WorkspaceStatus } from './WorkspaceList';
 import { Background } from './Background';
 import { GameCheck, GameName } from './GameName';
 import { RuleFiles } from './RuleFiles';
 import { Differences } from './V20Compare';
 import { messageOf, Modal, Notice, Toggle } from './shared';
 
-export function V20Games({ read, run, lost, progress, close }: {
+export function V20Games({ id, update, visible, home, read, run, lost, progress, close }: {
+  id: number; update: (id: number, status: Omit<WorkspaceStatus, 'session'>) => void;
+  visible: boolean; home: () => void;
   read: NgRead; run: V20GameRun; lost: boolean; progress: string; close: () => void;
 }) {
   const [unit, identify] = useState('');
@@ -26,10 +29,10 @@ export function V20Games({ read, run, lost, progress, close }: {
   const [armed, watch] = useState(false);
   const watcher = useRef<AbortController>();
   const mounted = useRef(true);
-  const stop = () => {
+  const stop = useCallback(() => {
     watcher.current?.abort(); watcher.current = undefined;
     watch(false); report('');
-  };
+  }, []);
   const fail = (e: unknown) => { stop(); warn(messageOf(e)); };
   useEffect(() => {
     mounted.current = true;
@@ -40,8 +43,18 @@ export function V20Games({ read, run, lost, progress, close }: {
     }).catch(e => { if (current) warn(messageOf(e)); });
     return () => { current = false; mounted.current = false; watcher.current?.abort(); };
   }, [read]);
-  useEffect(() => { if (lost) stop(); }, [lost]);
+  useEffect(() => { if (lost) stop(); }, [lost, stop]);
   const busy = !!progress || working;
+  // While another workspace is visible, keep the verified session and
+  // abort signal alive without a blocking modal. An external stop should
+  // release the handle as soon as any pending operation has settled.
+  useEffect(() => {
+    if (!visible && !armed && !busy && !error) close();
+  }, [visible, armed, busy, error, close]);
+  const summary = error || (armed ? progress || status || 'Waiting for a matching game.' : '');
+  useEffect(() => update(id, { armed, stopV20: armed ? stop : undefined, gameStatus: summary, attention: !visible && !!error }),
+    [id, update, armed, stop, summary, visible, error]);
+  useEffect(() => () => update(id, { armed: false, stopV20: undefined, gameStatus: '', attention: false }), [id, update]);
   const blocked = !unit || busy || lost || armed;
   const names = rules.filter(r => r.enabled && r.game).map(r => r.game);
   const title = (slot: number) => 'Slot ' + slot + (read.slots.includes(slot) ? ' · ' + read.profileName(slot) : '');
@@ -85,6 +98,7 @@ export function V20Games({ read, run, lost, progress, close }: {
     if (confirm) { ask(false); return; }
     stop(); close();
   }
+  if (!visible) return null;
   if (transfer) {
     const verified = new Map(review?.map(row => [row.slot, row]));
     const disconnected = 'USB disconnected. Reopen the controller to start a new session.';
@@ -118,7 +132,7 @@ export function V20Games({ read, run, lost, progress, close }: {
         const next = rules.slice(); next[index] = rule; void save(next);
       }}/> : confirm ? <>
       <Notice kind="warn">Experimental. The controller can change axes, buttons, keyboard and mouse output while you play. Verify each profile before starting. The app will check the stored profiles again.</Notice>
-      <p>Only on-the-fly switches are allowed. Game detection stays on while this dialog is open, including when the app is minimized. Closing the dialog leaves the last slot active.</p>
+      <p>Only on-the-fly switches are allowed. Keep this dialog open, minimize the app or choose Keep watching and go home. Stopping leaves the last slot active.</p>
       <div className="actions"><button className="btn" onClick={dismiss}>Cancel</button>
         <button className="btn primary" disabled={blocked} onClick={start}>Enable for this session</button></div>
     </> : <>
@@ -127,7 +141,7 @@ export function V20Games({ read, run, lost, progress, close }: {
         {armed ? <div className="row"><Background/><button className="btn" onClick={stop}><Pause/>Stop watching</button></div> :
           <button className="btn primary" disabled={blocked || !names.length} onClick={() => ask(true)}><Play/>Start watching</button>}
       </div>
-      <p className="dim">The first matching game after two checks wins. Keep this dialog open while playing. The app switches stored profiles without uploading a draft.</p>
+      <p className="dim">The first matching game after two checks wins. The app switches stored profiles without uploading a draft.</p>
       {armed && <p role="status">{status || 'Waiting for a matching game.'}</p>}
       {!armed && names.length > 0 && <GameCheck key={JSON.stringify(names)} names={names} disabled={blocked}/>}
       <section className="game-rules">
@@ -151,7 +165,13 @@ export function V20Games({ read, run, lost, progress, close }: {
           </div>
         </div>)}
       </section>
-      <div className="actions"><button className="btn" disabled={busy} onClick={dismiss}>Done</button></div>
+      {armed && <p>Choose the controller in Open workspaces to return here. Closing this dialog stops game detection for this controller.</p>}
+      <div className="actions">
+        <button className="btn" disabled={busy} onClick={dismiss}>{armed ? 'Stop and close' : 'Done'}</button>
+        {armed && <button className="btn primary" disabled={busy || lost} onClick={home}>
+          <House/>Keep watching and go home
+        </button>}
+      </div>
     </>}
   </Modal>;
 }

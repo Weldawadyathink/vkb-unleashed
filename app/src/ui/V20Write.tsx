@@ -31,7 +31,8 @@ export type V20Connection = { device: HIDDevice; version: number; read: NgRead }
 const byteCount = (count: number) => count + ' changed byte' + (count === 1 ? '' : 's');
 type Review = ReturnType<typeof ngWritePlan> & { hid: WebHidTransport; target: Uint8Array; issues: string[] };
 
-export function V20Write({ id, report, source, lamp, closeLamp, bank, macros, watchHere, watch, setWatch, draft, original, changed, dirty, saved, reopen, children }: {
+export function V20Write({ id, report, visible, home, source, lamp, closeLamp, bank, macros, watchHere, watch, setWatch, draft, original, changed, dirty, saved, reopen, children }: {
+  visible: boolean; home: () => void;
   id: number; report: (id: number, status: Omit<WorkspaceStatus, 'session'>) => void;
   lamp?: Lamp; closeLamp: () => void;
   bank: MacroDraft; macros: boolean;
@@ -392,7 +393,8 @@ export function V20Write({ id, report, source, lamp, closeLamp, bank, macros, wa
       </Suspense>
     </ToolBoundary> : gaming ? <ToolBoundary close={cancel}>
       <Suspense fallback={<Modal title="V20 game profiles" onClose={cancel}><p>Opening game detection…</p></Modal>}>
-        <V20Games read={read} run={runGame} progress={progress} lost={lost} close={cancel}/>
+        <V20Games read={read} run={runGame} progress={progress} lost={lost} close={cancel}
+          id={id} update={report} visible={visible} home={home}/>
       </Suspense>
     </ToolBoundary> : running ? <V20Running name={device.productName} read={read} observed={observed} progress={progress}
       error={error} lost={lost} run={checkRunning} close={() => { warn(''); void cancel(); }}/> :

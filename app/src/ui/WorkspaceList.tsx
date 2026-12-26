@@ -10,6 +10,7 @@ export interface WorkspaceStatus {
   gone?: boolean;
   armed?: boolean;
   games?: GameControl;
+  stopV20?: () => void;
   gameStatus?: string;
   attention?: boolean;
 }
@@ -42,7 +43,7 @@ export function WorkspaceList({ entries, current, resume, busy, manageGames }: {
         </button>;
       })}
     </div>
-    {entries.some(e => e.games) && <button className="manage-games" onClick={manageGames} disabled={busy}>
+    {entries.some(e => e.games || e.stopV20) && <button className="manage-games" onClick={manageGames} disabled={busy}>
       <ListRestart size={18}/>Manage game detection
     </button>}
   </section>;

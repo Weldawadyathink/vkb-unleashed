@@ -14,10 +14,14 @@ async function open(page: Page) {
       platform: 'darwin',
       usbStrings: async () => ({ version: 0x220c, values: { 8: 'NJoy32', 12: 'V20 Test', 15: 'MD-', 19: '#0105', 22: '00000190Glide' } }),
       chooseGame: async () => 'Simulator',
-      watch: (_names: string[], notify: (names: string[]) => void) => {
+      watch: (_names: string[], notify: (names: string[]) => void, pause: () => void) => {
         const update = (e: Event) => notify(current = (e as CustomEvent).detail);
         window.addEventListener('games', update);
-        return () => window.removeEventListener('games', update);
+        window.addEventListener('stop-games', pause);
+        return () => {
+          window.removeEventListener('games', update);
+          window.removeEventListener('stop-games', pause);
+        };
       },
     } });
   });
@@ -142,5 +146,82 @@ test('move V20 rules without copying authorizations or accepting imported finger
   await expect(btn(page, 'Stop watching')).toBeVisible({ timeout: 9000 });
   await btn(page, 'Stop watching').click();
   await btn(page, 'Done').click();
+  expect(await invoke(page, 'v20Status')).toMatchObject({ activations: [], transfers: [], open: false });
+});
+
+async function startHidden(page: Page) {
+  await open(page);
+  await add(page, 2);
+  await btn(page, 'Start watching').click();
+  await btn(page, 'Enable for this session').click();
+  await btn(page, 'Keep watching and go home').click();
+  const workspace = page.getByRole('region', { name: 'Open workspaces' }).getByRole('button', { name: /^V20/ });
+  await expect(workspace).toContainText('Game detection');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  return workspace;
+}
+
+test('desktop V20 switches in the background while another controller is open, then stops on close', async ({ page }) => {
+  test.setTimeout(42000);
+  const workspace = await startHidden(page);
+  await btn(page, 'Try the demo').click();
+  await expect(btn(page, 'Save profile')).toBeVisible();
+  await emit(page, ['Simulator']); await emit(page, ['Simulator']);
+  await expect.poll(async () => (await invoke(page, 'v20Status')).activations).toEqual([82]);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await btn(page, 'Switch controller').click();
+  await expect(workspace).toContainText('Simulator · Active slot 2');
+  await workspace.click();
+  await expect(page.getByRole('dialog')).toContainText('Active slot 2');
+  await btn(page, 'Stop and close').click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await btn(page, 'Switch controller').click();
+  await expect(workspace).not.toContainText('Game detection');
+  await expect(workspace).not.toContainText('Active slot');
+  expect(await invoke(page, 'v20Status')).toMatchObject({ activations: [82], transfers: [], open: false });
+});
+
+test('desktop Stop All Game Detection reaches a hidden V20 watcher', async ({ page }) => {
+  test.setTimeout(38000);
+  await page.setViewportSize({ width: 390, height: 900 });
+  const workspace = await startHidden(page);
+  await page.evaluate(() => window.dispatchEvent(new Event('stop-games')));
+  await expect(workspace).not.toContainText('Game detection');
+  await expect.poll(async () => (await invoke(page, 'v20Status')).open).toBe(false);
+  await emit(page, ['Simulator']); await emit(page, ['Simulator']);
+  await workspace.click();
+  await expect(btn(page, 'Game profiles')).toBeEnabled();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(await invoke(page, 'v20Status')).toMatchObject({ activations: [], transfers: [], open: false });
+});
+
+test('a hidden V20 watcher flags a changed slot and never activates it', async ({ page }) => {
+  test.setTimeout(38000);
+  const workspace = await startHidden(page);
+  await invoke(page, 'v20GameProfile', 54);
+  await emit(page, ['Simulator']); await emit(page, ['Simulator']);
+  await expect(workspace.locator('.needs-attention')).toBeVisible({ timeout: 9000 });
+  await expect(workspace).not.toContainText('Game detection');
+  await workspace.click();
+  await expect(page.getByRole('dialog').getByRole('alert')).toBeVisible();
+  await btn(page, 'Done').click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(await invoke(page, 'v20Status')).toMatchObject({ activations: [], transfers: [], open: false });
+});
+
+test('the workspace Stop all watching button includes background V20 sessions', async ({ page }) => {
+  test.setTimeout(38000);
+  const workspace = await startHidden(page);
+  await btn(page, 'Manage game detection').click();
+  await expect(page.getByRole('dialog')).toContainText('Waiting for a matching game');
+  await btn(page, 'Stop all watching').click();
+  await expect(page.getByRole('dialog')).toContainText('Game detection is off');
+  await btn(page, 'Close').click();
+  await expect(workspace).not.toContainText('Game detection');
+  await expect.poll(async () => (await invoke(page, 'v20Status')).open).toBe(false);
+  await emit(page, ['Simulator']); await emit(page, ['Simulator']);
+  await workspace.click();
+  await expect(btn(page, 'Game profiles')).toBeEnabled();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   expect(await invoke(page, 'v20Status')).toMatchObject({ activations: [], transfers: [], open: false });
 });

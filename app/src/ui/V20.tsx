@@ -174,9 +174,9 @@ export function V20({ open, resumeOwner, close }: {
   </>;
 }
 
-export function V20Editor({ id, pair, source, close, back, reopen, report, visible, busy, attention, switchController }: {
+export function V20Editor({ id, pair, source, close, back, reopen, report, visible, busy, attention, switchController, home }: {
   id: number; report: (id: number, status: Omit<WorkspaceStatus, 'session'>) => void;
-  visible: boolean; busy?: boolean; attention: boolean; switchController: () => void;
+  visible: boolean; busy?: boolean; attention: boolean; switchController: () => void; home: () => void;
   pair: Pair; source?: V20Connection; close: () => void; back: () => void; reopen: (next: V20Connection) => void;
 }) {
   const [history, update] = useState(() => draft(checkPair(pair.data)));
@@ -292,7 +292,7 @@ export function V20Editor({ id, pair, source, close, back, reopen, report, visib
         Offline example with invented values. Keep it off real hardware. Try the two-button chord in{' '}
         <button className="link" onClick={() => { selectRecord(0); show(7); }}>Boolean record 1</button>, then follow its LED rule.
         {' '}Axis 3 also drives four <button className="link" onClick={() => { chooseRoute(8); show(2); }}>button zones</button>.
-      </Notice> : source ? <V20Write source={source} id={id} report={report} lamp={lamp} closeLamp={() => testLamp(undefined)} watch={listener?.hid} setWatch={setWatch}
+      </Notice> : source ? <V20Write source={source} id={id} report={report} visible={visible} home={home} lamp={lamp} closeLamp={() => testLamp(undefined)} watch={listener?.hid} setWatch={setWatch}
         watchHere={!visible || listener && listener.axes !== axisPage ? undefined :
           axisPage ? 'axes' : section === 3 || section === 6 || section === 7 || sheetPage ? 'buttons' : undefined}
         bank={bank} macros={macros} dirty={unsaved} reopen={reopen} draft={block} original={original} changed={!!changes.length}

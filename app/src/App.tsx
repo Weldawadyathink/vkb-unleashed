@@ -239,7 +239,7 @@ export function App() {
     {pairs.map(({ id, pair, source, busy }) => <ToolBoundary key={id} close={() => closePair(id)}>
       <Suspense fallback={<p role="status">Opening V20 profiles…</p>}>
         <V20Editor id={id} pair={pair} source={source} visible={id === current} busy={busy}
-          attention={attention} switchController={() => switchController(true)} report={reportV20}
+          attention={attention} switchController={() => switchController(true)} home={() => resume()} report={reportV20}
           close={() => closePair(id)} back={() => closePair(id, true)}
           reopen={next => openPair({ name: next.device.productName + ' · slot ' + next.read.slot,
             data: next.read.original }, next, id)}/>
@@ -274,7 +274,7 @@ export function App() {
       <div className="actions"><button className="btn primary" onClick={() => resume()}>Open another</button></div>
     </Modal>}
     {modal === 'games' && <ToolBoundary close={close}><Suspense fallback={<p role="status">Opening game detection…</p>}>
-      <GameGroup entries={entries} close={close}/>
+      <GameGroup entries={entries} v20={pairs} close={close}/>
     </Suspense></ToolBoundary>}
     {modal === 'v20' && <ToolBoundary close={close}><Suspense fallback={<p role="status">Opening V20 profiles…</p>}>
       <V20 open={openPair} resumeOwner={resumeOwner} close={close}/>

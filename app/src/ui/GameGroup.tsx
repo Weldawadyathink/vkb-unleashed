@@ -4,11 +4,14 @@ import { ruleName } from '../core/games';
 import { getProfile, type Profile } from '../core/library';
 import { gameGroupIssue, startGameGroup, type GameMember } from '../gameDetection';
 import { messageOf, Modal, Notice, Toggle } from './shared';
-import type { OpenWorkspace } from './WorkspaceList';
+import type { OpenWorkspace, WorkspaceItem } from './WorkspaceList';
 
 type Member = OpenWorkspace & GameMember;
 
-export function GameGroup({ entries, close }: { entries: OpenWorkspace[]; close: () => void }) {
+export function GameGroup({ entries, v20, close }: {
+  entries: OpenWorkspace[]; v20: WorkspaceItem[]; close: () => void;
+}) {
+  const watchingV20 = v20.filter(e => e.armed && e.stopV20);
   const members = entries.filter((entry): entry is Member => !!entry.games);
   const [selected, select] = useState<number[]>([]);
   const [profiles, load] = useState<Map<string, Profile>>();
@@ -67,15 +70,25 @@ export function GameGroup({ entries, close }: { entries: OpenWorkspace[]; close:
   const all = available.length && available.every(m => selected.includes(m.id));
   return <Modal title="Game detection" wide locked={!!status} onClose={close}>
     <div className="spread">
-      <p className="dim">Select controllers for this session. Each uses its own rules in the order shown.</p>
+      <p className="dim">{members.length ? 'Select controllers for this session. Each uses its own rules in the order shown.' :
+        watchingV20.length ? 'Start V20 detection from the controller’s Game profiles dialog.' : 'Game detection is off.'}</p>
       <div className="row">
         {available.length > 0 && <button className="btn" disabled={!!status}
           onClick={() => select(all ? [] : available.map(m => m.id))}>{all ? 'Clear selection' : 'Select all ready'}</button>}
-        {!!armed.length && <button className="btn" disabled={!!status} onClick={() => {
-          armed.forEach(m => m.games.stop()); select([]); warn('');
+        {(armed.length > 0 || watchingV20.length > 0) && <button className="btn" disabled={!!status} onClick={() => {
+          armed.forEach(m => m.games.stop());
+          watchingV20.forEach(m => m.stopV20?.());
+          select([]); warn('');
         }}><Pause/>Stop all watching</button>}
       </div>
     </div>
+    {watchingV20.map(m => <section className="panel game-member" key={m.id}>
+      <div className="spread">
+        <b>#{m.id} · {m.session.name}</b>
+        <button className="btn" disabled={!!status} onClick={m.stopV20}><Pause/>Stop watching</button>
+      </div>
+      <p>{m.gameStatus}</p>
+    </section>)}
     {members.map(m => {
       const why = issue(m);
       return <section className="panel game-member" key={m.id}>
@@ -90,16 +103,16 @@ export function GameGroup({ entries, close }: { entries: OpenWorkspace[]; close:
         </div>)}
       </section>;
     })}
-    <p>Only controllers with an enabled game rule appear here. A process with the same executable name can trigger a rule. Detection starts after every selected controller passes verification.</p>
+    {members.length > 0 && <p>Only controllers with an enabled game rule appear here. A process with the same executable name can trigger a rule. Detection starts after every selected controller passes verification.</p>}
     {writes && <Notice kind="warn">Automatic writes replace settings and restart the controller. This can interrupt a game and wear flash memory. A local backup is saved first.</Notice>}
-    {slots && <Notice>Experimental slot switches can change axes and button assignments during play. Stopping detection leaves the running slot active.</Notice>}
+    {(slots || watchingV20.length > 0) && <Notice>Experimental slot switches can change axes and button assignments during play. Stopping detection leaves the running slot active.</Notice>}
     {status && <p className="row" role="status"><LoaderCircle className="spin"/>{status}</p>}
     {error && <Notice kind="warn">{error}</Notice>}
     <div className="actions">
       <button className="btn" disabled={!!status} onClick={close}>Close</button>
-      <button className={'btn ' + (writes || slots ? 'risky' : 'primary')} disabled={disabled} onClick={() => void start()}>
+      {members.length > 0 && <button className={'btn ' + (writes || slots ? 'risky' : 'primary')} disabled={disabled} onClick={() => void start()}>
         <Play/>Start watching{chosen.length > 0 && ' · ' + chosen.length}
-      </button>
+      </button>}
     </div>
   </Modal>;
 }
