@@ -69,6 +69,7 @@ export type Page = (typeof PAGES)[number]['id'];
 type Dialog = 'review' | 'library' | 'save' | 'help' | 'leave' | 'names';
 
 export interface Editor {
+  workspace: string;
   block: Uint8Array;
   original: Uint8Array;
   edit: (mutate: (b: Uint8Array) => void, conf?: Confidence, group?: string, onCommit?: () => void) => void;
@@ -186,7 +187,7 @@ export function Workspace({ id, initial, visible, attention, pauseGames, updates
     window.scrollTo({ top: 0 });
   };
   const ed: Editor = {
-    block, original: session.original, controls, index, go,
+    workspace: session.name + ' · #' + id, block, original: session.original, controls, index, go,
     rename(line) { selectName(line); show('names'); },
     orientSEM(slot, reverse) {
       const verticalSEM = (session.layout?.verticalSEM ?? []).filter(n => n !== slot);

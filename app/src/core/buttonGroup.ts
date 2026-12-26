@@ -28,7 +28,7 @@ function checkBounds(first: number, last: number) {
   if (last < first) throw new RangeError('The last line must be at or after the first.');
 }
 
-function checkPairs(b: Uint8Array, first: number, last: number, moveBy = 0) {
+export function checkPairs(b: Uint8Array, first: number, last: number, moveBy = 0) {
   const owner = owners(b);
   if (owner[first] !== first) throw new Error('Include line ' + first + ' to keep the two-line record intact.');
   if (owner[last] === last && physicalFunction(b, last).wide)

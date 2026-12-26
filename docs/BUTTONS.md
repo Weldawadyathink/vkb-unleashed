@@ -69,6 +69,19 @@ Choose **Edit range**. Enter the first and last line, including both endpoints. 
 
 Physical operations keep both halves of an encoder or inline Boolean record together. A new encoder must start on an odd-numbered line. Existing references in shifts, encoders, logic and LED events keep their numbers. Recheck them after moving a range.
 
+## Copy between workspaces
+
+Use **Clipboard** in Buttons, Boolean logic or Lighting. Each tool keeps a single local copy in the current app window. You can switch between controllers, demos and open files. Closing or reloading the window clears the copies. The system clipboard is untouched.
+
+1. Select a line, record or lighting rule. Open its clipboard and choose a range. For buttons, choose physical functions, logical outputs or both. A physical encoder or Classic Boolean requires both lines.
+2. Choose **Copy selection**. The copy includes the selected assignments as they are now. Later changes in the source workspace have no effect on it.
+3. Open the destination in the [controller switcher](PROFILES.md#switch-controllers) and return to the same tool. Choose **Paste or copy**. Select a destination and review the differences. The profile format and firmware must match. A pair cannot be split or placed at an invalid boundary.
+4. Choose **Paste into draft**. The whole paste is one undo step. The copy remains available until you replace or clear it. Writing the draft to a controller is a separate operation.
+
+Review any references to line numbers, LED events and macros. They keep their original numbers, while automatic outputs follow the new line. Wiring and auxiliary settings can differ even between devices on the same firmware. Use **Arrange** to move Boolean records with reference updates within the current profile.
+
+VKBDevCfg 0.93.89 keeps temporary records in its own forms. The copy and paste actions at `0x0046A7FC` and `0x0046A838` use a local six-byte buffer, and `0x00438390` copies six bytes of LED event data. They do not expose a Windows clipboard format.
+
 ## Number by pressing
 
 In the range dialog choose **Press in order**, choose a starting joystick button and select **Listen for presses**. Press the desired contacts one at a time. Repeated contacts are ignored. Each selected line is shown with the proposed button number. Remove an unwanted line to close the gap. **Stop listening** freezes the order for review.

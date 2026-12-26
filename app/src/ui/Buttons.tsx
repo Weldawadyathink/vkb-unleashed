@@ -12,6 +12,7 @@ import { Settings } from './Settings';
 import { KeyboardCapture } from './KeyboardCapture';
 import { Modal, Notice, Numeric, Toggle } from './shared';
 import { CLASSIC_SIZE } from '../core/block';
+import { RecordClipboard } from './RecordClipboard';
 import { ButtonGroup } from './ButtonGroup';
 import { Logic } from './Logic';
 import { miniSwitchWarnings } from '../core/miniSwitch';
@@ -60,6 +61,7 @@ export function Buttons({ ed, live }: { ed: Editor; live: LiveState | null }) {
       {!logic && <div className="row">
         {live && <Toggle label="Select what I press" checked={follow} set={setFollow}/>}
         <button className="btn" onClick={() => ed.rename(line + 1)}>Control names</button>
+        <RecordClipboard area="buttons" ed={ed} index={line} select={n => { select(n); search(''); setFilter('all'); }}/>
         <button className="btn" onClick={() => editGroup(true)}><Copy/>Edit range</button>
       </div>}
     </div>

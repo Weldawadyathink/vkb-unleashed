@@ -13,6 +13,7 @@ import { LED_COLOR_MODES, LED_MODES, ledCss, ledEvent, type LedEvent } from '../
 import { flag } from '../core/settings';
 import { exclusive, type Session } from '../session';
 import type { DeviceActions } from './operations';
+import { RecordClipboard } from './RecordClipboard';
 import { Color } from './Color';
 import { Sections, Settings } from './Settings';
 import { Modal, Notice, NumberField, range, SelectField } from './shared';
@@ -117,6 +118,7 @@ function Rules({ ed, live, session, test }: View & { test: (e: LedEvent) => void
         <div className="row">
           <button className="icon-btn" aria-label="Move rule up" disabled={!index || e.empty} onClick={() => move(index - 1)}><ChevronUp/></button>
           <button className="icon-btn" aria-label="Move rule down" disabled={index === events.length - 1 || e.empty} onClick={() => move(index + 1)}><ChevronDown/></button>
+          <RecordClipboard area="leds" ed={ed} index={index} select={n => { search(''); show(true); select(n); }}/>
           <button className="btn" disabled={!slot || e.empty} onClick={() => add(index)}><Copy/>Duplicate</button>
           <button className="btn" disabled={e.empty} onClick={() => ed.edit(d => d.fill(0, at, at + 6), 'static')}><Trash2/>Clear</button>
         </div>

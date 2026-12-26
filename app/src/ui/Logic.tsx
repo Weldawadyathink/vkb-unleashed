@@ -6,6 +6,7 @@ import { clearLogic, hasPulse, logicBase, logicExtension, logicFields, logicGrou
 import { logicGraph } from '../core/logicGraph';
 import { ArrangeLogic, LogicConnections } from './LogicConnections';
 import { hex } from '../core/bytes';
+import { RecordClipboard } from './RecordClipboard';
 import { Settings } from './Settings';
 import { Notice, range } from './shared';
 
@@ -62,6 +63,7 @@ export function Logic({ ed, live, index, select, line }: {
       <div className="spread">
         <h2>Record {index + 1} {live?.booleans?.has(index + 1) && <span className="pill ok">Active</span>}</h2>
         <div className="row">
+        <RecordClipboard area="logic" ed={ed} index={index} select={select}/>
         {!!op && !!OPERATIONS[op] && <button className="btn" onClick={() => openArrange(true)}><Copy/>Arrange</button>}
         <select aria-label="Boolean function" value={op} onChange={e => {
           const n = +e.target.value;

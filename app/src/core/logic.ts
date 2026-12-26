@@ -103,8 +103,12 @@ export function setLogicType(b: Uint8Array, i: number, n: number) {
 
 // Do not erase or transfer unknown bits of the extension, including its third byte.
 export function copyLogicExtension(target: Uint8Array, to: number, source?: Uint8Array, from = to) {
+  applyLogicExtension(target, to, source, logicExtension(from));
+}
+
+export function applyLogicExtension(target: Uint8Array, to: number, source?: Uint8Array, start = 0) {
   if (!hasPulse(target)) return;
-  const at = logicExtension(to), start = logicExtension(from);
+  const at = logicExtension(to);
   const masks = [0xf8, firmwareWord(target) >= 0x2185 ? 0xff : 0x9f, 0, 0xe0];
   for (let k = 0; k < masks.length; k++) {
     const mask = masks[k];
