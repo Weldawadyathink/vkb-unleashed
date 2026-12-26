@@ -160,10 +160,26 @@ try {
   await button('Read onboard profiles').click();
   await win.getByText('2 stored profiles').waitFor({ timeout: 6000 });
   await button('Add rule').click();
-  await win.getByLabel('Executable name').fill(ownName);
+  // Return our running app from the native selection dialog. The IPC handler
+  // must resolve an actual macOS bundle and expose just its executable name.
+  await instance.evaluate(({ app, dialog }) => {
+    const original = dialog.showOpenDialog;
+    dialog.showOpenDialog = async () => {
+      dialog.showOpenDialog = original;
+      const file = app.getPath('exe');
+      return { canceled: false, filePaths: [process.platform === 'darwin' ? file.split('/Contents/MacOS/')[0] : file] };
+    };
+  });
+  await button('Choose game').click({ timeout: 6000 });
+  await win.waitForFunction(name => Array.from(document.querySelectorAll('dialog input')).some(i => i.value === name),
+    ownName, { timeout: 6000 });
+  await button('Test match').click();
+  await win.getByText('Running now · ' + ownName, { exact: true }).waitFor({ timeout: 6000 });
   await win.locator('dialog select').selectOption('slot:2');
   await button('Verify slot 2').click();
   await button('Save rule').click();
+  await button('Test rules').click();
+  await win.getByText('First match · ' + ownName, { exact: true }).waitFor({ timeout: 6000 });
   await button('Start watching').click();
   await button('Enable for this session').click();
   await win.getByText(ownName + ' · Slot 2 is active.', { exact: true }).waitFor({ timeout: 19000 });

@@ -191,6 +191,8 @@ dialog::backdrop { background: #03070dd9; }
 .modal-body h3:not(:first-child) { margin-top: 6px; }
 .modal-body pre { margin: 0; }
 .profile-item, .summary-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; border-bottom: 1px solid var(--line); padding-bottom: 12px; }
+.game-check small, .game-rules .profile-item { overflow-wrap: anywhere; }
+.panel > .game-check + .row, .game-rules .spread + .profile-item { margin-top: 14px; }
 .profile-item small { display: block; margin-top: 3px; }
 .profile-item .row { flex-shrink: 0; gap: 3px; }
 .profile-item p { font-size: 13px; white-space: pre-wrap; color: var(--fg-dim); margin-top: 5px; }

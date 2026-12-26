@@ -76,7 +76,11 @@ Use [Transfer library](../docs/PROFILES.md#transfer-a-library) in the profile li
 
 [Move or edit desktop rules](../docs/PROFILES.md#transfer-game-rules) after setting up your local profiles. Rule transfers require 0.6.0 or later.
 
-Connect the controller and save a named profile. In **Game profiles**, add the executable's file name, including the extension on Windows. Matching is case-insensitive. Move rules up to give them priority. An optional exit rule runs after all matched games close. Rules are stored per controller, and watching starts only when requested for the current session.
+Connect the controller and save a named profile. In **Game profiles**, add the executable's file name, including the extension on Windows. Use **Choose game** to take the executable name from a file or a macOS app bundle. Start the game and choose **Test match** to check that name. After saving, **Test rules** shows the first match and other enabled matches. These checks never start a watcher or touch the controller.
+
+Matching is case-insensitive. Move rules up to give them priority. An optional exit rule runs after all matched games close. Rules are stored per controller, and watching starts only when requested for the current session.
+
+On Linux, use the native executable name or the Windows game’s `.exe` name for Wine or Proton. Detection checks the signed-in user’s executable names. For `.exe` rules, it also checks the first process argument of recognized Wine loaders when available. Some launchers hide or change that name. Verify the match before enabling automatic writes. File paths and process lists stay out of the saved rules.
 
 Use the [controller switcher](../docs/PROFILES.md#switch-controllers) to open another controller and arm its own rules. The desktop app shares process scans across controllers and handles matching actions in sequence. Closing a workspace stops its own watcher.
 

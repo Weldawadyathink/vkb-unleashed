@@ -3,9 +3,8 @@
 const { app, BrowserWindow, dialog, ipcMain, Menu, powerSaveBlocker, protocol, session, shell } = require('electron');
 const path = require('node:path');
 const { readFile } = require('node:fs/promises');
-const { execFile } = require('node:child_process');
-const { promisify } = require('node:util');
-const { HOME, VENDOR, LINKS, isUnleashed, assetPath, hidOptions, processNames, validRequest } = require('./policy.cjs');
+const { pickedGame, running, gameWatches } = require('./game-processes.cjs');
+const { HOME, VENDOR, LINKS, isUnleashed, assetPath, hidOptions, validRequest } = require('./policy.cjs');
 const { modifierInput } = require('./modifier-input.cjs');
 const { registerUpdates } = require('./update-service.cjs');
 const { readStrings } = require('./usb-strings.cjs');
@@ -74,55 +73,7 @@ function configureDevices(ses) {
   app.on('window-all-closed', () => granted.clear());
 }
 
-// No renderer-controlled command or argument. Only names the user asked to match cross the bridge.
-let cached, refreshed = 0;
-async function running(names) {
-  if (!names.length) return [];
-  if (!cached || Date.now() - refreshed > 2500) {
-    const win = process.platform === 'win32', mac = process.platform === 'darwin';
-    const command = win ? path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tasklist.exe') : mac ? '/bin/ps' : '/usr/bin/ps';
-    const args = win ? ['/fo', 'csv', '/nh'] : mac ? ['-ax', '-o', 'comm='] : ['-e', '-o', 'exe='];
-    refreshed = Date.now();
-    cached = promisify(execFile)(command, args, { windowsHide: true, timeout: 3000, maxBuffer: 4 * 1024 * 1024 })
-      .then(({ stdout }) => processNames(stdout, process.platform))
-      .catch(() => { cached = null; throw new Error('Unable to check running games.'); });
-  }
-  const found = await cached;
-  return names.filter(name => found.has(name.toLowerCase()));
-}
-
-// Poll in the main process only while armed. A minimized renderer may throttle its own timers.
-// Each controller owns a subscription. Nearby ticks share the process snapshot above.
-const gameWatches = new Map();
-function stopWatching(id) {
-  if (id === undefined) {
-    for (const watch of gameWatches.values()) clearTimeout(watch.timer);
-    gameWatches.clear();
-  } else {
-    clearTimeout(gameWatches.get(id)?.timer);
-    gameWatches.delete(id);
-  }
-}
-function watchGames(event, id, names) {
-  const frame = event.senderFrame;
-  if (!trusted(frame) || !Number.isSafeInteger(id) || !validRequest(names)) return;
-  stopWatching(id);
-  if (!names.length || gameWatches.size >= 64) {
-    frame.send('games:match', id, null);
-    return;
-  }
-  const watch = {};
-  gameWatches.set(id, watch);
-  const tick = async () => {
-    const matches = await running(names).catch(() => null);
-    if (gameWatches.get(id) !== watch) return;
-    if (!trusted(frame)) { stopWatching(id); return; }
-    frame.send('games:match', id, matches);
-    if (matches) watch.timer = setTimeout(tick, 4000);
-    else stopWatching(id);
-  };
-  void tick();
-}
+const { stop: stopWatching, watch: watchGames } = gameWatches(trusted);
 
 let receiver, modifierMode = false;
 function stopModifierInput() {
@@ -182,6 +133,18 @@ app.whenReady().then(() => {
       const bytes = await event.sender.printToPDF({ pageSize: 'A4', preferCSSPageSize: true, generateTaggedPDF: true });
       return new Uint8Array(bytes);
     } finally { printing = false; }
+  });
+  let pickingGame = false;
+  ipcMain.handle('games:choose', async event => {
+    if (!trusted(event.senderFrame) || pickingGame) throw new Error('Game picker unavailable.');
+    pickingGame = true;
+    try {
+      const options = { title: 'Choose a game executable', properties: ['openFile'], dontAddToRecent: true };
+      if (process.platform === 'win32') options.filters = [{ name: 'Applications', extensions: ['exe'] }];
+      const { canceled, filePaths } = await dialog.showOpenDialog(mainWindow, options);
+      if (canceled || !trusted(event.senderFrame)) return;
+      return await pickedGame(filePaths[0], process.platform);
+    } finally { pickingGame = false; }
   });
   ipcMain.handle('games:running', (event, names) => {
     if (!trusted(event.senderFrame) || !validRequest(names)) throw new Error('Invalid game request.');

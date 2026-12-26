@@ -50,7 +50,7 @@ function processNames(output, platform) {
 function validRequest(request) {
   return Array.isArray(request) && request.length <= 64 &&
     request.every(s => typeof s === 'string' && s.length > 0 && s.length <= 128 &&
-      !/[\\/:\x00-\x1f]/.test(s) && s === s.trim());
+      !/[\\/:\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/.test(s) && s === s.trim() && s !== '.' && s !== '..');
 }
 
 module.exports = { HOME, VENDOR, LINKS, isUnleashed, assetPath, hidOptions, processNames, validRequest };

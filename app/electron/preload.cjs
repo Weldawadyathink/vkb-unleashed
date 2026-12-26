@@ -37,6 +37,7 @@ contextBridge.exposeInMainWorld('unleashed', {
     return stop;
   },
   firmwareActive: active => ipcRenderer.invoke('firmware:active', active),
+  chooseGame: () => ipcRenderer.invoke('games:choose'),
   running: names => ipcRenderer.invoke('games:running', names),
   watch: (names, callback) => {
     const id = ++nextWatch;

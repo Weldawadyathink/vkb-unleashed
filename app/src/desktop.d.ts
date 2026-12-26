@@ -7,6 +7,7 @@ interface Window {
     linkActive?: (active: boolean, modifiers?: boolean) => Promise<void>;
     modifierInput?: (port: number, changed: (s: DesktopModifierState) => void) => Promise<() => void>;
     firmwareActive?: (active: boolean) => Promise<void>;
+    chooseGame?: () => Promise<string | undefined>;
     running: (executableNames: string[]) => Promise<string[]>;
     watch: (names: string[], callback: (matches: string[] | null) => void) => () => void;
   };
