@@ -1,5 +1,6 @@
 import { NG_PAIR, NG_RECORD } from './block';
 import { checkPair, ngDifferences } from './v20';
+import { boundedIndex } from './settings';
 
 // Each editable bit belongs to exactly one group. Keep physical and virtual
 // assignments together because some encoders and generators span records.
@@ -48,6 +49,11 @@ table('External modules', 0x4e, 8, [
   0, 0, 0xff, 0, 0, 0, 0, 0,
 ]);
 table('Unit bindings', 0x800, 24, [0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0, 0]);
+
+/** Bits eligible for section restore at an absolute offset in the raw pair. */
+export function ngRestoreMask(at: number) {
+  return bits[boundedIndex(at, NG_PAIR)];
+}
 
 export function ngWritePlan(original: Uint8Array, draft: Uint8Array) {
   const changes = ngDifferences(checkPair(original), checkPair(draft));

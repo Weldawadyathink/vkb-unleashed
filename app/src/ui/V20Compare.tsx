@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import type { NgPair } from '../core/v20';
 import { ngDifferences } from '../core/v20';
 import { ngRestorePlan, type NgArea } from '../core/v20Areas';
@@ -10,8 +10,30 @@ import { hex } from '../core/bytes';
 import { ngNamedChanges } from '../core/v20Differences';
 import { ngReviewIssues } from '../core/v20Review';
 import { ChangedSettings } from './ChangedSettings';
+import { ToolBoundary } from './ToolBoundary';
 
-export function Differences({ data, baseline, warnings = true }: { data: Uint8Array; baseline: Uint8Array; warnings?: boolean }) {
+const V20ByteMap = lazy(() => import('./V20ByteMap'));
+
+type Records = { data: Uint8Array; baseline: Uint8Array };
+
+export function CompareV20({ data, baseline, comparison }: Records & { comparison: boolean }) {
+  const [map, show] = useState<{ start: number; jump?: number }>();
+  return <>
+    <div className="row">
+      <button className="btn" aria-pressed={!map} onClick={() => show(undefined)}>Show changes</button>
+      <button className="btn" aria-pressed={map?.start === 0} onClick={() => show({ start: 0 })}>Inspect controller bytes</button>
+      <button className="btn" aria-pressed={map?.start === NG_RECORD} onClick={() => show({ start: NG_RECORD })}>Inspect profile bytes</button>
+    </div>
+    {map ? <ToolBoundary>
+      <Suspense fallback={<p>Opening bytes…</p>}>
+        <V20ByteMap key={map.start} {...map} data={data} baseline={baseline} comparison={comparison}/>
+      </Suspense>
+    </ToolBoundary> : <Differences data={data} baseline={baseline}
+      inspect={i => show({ start: i < NG_RECORD ? 0 : NG_RECORD, jump: i % NG_RECORD })}/>}
+  </>;
+}
+
+export function Differences({ data, baseline, warnings = true, inspect }: Records & { warnings?: boolean; inspect?: (at: number) => void }) {
   const issues = useMemo(() => warnings ? ngReviewIssues(baseline, data) : [], [warnings, baseline, data]);
   const changes = useMemo(() => ngDifferences(data, baseline), [data, baseline]);
   const rows = useMemo(() => ngNamedChanges(baseline, data), [baseline, data]);
@@ -23,7 +45,9 @@ export function Differences({ data, baseline, warnings = true }: { data: Uint8Ar
     <p>{changes.length} changed byte{changes.length === 1 ? '' : 's'}. Addresses are relative to each record.</p>
     <div className="ng-changes">
       {changes.slice(0, count).map(i => <div key={i}><span>{i < NG_RECORD ? 'Controller' : 'Profile'}</span>
-        <code>0x{hexId(i % NG_RECORD, 3)}</code><code>{hex([baseline[i]])} → {hex([data[i]])}</code></div>)}
+        {inspect ? <button className="link" aria-label={'Inspect ' + (i < NG_RECORD ? 'controller' : 'profile') + ' offset 0x' + hexId(i % NG_RECORD, 3)}
+          onClick={() => inspect(i)}><code>0x{hexId(i % NG_RECORD, 3)}</code></button> : <code>0x{hexId(i % NG_RECORD, 3)}</code>}
+        <code>{hex([baseline[i]])} → {hex([data[i]])}</code></div>)}
     </div>
     {changes.length > count && <button className="btn" onClick={() => setCount(n => n + 50)}>Show 50 more</button>}
   </>;

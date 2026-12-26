@@ -43,7 +43,7 @@ import { V20Routing } from './V20Routing';
 import { V20Units } from './V20Units';
 import { HistoryButtons, useEditorKeys, type Step } from './EditorTools';
 import { Sections, Settings } from './Settings';
-import { Differences, RestoreV20, type Comparison } from './V20Compare';
+import { CompareV20, Differences, RestoreV20, type Comparison } from './V20Compare';
 import { hexId, Issues, messageOf, Modal, Notice, NumberField, range, Toggle } from './shared';
 
 const V20Bindings = lazy(() => import('./V20Bindings').then(m => ({ default: m.V20Bindings })));
@@ -374,7 +374,7 @@ export function V20Editor({ id, pair, source, close, back, reopen, report, visib
         {compare && (pair.header || compare.header) && <p className="dim">Controller offsets 0–3 contain the file checksum for .cfg files. Changes there can reflect file format or edits anywhere in the pair.</p>}
         {compare && <RestoreV20 source={source?.read} comparison={compare} draft={block}
           apply={next => { ed.edit(b => b.set(next)); choose(undefined); }}/>}
-        <Differences data={block} baseline={compare?.data ?? original}/>
+        <CompareV20 data={block} baseline={compare?.data ?? original} comparison={!!compare}/>
       </section>}
       </>}
     </main>
