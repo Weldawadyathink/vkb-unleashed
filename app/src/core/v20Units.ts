@@ -1,5 +1,5 @@
 import { NG_PAIR } from './block';
-import { unitTypes } from './commands';
+import { unitTypes, type Unit } from './commands';
 import { boundedIndex, choice, setting } from './settings';
 
 export const ngUnitCount = 24;
@@ -66,4 +66,39 @@ export function ngAllocation(data: Uint8Array) {
     return { unit, name, type, ranges };
   });
   return { units, totals, warnings: [...warnings], blockers: [...blockers], changes, next: blockers.size ? null : next };
+}
+
+/** Compare the separate Get UNITS triples with the stored eight-byte slots.
+ * A missing unit can be temporarily absent. Never clear or reassign one based
+ * on absence alone. Bindings and display fields are edited independently. */
+export function ngInventoryPlan(data: Uint8Array, inventory: readonly Unit[], selected: ReadonlySet<number>) {
+  if (data.length !== NG_PAIR) throw new Error('Open a complete V20 pair to compare unit counts.');
+  const found = new Map<number, Unit>();
+  for (const unit of inventory) {
+    const i = boundedIndex(unit.index, ngUnitCount);
+    if (found.has(i) || !unit.type) throw new Error('Invalid or duplicate unit in the inventory.');
+    found.set(i, unit);
+  }
+  const next = data.slice();
+  const rows = Array.from({ length: ngUnitCount }, (_, index) => {
+    const f = ngUnitFields(index);
+    const current = { type: f.type.read(data), axes: f.axes.read(data),
+      buttons: f.buttons.read(data), encoders: f.encoders.read(data) };
+    const reported = found.get(index);
+    let reason = '';
+    if (!reported) reason = 'Missing from the inventory. Kept unchanged.';
+    else if (!unitTypes[reported.type] || !unitTypes[current.type]) reason = 'Unknown unit type. Kept unchanged.';
+    else if (reported.type === current.type && resources.every(([key]) => current[key] === reported[key])) reason = 'Matches';
+    if (selected.has(index)) {
+      if (reason || !reported) throw new Error('Choose a changed, supported unit.');
+      f.type.write(next, reported.type);
+      for (const [key] of resources) f[key].write(next, reported[key]);
+    }
+    return { index, current, reported, reason };
+  }).filter(row => row.current.type || row.reported);
+  if (selected.size > rows.length || [...selected].some(i => !found.has(i))) throw new Error('Unknown unit selection.');
+  const { warnings, totals } = ngAllocation(next);
+  const blockers = resources.filter(([key, , limit]) => totals[key] > limit).map(([key, , limit]) =>
+    'These units need more than ' + limit + ' ' + key + '.');
+  return { rows, warnings, totals, blockers, next: blockers.length ? null : next };
 }

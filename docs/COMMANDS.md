@@ -474,6 +474,8 @@ The 80-byte long read for command 0x19 includes an eight-byte prefix in the payl
 
 Within each triple, bits 0–5 of the first byte give the unit type. Zero marks an empty position. The low nibble of byte 1 counts buttons, bits 6–8 of the little-endian word at byte 1 count axes, and bits 1–2 of byte 2 count encoders. The labels follow the matching fields in TForm27 and its UnitSync functions at 0x0047FAD4 and 0x0048654C. The software expands the triple into a separate eight-byte record for V20 settings.
 
+The optional [V20 inventory](V20.md#compare-a-unit-inventory) uses a plain 128-byte short request starting with `A5 5A 19 00`, a 50 ms delay and the checksummed `D9` long read. The Get UNITS handlers at `0x0043A9C0` and `0x0043BA90` use that sequence. The editor copies types and counts only for the selected known units. It leaves missing and unknown slots alone.
+
 ### Find and show NXT modules
 
 `TMainForm::sBitBtn6Click` at `0x0043AFBC` in 0.93.89 and `0x0043C0E0` in 0.94.52 sends `0x3019`, waits for the reply described in §1, and **restarts the controller** on a match. The short command at `0x0043B9FB` loads the same command byte as `btnResetClick` at `0x004126DE`. In 0.94.52 the restart call is at `0x0043CB26`. A timeout follows a separate error path. There is no auto-configuration command in this routine.

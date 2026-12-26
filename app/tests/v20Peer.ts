@@ -28,6 +28,10 @@ export class V20Peer implements Transport {
   readonly writes: number[] = [];
   readonly unit = Uint8Array.from({ length: 12 }, (_, n) => n + 20);
   readonly status: number[] = [];
+  readonly inventory = new Uint8Array(80);
+  inventoryReads = 0;
+  corruptInventory = false;
+  private requestedInventory = false;
   badReadback = false;
   shortStatus = false;
   refuseFrame = -1;
@@ -68,6 +72,11 @@ export class V20Peer implements Transport {
     if (this.incoming) return this.accept(data);
     if (data[0] !== 0xa5) throw new Error('Wrong V20 frame.');
     if (data[1] === 0x5a) {
+      if (data[2] === 0x19 && !data.subarray(3).some(Boolean)) {
+        if (this.slot !== 0 || this.requestedInventory) throw new Error('Bad unit inventory selector');
+        this.requestedInventory = true;
+        return;
+      }
       if (data[2] !== 23 || data[3] > 7 || data.subarray(4).some(Boolean)) throw new Error('Unexpected V20 command.');
       if (this.refuseRestore && !data[3]) throw new Error('Disconnected');
       this.selected.push(this.slot = data[3]);
@@ -80,17 +89,19 @@ export class V20Peer implements Transport {
       return this.accept(data.subarray(8));
     }
     const handshake = data[1] === 0xcb && n === 120 && !at;
-    if (!handshake && (data[1] !== 0xc2 || n !== 3072 || at !== 0 && at !== 3072 * (1 + this.slot)))
+    const inventory = data[1] === 0xd9 && n === 80 && !data.subarray(4).some(Boolean) && this.requestedInventory;
+    if (inventory) { this.inventoryReads++; this.requestedInventory = false; }
+    if (!handshake && !inventory && (data[1] !== 0xc2 || n !== 3072 || at !== 0 && at !== 3072 * (1 + this.slot)))
       throw new Error('Unexpected V20 read or a write attempt.');
-    if (!handshake) this.reads.push(at);
-    const bytes = handshake ? new Uint8Array(n) : this.records.get(this.duplicate ? 0 : at)!.slice();
+    if (!handshake && !inventory) this.reads.push(at);
+    const bytes = inventory ? this.inventory : handshake ? new Uint8Array(n) : this.records.get(this.duplicate ? 0 : at)!.slice();
     if (handshake) bytes.set(this.unit, 88);
     const crc = crc16(bytes);
     const reply = new Uint8Array(Math.ceil((n + 8) / 128) * 128);
     reply.set(data.subarray(0, 6)); reply[0] = 0x5a;
     reply.set([crc & 255, crc >> 8], 6);
     reply.set(bytes, 8);
-    if (at && this.corrupt) reply[n] ^= 1;
+    if ((at && this.corrupt) || (inventory && this.corruptInventory)) reply[n] ^= 1;
     for (let i = 0; i < reply.length; i += 128) this.responses.push(reply.subarray(i, i + 128));
   }
   async receive() {

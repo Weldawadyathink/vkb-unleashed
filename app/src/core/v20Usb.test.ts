@@ -144,3 +144,34 @@ describe('V20 EEPROM transfers', () => {
     expect(t.writes).toEqual([]);
   });
 });
+
+describe('V20 Get UNITS', () => {
+  it('reads the opt-in inventory after restoring slot zero with no transfer or restart', async () => {
+    const t = new V20Peer();
+    t.inventory.set([0xff, 1, 2], 0);
+    t.inventory.set([2, 0x43, 0], 8);
+    t.inventory.set([3, 0x8f, 7], 77);
+    const initial = await NgRead.read(t, info, 2, ignore);
+    expect(initial.inventory).toBeUndefined();
+    expect(t.inventoryReads).toBe(0);
+    const read = await NgRead.read(t, info, 2, ignore, true);
+    expect(read.inventory).toMatchObject([
+      { index: 0, type: 2, axes: 1, buttons: 3, encoders: 0 },
+      { index: 23, type: 3, axes: 6, buttons: 15, encoders: 3 },
+    ]);
+    expect(read.original).toEqual(initial.original);
+    expect(t.selected).toEqual([2, 0, 2, 0]);
+    expect(t.inventoryReads).toBe(1);
+    expect(t.writes).toEqual([]);
+  });
+
+  it('rejects a corrupt inventory, leaves the primary selected and permits a new read without it', async () => {
+    const t = new V20Peer();
+    t.corruptInventory = true;
+    await expect(NgRead.read(t, info, 7, ignore, true)).rejects.toThrow(/Unit inventory failed.*CRC-16/);
+    expect(t.slot).toBe(0);
+    expect(t.writes).toEqual([]);
+    await expect(NgRead.read(t, info, 0, ignore)).resolves.toBeInstanceOf(NgRead);
+    expect(t.inventoryReads).toBe(1);
+  });
+});

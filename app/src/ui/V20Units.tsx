@@ -2,15 +2,16 @@ import { useMemo, useState } from 'react';
 import { RotateCcw } from 'lucide-react';
 import type { Editor } from '../App';
 import { hex } from '../core/bytes';
-import { unitTypes } from '../core/commands';
+import { unitTypes, type Unit } from '../core/commands';
 import { ngAllocation, ngUnitAddress, ngUnitFields } from '../core/v20Units';
+import { V20Inventory } from './V20Inventory';
 import { SettingRow, Settings } from './Settings';
 import { Issues, Modal } from './shared';
 
 type Editable = Pick<Editor, 'block' | 'original' | 'edit'>;
 const abbreviations = ['—', 'Gen', 'Pot', 'Enc', 'SW8', 'Btn', 'Tgl', 'LED', '7S'];
 
-export function V20Units({ ed }: { ed: Editable }) {
+export function V20Units({ ed, inventory }: { ed: Editable; inventory?: readonly Unit[] }) {
   const [index, select] = useState(0);
   const [review, show] = useState(false);
   const data = ed.block;
@@ -26,6 +27,7 @@ export function V20Units({ ed }: { ed: Editable }) {
   const active = units.filter(u => u.type);
   return <div className="cols">
     <div>
+      {inventory && <V20Inventory data={data} inventory={inventory} apply={next => ed.edit(b => b.set(next), 'static')}/>}
       <section className="panel">
         <div className="spread"><h2>Controller units</h2><small>{active.length} / 24 in use</small></div>
         <p className="dim">Select a cell in the 3 × 8 frame. These settings belong to the controller record and can affect every profile.</p>

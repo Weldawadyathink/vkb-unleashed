@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ngExample } from '../../tests/v20Peer';
-import { ngAllocation, ngUnitAddress, ngUnitFields } from './v20Units';
+import { parseUnits } from './commands';
+import { ngAllocation, ngInventoryPlan, ngUnitAddress, ngUnitFields } from './v20Units';
 
 describe('V20 controller unit table', () => {
   it('decodes split counts, limits and image ID at both boundaries', () => {
@@ -54,5 +55,50 @@ describe('V20 controller unit table', () => {
     expect(plan.blockers).toHaveLength(3);
     expect(plan.totals).toEqual({ axes: 168, buttons: 360, encoders: 72 });
     expect(b[0x80a]).toBe(0);
+  });
+});
+
+describe('compare USB units against the V20 controller record', () => {
+  it('preserves missing or unidentified units, all bindings and the profile record', () => {
+    const b = new Uint8Array(6144), packet = new Uint8Array(80);
+    b.fill(0xaf, 3072);
+    b.set([5, 0x80, 0x74, 0x29, 0x47, 0xb0, 0x55, 0xaa], 0x800);
+    b[0x808] = 2;
+    b[0x818] = 59;
+    packet.set([2, 0x43, 0], 8);
+    packet.set([61, 10, 0], 8 + 6);
+    packet.set([5, 1, 0], 8 + 9);
+    packet.set([3, 3, 2], 77);
+    const inventory = parseUnits(packet);
+    const plan = (...chosen: number[]) => ngInventoryPlan(b, inventory, new Set(chosen));
+    expect(plan().next).toEqual(b);
+    const { rows, next } = plan(0, 23);
+    expect(rows).toHaveLength(5);
+    expect(rows[1].reason).toMatch(/Missing/);
+    expect(rows[2].reason).toMatch(/Unknown/);
+    expect(rows[3].reason).toMatch(/Unknown/);
+    expect(next![0x800]).toBe(0x42);
+    expect(next![0x801]).toBe(0x86);
+    expect(next![0x8b8]).toBe(3);
+    expect(next![0x8b9]).toBe(0x26);
+    const expected = b.slice();
+    expected.set([0x42, 0x86], 0x800);
+    expected.set([3, 0x26], 0x8b8);
+    expect(next).toEqual(expected);
+    expect(plan(23).next![0x800]).toBe(5);
+    for (const choice of [-1, 1, 2, 3, 24]) expect(() => plan(choice)).toThrow();
+    expect(() => ngInventoryPlan(b, [...inventory, inventory[0]], new Set())).toThrow(/duplicate/);
+  });
+
+  it('blocks oversized updates and accepts a smaller selection', () => {
+    const b = new Uint8Array(6144), packet = new Uint8Array(80);
+    for (let i = 0; i < 24; i++) packet.set([1, 0xcf, 7], 8 + 3 * i);
+    const all = parseUnits(packet);
+    const plan = ngInventoryPlan(b, all, new Set(all.map(u => u.index)));
+    expect(plan.next).toBeNull();
+    expect(plan.blockers).toHaveLength(3);
+    const small = ngInventoryPlan(b, all, new Set([0, 1]));
+    expect(small.next).not.toBeNull();
+    expect(small.warnings.join(' ')).toMatch(/share/);
   });
 });

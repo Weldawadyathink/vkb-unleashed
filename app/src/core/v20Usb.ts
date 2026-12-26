@@ -1,5 +1,6 @@
 import { descriptorSize, NG_RECORD } from './block';
 import { concat, hex } from './bytes';
+import { parseUnits, type Unit } from './commands';
 import type { Capability } from './metadata';
 import { CMD_READ_CPUID, CMD_READ_FLASH, CMD_WRITE_FLASH, FRAME, longWriteFrames, receiveFrame, sleep,
   STATUS_OK, Stick, WRITE_STATUS, type Transport } from './protocol';
@@ -59,6 +60,16 @@ async function readSlot(stick: Stick, slot: number, progress: Progress) {
   } finally { await restore(stick.transport, slot); }
 }
 
+/** Get_UNITS_CFG is a plain short request followed by the checksummed
+ * 80-byte unit list. It does not run the separate find/auto-config commands. */
+async function readUnits(stick: Stick) {
+  const frame = new Uint8Array(FRAME);
+  frame.set([0xa5, 0x5a, 0x19, 0]);
+  await stick.transport.send(frame);
+  if (stick.transport.pace) await sleep(50);
+  return parseUnits(await stick.longRead(0x19, 80));
+}
+
 function readiness(info: Capability, unit: Uint8Array) {
   if (!/^V20(?:$|[ ._-])/i.test(info.generation) || !Number.isInteger(info.version) || info.version < 0x1988 || info.version >= 0x3000)
     return 'This USB generation or firmware revision is unconfirmed.';
@@ -104,20 +115,27 @@ export class NgRead {
     return hex(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes.slice())), '');
   }
 
-  private constructor(readonly slot: number, info: Capability, unit: Uint8Array, data: Uint8Array) {
+  private constructor(readonly slot: number, info: Capability, unit: Uint8Array, data: Uint8Array,
+    readonly inventory?: readonly Unit[]) {
     this.#info = { ...info, profiles: [...info.profiles] };
     this.#unit = unit;
     this.#baseline = data;
     this.refusal = readiness(info, unit);
   }
 
-  static async read(t: Transport, info: Capability, slot: number, progress: Progress) {
+  static async read(t: Transport, info: Capability, slot: number, progress: Progress, withUnits = false) {
     if (!ngSlots(info).includes(slot)) throw new Error('Choose an occupied V20 profile slot.');
     const stick = new Stick(t);
     progress('Checking the controller…');
     const unit = await identify(stick);
     const data = await readSlot(stick, slot, progress);
-    return new NgRead(slot, info, unit, data);
+    if (!withUnits) return new NgRead(slot, info, unit, data);
+    progress('Reading unit inventory…');
+    try { return new NgRead(slot, info, unit, data, await readUnits(stick)); }
+    catch (e) {
+      const reason = e instanceof Error ? e.message : 'No inventory received.';
+      throw new Error('Unit inventory failed. Try reading again with the optional inventory off. ' + reason);
+    }
   }
 
   async write(t: Transport, current: Capability, draft: Uint8Array, backup: NgBackup, progress: Progress) {

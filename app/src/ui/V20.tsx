@@ -57,6 +57,7 @@ export function V20({ initial, close }: { initial?: Pair; close: () => void }) {
   const [hid, connect] = useState<WebHidTransport>();
   const [info, describe] = useState<Capability>();
   const [slot, select] = useState(0);
+  const [withUnits, includeUnits] = useState(false);
   const [error, warn] = useState('');
   const [progress, status] = useState('');
   const mounted = useRef(true);
@@ -87,6 +88,7 @@ export function V20({ initial, close }: { initial?: Pair; close: () => void }) {
     warn('');
     try {
       if (!hid) {
+        includeUnits(false);
         status('Choose a controller…');
         const device = await requestStick();
         if (!mounted.current) await device?.close();
@@ -99,9 +101,10 @@ export function V20({ initial, close }: { initial?: Pair; close: () => void }) {
         describe(generation); select(slots[0]);
       } else {
         status('Starting read…');
-        const read = await usbLock(() => NgRead.read(hid, info, slot, status));
+        const read = await usbLock(() => NgRead.read(hid, info, slot, status, withUnits));
         await hid.close();
         connect(undefined); describe(undefined);
+        includeUnits(false);
         bind({ device: hid.device, version: info.version, read });
         open({ name: hid.name + ' · slot ' + slot, data: read.original });
       }
@@ -124,6 +127,7 @@ export function V20({ initial, close }: { initial?: Pair; close: () => void }) {
             <label className="field">Profile slot<select value={slot} disabled={!!progress} onChange={e => select(+e.target.value)}>
               {ngSlots(info).map(n => <option key={n} value={n}>{n} · {info.profiles[n] || 'Stored profile'}</option>)}
             </select></label>
+            <Toggle label="Also read unit inventory" checked={withUnits} disabled={!!progress} set={includeUnits}/>
             <p className="dim">This temporarily selects a transfer slot, reads both records and returns the selector to slot 0. Keep the controller connected throughout.</p></>
             : <p>Use the same controller for the HID and USB prompts. The app checks USB string 12 before sending a configuration request.</p>}
           {!webHidAvailable() && <Notice>Use desktop Chrome, Edge or the desktop app for USB access.</Notice>}
@@ -211,6 +215,8 @@ function PairEditor({ pair, source, close, back }: { pair: Pair; source?: V20Con
           <button className="btn" onClick={() => exit('back')}>Open another pair</button>
         </div>
       </div>
+      {source?.read.inventory && section !== 4 && <p className="dim">Unit inventory · {source.read.inventory.length} reported.
+        {' '}<button className="link" onClick={() => show(4)}>Compare units</button></p>}
       {source && firmwareWord(block) !== source.version &&
         <Notice kind="warn">The stored revision differs from the USB firmware. Check for a pending upgrade or reset before editing or writing.</Notice>}
       {pair.demo ? <Notice>
@@ -245,7 +251,7 @@ function PairEditor({ pair, source, close, back }: { pair: Pair; source?: V20Con
       {section === 2 && <V20Routing ed={ed} selected={route} choose={chooseRoute}
         open={n => { startButtons({ index: n, tab: ngAdvanced.read(block) ? 2 : 0 }); show(3); }}/>}
       {section === 3 && <Lines ed={ed} target={target}/>}
-      {section === 4 && <V20Units ed={ed}/>}
+      {section === 4 && <V20Units ed={ed} inventory={source?.read.inventory}/>}
       {section === 5 && <V20Device ed={ed} buttons={() => { startButtons(undefined); show(3); }}
         contact={index => { startButtons({ index, tab: 1 }); show(3); }}/>}
       {section === 6 && <V20Lighting ed={ed} initial={light} openLogic={n => { selectRecord(n); show(7); }}/>}
