@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { BookMarked, Check, Download, Folder, Pencil, Save, Trash2 } from 'lucide-react';
-import { BLOCK_SIZE, CLASSIC_SIZE, blockCrcOk, cfgEncrypt, firmwareText, formatName, loadBlockFile, writeRefusal } from '../core/block';
+import { BLOCK_SIZE, CLASSIC_SIZE, blockCrcOk, cfgEncrypt, firmwareText, firmwareWord, formatName, loadBlockFile, modelRefusal, writeRefusal } from '../core/block';
 import { changesByArea, importSettings, PROFILE_PARTS, type ImportMode, type Part } from '../core/draft';
 import { foreignSigns } from '../core/identity';
 import type { ControllerBackup } from '../core/backup';
@@ -9,6 +9,7 @@ import { download, profileName, slug, type Session } from '../session';
 import { Diff } from './Diff';
 import { messageOf, Modal, Notice, ProfileFile, Toggle } from './shared';
 
+const RebuildOffer = lazy(() => import('./Rebuild').then(m => ({ default: m.RebuildOffer })));
 const LibraryTransfer = lazy(() => import('./LibraryTransfer').then(m => ({ default: m.LibraryTransfer })));
 
 export type LoadProfile = (name: string, block: Uint8Array) => void;
@@ -160,9 +161,16 @@ export function Compare({ session, current, incoming, load, cancel }: {
 }) {
   const [mode, setMode] = useState<ImportMode>('preserve');
   const refusal = writeRefusal(current, incoming.block);
+  const rebuild = !session.unverifiedRead && firmwareWord(current) !== firmwareWord(incoming.block) && !modelRefusal(current, incoming.block);
   const merged = useMemo(() => refusal ? null : importSettings(current, incoming.block, mode), [current, incoming, mode, refusal]);
   const changes = merged && changesByArea(current, merged);
   const signs = merged ? foreignSigns(session.original, merged) : [];
+  if (rebuild) return <>
+    <h3><BookMarked size={18}/> {incoming.name}</h3>
+    <Suspense fallback={<p>Checking profile…</p>}>
+      <RebuildOffer session={session} current={current} incoming={incoming} load={load} cancel={cancel}/>
+    </Suspense>
+  </>;
   return <>
     <h3><BookMarked size={18}/> {incoming.name}</h3>
     <p className="dim">Firmware {firmwareText(incoming.block)} · {blockCrcOk(incoming.block) ? 'Checksum valid' : 'Invalid checksum'}</p>

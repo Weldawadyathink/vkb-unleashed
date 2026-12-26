@@ -459,3 +459,13 @@ dialog:has(.name-actions) { scroll-padding-block: 74px; }
 .pedal-preview .map-track { height: 9px; }
 .pedal-preview small { font-size: 12px; }
 .pedal-preview b { font-variant-numeric: tabular-nums; }
+
+.rebuild-list, .rebuild-skips ul { max-height: 37vh; overflow: auto; }
+.rebuild-group { position: relative; border-bottom: 1px solid var(--line); }
+.rebuild-group summary { padding: 11px 85px 11px 2px; }
+.rebuild-group summary small { margin-left: 4px; white-space: nowrap; }
+.rebuild-group .link { position: absolute; right: 6px; top: 9px; }
+.rebuild-group .toggle { padding: 7px 10px; display: flex; }
+.rebuild-group .toggle:has(:checked) { background: var(--bg-3); }
+.rebuild-group .toggle small { display: block; }
+.rebuild-skips ul { padding-left: 18px; color: var(--fg-dim); font-size: 13px; }

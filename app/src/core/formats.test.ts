@@ -15,6 +15,7 @@ import { hasExtension } from './physical';
 import { Stick } from './protocol';
 import { deviceReport } from './report';
 import { changedAssignments, reviewIssues } from './review';
+import { planRebuild, rebuildRefusal } from './rebuild';
 import { profileDifferences } from './profileDifferences';
 import { composeSections } from './sections';
 import { wiring } from './wiring';
@@ -148,6 +149,15 @@ it.skipIf(!directory)('round-trips external profiles and checks published Gladia
     for (const row of [...profileDifferences(b, standard), ...changedAssignments(b, standard)]) {
       expect(typeof row.from).toBe('string');
       expect(typeof row.to).toBe('string');
+    }
+    if (name === 'VKBsim_Gladiator_EVO_R_X4_Foundations.cfg') {
+      const plan = planRebuild(standard, b);
+      const rebuilt = plan.apply(new Set(plan.changes.keys()));
+      expect(writeRefusal(standard, rebuilt)).toBeNull();
+      expect(blockCrcOk(rebuilt)).toBe(true);
+      expect(plan.changes.length).toBeGreaterThan(0);
+    } else if (name === 'VKBsim_Gladiator_EVO_OT_L_X4_Foundations.cfg') {
+      expect(rebuildRefusal(standard, b)).toMatch(/SCG-L/);
     }
     const published = name.match(/^GL(?:Pro_W)?_A(\d+)_B(\d+)_HAT(\d+)/);
     if (published) {

@@ -9,6 +9,19 @@ Choose [the correct USB format](FORMATS.md) for older controllers. The library s
 - Loading settings updates the draft. Review the changes before writing. On a device write, VKB Unleashed checks the same physical unit, verifies the last configuration, saves a recovery file locally and compares the settings after restart. Firmware, controller type and interface checks still apply to imported files.
 - The library retains up to 20 recent automatic configuration backups per unit. [Desktop game rules](../app/README.md#desktop-game-profiles) can use the desktop library or switch between onboard slots. [Macro banks](MACROS.md) are separate files and have their own read, save and write actions.
 
+## Rebuild settings after a firmware update
+
+Start by reading the controller on its new firmware. Follow the controller instructions for resetting defaults and recalibrating. Save the new profile separately so you can return to it.
+
+1. Open **Profile library** in the new workspace. Choose **Open from disk** for an older file, or **Compare** beside a saved copy. Backups are on a separate tab.
+2. If the firmware differs, choose **Rebuild settings**. Expand the groups to see the current and proposed values. No settings are selected initially. Select individual rows or a whole group. Inspect keyboard shortcuts carefully.
+3. Check **Skipped settings** for differences that need manual attention. Choose **Review rebuild** to inspect named settings and byte changes. **Load into editor** adds a single undo step. No USB transfer takes place.
+4. Recreate any other functions you need. Review the complete draft before writing. Verify each output, both ends of each axis and the centre after restart.
+
+The file and draft need a valid checksum, matching profile size, controller type, device-owned header, major firmware version and compatible module input layouts. A right-hand SCG and a left-hand SCG can share a controller type while using different grips. The app checks the module slots too. Custom wiring still needs manual comparison.
+
+This tool rebuilds only selected, decoded values on the current draft. That includes inversion and deadzones on matching axes, gains for curves with the same active sensors, joystick outputs, plain button Shift destinations, keyboard shortcuts and pulse timing. A shortcut requires an enabled keyboard and logical mapping. Module setup, calibration, USB settings, physical button functions, lighting, advanced routing, detents and macro banks stay with the destination. Check these separately. The full profile transfer still requires an exact firmware match. V20 has a separate [two-record editor](V20.md).
+
 ## Transfer a library
 
 To move local files between a browser, the desktop app and another computer, choose **Profile library → Transfer library**. A library ZIP works offline. It contains saved profiles and macro banks. Use a [controller recovery ZIP](#recovery-archives-and-factory-resets) for a snapshot of the data currently on one controller.

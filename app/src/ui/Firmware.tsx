@@ -248,7 +248,7 @@ export function Firmware({ session, changed, actions, after, calibrate }: {
           After installation, choose the same device to check its new profile format.
         </Notice>}
         {session.transport && <Inventory session={session} actions={actions} onChange={() => accept(false)}/>}
-        {!demo && <p>Save the verified recovery ZIP. After a firmware change, review settings and recalibrate. A profile from another firmware version may be incompatible.</p>}
+        {!demo && <p>Save the verified recovery ZIP. After the update, check calibration. Compare your backup in Profile library to rebuild compatible settings on the new firmware.</p>}
         {!demo && session.source === 'device' && <Risk accepted={accepted} set={accept}/>}
         {changed ? <Notice kind="warn">Resolve pending profile or macro edits and disarm game profiles first.</Notice> :
           refusal && <p className="dim">{refusal}</p>}

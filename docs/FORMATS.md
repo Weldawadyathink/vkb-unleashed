@@ -22,7 +22,7 @@ Availability depends on firmware and connected modules. Classic and XT device wr
 
 ## What is checked
 
-The app keeps the native profile size through undo, comparison, section imports, recovery archives, writes and post-restart checks. It neither pads nor truncates profiles. A mismatch of size, controller type, device-owned header bytes or firmware prevents a profile transfer. If optional USB metadata reports a conflicting generation, a preflight check stops the operation.
+The app keeps the native profile size through undo, comparison, section imports, recovery archives, writes and post-restart checks. It neither pads nor truncates profiles. A mismatch of size, controller type, device-owned header bytes or firmware prevents a profile transfer. A different firmware revision can still supply [individual settings for review](PROFILES.md#rebuild-settings-after-a-firmware-update) on matching hardware. If optional USB metadata reports a conflicting generation, a preflight check stops the operation.
 
 Live workspaces require both the internal configuration checksum and the USB transfer checksum. The Windows utility checks the internal checksum on XT2 and may accept older devices without it.
 

@@ -125,8 +125,8 @@ export function diffBlocks(a: Uint8Array, b: Uint8Array): DiffRun[] {
   return runs;
 }
 
-/** Why a block must not be written to a stick holding `current`; null if it may be. */
-export function writeRefusal(current: Uint8Array, next: Uint8Array): string | null {
+/** Shared by full transfers and the field-by-field rebuild preview. */
+export function modelRefusal(current: Uint8Array, next: Uint8Array): string | null {
   if (!isProfileSize(current.length) || !looksLikeBlock(current) || !blockCrcOk(current))
     return 'The controller configuration is incomplete or damaged. Read it again before writing.';
   if (next.length !== current.length) return `The profile is ${next.length} bytes. This controller uses ${current.length}.`;
@@ -135,6 +135,13 @@ export function writeRefusal(current: Uint8Array, next: Uint8Array): string | nu
     return `This configuration is for a different model (type 0x${typeId(next).toString(16)}, stick is 0x${typeId(current).toString(16)}). The stick would not refuse it, so this tool does.`;
   if (current[0] !== next[0] || current[1] !== next[1] || current[3] !== next[3])
     return 'This profile changes the device-owned header. Open it separately.';
+  return null;
+}
+
+/** A transfer, including one made from a rebuilt draft, always requires matching firmware. */
+export function writeRefusal(current: Uint8Array, next: Uint8Array): string | null {
+  const mismatch = modelRefusal(current, next);
+  if (mismatch) return mismatch;
   if (firmwareWord(next) !== firmwareWord(current))
     return `This configuration is for firmware ${firmwareText(next)}; the stick runs ${firmwareText(current)}.`;
   return null;
