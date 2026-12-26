@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { ngExample, V20Peer } from '../../tests/v20Peer';
 import { capabilities } from './metadata';
 import { checkPair, ngAdvanced, ngAxis, ngAxisFields, ngContact, ngCurve, ngDifferences, ngLayer, ngLine,
-  ngOutput, ngSlots, ngVirtual, ngVirtualFields, openPair, readPair } from './v20';
+  ngOutput, ngVirtual, ngVirtualFields, openPair } from './v20';
+import { ngSlots, readPair } from './v20Usb';
 import { setOutputAt } from './outputs';
 import { loadBlockFile } from './block';
 

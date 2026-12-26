@@ -8,7 +8,8 @@ import type { Capability } from '../core/metadata';
 import { outputAt, outputFieldsAt, outputLabels, setOutputAt, type Output } from '../core/outputs';
 import { setting } from '../core/settings';
 import { checkPair, ngAdvanced, ngAxisFields, ngBinding, ngCurve, ngDifferences, ngLine, ngOutput,
-  ngSlots, ngVirtualFields, openPair, readPair, type NgPair as Pair } from '../core/v20';
+  ngVirtualFields, openPair, type NgPair as Pair } from '../core/v20';
+import { ngSlots, readPair } from '../core/v20Usb';
 import { writeNgFile } from '../core/v20File';
 import { buttonRecord, ngButtonFields, ngFunction, ngFunctionNames, ngLabel, ngOptions, ngProtected,
   setNgFunction, type NgFunction, type NgTable } from '../core/v20Buttons';

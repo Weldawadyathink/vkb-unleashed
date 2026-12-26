@@ -24,9 +24,49 @@ export class V20Peer implements Transport {
   selected: number[] = [];
   reads: number[] = [];
   responses: Uint8Array[] = [];
+  readonly records = new Map<number, Uint8Array>();
+  readonly writes: number[] = [];
+  readonly unit = Uint8Array.from({ length: 12 }, (_, n) => n + 20);
+  readonly status: number[] = [];
+  badReadback = false;
+  shortStatus = false;
+  refuseFrame = -1;
+  sentFrames = 0;
+  private incoming?: { at: number; count: number; crc: number; body: Uint8Array };
+  constructor() {
+    const bytes = ngExample();
+    this.records.set(0, bytes.slice(0, 3072));
+    for (let i = 0; i < 8; i++) {
+      const profile = bytes.slice(3072);
+      profile[11] = i;
+      this.records.set((i + 1) * 3072, profile);
+    }
+  }
   async close() {}
+  private accept(data: Uint8Array) {
+    const write = this.incoming!;
+    if (this.sentFrames++ === this.refuseFrame) throw new Error('Interrupted in payload');
+    const payload = data.subarray(0, 3072 - write.count);
+    if (data.subarray(payload.length).some(Boolean)) throw new Error('Nonzero V20 padding');
+    write.body.set(payload, write.count);
+    write.count += payload.length;
+    if (write.count < 3072) return;
+    if (crc16(write.body) !== write.crc) throw new Error('Wrong write checksum');
+    this.writes.push(write.at);
+    const status = this.status.shift() ?? 0x0088a55a;
+    if (status === 0x0088a55a) {
+      this.records.set(write.at, write.body);
+      if (this.badReadback) write.body[99] ^= 1;
+    }
+    const reply = new Uint8Array(this.shortStatus ? 4 : 128);
+    new DataView(reply.buffer).setUint32(0, status, true);
+    this.responses.push(reply);
+    this.incoming = undefined;
+  }
   async send(data: Uint8Array) {
-    if (data.length !== 128 || data[0] !== 0xa5) throw new Error('Wrong V20 frame.');
+    if (data.length !== 128 || this.responses.length) throw new Error('Incomplete or premature V20 frame');
+    if (this.incoming) return this.accept(data);
+    if (data[0] !== 0xa5) throw new Error('Wrong V20 frame.');
     if (data[1] === 0x5a) {
       if (data[2] !== 23 || data[3] > 7 || data.subarray(4).some(Boolean)) throw new Error('Unexpected V20 command.');
       if (this.refuseRestore && !data[3]) throw new Error('Disconnected');
@@ -34,13 +74,17 @@ export class V20Peer implements Transport {
       return;
     }
     const at = data[4] | data[5] << 8, n = data[2] | data[3] << 8;
+    if (data[1] === 0xa4) {
+      if (n !== 3072 || at !== 0 && at !== 3072 * (1 + this.slot)) throw new Error('Wrong V20 write address');
+      this.incoming = { at, count: 0, crc: data[6] | data[7] << 8, body: new Uint8Array(3072) };
+      return this.accept(data.subarray(8));
+    }
     const handshake = data[1] === 0xcb && n === 120 && !at;
     if (!handshake && (data[1] !== 0xc2 || n !== 3072 || at !== 0 && at !== 3072 * (1 + this.slot)))
       throw new Error('Unexpected V20 read or a write attempt.');
     if (!handshake) this.reads.push(at);
-    const source = ngExample();
-    const bytes = handshake ? new Uint8Array(n) : at && !this.duplicate ? source.slice(3072) : source.slice(0, 3072);
-    if (at && !this.duplicate) bytes[11] = this.slot;
+    const bytes = handshake ? new Uint8Array(n) : this.records.get(this.duplicate ? 0 : at)!.slice();
+    if (handshake) bytes.set(this.unit, 88);
     const crc = crc16(bytes);
     const reply = new Uint8Array(Math.ceil((n + 8) / 128) * 128);
     reply.set(data.subarray(0, 6)); reply[0] = 0x5a;

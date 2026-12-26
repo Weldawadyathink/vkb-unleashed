@@ -1,0 +1,196 @@
+import { descriptorSize, NG_RECORD } from './block';
+import { concat } from './bytes';
+import type { Capability } from './metadata';
+import { CMD_READ_CPUID, CMD_READ_FLASH, CMD_WRITE_FLASH, FRAME, longWriteFrames, receiveFrame, sleep,
+  STATUS_OK, Stick, WRITE_STATUS, type Transport } from './protocol';
+import { checkPair, ngDifferences } from './v20';
+
+export function ngSlots(info: Capability) {
+  if (descriptorSize(info.generation) !== NG_RECORD)
+    throw new Error('The USB generation does not identify a V20 device. Check USB format on the home screen.');
+  // In the absence of a slot inventory, read only the primary profile.
+  return Array.from({ length: 8 }, (_, i) => i).filter(n => ((info.slots ?? 1) & (1 << n)) !== 0);
+}
+
+function selector(slot: number) {
+  const frame = new Uint8Array(FRAME);
+  frame.set([0xa5, 0x5a, 0x17, slot]);
+  return frame;
+}
+
+type Progress = (message: string) => void;
+type SavedPair = { slot: number; data: Uint8Array };
+export type NgBackup = (copies: SavedPair[]) => Promise<void>;
+const same = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.every((v, i) => b[i] === v);
+const address = (slot: number) => NG_RECORD * (1 + slot);
+
+// Keep only an opaque comparison value in memory. No identifier is exported
+// with a file or saved to the library. A missing identifier permits reads only.
+async function identify(stick: Stick) {
+  const reply = await stick.longRead(CMD_READ_CPUID, 0x78);
+  if (stick.transport.pace) await sleep(800);
+  return reply.slice(0x58, 0x64);
+}
+
+async function select(t: Transport, slot: number) {
+  await t.send(selector(slot));
+  if (t.pace) await sleep(50);
+}
+
+async function restore(t: Transport, slot: number) {
+  if (!slot) return;
+  try { await select(t, 0); }
+  catch { throw new Error('Could not restore the primary transfer selector. Restart the controller before continuing.'); }
+}
+
+async function records(stick: Stick, slot: number, progress: Progress) {
+  progress('Reading controller settings…');
+  const global = await stick.longRead(CMD_READ_FLASH, NG_RECORD, 0);
+  progress('Reading profile ' + slot + '…');
+  const profile = await stick.longRead(CMD_READ_FLASH, NG_RECORD, address(slot));
+  return checkPair(concat(global, profile));
+}
+
+async function readSlot(stick: Stick, slot: number, progress: Progress) {
+  try {
+    await select(stick.transport, slot);
+    return await records(stick, slot, progress);
+  } finally { await restore(stick.transport, slot); }
+}
+
+function readiness(info: Capability, unit: Uint8Array) {
+  if (!/^V20(?:$|[ ._-])/i.test(info.generation) || !Number.isInteger(info.version) || info.version < 0x1988 || info.version >= 0x3000)
+    return 'This USB generation or firmware revision is unconfirmed.';
+  if (info.slots === undefined) return 'The controller supplied no slot inventory.';
+  if (info.multiDevice) return 'Writing to a multi-device controller is unsupported.';
+  if (unit.every(x => x === unit[0])) return 'The controller did not return a usable unit identifier.';
+  return '';
+}
+
+// Limit edits to the regions covered by this editor. Neither file checksums,
+// identity bytes nor a future, unknown table may reach the EEPROM command.
+function editable(at: number) {
+  const profile = at - NG_RECORD;
+  if (profile < 0) return (at >= 0xb && at < 0x40) || (at >= 0x800 && at < 0x8c0 && at % 8 < 6);
+  return profile === 12 || (profile >= 0x20 && profile < 0x310 && profile !== 0x2bc) ||
+    (profile >= 0x6c0 && profile < 0x7c0) || (profile >= 0x800 && profile < 0x980) ||
+    (profile >= 0x9e0 && profile < 0xb60);
+}
+
+export function ngWritePlan(original: Uint8Array, draft: Uint8Array) {
+  const changes = ngDifferences(checkPair(original), checkPair(draft));
+  if (!changes.length) throw new Error('There are no V20 changes to write.');
+  if (changes.some(at => !editable(at)) || ((draft[NG_RECORD + 12] ^ original[NG_RECORD + 12]) & 0xfe))
+    throw new Error('This change includes protected V20 data. Export a file for review.');
+  const global = changes.filter(at => at < NG_RECORD).length;
+  return { global, profile: changes.length - global };
+}
+
+function sameDevice(before: Capability, now: Capability) {
+  const keys = ['generation', 'version', 'platform', 'slots', 'available', 'multi', 'multiDevice'] as const;
+  return keys.every(key => before[key] === now[key]) && before.profiles.every((p, i) => p === now.profiles[i]);
+}
+
+async function checkStatus(t: Transport, global: boolean) {
+  if (t.pace) await sleep(global ? 60 : 20);
+  const frame = await receiveFrame(t);
+  const code = new DataView(frame.buffer, frame.byteOffset, frame.length).getUint32(0, true);
+  if (code !== STATUS_OK) throw new Error((global ? 'Controller' : 'Profile') + ' status · ' +
+    (WRITE_STATUS[code] ?? 'unknown 0x' + code.toString(16).padStart(8, '0')) + '.');
+}
+
+/** Created only by a live read. The private baseline remains independent of the draft.
+ * A write attempt consumes this read as soon as the first write frame may have left. */
+export class NgRead {
+  readonly #baseline: Uint8Array;
+  readonly #unit: Uint8Array;
+  readonly #info: Capability;
+  readonly refusal: string;
+  #busy = false;
+  #sent = false;
+  get attempted() { return this.#sent; }
+  get original() { return this.#baseline.slice(); }
+  get slots() { return ngSlots(this.#info); }
+
+  private constructor(readonly slot: number, info: Capability, unit: Uint8Array, data: Uint8Array) {
+    this.#info = { ...info, profiles: [...info.profiles] };
+    this.#unit = unit;
+    this.#baseline = data;
+    this.refusal = readiness(info, unit);
+  }
+
+  static async read(t: Transport, info: Capability, slot: number, progress: Progress) {
+    if (!ngSlots(info).includes(slot)) throw new Error('Choose an occupied V20 profile slot.');
+    const stick = new Stick(t);
+    progress('Checking the controller…');
+    const unit = await identify(stick);
+    const data = await readSlot(stick, slot, progress);
+    return new NgRead(slot, info, unit, data);
+  }
+
+  async write(t: Transport, current: Capability, draft: Uint8Array, backup: NgBackup, progress: Progress) {
+    if (this.refusal) throw new Error(this.refusal);
+    if (this.#busy || this.#sent) throw new Error('Read the controller again before another write.');
+    if (!sameDevice(this.#info, current) || !ngSlots(current).includes(this.slot))
+      throw new Error('USB details or stored profiles have changed. Read the controller again.');
+    const target = draft.slice();
+    const plan = ngWritePlan(this.#baseline, target);
+    const stick = new Stick(t);
+    const identifyAgain = async () => {
+      if (!same(this.#unit, await identify(stick))) throw new Error('This is a different controller. Read it again.');
+    };
+    const unchanged = (data: Uint8Array) => {
+      if (!same(this.#baseline, data)) throw new Error('The controller settings or profile changed. Read both records again.');
+    };
+    this.#busy = true;
+    try {
+      progress('Confirming the original controller…');
+      await identifyAgain();
+      const copies: SavedPair[] = [];
+      for (const slot of plan.global ? this.slots : [this.slot]) {
+        const data = await readSlot(stick, slot, progress);
+        if (slot === this.slot) unchanged(data);
+        else if (!same(data.subarray(0, NG_RECORD), this.#baseline.subarray(0, NG_RECORD)))
+          throw new Error('Slots returned different controller settings. Cancelled the write.');
+        copies.push({ slot, data });
+      }
+      progress('Saving original V20 records…');
+      await backup(copies);
+
+      // Local storage may take time. Revalidate after its transaction completes,
+      // then keep this selector until the readback has finished.
+      progress('Checking again before writing…');
+      await identifyAgain();
+      let sending = false;
+      try {
+        await select(t, this.slot);
+        unchanged(await records(stick, this.slot, progress));
+        const transfer = async (global: boolean) => {
+          const at = global ? 0 : NG_RECORD;
+          const frames = longWriteFrames(CMD_WRITE_FLASH, global ? 0 : address(this.slot), target.subarray(at, at + NG_RECORD));
+          progress(global ? 'Writing shared controller settings…' : 'Writing profile ' + this.slot + '…');
+          this.#sent = sending = true;
+          for (const frame of frames) await t.send(frame);
+          sending = false;
+          await checkStatus(t, global);
+        };
+        if (plan.global) await transfer(true);
+        if (plan.profile) await transfer(false);
+        if (t.pace) await sleep(60);
+        const actual = await records(stick, this.slot, progress);
+        if (!same(target, actual)) throw new Error('The V20 readback differs from the draft.');
+      } finally {
+        // A selector could become payload in a broken, incomplete long write.
+        if (!sending) await restore(t, this.slot);
+      }
+    } catch (error) {
+      if (!this.#sent) throw error;
+      throw new Error('The write may be incomplete. ' + (error instanceof Error ? error.message : String(error)) +
+        ' Keep the backup. Restart the device and read both records before further changes.');
+    } finally { this.#busy = false; }
+  }
+}
+
+export async function readPair(t: Transport, info: Capability, slot: number, progress: Progress) {
+  return (await NgRead.read(t, info, slot, progress)).original;
+}
