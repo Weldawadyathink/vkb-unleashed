@@ -1,6 +1,17 @@
 VKB Unleashed is an independent preview for VKB flight controllers. [Try it in your browser](https://weldawadyathink.github.io/vkb-unleashed/) or download a desktop build below. Both versions support profiles, the control map, assignments, curves, detents, macros, lighting, calibration, diagnostics, T-Link and testing. Desktop adds process-based game profiles and direct PDF export.
 
-### What’s new in 0.19
+### Check Shift assignments copied in earlier versions
+
+If you copied, moved, swapped or pasted physical button lines in a Classic, XT or XT2 profile, [check both Shift destinations](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/BUTTONS.md#copy-between-workspaces). Some files store the button’s own line as the default. Previous versions could leave that line number behind, so pressing Shift sent the old button. This release keeps those defaults with the new line. It leaves existing files unchanged.
+
+### What’s new in 0.20
+
+* **Extra joystick axes** — Check [outputs 9–16](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/AXES.md#outputs-916) during setup, calibration and pedal tests. The input monitor keeps separate plots and statistics for each joystick report.
+* **V20** — [Watch live axis travel](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/V20.md#watch-axis-travel) against the saved bindings. Measurements clear on a slot change. The button editor distinguishes **Line off** from **No function**.
+* **Classic macros** — [Edit older timing sets](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/MACROS.md#check-the-timing-format), keep the format in the library and preview a conversion before accepting it. Experimental Classic transfers on firmware 1.82 through 1.98.6 compare two reads and preserve reserved data.
+* **Stored settings** — Fields outside the editor’s supported choices or ranges are marked. Check them before replacing them, particularly on older firmware.
+
+### Also new since 0.18
 
 * **Move a collection of profiles** — In **Profile library → Transfer library → Import**, [select a folder or individual files](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/PROFILES.md#bring-in-vkb-files-from-a-folder). Preview Classic, XT and XT2 profiles, backups and macro banks. Choose **Select VKB files** for compressed profile downloads, including 14 public VKB examples checked against the originals.
 * **V20 library** — [Move V20 copies between computers](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/V20.md#transfer-a-v20-library) in a separate ZIP or open several V20 files together. Imported copies are for offline editing and comparison. They cannot authorize controller restores.
@@ -16,7 +27,7 @@ VKB Unleashed is an independent preview for VKB flight controllers. [Try it in y
 
 ### Updating an existing desktop app
 
-In 0.4 through 0.18, choose **App updates → Include preview releases → Check for updates → Download and verify**. You can enable a daily check. [Install the archive manually](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/UPDATES.md) after finishing controller operations. Versions before 0.4 need a manual download. To switch from a Linux archive to the Debian package, download the matching `.deb` below.
+In 0.4 through 0.19, choose **App updates → Include preview releases → Check for updates → Download and verify**. You can enable a daily check. [Install the archive manually](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/UPDATES.md) after finishing controller operations. Versions before 0.4 need a manual download. To switch from a Linux archive to the Debian package, download the matching `.deb` below.
 
 ### Also included
 

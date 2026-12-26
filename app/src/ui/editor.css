@@ -37,6 +37,7 @@ select.full, input.full { width: 100%; min-width: 0; }
 .setting-fields .field { border-bottom: 1px solid #24364695; padding-block: 8px; min-height: 44px; }
 .setting-fields .field:last-child { border-bottom: none; }
 .field > span > small { display: block; margin: 2px 0 0; font-size: 11px; }
+.field .stored-warning { color: var(--warn); }
 .setting-fields .field input[type=number] { max-width: 46%; }
 .setting-fields .field select { max-width: 54%; min-width: 0; }
 .setting-fields .field:focus-within { color: var(--fg); }

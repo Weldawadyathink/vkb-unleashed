@@ -1,18 +1,21 @@
 import type { Editor } from '../App';
-import type { Setting } from '../core/settings';
+import { supportedValue, type Setting } from '../core/settings';
 import { Numeric } from './shared';
 
 type Editable = Pick<Editor, 'block' | 'original' | 'edit'>;
 
 export function SettingRow({ ed, def, disabled }: { ed: Editable; def: Setting; disabled?: boolean }) {
   const n = def.read(ed.block), before = def.read(ed.original);
+  const unknown = !supportedValue(def, n);
   const set = (next: number) => ed.edit(b => def.write(b, next), def.conf ?? 'static',
     !def.choices && !def.toggle ? 'setting/' + (def.key ?? def.label) : undefined);
   return <label className={'field ' + (n === before ? '' : 'changed')} title={def.hint}>
-    <span>{def.label}{def.hint && <small>{def.hint}</small>}</span>
+    <span>{def.label}{def.hint && <small>{def.hint}</small>}
+      {unknown && <small className="stored-warning">{def.choices ? 'Outside the listed choices.' : 'Outside the editable range.'} Kept until changed.</small>}
+    </span>
     {def.toggle ? <input type="checkbox" disabled={disabled} checked={!!n} aria-label={def.label} onChange={e => set(+e.target.checked)}/> :
       def.choices ? <select value={n} disabled={disabled} aria-label={def.label} onChange={e => set(+e.target.value)}>
-        {!Object.hasOwn(def.choices, n) && <option value={n}>Stored value {n}</option>}
+        {!Object.hasOwn(def.choices, n) && <option value={n} disabled>Stored value {n}</option>}
         {Object.entries(def.choices).map(([v, s]) => <option key={v} value={v}>{s}</option>)}
       </select> : <Numeric disabled={disabled} value={n} set={set} commitOnBlur={def.commitOnBlur} min={def.min} max={def.max} step={def.step} label={def.label}/>}
   </label>;

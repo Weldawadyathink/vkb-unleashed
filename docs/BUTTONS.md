@@ -106,6 +106,10 @@ When you assign a new Shift layer from the control map, VKB Unleashed looks for 
 
 If you used automatic Shift assignments in previews before 0.17, check your ButtonX and ButtonM ranges for overlap. Manual line selection still lets you share a destination deliberately. See sections 4.3.5 and 7.16 of the NJoy32 2.19 guide.
 
+### Unlisted values
+
+An older profile may use a value the editor does not offer. For example, a mini-stick’s short press can appear as **Stored value 3**. The editor preserves this value when you change the startup mode or export the profile. Pick a replacement only when you know the intended behavior. **Undo** restores the original value.
+
 ## Edit several lines
 
 Choose **Edit range**. Enter the first and last line, including both endpoints. Check the preview and choose **Apply to draft**. One undo restores the entire batch. USB writes still need a separate review.

@@ -25,6 +25,8 @@ On the web, choose **[Offline use](docs/OFFLINE.md) → Save for offline use** t
 
 Desktop 0.4 and later include [app updates](docs/UPDATES.md). Check on demand or enable a daily check. Choose when to download and verify a package. Installation is manual. On Debian or Ubuntu, [install the `.deb`](docs/LINUX.md) for your processor. Earlier versions need a manual download.
 
+**Using button ranges from desktop 0.19 or earlier?** [Check the Shift destinations](docs/BUTTONS.md#copy-between-workspaces) on physical lines you copied, moved, swapped or pasted. A default Shift assignment could still point to its old line.
+
 ## Hardware status
 
 If a controller does not appear, open [USB interfaces](https://weldawadyathink.github.io/vkb-unleashed/?usb) to [inspect its USB reports](docs/TESTER.md#inspect-usb-interfaces) without opening the device.

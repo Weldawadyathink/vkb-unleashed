@@ -18,12 +18,15 @@ export interface Setting extends Format {
   write: (b: Uint8Array, value: number) => void;
 }
 
-export function validateValue(def: Format, n: number) {
+export function supportedValue(def: Format, n: number) {
   const step = def.step ?? 1, multiple = (n - (def.min ?? 0)) / step;
-  if (!Number.isFinite(n) || n < (def.min ?? 0) || n > (def.max ?? Infinity) ||
-      Math.abs(multiple - Math.round(multiple)) > 1e-7 ||
-      (def.choices && !Object.hasOwn(def.choices, n)) || (def.toggle && n !== 0 && n !== 1))
-    throw new RangeError('Value is outside the supported range.');
+  return Number.isFinite(n) && n >= (def.min ?? 0) && n <= (def.max ?? Infinity) &&
+    Math.abs(multiple - Math.round(multiple)) <= 1e-7 &&
+    (!def.choices || Object.hasOwn(def.choices, n)) && (!def.toggle || n === 0 || n === 1);
+}
+
+export function validateValue(def: Format, n: number) {
+  if (!supportedValue(def, n)) throw new RangeError('Value is outside the supported range.');
 }
 
 /** A non-contiguous or special encoding, validated with the same rules as a plain field. */
