@@ -89,6 +89,12 @@ On **Classic** profiles, choose **Assignments → Physical function → Boolean 
 
 Each half keeps a separate logical output. Select the second half to edit its output, or follow **Edit line** to change the Boolean function. **Reset line** on the first half restores the physical pair and the first line’s original output. The Classic layout is based on static analysis and needs hardware tests.
 
+## Shared output lines
+
+When you assign a new Shift layer from the control map, VKB Unleashed looks for an unused line. It skips the additional output pairs used by ButtonX with Shift 1 or Shift 2. For ButtonM it reserves a whole bank for the matching Boolean modal switch and a second bank if the switch has a Shift input. Removing an ordinary Shift route keeps an output that is still shared with those assignments.
+
+If you used automatic Shift assignments in previews before 0.17, check your ButtonX and ButtonM ranges for overlap. Manual line selection still lets you share a destination deliberately. See sections 4.3.5 and 7.16 of the NJoy32 2.19 guide.
+
 ## Edit several lines
 
 Choose **Edit range**. Enter the first and last line, including both endpoints. Check the preview and choose **Apply to draft**. One undo restores the entire batch. USB writes still need a separate review.

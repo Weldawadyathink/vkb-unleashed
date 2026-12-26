@@ -21,6 +21,20 @@ export const hasPulse = (b: Uint8Array) => b.length === BLOCK_SIZE && firmwareWo
 export const logicGroup = (b: Uint8Array, i: number) => hasPulse(b) ? (b[logicExtension(i) + 3] >> 5) + 1 : 1;
 export const modalNumber = (b: Uint8Array, i: number) => getBits(b, logicBase(i, b) + 6, 3, 4) + 1;
 
+/** A ButtonM uses a consecutive bank per modal switch. Its optional
+ * modifier adds another bank with the same number of positions. */
+export function modalSwitches(b: Uint8Array) {
+  const result: { rule: number; number: number; positions: number; shifted: boolean; neutral: boolean }[] = [];
+  if (b.length === CLASSIC_SIZE) return result;
+  for (let rule = 0; rule < LOGIC_COUNT; rule++) {
+    if (logicType(b, rule) !== 16) continue;
+    const at = logicBase(rule, b);
+    result.push({ rule, number: modalNumber(b, rule), positions: b[at + 1] + 1,
+      shifted: !!getBits(b, at + 4, 6, 3), neutral: !!(b[at + 5] & 8) });
+  }
+  return result;
+}
+
 // The channel order in the file is top, bottom, middle in the configurator.
 // In particular a one-input element uses the *middle* channel, not the top.
 const middle = [2], pair = [0, 1], triple = [0, 1, 2], none: number[] = [];

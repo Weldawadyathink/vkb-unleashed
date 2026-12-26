@@ -6,7 +6,7 @@ import { encoderFields, encoderRoute } from './encoder';
 import { gripLines } from './grip';
 import { inlineFields } from './inlineLogic';
 import { miniFields } from './miniSwitch';
-import { LOGIC_COUNT, logicBase, logicOutputCount, logicSignals, logicType } from './logic';
+import { LOGIC_COUNT, logicBase, logicOutputCount, logicSignals, logicType, modalSwitches } from './logic';
 import { boundedIndex, choice, computed, flag, packed, setting, verified, type Setting } from './settings';
 import { extensionEntry, getBits, ledCount, LED_EVENT_SIZE, LED_EVENTS_AT, logicalEntry, physicalEntry, physicalFunction, setBits } from './schema';
 
@@ -228,6 +228,7 @@ export function physicalSettings(b: Uint8Array, i: number): Setting[] {
 /** Lines referenced indirectly still matter even with FF FF in both main tables. Returned numbers are 1-based. */
 export function referencedLines(b: Uint8Array) {
   const used = new Set<number>();
+  let switches: ReturnType<typeof modalSwitches> | undefined;
   const mark = (line: number, count = 1) => {
     for (let n = 0; n < count; n++) if (line + n >= 1 && line + n <= 128) used.add(line + n);
   };
@@ -251,7 +252,20 @@ export function referencedLines(b: Uint8Array) {
     } else if (type === 'alt' && hasExtension(b) && !(v & 2)) mark((ext & 127) + 1);
     else if (type === 'cyclic') mark((v + 1) & 127, (b[at] & 7) + 1);
     else if (type === 'complement') mark((v & 127) + 1, 1 + ((b[at] & 3) | ((v >> 5) & 4)));
-    else if (['subButton', 'modal', 'replica', 'dependent', 'buttonX', 'toggle', 'tempo'].includes(type)) mark((v & 127) + 1);
+    else if (type === 'buttonX') {
+      // SubShift 7 is virtual button 2. SHIFT1 adds 3/4, SHIFT2 adds 5/6.
+      const first = (v & 127) + 1;
+      mark(first);
+      if (b[at] & 1) mark(first + 1, 2);
+      if (b[at] & 2) mark(first + 3, 2);
+    } else if (type === 'modal') {
+      const first = (v & 127) + 1;
+      mark(first);
+      // Keep the entire range even with Neutral enabled or duplicate definitions.
+      for (const item of switches ??= modalSwitches(b)) {
+        if (item.number === (b[at] & 7)) mark(first, item.positions * (item.shifted ? 2 : 1));
+      }
+    } else if (['subButton', 'replica', 'dependent', 'toggle', 'tempo'].includes(type)) mark((v & 127) + 1);
   }
   for (let i = 0; i < 8; i++) {
     const { first, length } = zoneInfo(b, i);

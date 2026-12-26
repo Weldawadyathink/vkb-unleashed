@@ -76,6 +76,47 @@ describe('physical and logical assignments', () => {
     expect(outputName(b, 9)).toBe('Button 102 + 31');
   });
 
+  it('reserves all enabled ButtonX outputs even with automatic numbers or shared Shift destinations', () => {
+    const orig = demoBlock(), b = orig.slice(), wired = () => false;
+    b.set([0x43, 122], physicalEntry(8));
+    expect(freeLine(b, wired)).toBe(122);
+    setLayered(b, 10, 1, 127);
+    setLogical(b, 126, 'button', 43);
+    setLayered(b, 10, 1, null, wired, orig);
+    expect(outputName(b, 126)).toBe('Button 43');
+    b[physicalEntry(8)] = 0x41;
+    expect(referencedLines(b).has(126)).toBe(false);
+    expect(referencedLines(b).has(125)).toBe(true);
+    b[physicalEntry(8)] = 0x40;
+    expect(referencedLines(b).has(124)).toBe(false);
+    expect(referencedLines(b).has(123)).toBe(true);
+  });
+
+  it('reserves the correct ButtonM bank even with neutral, shift and duplicate modal switches', () => {
+    const b = demoBlock();
+    b.set([0x74, 0x80 | 119], physicalEntry(8));
+    const configure = (rule: number, id: number, count: number, shift: number) => {
+      setLogicType(b, rule, 16);
+      const { fields, output } = logicFields(b, rule);
+      field(output, 'Modal switch number').write(b, id);
+      field(fields, 'Positions').write(b, count);
+      field(fields, 'Shift layer').write(b, shift);
+      field(fields, 'Neutral position').write(b, 1);
+    };
+    configure(29, 4, 4, 1);
+    configure(28, 4, 2, 0);
+    const original = b.slice();
+    expect(freeLine(b, () => false)).toBe(119);
+    expect(b).toEqual(original);
+    setLogicType(b, 29, 0);
+    expect(referencedLines(b).has(122)).toBe(false);
+    expect(referencedLines(b).has(121)).toBe(true);
+    configure(29, 1, 8, 1);
+    expect(referencedLines(b).has(122)).toBe(false);
+    expect(referencedLines(b.slice(0, 1024)).has(120)).toBe(true);
+    expect(referencedLines(b.slice(0, 1024)).has(121)).toBe(false);
+  });
+
   it('does not reclaim a shared shift or Boolean target', () => {
     const orig = demoBlock(), b = orig.slice(), wired = () => false;
     setLayered(b, 9, 1, 126); setLayered(b, 10, 2, 126);
