@@ -1,16 +1,17 @@
 VKB Unleashed is an independent preview for VKB flight controllers. [Try it in your browser](https://weldawadyathink.github.io/vkb-unleashed/) or download a desktop archive below. Both versions support profiles, the control map, assignments, curves, detents, macros, lighting, calibration, diagnostics, T-Link and testing. Desktop adds process-based game profiles and direct PDF export.
 
-### What’s new in 0.11
+### What’s new in 0.12
 
-* **Check V20 axis direction when upgrading.** In earlier previews **Invert output** edited the source-reversal bit. That control is now **Reverse source data**. **Invert output** now edits logical inversion. Existing files stay unchanged. See the [V20 guide](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/V20.md#evidence-and-validation).
-* [Rebuild settings after a firmware update](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/PROFILES.md#rebuild-settings-after-a-firmware-update). Choose individual changes, review skipped settings and undo the whole import in one step. Full profile transfers still require matching firmware.
-* [Configure encoders](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/BUTTONS.md#set-up-an-encoder) with corrected Shift and modal destinations, scroll direction, pulse options and a shared multiplier table. Tune forced limits on relative axes.
-* [Try the V20 editor](https://weldawadyathink.github.io/vkb-unleashed/?demo=v20). Configure external modules and ports or [bring individual settings from an older file](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/V20.md#import-an-older-profile) to an offline V20 draft. Hardware behavior remains unverified.
-* Calibration-preserving and section imports keep your USB product ID, folding-trigger calibration and undocumented tables. A full restore includes them. Automatic onboard switching checks the extra virtual mapping table.
+* [Try Quick setup](https://weldawadyathink.github.io/vkb-unleashed/?demo&tab=setup) on Classic, XT and XT2. Move an axis to find its output, inspect travel and adjust direction and deadzones together.
+* [Back up every occupied V20 slot](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/V20.md#back-up-all-occupied-slots) to a verified ZIP. Reopen it offline on another computer. Shared writes now recheck all affected records after backup.
+* [Check V20 settings after restart](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/V20.md#check-after-restart). The editor compares the returned bytes against the confirmed write and keeps later draft edits separate. Open the input tester without leaving your draft.
+* [Edit shared response curves](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/V20.md#edit-a-shared-curve) with a graph, ten gains, presets and CSV transfer. Follow assignments to virtual axes and switch buttons. [Try the offline V20 example](https://weldawadyathink.github.io/vkb-unleashed/?demo=v20).
+* Compare connected V20 units and plan encoder contacts. [Guided full calibration](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/V20.md#calibrate-axes) covers single-device, primary-only V20 setups outside the STECS family. All new hardware operations are experimental and tested with simulated devices only.
+* **Upgrading from 0.10 or earlier** — Review both V20 axis direction flags if you used **Invert output**. That control previously edited **Reverse source data**. Existing profiles are unchanged.
 
 ### Updating an existing desktop app
 
-In 0.4 through 0.10, choose **App updates → Include preview releases → Check for updates → Download and verify**. You can enable a daily check. [Install the archive manually](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/UPDATES.md) after finishing controller operations. Versions before 0.4 need a manual download.
+In 0.4 through 0.11, choose **App updates → Include preview releases → Check for updates → Download and verify**. You can enable a daily check. [Install the archive manually](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/UPDATES.md) after finishing controller operations. Versions before 0.4 need a manual download.
 
 ### Also included
 
