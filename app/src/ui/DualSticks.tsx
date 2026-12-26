@@ -4,12 +4,13 @@ import { ArrowLeft, ChevronRight, Download, RotateCcw } from 'lucide-react';
 import { blockCrcOk, cfgEncrypt } from '../core/block';
 import { activeRestriction } from '../core/activeSlot';
 import { bindingRows, layerAction, LAYERS, type BindingRow } from '../core/bindings';
-import { SCG_CHART, lineOf } from '../core/chart';
+import { gladiatorChart, lineOf } from '../core/chart';
 import { axisInfo } from '../core/input';
 import { deviceReport } from '../core/report';
 import { wiring } from '../core/wiring';
 import { download, type Source } from '../session';
 import { CompactStick } from './CompactStick';
+import { GladiatorSetup } from './GladiatorSetup';
 import { DemoPad } from './DemoPad';
 import { Brand } from './Home';
 import { messageOf, Notice, range } from './shared';
@@ -19,7 +20,6 @@ import './dual-sticks.css';
 
 const sources = { demo: 'Simulated input', file: 'Offline files', device: 'USB controllers' };
 const hands = { left: 'Left', right: 'Right' };
-const groups = [...SCG_CHART.inner, ...SCG_CHART.outer];
 type Hand = keyof typeof hands;
 type Resume = (id?: number) => void;
 
@@ -94,7 +94,7 @@ export default function DualSticks({ entries, initial, resume }: {
 
 function Stick({ entry, resume, reset }: { entry: OpenWorkspace; resume: Resume; reset: number }) {
   const { session, profileChanged, gone, busy } = entry;
-  const { hand, mount, sheet, jump } = entry.gladiator!;
+  const { hand, mount, sheet, jump, setGladiator } = entry.gladiator!;
   const { original: block, labels, productId, names, layout, name, source } = session;
   const offline = source === 'file';
   const restriction = activeRestriction(session.transport);
@@ -102,7 +102,8 @@ function Stick({ entry, resume, reset }: { entry: OpenWorkspace; resume: Resume;
   const state = useLive(paused ? null : session, reset);
   const live = paused ? null : state;
   const [active, select] = useState('trigger');
-  const selected = groups.find(g => g.id === active)!;
+  const { groups, second } = useMemo(() => gladiatorChart(block, layout?.gladiator), [block, layout?.gladiator]);
+  const selected = groups.find(g => g.id === active) ?? groups.find(g => g.id === 'trigger')!;
   const controls = useMemo(() => wiring(block, productId, labels, layout, names), [block, productId, labels, layout, names]);
   const rows = useMemo(() => bindingRows(deviceReport(name, block, block, controls)), [block, name, controls]);
   const axes = useMemo(() => range(8).map(i => ({ i, ...axisInfo(block, i) })).filter(a => a.enabled), [block]);
@@ -133,7 +134,7 @@ function Stick({ entry, resume, reset }: { entry: OpenWorkspace; resume: Resume;
     {restriction && <Notice kind="warn">{restriction} <button className="link" onClick={() => open('diagnostics')}>Diagnostics</button></Notice>}
     {profileChanged && <Notice>Showing the original profile. Draft changes stay in this editor.</Notice>}
     <div className="dual-panel">
-      <CompactStick hand={hand} mount={mount ?? 'standard'} active={active} select={select} lit={pressed}/>
+      <CompactStick groups={groups} second={second} hand={hand} mount={mount ?? 'standard'} active={selected.id} select={select} lit={pressed}/>
       <div className="dual-axes">
         {axes.map(({ i, name, max }) => {
           const value = live?.axes[i];
@@ -166,6 +167,7 @@ function Stick({ entry, resume, reset }: { entry: OpenWorkspace; resume: Resume;
     </div>
     <div className="row dual-actions">
       <button className="btn primary" disabled={busy} onClick={() => open('stick')}>Edit {hand} stick</button>
+      <GladiatorSetup session={session} set={setGladiator} disabled={busy}/>
       <button className="btn" disabled={busy} onClick={() => open('bindings')}>Binding sheet</button>
       {!offline && <button className="btn" disabled={busy || gone || !!restriction} onClick={() => open('calibrate')}>Calibration</button>}
     </div>

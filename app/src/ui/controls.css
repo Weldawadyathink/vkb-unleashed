@@ -146,3 +146,11 @@
 .radio-members { display: grid; gap: 9px; margin-top: 14px; font-size: 13px; }
 .radio-members .btn { white-space: normal; }
 .radio-members .row { max-height: 180px; overflow: auto; padding: 3px; }
+
+.gladiator-parts { display: grid; gap: 14px; }
+.gladiator-parts > p { margin: 0; }
+.gladiator-parts .ifield select { width: 100%; }
+@media (max-width: 470px) {
+  .gladiator-parts .ifield { flex-direction: column; align-items: stretch; gap: 4px; }
+  .gladiator-parts .ifield select { max-width: 100%; }
+}

@@ -1,4 +1,4 @@
-import { SCG_CHART, type GroupDef } from '../core/chart';
+import type { GroupDef } from '../core/chart';
 import { type Hand, type Mount, artSize, spot } from './StickArt';
 
 // Everything is laid out in one coordinate system so the picture, the boxes and the lines between them scale together.
@@ -12,7 +12,7 @@ interface Placed { group: GroupDef; side: 'left' | 'right'; y: number; hot: [num
 export const x0 = (side: 'left' | 'right') => (side === 'left' ? COL.left : COL.right);
 export const edge = (side: 'left' | 'right') => (side === 'left' ? COL.left + COL.w : COL.right);
 
-export function stickLayout(hand: Hand, mount: Mount) {
+export function stickLayout(hand: Hand, mount: Mount, groups: GroupDef[]) {
   const art = artSize(hand, mount), scale = Math.min(DRAW.w / art.w, DRAW.h / art.h);
   const origin = [DRAW.x + (DRAW.w - art.w * scale) / 2, DRAW.y + (DRAW.h - art.h * scale) / 2];
   const at = (id: string): [number, number] => { const [x, y] = spot(id, hand, mount); return [origin[0] + scale * x, origin[1] + scale * y]; };
@@ -21,7 +21,7 @@ export function stickLayout(hand: Hand, mount: Mount) {
     // controls do, so the lines between them cross as little as possible.
     const height = (rows: number) => COL.title + rows * COL.row + COL.gap;
     const middle = origin[0] + (art.w * scale) / 2, room = VIEW.h - COL.top;
-    const all = [...SCG_CHART.inner, ...SCG_CHART.outer].map((group) => ({ group, hot: at(group.id), h: height(group.rows.length) }));
+    const all = groups.map((group) => ({ group, hot: at(group.id), h: height(group.rows.length) }));
     const cols = { left: all.filter((g) => g.hot[0] < middle), right: all.filter((g) => g.hot[0] >= middle) };
     const tall = (side: 'left' | 'right') => cols[side].reduce((n, g) => n + g.h, 0);
     for (const [from, to] of [['left', 'right'], ['right', 'left']] as const)

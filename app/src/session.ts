@@ -310,7 +310,7 @@ export async function afterRestart(session: Session, unit: string, progress: Pro
       session.transport = candidate;
       session.capability = undefined;
       session.labels = candidate instanceof MockStick && candidate.model === 'rudder' ? candidate.labels : undefined;
-      session.layout = undefined;
+      session.layout = session.layout?.gladiator ? { gladiator: session.layout.gladiator } : undefined;
       if (candidate instanceof WebHidTransport) {
         session.name = candidate.name;
         session.productId = candidate.productId;
@@ -372,7 +372,7 @@ export async function checkStick(session: Session, candidate?: Transport): Promi
         session.transport = t;
         session.capability = undefined;
         session.labels = t instanceof MockStick && t.model === 'rudder' ? t.labels : undefined;
-        session.layout = undefined;
+        session.layout = session.layout?.gladiator ? { gladiator: session.layout.gladiator } : undefined;
         if (t instanceof WebHidTransport) {
           session.name = t.name;
           session.productId = t.productId;

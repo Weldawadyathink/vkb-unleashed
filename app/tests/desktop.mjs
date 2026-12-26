@@ -240,6 +240,29 @@ try {
   assert.equal(await personal.isChecked(), false);
   assert.equal(await collection.getByRole('checkbox', { name: /Spare/ }).isChecked(), true);
   await button('Done').click();
+  // Exercise both input streams and the lazy-loaded left outline on the
+  // packaged origin. A local insert choice must not change the other hand.
+  await button('Choose a demo controller').click();
+  await win.getByRole('button', { name: /^Dual Gladiators/ }).click();
+  const leftGrip = win.getByRole('region', { name: 'Left Gladiator' });
+  const rightGrip = win.getByRole('region', { name: 'Right Gladiator' });
+  for (const hand of [leftGrip, rightGrip]) {
+    await hand.getByText('Normal', { exact: true }).waitFor({ timeout: 8000 });
+    await hand.getByRole('button', { name: /Demo controls/ }).click();
+  }
+  await leftGrip.getByRole('button', { name: 'Trigger 1', exact: true }).click();
+  await rightGrip.getByRole('button', { name: 'A2', exact: true }).click();
+  await leftGrip.locator('.dual-readings').getByText('10 · Trigger 1').waitFor({ timeout: 6000 });
+  await rightGrip.locator('.dual-readings').getByText('12 · A2').waitFor({ timeout: 6000 });
+  await leftGrip.getByRole('button', { name: 'Grip and base' }).click();
+  await button('Standard').click();
+  await button('Use this layout').click();
+  await leftGrip.getByRole('button', { name: 'A1 · four-way hat' }).waitFor({ timeout: 6000 });
+  await rightGrip.getByRole('button', { name: 'A1 · mini-stick' }).waitFor({ timeout: 6000 });
+  await button('Edit left stick').click();
+  await button('Close workspace').click();
+  await win.getByRole('region', { name: 'Open workspaces' }).getByRole('button', { name: /Gladiator EVO R/ }).click();
+  await button('Close workspace').click();
   await win.getByRole('button', { name: 'Choose a demo controller' }).click();
   await win.getByRole('button', { name: /^STECS Standard/ }).click();
   await win.getByRole('button', { name: 'Read grip modules' }).click({ timeout: 6000 });

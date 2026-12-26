@@ -1,6 +1,6 @@
 import { memo, useMemo, type RefObject } from 'react';
 import { layerAction, LAYERS, type BindingRow, type Sheet } from '../core/bindings';
-import { SCG_AXES } from '../core/chart';
+import { gladiatorChart } from '../core/chart';
 import type { Control } from '../core/wiring';
 import { StickArt, type Hand, type Mount } from './StickArt';
 import { COL, VIEW, edge, stickLayout, x0 } from './stickLayout';
@@ -34,11 +34,13 @@ export function short(value: string, width: number, px: number) {
   return chars.slice(0, low).join('') + '…';
 }
 
-export const BindingDiagram = memo(function BindingDiagram({ hand, mount, sheet, rows, controls, layer, choose, drawing }: {
+export const BindingDiagram = memo(function BindingDiagram({ hand, mount, block, parts, sheet, rows, controls, layer, choose, drawing }: {
+  block: Uint8Array; parts?: import('../core/gladiator').GladiatorParts;
   hand: Hand; mount: Mount; sheet: Sheet; rows: BindingRow[]; controls: Map<number, Control>; layer: number;
   choose: (key: string) => void; drawing: RefObject<SVGSVGElement>;
 }) {
-  const { placed, origin, scale } = useMemo(() => stickLayout(hand, mount), [hand, mount]);
+  const { groups, axes: labels } = useMemo(() => gladiatorChart(block, parts), [block, parts]);
+  const { placed, origin, scale } = useMemo(() => stickLayout(hand, mount, groups), [hand, mount, groups]);
   const byKey = new Map([...controls].map(([n, c]) => [c.key, n]));
   const axes = rows.filter(r => r.kind === 'Axis');
   const lines = rows.filter(r => r.kind === 'Line');
@@ -62,7 +64,7 @@ export const BindingDiagram = memo(function BindingDiagram({ hand, mount, sheet,
     </g>;
   }
   const noteLines = sheet.notes.split('\n').filter(v => v.trim());
-  const h = Math.max(VIEW.h, placed.axesY + COL.title + SCG_AXES.length * COL.row + 6);
+  const h = Math.max(VIEW.h, placed.axesY + COL.title + labels.length * COL.row + 6);
   return <svg className="binding-picture" ref={drawing} viewBox={'0 0 ' + VIEW.w + ' ' + (h + 92)}
     role="img" aria-label="Game actions on the stick" xmlns="http://www.w3.org/2000/svg">
     <style>{colours}</style>
@@ -87,7 +89,7 @@ export const BindingDiagram = memo(function BindingDiagram({ hand, mount, sheet,
           {short(line + (i === 3 && noteLines.length > 4 ? '…' : ''), 480, 15)}</text>)}
       </g>}
       {title('Axes', x0(placed.axesSide), placed.axesY)}
-      {SCG_AXES.map((a, i) => draw(axes[a.slot], x0(placed.axesSide), placed.axesY + COL.title + i * COL.row, a.label))}
+      {labels.map((a, i) => draw(axes[a.slot], x0(placed.axesSide), placed.axesY + COL.title + i * COL.row, a.label))}
     </g>
     <text x="16" y={h + 76} fill="#415c6b" fontSize="15">VKB Unleashed   ·   SCG reference   /   Line number   ·   A = axis   ·   B = button   ·   Green = game action   ·   Grey = controller output   ·   ! = check mapping</text>
   </svg>;

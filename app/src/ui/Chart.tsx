@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Editor } from '../App';
-import { Choice, GroupDef, Layer, MINI_CLICK, MINI_STICK, MiniStick, RowDef, SCG_AXES, SCG_CHART, choiceOf, hatIncludes, miniStick, miniStickWay, roleOf,
+import { Choice, GroupDef, Layer, MINI_CLICK, MINI_STICK, MiniStick, RowDef, gladiatorChart, choiceOf, hatIncludes, miniStick, miniStickWay, roleOf,
   rowSends, setButton, setChoice, setMiniStick, shiftsInUse } from '../core/chart';
 import { stickModel } from '../core/identity';
 import { partner } from '../core/axes';
 import { HID_USAGES, LOGICAL_AXIS, logicalAxisBase, logicalEntry, logicalFunction, physicalEntry, physicalFunction, readField } from '../core/schema';
 import type { Session } from '../session';
+import { GladiatorSetup } from './GladiatorSetup';
 import { CompactStick } from './CompactStick';
 import { CurveEditor } from './CurveEditor';
 import { Field } from './Field';
@@ -14,7 +15,6 @@ import { Hand, Mount, StickArt } from './StickArt';
 import { COL, VIEW, edge, stickLayout, x0 } from './stickLayout';
 import { Modal, Numeric } from './shared';
 
-const GROUPS = [...SCG_CHART.inner, ...SCG_CHART.outer];
 type Selection = { kind: 'row'; key: string } | { kind: 'axis'; slot: number } | null;
 const LAYERS = ['Normal', 'SHIFT1 held', 'SHIFT2 held'];
 
@@ -41,14 +41,16 @@ export function Chart({ session, ed, live }: { session: Session; ed: Editor; liv
   const hand: Hand = look?.includes('left') ? 'left' : look?.includes('right') ? 'right' : model.hand ?? 'right';
   const mount: Mount = look?.includes('omni') ? 'omni' : look?.includes('standard') ? 'standard' : model.mount ?? 'standard';
 
-  const { placed, origin, scale } = useMemo(() => stickLayout(hand, mount), [hand, mount]);
+  const { groups, axes, mini, second } = useMemo(() => gladiatorChart(ed.original, session.layout?.gladiator),
+    [ed.original, session.layout?.gladiator]);
+  const { placed, origin, scale } = useMemo(() => stickLayout(hand, mount, groups), [hand, mount, groups]);
 
   const byKey = useMemo(() => new Map([...ed.controls].map(([n, c]) => [c.key, n])), [ed.controls]);
   const line = (key: string) => byKey.get(key) ?? null;
   const wired = (n: number) => ed.controls.has(n);
   const click = line(MINI_CLICK), mode = click === null ? null : miniStick(ed.block, click, wired);
   /** A direction of the mini-stick: no switch, just a position the stick turns into a hat direction or an axis. */
-  const stickWay = (group: GroupDef, row: RowDef) => group.id === 'a1' && row.key !== MINI_CLICK;
+  const stickWay = (group: GroupDef, row: RowDef) => mini && group.id === 'a1' && row.key !== MINI_CLICK;
   // A row is lit while its switch is closed, or, for a hat direction, while the stick reports that hat pointing that
   // way. The second matters for an analogue mini-stick acting as a hat: it closes no switch at all.
   const lit = (key: string) => {
@@ -78,7 +80,7 @@ export function Chart({ session, ed, live }: { session: Session; ed: Editor; liv
 
   const changed = (l: number) => [physicalEntry(l - 1), physicalEntry(l - 1) + 1, logicalEntry(l - 1), logicalEntry(l - 1) + 1].some((o) => ed.block[o] !== ed.original[o]);
   const f = (k: string) => LOGICAL_AXIS.find((d) => d.key === k)!;
-  const activeGroup = compactMap ? GROUPS.find(g => g.id === groupId) : undefined;
+  const activeGroup = compactMap ? groups.find(g => g.id === groupId) : undefined;
   const named = sel?.kind === 'row' ? sel.key : activeGroup?.rows[0].key;
   const picked = sel?.kind === 'row' ? placed.groups.find((p) => p.group.rows.some((r) => r.key === sel.key)) : undefined;
 
@@ -90,6 +92,10 @@ export function Chart({ session, ed, live }: { session: Session; ed: Editor; liv
           <button className={list ? 'on' : ''} aria-pressed={list} onClick={() => { setSel(null); showList(true); }}>List</button>
         </div>
         <button className="btn" onClick={() => ed.go('stick', 1)}>All controls</button>
+        <GladiatorSetup session={session} set={parts => {
+          setSel(null); selectGroup('trigger');
+          return ed.setGladiator(parts);
+        }}/>
         <button className="btn" aria-label="Control names" onClick={() => ed.rename(named ? line(named) ?? 1 : 1)}>
           <span className="optional">Control names</span><span className="short">Names</span>
         </button>
@@ -107,16 +113,16 @@ export function Chart({ session, ed, live }: { session: Session; ed: Editor; liv
       <div className="chart">
         {listing ? <>
           <div className={compactMap ? 'compact-map' : undefined}>
-            {compactMap && <CompactStick hand={hand} mount={mount} lit={lit} active={groupId} select={selectGroup}/>}
+            {compactMap && <CompactStick groups={groups} second={second} hand={hand} mount={mount} lit={lit} active={groupId} select={selectGroup}/>}
             <div className="control-list">
               {compactMap && <div className="compact-title">
                 <select aria-label="Control group" value={groupId} onChange={e => selectGroup(e.target.value)}>
-                  {GROUPS.map(g => <option key={g.id} value={g.id}>{g.title}</option>)}
+                  {groups.map(g => <option key={g.id} value={g.id}>{g.title}</option>)}
                   <option value="axes">Axes</option>
                 </select>
                 <button className="btn" aria-label="Show axes" aria-pressed={groupId === 'axes'} onClick={() => selectGroup('axes')}>Axes</button>
               </div>}
-              {(compactMap ? activeGroup ? [activeGroup] : [] : GROUPS).map(group => <section key={group.id} aria-label={group.title}>
+              {(compactMap ? activeGroup ? [activeGroup] : [] : groups).map(group => <section key={group.id} aria-label={group.title}>
                 {!compactMap && <h3>{group.title}</h3>}
                 {group.rows.map(row => {
                   const l = line(row.key)!;
@@ -129,7 +135,7 @@ export function Chart({ session, ed, live }: { session: Session; ed: Editor; liv
                   </button>;
                 })}
               </section>)}
-              {(!compactMap || groupId === 'axes') && <section aria-label="Axes">{!compactMap && <h3>Axes</h3>}{SCG_AXES.map(a => {
+              {(!compactMap || groupId === 'axes') && <section aria-label="Axes">{!compactMap && <h3>Axes</h3>}{axes.map(a => {
                 const base = logicalAxisBase(a.slot);
                 const on = !!readField(ed.block, base, f('en'));
                 return <button key={a.slot} onClick={() => setSel({ kind: 'axis', slot: a.slot })}>
@@ -174,7 +180,7 @@ export function Chart({ session, ed, live }: { session: Session; ed: Editor; liv
           <g className="box">
             <rect className="title" x={x0(placed.axesSide)} y={placed.axesY} width={COL.w} height={COL.title} />
             <text className="title" x={x0(placed.axesSide) + COL.w / 2} y={placed.axesY + 16} textAnchor="middle">Axes</text>
-            {SCG_AXES.map((a, i) => {
+            {axes.map((a, i) => {
               const base = logicalAxisBase(a.slot), on = !!readField(ed.block, base, f('en'));
               const max = (1 << readField(ed.original, base, f('prec'))) - 1 || 4095;
               const v = live?.axes[a.slot] ?? 0, x = x0(placed.axesSide), y = placed.axesY + COL.title + i * COL.row;
@@ -289,7 +295,7 @@ export function Chart({ session, ed, live }: { session: Session; ed: Editor; liv
     const base = logicalAxisBase(slot), on = !!readField(ed.block, base, f('en'));
     const sensor = readField(ed.block, base, f('src')) - 1;
     const max = (1 << readField(ed.original, base, f('prec'))) - 1 || 4095;
-    const v = live?.axes[slot], axis = SCG_AXES.find((a) => a.slot === slot);
+    const v = live?.axes[slot], axis = axes.find((a) => a.slot === slot);
     return (
       <>
         <h3>{axis?.label} <span>{HID_USAGES[readField(ed.block, base, f('usage'))]} to the PC</span>

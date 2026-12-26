@@ -190,13 +190,13 @@ export function BindingPage({ block, draft, name, dirty, jump, rows, visuals, wa
       </div>}
       <p className="dim small">{panel
         ? 'Select a panel control or row to edit its game action. Printing and PNG use this panel and layer. Use the table for full notes and additional controls.'
-        : illustrated ? 'Choose a row to edit it. The diagram covers the SCG controls and six standard axes. Long labels are shortened. Use the table for full notes and expansion modules.'
+        : illustrated ? 'Choose a row to edit it. The diagram follows the grip and base selected on the control map. Long labels are shortened. Use the table for full notes and expansion modules.'
         : 'Enter moves down a column. Select a control name to edit the profile. Printing and CSV use the visible rows and layers. JSON keeps the entire sheet.'}</p>
       {!shifts && shifted && !illustrated && <p className="dim small">Some actions are hidden. <button className="link" onClick={() => expand(true)}>Show Shift layers</button></p>}
     </div>
     {illustrated ? <div className="diagram-paper">
       {panel ? <PanelSheet panel={panel} drawing={drawing} rows={rows} sheet={sheet} layer={layer} choose={choose}/> :
-      <BindingDiagram drawing={drawing} rows={rows} sheet={sheet} hand={visuals!.model.hand ?? 'right'} mount={visuals!.model.mount ?? 'standard'}
+      <BindingDiagram block={visuals!.session.original} parts={visuals!.session.layout?.gladiator} drawing={drawing} rows={rows} sheet={sheet} hand={visuals!.model.hand ?? 'right'} mount={visuals!.model.mount ?? 'standard'}
         controls={visuals!.controls} layer={layer} choose={choose}/>}
     </div> : <>
       <div className="print-filters"><h2>{sheet.title || 'Binding sheet'}</h2>

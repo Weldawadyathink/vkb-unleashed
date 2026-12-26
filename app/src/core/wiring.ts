@@ -2,6 +2,7 @@
 //
 // Map module-relative line numbers in VKBDevCfg's Visual Diagram to the registers
 // in the profile. A physical name supplied by the device takes precedence.
+import { twoEncoders, type GladiatorParts } from './gladiator';
 import { stecsControls, type StecsInserts } from './stecs';
 import { gripLines } from './grip';
 import { matchesGrip, scgModule, type ScgConfiguration } from './scg';
@@ -70,7 +71,7 @@ const STEM: Table = {
   21: 'EN1 push', 22: 'EN2 push', 23: 'Up', 24: 'Down',
 };
 
-export interface LayoutHints { inserts?: StecsInserts; scg?: Readonly<Record<number, ScgConfiguration | undefined>>; verticalSEM?: number[] }
+export interface LayoutHints { gladiator?: GladiatorParts; inserts?: StecsInserts; scg?: Readonly<Record<number, ScgConfiguration | undefined>>; verticalSEM?: number[] }
 
 function moduleTable(type: number, address: number, vertical: boolean, info?: ScgConfiguration) {
   if (type === 26 || type === 27) {
@@ -137,8 +138,14 @@ export function wiring(block: Uint8Array, productId?: number, labels?: Map<numbe
   }
   // Without a product id (a file), a grip starting on register 2 is the mark of a Gladiator base.
   const base = productId === undefined ? gripOnTwo : isGladiator(productId);
-  if (base && registerOneFree)
-    for (const [n, name] of Object.entries(GLADIATOR_BASE)) out.set(+n, { key: +n === 1 ? 'en.a' : +n === 2 ? 'en.b' : keyOf(name), name, owner: 'Base' });
+  if (base && registerOneFree) {
+    const second = twoEncoders(block, hints?.gladiator);
+    for (const [n, original] of Object.entries(GLADIATOR_BASE)) {
+      const key = +n === 1 ? 'en.a' : +n === 2 ? 'en.b' : keyOf(original);
+      const name = second && (+n === 3 || +n === 4) ? 'Base encoder 3–4 · ' + (+n === 3 ? 'A' : 'B') : original;
+      out.set(+n, { key, name, owner: 'Base' });
+    }
+  }
   for (const kind of ['trigger', 'brake'] as const) {
     for (const { active, line, label } of gripLines(block, kind)) if (active && line <= 128 && !out.has(line))
       out.set(line, { key: kind + '.' + line, owner: kind === 'trigger' ? 'Folding trigger' : 'Brake lever', name: label });

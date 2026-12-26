@@ -10,6 +10,7 @@ import { Changes } from './ui/Changes';
 import { useLive } from './ui/useLive';
 import { loadNames } from './core/controlNames';
 import { chartFits } from './core/chart';
+import { loadParts, rememberParts, type GladiatorParts } from './core/gladiator';
 import { stickModel } from './core/identity';
 import type { Confidence } from './core/schema';
 import type { OpenWorkspace, WorkspaceStatus } from './ui/WorkspaceList';
@@ -81,6 +82,7 @@ export interface Editor {
   edit: (mutate: (b: Uint8Array) => void, conf?: Confidence, group?: string, onCommit?: () => void) => void;
   controls: Map<number, Control>;
   rename: (line: number) => void;
+  setGladiator: (parts: GladiatorParts) => boolean;
   orientSEM: (slot: number, reverse: boolean) => void;
   go: (page: Page, index?: number, selection?: EditorSelection) => void;
   selection?: EditorSelection;
@@ -102,13 +104,20 @@ interface WorkspaceProps {
 }
 
 export function Workspace({ id, initial, workspaces, visible, attention, pauseGames, updates, hasUpdate, onStatus, switchController, leave }: WorkspaceProps) {
-  const [session, setSession] = useState(initial);
+  const namesKey = initial.unit && initial.source + ':' + initial.unit;
+  const [session, setSession] = useState(() => {
+    const gladiator = loadParts(namesKey);
+    return gladiator ? { ...initial, layout: { ...initial.layout, gladiator } } : initial;
+  });
   const refresh = useCallback(() => setSession(s => ({ ...s })), []);
   const { run, dialog, busy, active, attention: operationAlert } = useOperation(session, refresh, visible ? undefined : session.name + ' · #' + id);
   const [history, setHistory] = useState(() => draft(initial.original));
   const { present } = history;
   const { block } = present;
-  const namesKey = initial.unit && initial.source + ':' + initial.unit;
+  const setGladiator = useCallback((gladiator: GladiatorParts) => {
+    setSession(s => ({ ...s, layout: { ...s.layout, gladiator } }));
+    return !namesKey || rememberParts(namesKey, gladiator);
+  }, [namesKey]);
   const [nameLine, selectName] = useState(1);
   const [namesState, setNamesState] = useState(namesKey ? 'loading' : 'temporary');
   useEffect(() => {
@@ -197,6 +206,7 @@ export function Workspace({ id, initial, workspaces, visible, attention, pauseGa
   const ed: Editor = {
     workspace: session.name + ' · #' + id, block, original: session.original, controls, index, selection, go,
     rename(line) { selectName(line); show('names'); },
+    setGladiator,
     orientSEM(slot, reverse) {
       const verticalSEM = (session.layout?.verticalSEM ?? []).filter(n => n !== slot);
       if (reverse) verticalSEM.push(slot);
@@ -243,9 +253,9 @@ export function Workspace({ id, initial, workspaces, visible, attention, pauseGa
   const gladiator = useMemo<WorkspaceStatus['gladiator']>(() => {
     const { hand, mount } = stickModel(session.original, session.productId);
     if (!hand || !chartFits(wiring(session.original, session.productId))) return;
-    return { hand, mount, sheet: () => pairTools.current.sheet,
+    return { hand, mount, setGladiator, sheet: () => pairTools.current.sheet,
       jump: (target, n) => pairTools.current.go(target, n) };
-  }, [session.original, session.productId]);
+  }, [session.original, session.productId, setGladiator]);
   const profileChanged = count > 0;
   useEffect(() => {
     onStatus(id, { session, gladiator, dirty, gone, busy, profileChanged, games: legacy ? undefined : games.control, armed: games.armed, gameStatus: games.summary, attention: games.attention || operationAlert });

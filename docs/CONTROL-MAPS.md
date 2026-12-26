@@ -32,7 +32,15 @@ Use [Binding sheets](BINDINGS.md#print-and-share) for a printable panel with gam
 4. Select a diagram marker to inspect its assignments. An axis, contact or last press opens the matching editor. Use **Switch controller** to return to the pair. The display uses the last read or opened profile on each side. Each editor keeps its own draft, history and calibration.
 5. **Save originals (ZIP)** downloads the two original profiles as left and right `.cfg` files. It leaves out other slots, macros, game notes and draft edits. Use a [controller backup](PROFILES.md) on each stick to include other slots and the macro bank.
 
-The diagram assumes the usual premium grip controls. An offline profile does not identify the mount. Check the physical controls before relying on their labels. Each hand needs its own calibration.
+An offline profile does not identify the mount. Check the physical controls before relying on labels. Each hand needs its own calibration.
+
+## Match the installed grip and base
+
+Choose **Grip & base** in the control map or under either stick in Dual Gladiators. The initial diagram assumes the [Premium grip](https://flightsimcontrols.com/product/gladiator-evo-space-combat-edition/). Select **Standard** for the A1 four-way hat, C1 button and no rapid-fire trigger. Set the three components individually after swapping parts. A1’s analogue click and the physical hat push use different lines. Check the line that lights up on your own stick.
+
+The [original NXT and NXT EVO](https://flightsimcontrols.com/2022/03/10/gladiator-evo-is-available-for-pre-order/) have different base controls. **From profile** suggests two dials when encoder assignments start on lines 1 and 3. Otherwise the diagram shows a dial and a switch. Remapped controls can give the wrong suggestion. Choose your actual base to override it.
+
+The setting changes diagram labels, visible contacts, axis shortcuts and illustrated binding sheets. The outline stays the same. **All controls** retains every assignment. Choosing a different layout leaves the controller, calibration and profile file unchanged. The app remembers the choice locally per controller and per demo. Offline choices last until the workspace closes.
 
 ## Try a simulated controller
 

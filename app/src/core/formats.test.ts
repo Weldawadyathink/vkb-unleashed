@@ -19,6 +19,7 @@ import { planRebuild, rebuildRefusal } from './rebuild';
 import { profileDifferences } from './profileDifferences';
 import { composeSections } from './sections';
 import { wiring } from './wiring';
+import { twoEncoders } from './gladiator';
 import { stickModel } from './identity';
 
 const short = (size: number) => {
@@ -197,6 +198,8 @@ it.skipIf(!directory)('round-trips external profiles and checks published Gladia
     }
     const nxt = name.match(/^NXT_(Left|Right)\.(cfg|bak)$/);
     if (nxt) expect(stickModel(b).hand, name).toBe(nxt[1].toLowerCase());
+    if (nxt || name.includes('Gladiator NXT')) expect(twoEncoders(b), name).toBe(true);
+    if (/Gladiator[ _-]EVO/.test(name)) expect(twoEncoders(b), name).toBe(false);
     if (name === 'VKBsim_Gladiator_EVO_R_X4_Foundations.cfg') {
       const plan = planRebuild(standard, b);
       const rebuilt = plan.apply(new Set(plan.changes.keys()));

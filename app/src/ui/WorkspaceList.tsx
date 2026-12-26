@@ -7,6 +7,7 @@ export interface WorkspaceStatus {
   gladiator?: {
     hand: 'left' | 'right';
     mount: 'standard' | 'omni' | null;
+    setGladiator: (parts: import('../core/gladiator').GladiatorParts) => boolean;
     sheet: () => import('../core/bindings').Sheet;
     jump: (target: 'stick' | 'bindings' | 'buttons' | 'axes' | 'diagnostics' | 'calibrate', index?: number) => void;
   };

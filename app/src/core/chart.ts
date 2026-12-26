@@ -1,6 +1,7 @@
 // The stick as a chart: which controls it has, how they group, and what each one sends.
 // This is the model behind the picture; nothing here draws anything.
 import { logicalEntry, logicalFunction, physicalEntry, physicalFunction, setLogical } from './schema';
+import { premium, twoEncoders, type GladiatorParts } from './gladiator';
 import type { Control } from './wiring';
 import { encoderModifier, encoderRoute } from './encoder';
 import { extensionEntry, physicalOwner, referencedLines, setPlainShift } from './physical';
@@ -59,10 +60,28 @@ export const SCG_AXES: { slot: number; label: string; note?: string }[] = [
   { slot: 4, label: 'Mini-stick X' }, { slot: 5, label: 'Mini-stick Y' },
 ];
 
+const premiumGroups = [...SCG_CHART.inner, ...SCG_CHART.outer];
+
+/** Keep spare lines reserved in the editor even when the installed part
+ * has fewer controls. A1's discrete push and analogue click are separate. */
+export function gladiatorChart(block: Uint8Array, parts: GladiatorParts = premium) {
+  const second = twoEncoders(block, parts);
+  const groups = premiumGroups.filter(g => parts.rapid || g.id !== 'rapid').map(g => {
+    if (g.id === 'a1' && !parts.mini) return { ...g, title: 'A1 · four-way hat', rows: way('a1') };
+    if (g.id === 'c1' && !parts.thumbHat)
+      return { ...g, title: 'C1 · thumb button', rows: [{ key: 'c1.push', glyph: 'dot', label: 'press' }] };
+    if (g.id === 'sw1' && second) return { ...g, title: 'Base encoder · 3–4',
+      rows: [{ key: 'sw1.up', glyph: 'A', label: 'contact A' }, { key: 'sw1.down', glyph: 'B', label: 'contact B' }] };
+    if (g.id === 'en' && second) return { ...g, title: 'Base encoder · 1–2' };
+    return g;
+  });
+  return { groups, axes: parts.mini ? SCG_AXES : SCG_AXES.slice(0, 4), second, mini: parts.mini };
+}
+
 /** True when this configuration is one the chart can draw: every control it names is wired somewhere. */
 export function chartFits(controls: Map<number, Control>): boolean {
   const keys = new Set([...controls.values()].map((c) => c.key));
-  return [...SCG_CHART.inner, ...SCG_CHART.outer].every((g) => g.rows.every((r) => keys.has(r.key)));
+  return keys.has('a1.push') && premiumGroups.every((g) => g.rows.every((r) => keys.has(r.key)));
 }
 
 export const lineOf = (controls: Map<number, Control>, key: string): number | null => {
