@@ -1,5 +1,5 @@
 import { axisCount, isProfileSize } from './block';
-import { reportFormats, type Field } from './hidFields';
+import { reportFormats, type Field, type ReportFormat } from './hidFields';
 import { axisInfo } from './input';
 import type { Transport } from './protocol';
 
@@ -10,13 +10,13 @@ const game = new Set(['Joystick', 'Gamepad', 'Multi-axis controller', 'Flight si
 /** The primary NJoy32 slots have a fixed layout. For the second bank, use
  * the actual descriptor. Never deduce the field offset or controller from
  * an output number, or use the first occurrence of a repeated axis. */
-export function extraOutputs(original?: Uint8Array, layout?: Transport['inputLayout']) {
+export function extraOutputs(original?: Uint8Array, layout?: Transport['inputLayout'], formats?: ReportFormat[]) {
   const extra = new Map<number, ExtraReport>();
   if (!original || !isProfileSize(original.length) || axisCount(original) < 16 || !layout?.collections ||
       layout.vendorId !== 0x231d) return extra;
   const count = (original[0x1e] >>> 3) & 7;
   if (count < 1 || count > 3) return extra;
-  const reports = reportFormats(layout.collections).filter(f => f.direction === 'Input');
+  const reports = (formats ?? reportFormats(layout.collections)).filter(f => f.direction === 'Input');
   const controllers = reports.filter(f => f.accessible && game.has(f.usage) && f.id > 1 && f.id !== 8 && f.id !== 12 &&
     f.fields.some(field => field.kind === 'axis'));
   // Report 8 is service data and 12 carries virtual button state. A

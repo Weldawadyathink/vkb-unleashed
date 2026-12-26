@@ -95,3 +95,39 @@ for (const tab of ['link', 'calibrate']) test('watch ten-bit differential brakes
     await expect(page.getByRole('main').getByText('Cancelled. Stored settings match the original.')).toBeVisible();
   }
 });
+
+for (const width of [390, 1440]) test('independent joystick statistics, pause, plots and reset at ' + width, async ({ page }) => {
+  await page.setViewportSize({ width, height: 1000 });
+  await virtualUsb(page);
+  await page.goto('/?tab=live');
+  const emit = await secondJoystick(page, loadBlockFile(new Uint8Array(await brakeProfile())), 1023);
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  await button('Connect controller').click();
+  await button('Report 2').click();
+  await expect(page.getByText(/Waiting for joystick report 2/)).toBeVisible();
+  await emit(0);
+  const row = page.getByRole('row', { name: /9 · Rot X/ });
+  await expect(row).toBeVisible();
+  await emit(1023);
+  await expect(row.getByRole('cell')).toHaveText(['9 · Rot X', '0', '1023', '100.0%', '511.5', '511.50']);
+  const plane = page.getByRole('img', { name: 'Two-axis position trace' });
+  await expect(plane.locator('circle').last()).toHaveAttribute('cx', '220');
+  await expect(plane.locator('circle').last()).toHaveAttribute('cy', '0');
+  await button('Report 1').click();
+  await expect(row).toHaveCount(0);
+  await button('Report 2').click();
+  await expect(page.getByText('Report 2 · 2 samples · Paused', { exact: true })).toBeVisible({ timeout: 4000 });
+  await emit(512);
+  await expect(page.getByText('Report 2 · 3 samples', { exact: true })).toBeVisible();
+  await button('Pause').click();
+  await emit(800);
+  await expect(page.getByText('Report 2 · 3 samples · Paused', { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  await page.screenshot({ path: 'test-results/axis-plots-' + width + '.png' });
+  await button('Resume fresh').click();
+  await expect(page.getByText(/Waiting for joystick report 2/)).toBeVisible();
+  await emit(198);
+  await expect(row.getByRole('cell')).toHaveText(['9 · Rot X', '198', '198', '0.0%', '198.0', '0.00']);
+  await button('Reset statistics').click();
+  await expect(page.getByText(/Waiting for joystick report 2/)).toBeVisible();
+});

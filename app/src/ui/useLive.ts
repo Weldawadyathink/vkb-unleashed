@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { reportedSlot, ReportMonitor, sameEditorReport, type LiveState } from '../core/input';
+import { extraOutputs } from '../core/extraOutputs';
 import { reportFormats } from '../core/hidFields';
 import type { Session } from '../session';
 
-export function useLive(session: Pick<Session, 'transport'> | null, reset = 0, mode: 'editor' | 'buttons' | 'detailed' | 'v20' = 'editor') {
+export function useLive(session: Pick<Session, 'transport'> | null, reset = 0, mode: 'editor' | 'buttons' | 'detailed' | 'v20' = 'editor', original?: Uint8Array) {
   const [state, setState] = useState<LiveState | null>(null);
   const t = session?.transport;
   useEffect(() => {
@@ -11,7 +12,8 @@ export function useLive(session: Pick<Session, 'transport'> | null, reset = 0, m
     if (!t?.onInput) return;
     const layout = t.inputLayout;
     const formats = layout?.collections && reportFormats(layout.collections);
-    let monitor = new ReportMonitor(formats);
+    const additional = original ? extraOutputs(original, layout, formats) : undefined;
+    let monitor = new ReportMonitor(formats, additional);
     const detailed = mode === 'detailed';
     let frame = 0, last = -Infinity;
     function draw(time: number) {
@@ -34,7 +36,7 @@ export function useLive(session: Pick<Session, 'transport'> | null, reset = 0, m
       if (!frame && monitor.reports && (detailed || monitor.joystickCount)) frame = requestAnimationFrame(draw);
     });
     return () => { off(); cancelAnimationFrame(frame); };
-  }, [t, reset, mode]);
+  }, [t, reset, mode, original]);
   return state;
 }
 

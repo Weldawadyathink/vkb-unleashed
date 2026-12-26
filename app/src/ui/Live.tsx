@@ -1,7 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Circle, Download, Pause, Play, RotateCcw } from 'lucide-react';
 import type { Editor } from '../App';
-import { axisInfo, CAPTURE_LIMIT, type LiveState } from '../core/input';
+import { axisInfo, CAPTURE_LIMIT, type AxisHistory, type LiveState } from '../core/input';
 import { download, type Session } from '../session';
 import { DescriptorDownload } from './HidView';
 import { Notice, range, SelectField } from './shared';
@@ -17,9 +17,10 @@ const tabs = ['Axes', 'Buttons', 'Events', 'Reports'];
 export function Live({ ed, session }: { ed: Editor; session: Session }) {
   const [tab, setTab] = useState(0);
   const [reset, setReset] = useState(0);
+  const [report, plot] = useState(1);
   const [paused, pause] = useState(false);
   const [, redraw] = useState(0);
-  const state = useLive(paused ? null : session, reset, 'detailed');
+  const state = useLive(paused ? null : session, reset, 'detailed', ed.original);
   const [snapshot, freeze] = useState<LiveState | null>(null);
   const live = paused ? snapshot : state;
   const monitor = live?.monitor;
@@ -58,18 +59,18 @@ export function Live({ ed, session }: { ed: Editor; session: Session }) {
     {!live ? <div className="panel empty"><h3>Waiting for input</h3><p>Move the controller or press a button to begin.</p></div> :
       tab === 3 ? <Reports live={live}/> :
       tab === 2 ? <Events live={live} ed={ed}/> :
-      !monitor?.joystickCount ? <Notice>Waiting for joystick report 0x01. See Reports for other inputs.</Notice> :
-      tab === 1 ? <Buttons live={live} ed={ed}/> : <Axes live={live} block={ed.original}/>}
+      !monitor?.joystickCount && (tab === 1 || !monitor?.additional.size) ? <Notice>Waiting for joystick report 0x01. See Reports for other inputs.</Notice> :
+      tab === 1 ? <Buttons live={live} ed={ed}/> : <AxisView live={live} block={ed.original} selected={report} plot={plot} paused={paused}/>}
   </>;
 }
 
-export function AxisBars({ block, live, all = true }: { block: Uint8Array; live: LiveState; all?: boolean }) {
-  return <div className="axis-bars">{live.axes.map((v, i) => {
-    const a = axisInfo(block, i);
+export function AxisBars({ block, history, all = true }: { block: Uint8Array; history: AxisHistory; all?: boolean }) {
+  return <div className="axis-bars">{history.indices.map((n, i) => {
+    const v = history.latest[i], a = axisInfo(block, n);
     if (!all && !a.enabled) return null;
-    const pct = Math.min(100, v * 100 / a.max), { max, min } = live.monitor;
+    const pct = Math.min(100, v * 100 / a.max), { max, min } = history;
     return <div key={i} className={'signal ' + (a.enabled ? '' : 'disabled')}>
-      <span><i style={{ background: colours[i] }}/>{i + 1} · {a.name}</span>
+      <span><i style={{ background: colours[i] }}/>{n + 1} · {a.name}</span>
       <span className="meter" role="meter" aria-label={a.name} aria-valuemin={0} aria-valuemax={Math.max(v, a.max)} aria-valuenow={v}>
         <i style={{ left: Math.min(100, min[i] * 100 / a.max) + '%', width: Math.max(0, max[i] - min[i]) * 100 / a.max + '%', background: colours[i] }}/>
         <b style={{ width: pct + '%', background: colours[i] }}/>
@@ -78,15 +79,41 @@ export function AxisBars({ block, live, all = true }: { block: Uint8Array; live:
   })}</div>;
 }
 
-function Axes({ block, live }: { block: Uint8Array; live: LiveState }) {
-  const [x, setX] = useState(0), [y, setY] = useState(1), [duration, setDuration] = useState(5);
-  const info = useMemo(() => range(8).map(n => axisInfo(block, n)), [block]);
-  const names = info.map((a, i) => i + 1 + ' · ' + a.name);
-  const { monitor } = live;
+function AxisView({ block, live, selected, plot, paused }: {
+  block: Uint8Array; live: LiveState; selected: number; plot: (id: number) => void; paused: boolean;
+}) {
+  const { primary, additional } = live.monitor;
+  const id = additional.has(selected) ? selected : 1;
+  const history = additional.get(id) ?? primary;
+  const [stopped, setStopped] = useState(false);
+  useEffect(() => {
+    if (paused || !additional.size) return;
+    const check = () => setStopped(history.count > 0 && performance.now() - history.lastTime > 1500);
+    check();
+    const timer = setInterval(check, 500);
+    return () => clearInterval(timer);
+  }, [paused, additional, history]);
+  return <>
+    {!!additional.size && <div className="spread">
+      <div className="row" role="group" aria-label="Joystick plots">
+        {[1, ...additional.keys()].map(report => <button key={report} className={'btn compact' + (report === id ? ' primary' : '')}
+          aria-pressed={report === id} onClick={() => plot(report)}>Report {report}</button>)}
+      </div>
+      <small>Report {id} · {history.count} {history.count === 1 ? 'sample' : 'samples'}{(paused || stopped) && ' · Paused'}</small>
+    </div>}
+    {history.count ? <Axes key={id} block={block} history={history} hats={id === 1 ? live.hatLabels : undefined}/> :
+      <Notice>Waiting for joystick report {id}. Move a control on this joystick.</Notice>}
+  </>;
+}
+
+function Axes({ block, history, hats }: { block: Uint8Array; history: AxisHistory; hats?: string[] }) {
+  const [x, setX] = useState(0), [y, setY] = useState(history.indices.length > 1 ? 1 : 0), [duration, setDuration] = useState(5);
+  const info = useMemo(() => history.indices.map(n => axisInfo(block, n)), [block, history]);
+  const names = info.map((a, i) => history.indices[i] + 1 + ' · ' + a.name);
   const pos = (v: number, i: number) => Math.min(1, Math.max(0, v / info[i].max));
   const trace = ['', ''];
   const trail: string[] = [];
-  monitor.traceOver(duration * 1000, (age, data, off) => {
+  history.traceOver(duration * 1000, (age, data, off) => {
     const p = pos(data[off + x], x), q = pos(data[off + y], y);
     const t = (800 - age * 0.8 / duration).toFixed(1);
     trace[0] += t + ',' + Math.round((1 - p) * 172) + ' ';
@@ -96,8 +123,8 @@ function Axes({ block, live }: { block: Uint8Array; live: LiveState }) {
   return <>
     <div className="monitor-axes">
       <section className="panel"><h2>Axis output</h2>
-        <AxisBars block={block} live={live}/>
-        <div className="hats">{live.hatLabels.map((v, n) => <div key={n}><small>Hat {n + 1}</small><b>{v}</b></div>)}</div>
+        <AxisBars block={block} history={history}/>
+        {hats && <div className="hats">{hats.map((v, n) => <div key={n}><small>Hat {n + 1}</small><b>{v}</b></div>)}</div>}
       </section>
       <section className="panel plane">
         <div className="axis-pair">
@@ -109,7 +136,7 @@ function Axes({ block, live }: { block: Uint8Array; live: LiveState }) {
           <path d="M0 110H220M110 0V220" className="grid"/>
           <circle cx={110} cy={110} r={109} className="grid"/><circle cx={110} cy={110} r={55} className="grid"/>
           <polyline points={trail.join(' ')} fill="none" stroke="var(--accent-2)" strokeWidth="1.3"/>
-          <circle cx={pos(live.axes[x], x) * 220} cy={pos(live.axes[y], y) * 220} r={5} fill="var(--accent)"/>
+          <circle cx={pos(history.latest[x], x) * 220} cy={pos(history.latest[y], y) * 220} r={5} fill="var(--accent)"/>
         </svg>
         <small>Position · positive Y points down</small>
       </section>
@@ -128,9 +155,9 @@ function Axes({ block, live }: { block: Uint8Array; live: LiveState }) {
       <h2>Travel and stability</h2>
       <p className="dim">Reset statistics with the controller at rest to measure jitter. Standard deviation is in axis counts.</p>
       <div className="table-scroll"><table className="lines"><thead><tr><th>Axis</th><th>Minimum</th><th>Maximum</th><th>Span</th><th>Mean</th><th>Std. dev.</th></tr></thead>
-        <tbody>{info.map((a, i) => <tr key={i}><td>{names[i]}</td><td>{monitor.min[i]}</td><td>{monitor.max[i]}</td>
-          <td>{((monitor.max[i] - monitor.min[i]) * 100 / a.max).toFixed(1)}%</td>
-          <td>{monitor.mean[i].toFixed(1)}</td><td>{Math.sqrt(monitor.squared[i] / monitor.joystickCount).toFixed(2)}</td>
+        <tbody>{info.map((a, i) => <tr key={i}><td>{names[i]}</td><td>{history.min[i]}</td><td>{history.max[i]}</td>
+          <td>{((history.max[i] - history.min[i]) * 100 / a.max).toFixed(1)}%</td>
+          <td>{history.mean[i].toFixed(1)}</td><td>{Math.sqrt(history.squared[i] / history.count).toFixed(2)}</td>
         </tr>)}</tbody>
       </table></div>
     </section>

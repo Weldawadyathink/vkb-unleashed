@@ -1,5 +1,6 @@
 // The input plane is independent of feature transfers. Collect edges on every packet and
 // sample only the plotted curves. Rendering may fall behind without losing short button taps.
+import type { ExtraReport } from './extraOutputs';
 import { hex } from './bytes';
 import { HID_USAGES, logicalAxisBase } from './schema';
 import { fieldValue, HAT, hatDirection, hatName, type Field, type ReportFormat } from './hidFields';
@@ -105,18 +106,80 @@ const EVENT_LIMIT = 256;
 const neutral = new Uint8Array(63);
 for (let i = 32; i < 40; i += 2) neutral[i] = 8;
 
-/** One monitor per subscription. No activity while an editor with no live controls is open. */
-export class ReportMonitor {
-  reports = 0;
-  rejected = 0;
-  joystickCount = 0;
-  firstTime = 0;
+const primaryIndices = [0, 1, 2, 3, 4, 5, 6, 7];
+
+/** A trace point must come from one complete report. Each joystick has its
+ * own clock, sample count and statistics, even when IDs arrive interleaved. */
+export class AxisHistory {
+  readonly indices: readonly number[];
+  count = 0;
   lastTime = 0;
-  lastJoystickTime = 0;
+  readonly latest = new Uint16Array(8);
+  private readonly pending = new Uint16Array(8);
   readonly min = new Uint16Array(8).fill(65535);
   readonly max = new Uint16Array(8);
   readonly mean = new Float64Array(8);
   readonly squared = new Float64Array(8);
+  private readonly trace = new Uint16Array(8 * TRACE_SAMPLES);
+  private sampled = -Infinity;
+  private traceCount = 0;
+  private readonly times = new Float64Array(TRACE_SAMPLES);
+
+  private readonly extra?: ExtraReport;
+  constructor(extra?: ExtraReport) {
+    this.extra = extra;
+    this.indices = extra ? extra.axes.map(a => a.index) : primaryIndices;
+  }
+
+  accept(data: Uint8Array, time: number) {
+    if (this.extra) {
+      if (data.length !== this.extra.bytes) return false;
+      for (let i = 0; i < this.indices.length; i++) {
+        const { field } = this.extra.axes[i];
+        const v = fieldValue(data, field);
+        if (v === undefined || v < field.low || v > field.high) return false;
+        this.pending[i] = v;
+      }
+    }
+    this.count++;
+    this.lastTime = time;
+    const sample = time - this.sampled >= 1000 / 60;
+    const index = this.traceCount % TRACE_SAMPLES;
+    for (let i = 0; i < this.indices.length; i++) {
+      const v = this.latest[i] = this.extra ? this.pending[i] : u16(data, 2 * i);
+      if (v < this.min[i]) this.min[i] = v;
+      if (v > this.max[i]) this.max[i] = v;
+      const delta = v - this.mean[i];
+      this.mean[i] += delta / this.count;
+      this.squared[i] += delta * (v - this.mean[i]);
+      if (sample) this.trace[index * 8 + i] = v;
+    }
+    if (sample) {
+      this.times[index] = time;
+      this.traceCount++;
+      this.sampled = time;
+    }
+    return true;
+  }
+
+  traceOver(ms: number, visit: (t: number, data: Uint16Array, offset: number) => void) {
+    for (let i = Math.max(this.traceCount - TRACE_SAMPLES, 0); i < this.traceCount; i++) {
+      const n = i % TRACE_SAMPLES;
+      const age = this.lastTime - this.times[n];
+      if (age <= ms) visit(age, this.trace, n * 8);
+    }
+  }
+}
+
+/** One monitor per subscription. No activity while an editor with no live controls is open. */
+export class ReportMonitor {
+  reports = 0;
+  rejected = 0;
+  readonly primary = new AxisHistory();
+  readonly additional = new Map<number, AxisHistory>();
+  get joystickCount() { return this.primary.count; }
+  firstTime = 0;
+  lastTime = 0;
   readonly presses = new Uint32Array(128);
   readonly physicalPresses = new Uint32Array(128);
   /** Most recent rising edge after the first physical sample (which can include resting contacts). */
@@ -125,10 +188,6 @@ export class ReportMonitor {
   readonly events: InputEvent[] = [];
   private serial = 0;
   readonly packets = new Map<number, Packet & { count: number }>();
-  readonly trace = new Uint16Array(8 * TRACE_SAMPLES);
-  private sampled = -Infinity;
-  private traceCount = 0;
-  private readonly times = new Float64Array(TRACE_SAMPLES);
   readonly service: { [T in Service['type']]?: Extract<Service, { type: T }> } = {};
   recording = false;
   readonly capture: Packet[] = [];
@@ -137,7 +196,8 @@ export class ReportMonitor {
   private missingHats = 0;
   private readonly hatFields: (Field | undefined)[] = new Array(4);
 
-  constructor(formats?: ReportFormat[]) {
+  constructor(formats?: ReportFormat[], extra?: ReadonlyMap<number, ExtraReport>) {
+    if (extra) for (const [id, report] of extra) this.additional.set(id, new AxisHistory(report));
     // The editor's NJoy32 report uses four two-byte slots. Leave arbitrary
     // HID layouts to the standalone tester. Never read into the status tail.
     const primary = formats?.filter(f => f.id === 1 && f.direction === 'Input');
@@ -224,9 +284,11 @@ export class ReportMonitor {
       if (data.length >= 32) this.changes(data, 16, 48, 'logical', time);
       this.after = this.packets.get(12)!.bytes;
     }
-    if (id !== 1) return;
-    this.lastJoystickTime = time;
-    this.joystickCount++;
+    if (id !== 1) {
+      // Preserve raw packets in the report view and CSV for troubleshooting.
+      if (this.additional.get(id)?.accept(data, time) === false) this.rejected++;
+      return;
+    }
     if (data.length < 63) this.joystick.set(neutral);
     this.joystick.set(data.subarray(0, 63));
     this.changes(data, 16, 0, 'button', time);
@@ -247,31 +309,9 @@ export class ReportMonitor {
       if (this.hats[i] !== next) this.event(time, 'hat', i + 1, next);
       this.hats[i] = next;
     }
-    const sample = time - this.sampled >= 1000 / 60;
-    const index = this.traceCount % TRACE_SAMPLES;
-    for (let i = 0; i < 8; i++) {
-      const v = u16(data, 2 * i);
-      if (v < this.min[i]) this.min[i] = v;
-      if (v > this.max[i]) this.max[i] = v;
-      const delta = v - this.mean[i];
-      this.mean[i] += delta / this.joystickCount;
-      this.squared[i] += delta * (v - this.mean[i]);
-      if (sample) this.trace[index * 8 + i] = v;
-    }
-    if (sample) {
-      this.times[index] = time;
-      this.traceCount++;
-      this.sampled = time;
-    }
+    this.primary.accept(data, time);
   }
 
-  traceOver(ms: number, visit: (t: number, data: Uint16Array, offset: number) => void) {
-    for (let i = Math.max(this.traceCount - TRACE_SAMPLES, 0); i < this.traceCount; i++) {
-      const n = i % TRACE_SAMPLES;
-      const age = this.lastJoystickTime - this.times[n];
-      if (age <= ms) visit(age, this.trace, n * 8);
-    }
-  }
   startCapture() { this.capture.length = 0; this.recording = true; }
   csv() {
     return ['time_ms,report_id,length,hex_data', ...this.capture.map(item =>

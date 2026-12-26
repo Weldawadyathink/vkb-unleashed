@@ -5,6 +5,7 @@ import { demoBlock } from './mock';
 import { logicalAxisBase } from './schema';
 import { CLASSIC_SIZE, loadBlockFile } from './block';
 import { extraOutputs } from './extraOutputs';
+import { ReportMonitor } from './input';
 import { OutputRange } from './deadzones';
 import { movedAxes, quickTravel } from './quickSetup';
 
@@ -103,3 +104,29 @@ if (file && existsSync(file)) {
     expect(movedAxes(quickTravel(b, range)).map(a => a.n)).toEqual([8, 9]);
   });
 }
+
+it('charts only coherent pairs and keeps independent clocks and statistics across joystick reports', () => {
+  const { original, layout, report } = fixture();
+  report.items[1].logicalMaximum = 1023;
+  for (const i of [8, 9]) original[logicalAxisBase(i) + 2] = 10;
+  const monitor = new ReportMonitor(undefined, extraOutputs(original, layout));
+  const pair = monitor.additional.get(2)!;
+  monitor.startCapture();
+  monitor.accept(2, Uint8Array.of(0, 0, 0, 2), 0);
+  monitor.accept(2, Uint8Array.of(0, 32, 0, 0), 25);
+  monitor.accept(2, Uint8Array.of(0x80, 0, 0, 8), 50); // one value exceeds the 10-bit range
+  monitor.accept(2, new Uint8Array(3), 90);
+  for (let i = 0; i < 3000; i++) monitor.accept(1, new Uint8Array(63), 100 + i);
+  expect(pair.indices).toEqual([8, 9]);
+  expect(pair.count).toBe(2);
+  expect([pair.mean[0], pair.mean[1], pair.squared[0]]).toEqual([256, 256, 131072]);
+  expect([pair.min[0], pair.max[0], pair.min[1], pair.max[1]]).toEqual([0, 512, 0, 512]);
+  expect([pair.latest[0], pair.latest[1]]).toEqual([0, 512]);
+  const trace: number[][] = [];
+  pair.traceOver(1000, (age, values, off) => trace.push([age, values[off], values[off + 1]]));
+  expect(trace).toEqual([[25, 512, 0], [0, 0, 512]]);
+  expect(monitor.joystickCount).toBe(3000);
+  expect(monitor.rejected).toBe(2);
+  expect(monitor.capture).toHaveLength(3004);
+  expect(monitor.capture[2].bytes).toEqual(Uint8Array.of(0x80, 0, 0, 8));
+});

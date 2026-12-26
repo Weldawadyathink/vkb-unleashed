@@ -218,7 +218,7 @@ function Calibrating({ session, mask, answer }: { session: Session; mask: number
       </div>}
     </section>}
     <DemoPad session={session}/>
-    {live?.monitor.joystickCount ? <AxisBars block={session.original} live={live} all={false}/> :
+    {live?.monitor.joystickCount ? <AxisBars block={session.original} history={live.monitor.primary} all={false}/> :
       <Notice>No joystick report yet. Some controllers suspend normal output during calibration.</Notice>}
     <ExtraBars session={session}/>
     <small>Bars show joystick outputs and their observed ranges. The firmware measures physical sensors separately.</small>

@@ -38,7 +38,11 @@ One physical controller can expose several interfaces. If an interface lists onl
 
 ### Multiple joystick reports
 
-In the configuration editor, [Quick setup](AXES.md#outputs-916) matches visible outputs 9–16 to additional joystick reports using their axis names and ranges. In the standalone tester you can inspect every supported report without opening a configuration.
+In the configuration editor, [Quick setup](AXES.md#outputs-916) matches visible outputs 9–16 to additional joystick reports using their axis names and ranges. If it finds a match, open **Input monitor → Axes** and choose **Report 2** or another report number. Move the controls to check their travel and stability.
+
+- Each joystick has a separate sample count, history and statistics. X and Y come from the same report. Switch between reports without losing readings. **Reset statistics** and **Resume fresh** reset every report.
+- **Paused** beside a report number means no valid sample arrived for that report in the last 1.5 seconds or you paused the monitor. The plot keeps the most recent readings.
+- The extra plots require a complete sample with all matched axes in range. You can still inspect the original report bytes in **Reports** or save the capture. In the standalone tester you can inspect every supported report without opening a configuration.
 
 A controller with virtual controllers enabled can put a separate joystick on each USB input report. **Controls → Show controls** lets you view one report or all at once. Each group shows its report ID. The filter only changes this view. The app still counts presses, updates the plots and records samples from every eligible report. The same filter is available during replay.
 

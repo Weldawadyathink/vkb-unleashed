@@ -52,9 +52,9 @@ describe('input monitor', () => {
       const b = packet(); b[1] = n;
       m.accept(1, b, n);
     }
-    expect([m.min[0], m.max[0], m.mean[0], m.squared[0]]).toEqual([0, 512, 256, 2 * 256 * 256]);
+    expect([m.primary.min[0], m.primary.max[0], m.primary.mean[0], m.primary.squared[0]]).toEqual([0, 512, 256, 2 * 256 * 256]);
     let points = 0;
-    m.traceOver(10000, () => points++);
+    m.primary.traceOver(10000, () => points++);
     expect(points).toBe(1);
   });
 
@@ -74,7 +74,7 @@ describe('input monitor', () => {
     expect(m.events).toHaveLength(256);
     expect(m.recent(2).map(e => e.time)).toEqual([CAPTURE_LIMIT + 100, CAPTURE_LIMIT + 99]);
     let points = 0;
-    m.traceOver(10000, () => points++);
+    m.primary.traceOver(10000, () => points++);
     expect(points).toBeLessThanOrEqual(600);
     m.startCapture();
     m.accept(18, new Uint8Array([1, 2]), 40);
