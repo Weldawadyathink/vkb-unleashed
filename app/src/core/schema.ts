@@ -294,7 +294,10 @@ export const EXT_TYPES: Record<number, string> = { 0: 'None', 1: 'Generic device
 export interface ExtDevice { index: number; type: number; name: string; registers: number; leds: number; firstLed: number; port: number }
 
 export function extDevice(block: Uint8Array, index: number): ExtDevice {
-  const at = 0x330 + 16 * index;
+  return extDeviceAt(block, index, 0x330 + 16 * index);
+}
+
+export function extDeviceAt(block: Uint8Array, index: number, at: number): ExtDevice {
   const type = block[at + 2] & 0x1f;
   return {
     index, type, name: EXT_TYPES[type] ?? `Type ${type}`,

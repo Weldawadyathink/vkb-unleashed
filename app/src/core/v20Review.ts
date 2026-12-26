@@ -2,6 +2,7 @@ import { firmwareWord, NG_PAIR, typeId } from './block';
 import { povWarnings } from './device';
 import { destination, logicBase, logicOutputCount } from './logic';
 import { logicGraph } from './logicGraph';
+import { moduleWarnings, portWarnings } from './modules';
 import { outputAt } from './outputs';
 import { ngAdvanced, ngLayer, ngOutput, ngVirtual } from './v20';
 import { ngFunction } from './v20Buttons';
@@ -17,6 +18,8 @@ function conflicts(b: Uint8Array) {
   };
   const { warnings, blockers } = ngAllocation(b);
   report('Units', [...warnings, ...blockers]);
+  report('Ports', portWarnings(b));
+  report('Modules', moduleWarnings(b));
   const virtual = new Map<number, string[]>();
   const register = (line: number, name: string) => {
     if (line < 1 || line > 128) return;

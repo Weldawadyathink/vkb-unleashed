@@ -72,10 +72,16 @@ select.full, input.full { width: 100%; min-width: 0; }
 .module-list button[aria-pressed=true] :is(b,small) { color: var(--accent); }
 .module-list button:hover, .bit-grid button:hover { border-color: var(--accent); }
 .slot-list { margin-top: 10px; }
-.slot-list > div { display: grid; grid-template-columns: 1.15fr 1fr; gap: 12px; border-top: 1px solid var(--line); padding-block: 6px; }
-.slot-list .field { font-size: 11px; gap: 4px; }
-.slot-list :is(select,input[type=number]) { font-size: 12px; padding: 7px 5px; max-width: 60%; }
-.slot-list input[type=number] { width: 64px; }
+.slot-list > div { display: grid; grid-template-columns: 30px minmax(0,1fr) 76px; align-items: center; gap: 8px;
+  border-top: 1px solid var(--line); padding-block: 4px; font-size: 12px; }
+.slot-list.ng-slots > div { grid-template-columns: 30px minmax(0,1fr) 64px 39px; }
+.slot-list > div:first-child { border: none; color: var(--fg-dim); }
+.slot-list b { padding-left: 7px; font: 12px var(--mono); }
+.slot-list .field { min-width: 0; justify-content: center; }
+.slot-list .field > span { display: none; }
+.slot-list :is(select,input[type=number]) { min-width: 0; width: 100%; max-width: 100%; font-size: 12px; padding: 7px; }
+.slot-list .field.changed :is(select,input) { border-color: var(--accent); }
+.slot-list > div:has(.changed) b { color: var(--accent); }
 .bit-grid { display: grid; grid-template-columns: repeat(8,minmax(0,1fr)); gap: 5px; margin: 12px 0; }
 .bit-grid button { border: 1px solid var(--line); font-size: 12px; color: var(--fg-dim); border-radius: 5px; min-height: 34px; }
 .port-group + .port-group { border-top: 1px solid var(--line-2); }

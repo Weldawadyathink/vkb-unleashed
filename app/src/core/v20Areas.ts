@@ -5,7 +5,7 @@ import { checkPair, ngDifferences } from './v20';
 // assignments together because some encoders and generators span records.
 export const ngAreas = [
   'Axis settings', 'Response curves', 'Routing and grip', 'Buttons and hats', 'Boolean rules', 'Profile lighting', 'Shared lighting',
-  'Controller settings', 'Unit bindings',
+  'Controller settings', 'External modules', 'Unit bindings',
 ] as const;
 export type NgArea = typeof ngAreas[number];
 const bits = new Uint8Array(NG_PAIR);
@@ -40,6 +40,13 @@ table('Controller settings', 0x10, 1, [0x30, 0xff, 0xff, 0xfd, 0xff, 0xff, 0xff,
   0xff, 0xff, 0x7f, 0, 0x7f, 0xff, 0x3f, 0x80]);
 table('Controller settings', 0x20, 1, [0xff, 0xff, 0, 0, 0x1f, 0x07]);
 table('Controller settings', 0x34, 1, [7, 0, 0, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff]);
+table('External modules', 0x26, 2, [0xff]);
+table('External modules', 0x46, 3, [0xff]);
+table('External modules', 0x4e, 8, [
+  0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 7,
+  0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
+  0, 0, 0xff, 0, 0, 0, 0, 0,
+]);
 table('Unit bindings', 0x800, 24, [0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0, 0]);
 
 export function ngWritePlan(original: Uint8Array, draft: Uint8Array) {

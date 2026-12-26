@@ -245,7 +245,8 @@ function PairEditor({ pair, source, close, back }: { pair: Pair; source?: V20Con
         open={n => { startButtons({ index: n, tab: ngAdvanced.read(block) ? 2 : 0 }); show(3); }}/>}
       {section === 3 && <Lines ed={ed} target={target}/>}
       {section === 4 && <V20Units ed={ed}/>}
-      {section === 5 && <V20Device ed={ed} buttons={() => { startButtons(undefined); show(3); }}/>}
+      {section === 5 && <V20Device ed={ed} buttons={() => { startButtons(undefined); show(3); }}
+        contact={index => { startButtons({ index, tab: 1 }); show(3); }}/>}
       {section === 6 && <V20Lighting ed={ed} initial={light} openLogic={n => { selectRecord(n); show(7); }}/>}
       {section === 7 && <Logic ed={{ ...ed, openLight: id => { selectLight(id); show(6); } }} live={null}
         index={record} select={selectRecord}

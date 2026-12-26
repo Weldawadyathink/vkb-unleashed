@@ -63,7 +63,7 @@ export function RestoreV20({ source, comparison, draft, apply }: {
           set={on => select(on ? [...selected, area] : selected.filter(v => v !== area))}/>)}
       </div>
       {!!plan.preserved && <Notice>Protected bits differ in {plan.preserved} {plan.preserved === 1 ? 'byte' : 'bytes'}. Those bits will stay as they are in your current draft.</Notice>}
-      {selected.some(area => area === 'Controller settings' || area === 'Unit bindings' || area === 'Shared lighting') &&
+      {selected.some(area => area === 'Controller settings' || area === 'Unit bindings' || area === 'Shared lighting' || area === 'External modules') &&
         <Notice kind="warn">These sections are shared across profiles. Check every connected module and USB setting.</Notice>}
       {plan.issue && <Notice kind="warn">{plan.issue}</Notice>}
       {!!plan.changed && <Differences baseline={draft} data={plan.next}/>}

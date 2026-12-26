@@ -3,9 +3,10 @@ import { ngFixSettings, ngKeySettings, ngMouseSettings, ngPulseSettings, ngTrimS
 import { fieldDifferences, type FieldDifference } from './fieldDifferences';
 import { channelAt, channelFlags } from './lighting';
 import { LOGIC_COUNT, logicBase, logicFields, logicType, OPERATIONS } from './logic';
+import { moduleBase, moduleSettings, moduleSlot, registerMaskAt, serialAt, serialSettings } from './modules';
 import { outputFieldsAt, outputNameAt } from './outputs';
 import { chainSettings, matrixSettings, ngSystemAddress, spiSettings } from './ports';
-import { choice, type Setting } from './settings';
+import { choice, flag, type Setting } from './settings';
 import { ngAdvanced, ngAxis, ngAxisFields, ngContact, ngCurve, ngLayer, ngOutput, ngVirtual, ngVirtualFields } from './v20';
 import { ngButtonFields, ngFunction, ngLabel, type NgTable } from './v20Buttons';
 import { encoderPair, encoderRoute, encoderSettings } from './v20Encoder';
@@ -51,6 +52,14 @@ export function ngNamedChanges(before: Uint8Array, after: Uint8Array) {
     fields('Controller · LED chain', chainSettings(true));
     fields('Controller · Matrix', matrixSettings);
     fields('Controller · Address', ngSystemAddress);
+  }
+  const mask = registerMaskAt(before);
+  if (changed(mask, 2)) fields('Controller · Register mask',
+    Array.from({ length: 16 }, (_, i) => flag('Register ' + (i + 1), mask, i)));
+  for (let i = 0; i < 3; i++) if (changed(serialAt(i, before), 1)) fields('USART ' + (i + 1), serialSettings(i, before));
+  for (let i = 0; i < 8; i++) if (changed(moduleBase(i, before), 24)) {
+    const { connection, resources } = moduleSettings(i, before);
+    fields('Module ' + (i + 1), [...connection, ...resources, ...Array.from({ length: 8 }, (_, j) => moduleSlot(i, j, before)).flat()]);
   }
   for (let i = 0; i < 24; i++) if (changed(ngUnitAddress(i), 6))
     fields('Controller · Unit ' + (i + 1), Object.values(ngUnitFields(i)));
