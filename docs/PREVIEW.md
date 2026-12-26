@@ -1,6 +1,21 @@
 VKB Unleashed is an independent preview for VKB flight controllers. [Try it in your browser](https://weldawadyathink.github.io/vkb-unleashed/) or download a desktop build below. Both versions support profiles, the control map, assignments, curves, detents, macros, lighting, calibration, diagnostics, T-Link and testing. Desktop adds process-based game profiles and direct PDF export.
 
-### What’s new in 0.23
+### Before using onboard profiles
+
+**Use 0.24 or later for multi-slot XT2 controllers.** In earlier builds an interrupted USB session could leave a spare selected. A write intended for the primary could replace that spare, even when the profiles initially matched. If an earlier write failed verification, [compare both profiles with your backups](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/PROFILES.md#check-the-primary-before-writing). Close other configuration utilities before connecting.
+
+This preview selects and checks the primary before a write and again after restarting. It covers manual writes, section masks, desktop game changes and reconnecting after an interrupted write. Recovery archives, calibration, module discovery, factory resets and normal-mode firmware preparation also check the primary. These checks passed on simulated devices. Physical behavior still needs confirmation.
+
+### What’s new in 0.24
+
+* [Check both Space Combat grips](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/CONTROL-MAPS.md#check-both-grips). Track press and release separately for every physical contact. A tap counts even if the display has already returned to rest.
+* [Open both Gladiators from files or a backup ZIP](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/PROFILES.md#open-both-gladiator-profiles). Review assignments and [print both hands together](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/BINDINGS.md#both-gladiator-binding-sheets) with separate actions for each Shift layer.
+* [Copy response gains between controllers](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/AXES.md#copy-a-curve-between-sticks), including V20, while keeping independent calibration and sensor assignments. If you used **Copy and assign** in an earlier preview, check [curves used only by a button](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/AXES.md#button-controlled-curves) against your backup. Older builds could treat those slots as free.
+* Device info shows Mk2 and Mk3 revision markers when reported over USB.
+
+### Also included since 0.22
+
+The 0.23 desktop release was held for the primary profile fix. This build includes the paired controller tools and imports from that preview.
 
 * [Try Dual Gladiators](https://weldawadyathink.github.io/vkb-unleashed/?demo=dual). Open both Space Combat grips, test each hand, jump from a button or axis to the right editor, and save a ZIP containing both original profiles. Use **Switch controller → Open another** for the second stick, then **Switch controller → Dual Gladiators**.
 * [Match the controls to your hardware](https://github.com/Weldawadyathink/vkb-unleashed/blob/master/docs/CONTROL-MAPS.md#match-the-installed-grip-and-base). Set a Standard, Premium or custom grip and select original NXT or NXT EVO base controls independently. Left grips in a later module slot are now recognized.
